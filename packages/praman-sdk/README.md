@@ -16,11 +16,11 @@ Official zero-dependency SDKs (TypeScript / JavaScript and Python) for autonomou
 ## JavaScript / TypeScript Installation & Usage
 
 ```bash
-npm install @vishalgodev/praman-sdk
+npm install praman-sdk
 ```
 
 ```typescript
-import { PramanDesk } from '@vishalgodev/praman-sdk';
+import { PramanDesk } from 'praman-sdk';
 
 const praman = new PramanDesk({ endpoint: 'https://praman-desk.vercel.app' });
 

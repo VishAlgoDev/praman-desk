@@ -10,7 +10,7 @@ const CODE_SNIPPETS = {
     "disputeResolutionAuthorized": true,
     "reconciledDisbursementUsdc": 80000
   }'`,
-  solana: `import { SolanaSpendGuard } from "@vishalgodev/praman-sdk/solana";
+  solana: `import { SolanaSpendGuard } from "praman-sdk/solana";
 
 const guard = new SolanaSpendGuard({
   maxSingleSpendUsdc: 500,
