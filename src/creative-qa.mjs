@@ -174,7 +174,7 @@ export async function evaluateCreativeQa(payload = {}, deps = {}) {
       lei: corpRes?.registration_id || null,
       jurisdiction: corpRes?.jurisdiction || region,
       gleifVerified,
-      sanctionsClear: !sanctionsRes?.matched && !sanctionsRes?.near_miss && !addrSanctionsRes?.matched
+      sanctionsClear: Boolean(advertiserName && !sanctionsRes?.matched && !sanctionsRes?.near_miss && !addrSanctionsRes?.matched)
     },
     creative: {
       title: creativeTitle || null,
