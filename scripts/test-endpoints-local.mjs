@@ -102,6 +102,19 @@ async function run() {
       throw new Error(`Miner 6164 invoice equation regression check failed: ${JSON.stringify(eqRec.json)}`);
     }
 
+    const multiBad = await check('/api/miner/invoice-reconcile?prompt=' + encodeURIComponent('Invoice INV-MULTI-1: 10 units @ USD 50.00 = USD 500.00; 5 units @ USD 20.00 = USD 100.00; invoice total USD 750.00'));
+    if (multiBad.status !== 200 || multiBad.json.reconciled !== false) {
+      throw new Error(`Multi-line invoice mismatch should fail: ${JSON.stringify(multiBad.json)}`);
+    }
+    const multiOk = await check('/api/miner/invoice-reconcile?prompt=' + encodeURIComponent('Invoice INV-MULTI-2: 10 units @ USD 50.00 = USD 500.00; 5 units @ USD 20.00 = USD 100.00; invoice total USD 600.00'));
+    if (multiOk.status !== 200 || multiOk.json.reconciled !== true || multiOk.json.discrepancy !== 0) {
+      throw new Error(`Multi-line valid invoice should pass: ${JSON.stringify(multiOk.json)}`);
+    }
+    const mixedCur = await check('/api/miner/invoice-reconcile?prompt=' + encodeURIComponent('Invoice INV-CUR-1: 10 units @ USD 50.00; invoice total EUR 500.00'));
+    if (mixedCur.status !== 200 || mixedCur.json.reconciled !== false || mixedCur.json.status !== 'mismatch_currency_conflict') {
+      throw new Error(`Mixed-currency invoice should fail closed: ${JSON.stringify(mixedCur.json)}`);
+    }
+
     const ven = await check('/api/miner/vendor-verify?vendor=SAP%20SE');
     console.log('vendor-verify status:', ven.status, 'valid:', ven.json.valid);
     if (ven.status !== 200) throw new Error('vendor-verify failed');

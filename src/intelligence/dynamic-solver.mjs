@@ -77,17 +77,33 @@ export function parseDynamicInvoiceReconciliation(text) {
   const isFinance = /(?:invoice|reconcil|po|ledger|grn|bill|payment|receipt|line|billed|accepted|over-billed|discrepancy|tax|vat|gst|unit price|total)/i.test(text);
   if (!isFinance) return null;
 
-  // Extract currency
-  const currMatch = text.match(/\b(INR|USD|EUR|GBP|AED|AUD|CAD|CHF|JPY|SGD|USDC|USDT)\b/i)
-    || text.match(/([\$€£₹])/);
-  let currency = 'USD';
-  if (currMatch) {
-    const sym = currMatch[1].toUpperCase();
-    if (sym === '$') currency = 'USD';
-    else if (sym === '€') currency = 'EUR';
-    else if (sym === '£') currency = 'GBP';
-    else if (sym === '₹') currency = 'INR';
-    else currency = sym;
+  // Extract all currency tokens; fail closed if multiple distinct currencies appear without FX normalization
+  const currencySet = new Set();
+  for (const m of text.matchAll(/\b(INR|USD|EUR|GBP|AED|AUD|CAD|CHF|JPY|SGD|USDC|USDT)\b/gi)) {
+    currencySet.add(m[1].toUpperCase());
+  }
+  for (const m of text.matchAll(/([\$€£₹])/g)) {
+    if (m[1] === '$') currencySet.add('USD');
+    else if (m[1] === '€') currencySet.add('EUR');
+    else if (m[1] === '£') currencySet.add('GBP');
+    else if (m[1] === '₹') currencySet.add('INR');
+  }
+  const currenciesDetected = [...currencySet];
+  let currency = currenciesDetected[0] || 'USD';
+  if (currenciesDetected.length > 1) {
+    return {
+      reconciled: false,
+      discrepancy: 0,
+      status: 'mismatch_currency_conflict',
+      currencies: currenciesDetected,
+      explanation: `RECONCILIATION STATUS: CURRENCY CONFLICT. Mixed currencies detected (${currenciesDetected.join(', ')}); cross-currency invoice requires explicit FX conversion or single-currency denomination.`,
+      details: {
+        currency,
+        currencies: currenciesDetected,
+        invoice_total: 0,
+        ledger_total: 0
+      }
+    };
   }
 
   // Extract Invoice, PO, GRN IDs
@@ -133,6 +149,9 @@ export function parseDynamicInvoiceReconciliation(text) {
     String.raw`\s*[,;.]?\s*(?:=|equals?|->|(?:grand\s+|invoice\s+)?total[:\s]*)\s*(?:INR|USD|EUR|GBP|AED|AUD|CAD|CHF|JPY|SGD|USDC|USDT|[\$€£₹])?\s*([0-9,.]+(?:[0-9]+)?)`,
     'i'
   );
+  const allLineMatches = [...text.matchAll(
+    /\b([0-9,.]+(?:[0-9]+)?)\s*(?:[a-zA-Z]{1,12})?\s*(?:x|\*|@|\bat\b)\s*(?:INR|USD|EUR|GBP|AED|AUD|CAD|CHF|JPY|SGD|USDC|USDT|[\$€£₹])?\s*([0-9,.]+(?:[0-9]+)?)(?:\s*(?:each|per\s+unit|\/unit|\/[a-zA-Z]{1,12}))?(?:\s*(?:=|equals?|->)\s*(?:INR|USD|EUR|GBP|AED|AUD|CAD|CHF|JPY|SGD|USDC|USDT|[\$€£₹])?\s*([0-9,.]+(?:[0-9]+)?))?/gi
+  )];
   const equationMatch = text.match(equationRegexCurr) || text.match(equationRegexBare);
   const singleLineItemMatch = text.match(/\b([0-9,.]+(?:[0-9]+)?)\s*(?:units?|pcs?|items?|hours?|hrs?|barrels?|cartons?|boxes?|lots?|mt|kg|[a-zA-Z]{1,12})?\s*(?:x|\*|@|\bat\b)\s*(?:INR|USD|EUR|GBP|AED|AUD|CAD|CHF|JPY|SGD|USDC|USDT|[\$€£₹])\s*([0-9,.]+(?:[0-9]+)?)(?:\s*(?:each|per\s+unit|\/unit|\/[a-zA-Z]{1,12}))?/i);
 
@@ -162,6 +181,43 @@ export function parseDynamicInvoiceReconciliation(text) {
     } else {
       explanation = `RECONCILIATION STATUS: MISMATCH (QUANTITY VARIANCE OF ${qtyDiff.toFixed(2)} UNITS). Invoice ${invoiceId} bills ${billedQty} units @ ${currency} ${unitPrice} whereas accepted receipt records ${acceptedQty} units (variance of ${qtyDiff.toFixed(2)} units). Reconciled payable base = ${currency} ${(acceptedQty * unitPrice).toFixed(2)}${taxRate ? ` + ${taxRate}% tax (${currency} ${(acceptedQty * unitPrice * taxRate / 100).toFixed(2)}) = ${currency} ${ledgerTotal.toFixed(2)}` : ''}. Issue a Debit Note / deduction of ${currency} ${discrepancy.toFixed(2)}.`;
       status = 'mismatch_quantity_variance';
+    }
+  } else if (allLineMatches.length >= 2) {
+    let expectedSubCents = 0;
+    let totalQty = 0;
+    const lineMismatches = [];
+    for (const m of allLineMatches) {
+      const q = parseLocalizedNumber(m[1]);
+      const u = parseLocalizedNumber(m[2]);
+      const expCents = Math.round(q * u * 100);
+      expectedSubCents += expCents;
+      totalQty += q;
+      if (m[3] !== undefined) {
+        const statedLineCents = Math.round(parseLocalizedNumber(m[3]) * 100);
+        if (Math.abs(expCents - statedLineCents) > 1) {
+          lineMismatches.push(`${q} x ${u} = ${(expCents / 100).toFixed(2)} (stated ${(statedLineCents / 100).toFixed(2)})`);
+        }
+      }
+    }
+    const computedGrand = Math.round(((expectedSubCents / 100) * (1 + taxRate / 100) + flatTaxAmount) * 100) / 100;
+    const explicitBilled = billedTotalMatch ? parseLocalizedNumber(billedTotalMatch[2] || billedTotalMatch[1]) : null;
+    const explicitLedger = ledgerTotalMatch ? parseLocalizedNumber(ledgerTotalMatch[1]) : null;
+    const statedGrand = explicitBilled ?? explicitLedger ?? computedGrand;
+    billedQty = totalQty;
+    acceptedQty = totalQty;
+    billedTotal = statedGrand;
+    ledgerTotal = computedGrand;
+    discrepancy = Math.round(Math.abs(statedGrand - computedGrand) * 100) / 100;
+    if (lineMismatches.length > 0) {
+      status = 'arithmetic_mismatch';
+      discrepancy = Math.max(discrepancy, 0.01);
+      explanation = `RECONCILIATION STATUS: ARITHMETIC MISMATCH ACROSS MULTI-LINE INVOICE (${allLineMatches.length} lines). Line mismatch: ${lineMismatches.join('; ')}. Computed multi-line total = ${currency} ${computedGrand.toFixed(2)} vs stated ${currency} ${statedGrand.toFixed(2)}.`;
+    } else if (discrepancy >= 0.01) {
+      status = 'discrepancy_detected';
+      explanation = `RECONCILIATION STATUS: DISCREPANCY DETECTED (${currency} ${discrepancy.toFixed(2)} VARIANCE). Sum of ${allLineMatches.length} line items (${currency} ${computedGrand.toFixed(2)}) differs from stated total (${currency} ${statedGrand.toFixed(2)}).`;
+    } else {
+      status = 'reconciled';
+      explanation = `RECONCILIATION STATUS: RECONCILED. Multi-line invoice (${allLineMatches.length} lines) ties out cleanly to ${currency} ${computedGrand.toFixed(2)}.`;
     }
   } else if (equationMatch) {
     const eqQty = parseLocalizedNumber(equationMatch[1]);
