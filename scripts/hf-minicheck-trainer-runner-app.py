@@ -65,17 +65,19 @@ INTENT_SPECS = {
         "class": "judgment",
         "train_file": "v8_document_authenticity_train.jsonl",
         "val_file": "v8_document_authenticity_val.jsonl",
-        "epochs": "2",
+        "epochs": "3",
         "batch_size": "16",
         "grad_accum": "1",
+        "lr": "2e-4",
     },
     "URL_SAFE": {
         "class": "judgment",
         "train_file": "v8_url_scan_train.jsonl",
         "val_file": "v8_url_scan_val.jsonl",
-        "epochs": "2",
+        "epochs": "3",
         "batch_size": "16",
         "grad_accum": "1",
+        "lr": "2e-4",
     },
 }
 
@@ -226,10 +228,14 @@ def gpu_train_one(intent_key: str) -> dict:
             "--lora-rank", "8",
             "--lora-alpha", "16",
             "--epochs", spec["epochs"],
-            "--lr", "1e-4",
+            "--lr", spec.get("lr", "1e-4"),
         ])
         if rc != 0:
-            return {"ok": False, "error": f"train_adapter exited with rc={rc}"}
+            err_msg = ""
+            res_p = run_dir / "result.json"
+            if res_p.exists():
+                err_msg = res_p.read_text(encoding="utf-8")[:400]
+            return {"ok": False, "error": f"train_adapter exited with rc={rc} {err_msg}"}
 
         shutil.copy2(FOUNDATION_DIR / "tokenizer.json", run_dir / "adapter" / "tokenizer.json")
         out_pkg = PKG_DIR / f"{intent_key}_v8.safetensors"
@@ -308,8 +314,6 @@ def train_and_validate_intent(intent_key: str):
 
 
 def get_port_for_intent(intent_key: str) -> int:
-    if intent_key in ACTIVE_INTENTS:
-        return 8089 + ACTIVE_INTENTS.index(intent_key)
     keys = list(INTENT_SPECS.keys())
     return 8089 + keys.index(intent_key)
 
