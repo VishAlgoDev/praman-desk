@@ -122,6 +122,16 @@ export async function scanUrlVerdict(params = {}, { checkFakeWatchDomain } = {})
     malicious = true;
     signals.push('PHISHING_LURE_PATTERN');
   }
+  const sldRaw = (host.split('.')[0] || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const sldDeleet = sldRaw.replace(/vv/g, 'w').replace(/rn/g, 'm').replace(/0/g, 'o').replace(/1/g, 'l').replace(/3/g, 'e').replace(/4/g, 'a').replace(/5/g, 's');
+  const sldDeleetAlt = sldDeleet.replace(/l/g, 'i');
+  for (const brand of ['paypal', 'stripe', 'coinbase', 'binance', 'metamask', 'uniswap', 'google', 'apple', 'microsoft', 'amazon', 'github']) {
+    if (sldRaw !== brand && (sldDeleet === brand || sldDeleetAlt === brand)) {
+      malicious = true;
+      signals.push(`HOMOGLYPH_TYPOSQUAT:${brand}`);
+      break;
+    }
+  }
 
   let fw = null;
   const [fwSettled, uhUrlSettled, uhHostSettled] = await Promise.allSettled([

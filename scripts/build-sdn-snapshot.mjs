@@ -82,7 +82,7 @@ function ingestPrimaryCsv(csvText, listTag, entriesMap, evmAddressMap) {
 
     const item = entriesMap.get(uid);
     for (const rAlias of extractRemarkAliases(remarks)) {
-      if (item.aliases.length < 8 && !item.aliases.includes(rAlias) && rAlias.toLowerCase() !== name.toLowerCase()) {
+      if (!item.aliases.includes(rAlias) && rAlias.toLowerCase() !== name.toLowerCase()) {
         item.aliases.push(rAlias);
       }
     }
@@ -101,7 +101,7 @@ function ingestAltCsv(csvText, entriesMap) {
     const aliasName = f[3] || '';
     if (uid && aliasName && entriesMap.has(uid)) {
       const item = entriesMap.get(uid);
-      if (item.aliases.length < 8 && !item.aliases.includes(aliasName)) {
+      if (!item.aliases.includes(aliasName)) {
         item.aliases.push(aliasName);
       }
     }

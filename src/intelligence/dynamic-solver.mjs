@@ -127,13 +127,87 @@ export function parseDynamicInvoiceReconciliation(text) {
   const ledgerTotalMatch = text.match(/(?:accepted\s*(?:total|amount)?|ledger\s*(?:total|amount|paid)?|approved\s*(?:total|payable|amount)?|po\s*total)\s*[:=]?\s*(?:INR|USD|EUR|GBP|AED|AUD|CAD|CHF|JPY|SGD|USDC|USDT|[\$€£₹])?\s*([0-9]+(?:[,.][0-9]+)*)(?![0-9,.]|\s*(?:units?\b|pcs?\b|items?\b|hours?\b|hrs?\b|barrels?\b|cartons?\b|boxes?\b|lots?\b|mt\b|kg\b|x\b|\*|@|\s+at\b))/i);
 
   // Extract tax rate (% or flat currency tax like "tax USD 0.00" or "plus $5.00 tax")
-  const taxMatch = text.match(/([0-9]+(?:\.[0-9]+)?)\s*%\s*(?:GST|VAT|tax|CGST|SGST|IGST|sales\s*tax)/i);
+  const taxMatch = text.match(/([0-9]+(?:\.[0-9]+)?)\s*%\s*(?:GST|VAT|tax|CGST|SGST|IGST|sales\s*tax)/i)
+    || text.match(/\b(?:GST|VAT|tax|CGST|SGST|IGST|sales\s*tax)\s*[:=]?\s*([0-9]+(?:\.[0-9]+)?)\s*%/i);
   const taxRate = taxMatch ? parseFloat(taxMatch[1]) : 0;
   const flatTaxMatch = !taxRate
     ? (text.match(/\b(?:GST|VAT|tax|CGST|SGST|IGST|sales\s*tax)\s*[:=]?\s*(?:INR|USD|EUR|GBP|AED|AUD|CAD|CHF|JPY|SGD|USDC|USDT|[\$€£₹])\s*([0-9,.]+(?:[0-9]+)?)/i)
       || text.match(/(?:INR|USD|EUR|GBP|AED|AUD|CAD|CHF|JPY|SGD|USDC|USDT|[\$€£₹])\s*([0-9,.]+(?:[0-9]+)?)\s*(?:GST|VAT|tax|sales\s*tax)\b/i))
     : null;
   const flatTaxAmount = flatTaxMatch ? parseLocalizedNumber(flatTaxMatch[1]) : 0;
+
+  // Net + Tax/VAT% + Total (+ optional Partial/Instalment Receipt) check
+  const netAmtMatch = text.match(/\bnet\s+(?:INR|USD|EUR|GBP|AED|AUD|CAD|CHF|JPY|SGD|USDC|USDT|[\$€£₹])?\s*([0-9]+(?:[,.][0-9]+)*)/i);
+  if (netAmtMatch && taxMatch) {
+    const netAmt = parseLocalizedNumber(netAmtMatch[1]);
+    const statedTotMatch = text.match(/\b(?:grand\s+|invoice\s+)?total\s*[:=]?\s*(?:INR|USD|EUR|GBP|AED|AUD|CAD|CHF|JPY|SGD|USDC|USDT|[\$€£₹])?\s*([0-9]+(?:[,.][0-9]+)*)/i);
+    const receiptAmtMatch = text.match(/\b(?:receipt|payment|paid|settled)\s*[:=]?\s*(?:INR|USD|EUR|GBP|AED|AUD|CAD|CHF|JPY|SGD|USDC|USDT|[\$€£₹])?\s*([0-9]+(?:[,.][0-9]+)*)/i);
+    const instalmentMatch = text.match(/\b(?:instalment|installment|tranche)\s*(\d+)\s*(?:of|\/)\s*(\d+)/i);
+    if (Number.isFinite(netAmt) && statedTotMatch) {
+      const statedTot = parseLocalizedNumber(statedTotMatch[1]);
+      const expectedTot = Math.round((netAmt * (1 + taxRate / 100) + Number.EPSILON) * 100) / 100;
+      const receiptAmt = receiptAmtMatch ? parseLocalizedNumber(receiptAmtMatch[1]) : null;
+      const taxDiff = Math.round((Math.abs(expectedTot - statedTot) + Number.EPSILON) * 100) / 100;
+
+      if (taxDiff > 0.01) {
+        return {
+          reconciled: false,
+          verdict: 'DISCREPANCY_DETECTED',
+          discrepancy: taxDiff,
+          status: 'mismatch_tax_total',
+          explanation: `RECONCILIATION STATUS: DISCREPANCY DETECTED. Net ${currency} ${netAmt.toFixed(2)} plus ${taxRate}% tax/VAT equals ${currency} ${expectedTot.toFixed(2)}, whereas stated total is ${currency} ${statedTot.toFixed(2)} (discrepancy: ${currency} ${taxDiff.toFixed(2)}).`,
+          details: {
+            currency,
+            net_amount: netAmt,
+            tax_rate_pct: taxRate,
+            expected_total: expectedTot,
+            invoice_total: statedTot,
+            ledger_total: Number.isFinite(receiptAmt) ? receiptAmt : statedTot
+          }
+        };
+      }
+
+      if (Number.isFinite(receiptAmt)) {
+        if (instalmentMatch || receiptAmt < expectedTot - 0.01) {
+          const remaining = Math.round((expectedTot - receiptAmt + Number.EPSILON) * 100) / 100;
+          const pctPaid = expectedTot > 0 ? Math.round((receiptAmt / expectedTot) * 1000) / 10 : 0;
+          const instLabel = instalmentMatch ? `instalment ${instalmentMatch[1]} of ${instalmentMatch[2]}` : 'partial payment';
+          return {
+            reconciled: true,
+            verdict: 'PARTIAL_PAYMENT_RECONCILED',
+            discrepancy: 0,
+            status: 'partial_payment_reconciled',
+            explanation: `RECONCILIATION STATUS: PARTIAL PAYMENT RECONCILED (${instLabel.toUpperCase()}). Net ${currency} ${netAmt.toFixed(2)} plus ${taxRate}% tax/VAT equals ${currency} ${expectedTot.toFixed(2)} (matches stated total). Receipt of ${currency} ${receiptAmt.toFixed(2)} (${pctPaid}%) verified for ${instLabel}; remaining balance due is ${currency} ${remaining.toFixed(2)}.`,
+            details: {
+              currency,
+              net_amount: netAmt,
+              tax_rate_pct: taxRate,
+              expected_total: expectedTot,
+              invoice_total: statedTot,
+              ledger_total: receiptAmt,
+              remaining_balance: remaining,
+              instalment: instalmentMatch ? `${instalmentMatch[1]} of ${instalmentMatch[2]}` : null
+            }
+          };
+        }
+        return {
+          reconciled: true,
+          verdict: 'RECONCILED',
+          discrepancy: 0,
+          status: 'reconciled',
+          explanation: `RECONCILIATION STATUS: RECONCILED. Net ${currency} ${netAmt.toFixed(2)} plus ${taxRate}% tax/VAT equals ${currency} ${expectedTot.toFixed(2)}, matching total and payment ${currency} ${receiptAmt.toFixed(2)}.`,
+          details: {
+            currency,
+            net_amount: netAmt,
+            tax_rate_pct: taxRate,
+            expected_total: expectedTot,
+            invoice_total: statedTot,
+            ledger_total: receiptAmt
+          }
+        };
+      }
+    }
+  }
 
   // Extract explicit equation: QTY units x|@|at UNIT_PRICE [each] [optional % or flat tax] [= | total] TOTAL_AMOUNT
   const taxBridgePattern = String.raw`(?:(?:\s*[,;.]?\s*|\s+(?:with|plus|\+)\s+)(?:[0-9]+(?:\.[0-9]+)?\s*%\s*(?:GST|VAT|tax|CGST|SGST|IGST|sales\s*tax)\b|(?:(?:GST|VAT|tax|CGST|SGST|IGST|sales\s*tax)\s*[:=]?\s*(?:INR|USD|EUR|GBP|AED|AUD|CAD|CHF|JPY|SGD|USDC|USDT|[\$€£₹])?\s*[0-9,.]+(?:[0-9]+)?)|(?:(?:INR|USD|EUR|GBP|AED|AUD|CAD|CHF|JPY|SGD|USDC|USDT|[\$€£₹])\s*[0-9,.]+(?:[0-9]+)?\s*(?:GST|VAT|tax|sales\s*tax)\b)))?`;

@@ -172,7 +172,7 @@ function ingestSanctionsPrimaryCsv(csvText, listTag, entries, aliases, evmMap) {
           if (aliasName && aliasName.toLowerCase() !== name.toLowerCase()) {
             if (!aliases.has(uid)) aliases.set(uid, []);
             const arr = aliases.get(uid);
-            if (arr.length < 8 && !arr.some(x => x.name === aliasName)) {
+            if (!arr.some(x => x.name === aliasName)) {
               arr.push({ name: aliasName, prep: prepareSanctionsTarget(aliasName) });
             }
           }
@@ -196,7 +196,7 @@ function ingestSanctionsAltCsv(csvText, aliases) {
     if (sdnUid && aliasName) {
       if (!aliases.has(sdnUid)) aliases.set(sdnUid, []);
       const arr = aliases.get(sdnUid);
-      if (arr.length < 8 && !arr.some(x => x.name === aliasName)) {
+      if (!arr.some(x => x.name === aliasName)) {
         arr.push({ name: aliasName, prep: prepareSanctionsTarget(aliasName) });
       }
     }
@@ -422,6 +422,10 @@ function matchPreparedSanctions(qPrep, tPrep) {
   const maxLen = Math.max(qCoreStr.length, tCoreStr.length);
   const lenRatioOk = minLen >= 5 && (minLen / maxLen) >= 0.55;
   const firstOverlap = (qPrep.firstMask & tPrep.firstMask) !== 0;
+
+  if (qCore.length === 1 && tCore.length === 1 && qCore[0].length >= 7 && tCore[0].length >= 7 && phoneticTokenMatch(qCore[0], tCore[0])) {
+    return { score: 0.85, phoneticNearMiss: false };
+  }
 
   if (qCore.length >= 2 && firstOverlap) {
     let matchedQ = 0;
@@ -1229,33 +1233,65 @@ function parseVendorVerifyQuery(rawVendor = '', rawJurisdiction = '') {
   let extractedVat = '';
   let jurisdiction = rawJurisdiction ? resolveJurisdictionCountryCode(rawJurisdiction) : '';
   const cleaned = text.replace(/^["'“”]+|["'“”]+$/g, '').replace(/[?!.]+$/g, '').trim();
+
   const vatMatch = cleaned.match(/\b((?:AT|BE|BG|CY|CZ|DE|DK|EE|EL|ES|FI|FR|GB|HR|HU|IE|IT|LT|LU|LV|MT|NL|PL|PT|RO|SE|SI|SK|XI)[0-9A-Z]{8,12}|[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z])\b/);
-  if (vatMatch && /\b(?:with|vat|tax|gstin|verify|check|is)\b/i.test(cleaned)) {
+  if (vatMatch && /\b(?:with|vat|tax|gstin|verify|check|is|vendor)\b/i.test(cleaned)) {
     extractedVat = vatMatch[1];
   }
-  const trailingInCountry = cleaned.match(/^(.+?)\s+(?:in|under|domiciled\s+in)\s+([A-Za-z\s]+)$/i);
+  if (!extractedVat) {
+    const einMatch = cleaned.match(/\b(?:(?:US\s+)?(?:EIN|FEIN)[:\s#-]*([0-9]{2}-[0-9]{7})|([0-9]{2}-[0-9]{7}))\b/i);
+    if (einMatch && /\b(?:ein|fein|us|tax|verify|check|vendor)\b/i.test(cleaned)) {
+      extractedVat = einMatch[1] || einMatch[2];
+    }
+  }
+
+  let stripped = cleaned
+    .replace(/^\[?[A-Z_]+_GENERAL\]?\s+/i, '')
+    .replace(/^(?:vendor|supplier|counterparty|company)\s+(?:check|verify|verification|lookup)\s*:\s*/i, '')
+    .replace(/^(?:is|are|look\s*up|verify|check|validate|find|what\s+is|does|search\s+for)\s+(?:the\s+)?(?:official\s+)?(?:(?:corporate|legal|registration|entity|onboarding|kyb|vendor|supplier|counterparty|company)\s+)*(?:(?:status|registration|validity|standing)\s+(?:of|for)\s+)?/i, '');
+
+  if (extractedVat) {
+    const escapedVat = extractedVat.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    stripped = stripped
+      .replace(new RegExp(`(?:,\\s*|\\s+)(?:with\\s+)?(?:(?:US|EU|UK)\\s+)?(?:vat|tax\\s*id|gstin|ein|fein)\\s*(?:number|no\\.?|id)?\\s*[:#-]?\\s*${escapedVat}\\b`, 'ig'), '')
+      .replace(new RegExp(`\\b${escapedVat}\\b`, 'ig'), '')
+      .trim();
+  }
+
+  const trailingInCountry = stripped.match(/^(.+?)\s+(?:in|under|domiciled\s+in)\s+([A-Za-z\s]+)$/i);
   if (trailingInCountry) {
     const candidateCountry = resolveJurisdictionCountryCode(trailingInCountry[2]);
     if (candidateCountry) {
       if (!jurisdiction) jurisdiction = candidateCountry;
-      text = trailingInCountry[1].trim();
+      stripped = trailingInCountry[1].trim();
     }
   }
-  const qMatch = cleaned.match(/^(?:verify|check|validate|is|lookup|find)\s+(?:the\s+)?(?:(?:corporate|legal|registration|entity|onboarding|kyb|vendor|supplier|counterparty|company)\s+)?(?:(?:status|registration|validity|standing)\s+(?:of|for)\s+)?(.+?)(?:\s+(?:with\s+(?:vat|tax\s*id|gstin)|a\s+valid|registered)\b.*)?$/i);
-  if (qMatch && (/\b(?:is|verify|check|validate|lookup|find)\b/i.test(cleaned) || extractedVat)) {
-    text = qMatch[1].replace(/\s+with\s+(?:vat|tax\s*id|gstin).*$/i, '').trim();
+
+  if (stripped.includes(',')) {
+    const parts = stripped.split(',').map(p => p.trim()).filter(Boolean);
+    if (parts.length >= 2) {
+      const last = parts[parts.length - 1];
+      const lastCountry = resolveJurisdictionCountryCode(last);
+      if (lastCountry && !jurisdiction) jurisdiction = lastCountry;
+      // Drop trailing city/country-only modifier (e.g. "Booking.com, Amsterdam") unless it's a corporate suffix
+      if (last.split(/\s+/).length <= 2 && !/^(?:inc|llc|ltd|corp|plc|sa|se|ag|gmbh|b\.?v\.?|n\.?v\.?|co\.?)\.?$/i.test(last)) {
+        parts.pop();
+      }
+      stripped = parts.join(', ').trim();
+    }
   }
-  let s = text
-    .replace(/^\[?[A-Z_]+_GENERAL\]?\s+/i, '')
-    .replace(/^(?:is|are|look\s*up|verify|check|find|what\s+is|does|search\s+for)\s+(?:the\s+)?(?:official\s+)?(?:(?:corporate|legal|registration|entity|onboarding|kyb|vendor|supplier|counterparty|company)\s+)*(?:(?:status|registration|validity|standing)\s+(?:of|for)\s+)?/i, '')
+
+  let s = stripped
     .replace(/^(?:(?:corporate|legal|registration|entity|onboarding|kyb|vendor|supplier|counterparty|company)\s+)*(?:status|registration|validity|standing)\s+(?:of|for)\s+/i, '')
-    .replace(/\s+(?:with\s+(?:vat|tax\s*id|gstin)|a\s+valid|registered\s+vendor|valid\s+vendor|approved\s+vendor)\b.*$/i, '')
+    .replace(/\s+(?:with\s+(?:vat|tax\s*id|gstin|ein|fein)|a\s+valid|registered\s+vendor|valid\s+vendor|approved\s+vendor)\b.*$/i, '')
+    .replace(/^(?:with\s+)?(?:(?:US|EU|UK)\s+)?(?:vat|tax\s*id|gstin|ein|fein)?$/i, '')
     .replace(/\s+(?:is\s+)?(?:currently\s+)?(?:an?\s+)?(?:active|registered|valid|approved|onboarded|compliant)(?:\s+(?:vendor|supplier|counterparty|company|entity|firm))?$/i, '')
     .replace(/\s+(?:in|under|jurisdiction)\s+[a-zA-Z\s]+$/i, '')
-    .replace(/[?!.,]+$/, '')
+    .replace(/^[,\s]+|[?!.,\s]+$/g, '')
     .trim();
-  if (s) text = s;
-  return { vendor: text.replace(/[?!.]+$/g, '').trim(), extractedVat, jurisdiction };
+  if (/^(?:with|for|of|by|in|on|at|to|us|eu|uk)$/i.test(s)) s = '';
+
+  return { vendor: s, extractedVat, jurisdiction };
 }
 
 export async function verifyVendorPrimary({
@@ -1389,7 +1425,42 @@ export async function verifyVendorPrimary({
     return null;
   };
 
-  const queryGleif = async () => {
+  const isUsEin = hasVat && !isGstin && !isEuOrUkVat && usEinRegex.test(vatTrim);
+  const querySecEdgarEin = async () => {
+    if (!isUsEin) return null;
+    const digits = vatClean.replace(/\D/g, '');
+    if (digits.length !== 9) return null;
+    const dashed = `${digits.slice(0, 2)}-${digits.slice(2)}`;
+    const eftsUrl = `https://efts.sec.gov/LATEST/search-index?q=${encodeURIComponent(`"${dashed}"`)}`;
+    const secHeaders = { Accept: 'application/json', 'User-Agent': 'PramanDesk/1.0 (audit@praman-desk.vercel.app)' };
+    const efts = await fetchJsonWithRetry(eftsUrl, { headers: secHeaders }, 1, 5500);
+    const hits = efts?.hits?.hits || [];
+    for (const h of hits.slice(0, 4)) {
+      const cikRaw = h?._source?.ciks?.[0];
+      if (!cikRaw) continue;
+      const cik = String(cikRaw).padStart(10, '0');
+      const subUrl = `https://data.sec.gov/submissions/CIK${cik}.json`;
+      const sub = await fetchJsonWithRetry(subUrl, { headers: secHeaders }, 1, 5500);
+      const subEin = String(sub?.ein || '').replace(/\D/g, '');
+      if (sub?.name && subEin === digits) {
+        const addr = sub?.addresses?.business || sub?.addresses?.mailing || null;
+        const addrStr = addr ? [addr.street1, addr.city, addr.stateOrCountry, addr.zipCode].filter(Boolean).join(', ') : null;
+        return {
+          valid: true,
+          ein: dashed,
+          cik,
+          name: String(sub.name).trim(),
+          address: addrStr,
+          state: sub.stateOfIncorporation || null,
+          _registry: 'SEC EDGAR (data.sec.gov)',
+          _url: subUrl
+        };
+      }
+    }
+    return null;
+  };
+
+  const queryGleif = async (lookupName, lookupCountry) => {
     let record = null;
     let url = null;
     if (leiRegex.test(leiTrim) || leiRegex.test(vatClean)) {
@@ -1398,15 +1469,22 @@ export async function verifyVendorPrimary({
       const json = await fetchJsonWithRetry(url, { headers: { Accept: 'application/vnd.api+json' } }, 2, 5500);
       if (json?.data) record = json.data;
     }
-    if (!record && vendorTrim) {
-      const fetched = await fetchGleifRecordsWithFallback(vendorTrim, countryCode);
+    if (!record && lookupName) {
+      const fetched = await fetchGleifRecordsWithFallback(lookupName, lookupCountry);
       record = selectBestGleifRecord(fetched.records, fetched.candidates);
-      url = `https://api.gleif.org/api/v1/lei-records?filter[entity.legalName]=${encodeURIComponent(vendorTrim)}&page[size]=10`;
+      url = `https://api.gleif.org/api/v1/lei-records?filter[entity.legalName]=${encodeURIComponent(lookupName)}&page[size]=10`;
     }
     return { record, url };
   };
 
-  const [vatRegistryResult, gleifRes] = await Promise.all([queryVatComply(), queryGleif()]);
+  const [vatRegistryResult, secEdgarResult, initialGleifRes] = await Promise.all([
+    queryVatComply(),
+    querySecEdgarEin(),
+    queryGleif(vendorTrim, countryCode)
+  ]);
+  const gleifRes = (!initialGleifRes.record && !vendorTrim && secEdgarResult?.name)
+    ? await queryGleif(secEdgarResult.name, countryCode || 'US')
+    : initialGleifRes;
   const gleifRecord = gleifRes.record;
   const gleifUrl = gleifRes.url;
 
@@ -1476,6 +1554,9 @@ export async function verifyVendorPrimary({
   } else if (vatRegistryUnavailable) {
     // Fail closed when an EU/UK VAT ID was supplied but live VIES/VATComply lookup failed or timed out
     valid = false;
+  } else if (isUsEin) {
+    // For US EIN, require either SEC EDGAR EIN match or an issued GLEIF record matching the supplied vendor name
+    valid = Boolean(secEdgarResult?.valid) || Boolean(vendorTrim && gleifRecord && isIssued && taxFormatValid);
   } else {
     valid = Boolean((gleifRecord && isIssued && taxFormatValid) || (gleifRecord && isIssued && !hasVat));
   }
@@ -1485,6 +1566,8 @@ export async function verifyVendorPrimary({
     ? false
     : hasVatRegistryBool
     ? vatRegistryResult.valid
+    : isUsEin
+    ? (secEdgarResult?.valid ? true : null)
     : (hasVat && !isEuOrUkVat) ? taxFormatValid : null;
 
   let taxSummary = '';
@@ -1492,6 +1575,8 @@ export async function verifyVendorPrimary({
     taxSummary = vatMismatchReason;
   } else if (!hasVat) {
     taxSummary = `Tax/VAT ID not specified; identity verified via official GLEIF LEI (${attr?.lei || 'N/A'}).`;
+  } else if (secEdgarResult?.valid) {
+    taxSummary = `Live SEC EDGAR confirmed US EIN ${secEdgarResult.ein} belongs to ${secEdgarResult.name} (CIK ${secEdgarResult.cik}).`;
   } else if (vatRegistryResult && vatRegistryResult.valid === true) {
     taxSummary = `Live VIES/VATComply registry confirmed ${vatClean} as VALID (${taxFormatType}).`;
   } else if (vatRegistryResult && vatRegistryResult.valid === false) {
@@ -1505,23 +1590,25 @@ export async function verifyVendorPrimary({
   }
 
   const gleifSummary = gleifRecord
-    ? `${entity?.legalName?.name || vendorTrim} is ${reg?.status} in GLEIF (LEI ${attr?.lei}, jurisdiction ${entity?.jurisdiction}).`
-    : `No active GLEIF LEI record matched "${vendorTrim || vatClean}".`;
+    ? `${entity?.legalName?.name || vendorTrim || secEdgarResult?.name} is ${reg?.status} in GLEIF (LEI ${attr?.lei}, jurisdiction ${entity?.jurisdiction}).`
+    : `No active GLEIF LEI record matched "${vendorTrim || secEdgarResult?.name || vatClean}".`;
 
   const evidenceUrls = [];
+  if (secEdgarResult?._url) evidenceUrls.push(secEdgarResult._url);
   if (attr?.lei) evidenceUrls.push(`https://search.gleif.org/#/record/${attr.lei}`);
   else if (gleifUrl) evidenceUrls.push(gleifUrl);
   if (vatRegistryResult?._url) evidenceUrls.push(vatRegistryResult._url);
   else if (vatUrl) evidenceUrls.push(vatUrl);
 
   const sources = [];
+  if (secEdgarResult?.valid) sources.push(secEdgarResult._registry);
   if (gleifRecord) sources.push('GLEIF Global LEI Index (api.gleif.org)');
   if (vatRegistryResult?._registry) sources.push(vatRegistryResult._registry);
   else if (vatRegistryResult) sources.push('VIES / VATComply (api.vatcomply.com)');
   if (!sources.length) sources.push('GLEIF + VATComply');
 
   return {
-    vendor: vendorTrim || vatName || vatClean,
+    vendor: vendorTrim || secEdgarResult?.name || vatName || vatClean,
     vat_number: vatTrim || leiTrim || null,
     valid,
     vat_valid: vatVerified,
@@ -1532,8 +1619,8 @@ export async function verifyVendorPrimary({
       : vatRegistryUnavailable
       ? 'vat_registry_unavailable'
       : (valid ? 'verified' : 'unverified'),
-    registered_name: valid ? (vatName || entity?.legalName?.name || null) : null,
-    registered_address: valid ? (vatAddr || addressStr || null) : null,
+    registered_name: valid ? (secEdgarResult?.name || vatName || entity?.legalName?.name || null) : null,
+    registered_address: valid ? (secEdgarResult?.address || vatAddr || addressStr || null) : null,
     gleif_name: entity?.legalName?.name || null,
     gleif_address: addressStr || null,
     lei: attr?.lei || (leiRegex.test(leiTrim) ? leiTrim : null),
@@ -1806,7 +1893,8 @@ export function reconcileInvoicePrimary({
   if (nlEval) {
     return {
       reconciled: nlEval.reconciled,
-      discrepancy: nlEval.discrepancyStr,
+      verdict: nlEval.verdict || (nlEval.reconciled ? 'RECONCILED' : 'DISCREPANCY_DETECTED'),
+      discrepancy: nlEval.discrepancy ?? nlEval.discrepancyStr,
       explanation: nlEval.explanation,
       status: nlEval.status,
       summary: nlEval.explanation,
@@ -2196,7 +2284,7 @@ function evaluatePoGovernancePrompt(rawText = '') {
     };
   }
 
-  const hasGovKeywords = /\b(?:DOA|Delegation of Authority|Segregation of Duties|SoD|Blanket|BPO|Escrow|RERA|split-order|split-requisition|CapEx|monsoon|emergency|forged|unreleased|Performance Bank Guarantee)\b/i.test(text);
+  const hasGovKeywords = /\b(?:DOA|Delegation of Authority|Segregation of Duties|SoD|Blanket|BPO|Escrow|RERA|split-order|split-requisition|CapEx|monsoon|emergency|forged|unreleased|Performance Bank Guarantee|subtotal|discount|line\s*\d+)\b|[x×*]\s*(?:[A-Z]{3}\s*|[$€£¥₹]\s*)?[\d.,]+\s*=/i.test(text);
   if (!hasGovKeywords) return null;
 
   const poMatch = text.match(/\b((?:[EB]?PO|RO)-[A-Za-z0-9_-]+)\b/i);
@@ -2347,6 +2435,100 @@ function evaluatePoGovernancePrompt(rawText = '') {
       discrepancies: ['Approval hierarchy breaches Delegation of Authority (DOA) monetary threshold', 'Missing mandatory Tier-3 executive dual sign-off'],
       explanation: summary
     };
+  }
+
+  const parsePoNum = (raw) => {
+    const s = String(raw || '').trim().replace(/\s+/g, '');
+    if (!s) return NaN;
+    if (/^\d{1,3}(?:,\d{3})+(?:\.\d+)?$/.test(s)) return Number(s.replace(/,/g, ''));
+    if (/^\d+(?:,\d{1,2})$/.test(s) && !s.includes('.')) return Number(s.replace(',', '.'));
+    return Number(s.replace(/,/g, ''));
+  };
+  const round2 = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
+
+  // Dynamic Rule Fallback 9: Inline Line-Item Multiplication & Total Sum Verification
+  const lineRe = /(\d+(?:\.\d+)?)\s*(?:units?|pcs?|pieces?|items?|kg|mt|barrels?|cartons?|boxes?)?\s*[x×*]\s*(?:[A-Z]{3}\s*|[$€£¥₹]\s*)?([\d.,]+)\s*=\s*(?:[A-Z]{3}\s*|[$€£¥₹]\s*)?([\d.,]+)/gi;
+  const lineItems = [];
+  let lm;
+  while ((lm = lineRe.exec(text)) !== null) {
+    const qty = parsePoNum(lm[1]);
+    const unitPrice = parsePoNum(lm[2]);
+    const claimedLine = parsePoNum(lm[3]);
+    if (Number.isFinite(qty) && Number.isFinite(unitPrice) && Number.isFinite(claimedLine)) {
+      lineItems.push({ qty, unitPrice, claimedLine, expectedLine: round2(qty * unitPrice) });
+    }
+  }
+  const statedTotalMatch = text.match(/(?:po\s+says|po\s+total|(?<![a-z])total(?:\s+says)?)\s*(?:=|:|is)?\s*(?:[A-Z]{3}\s*|[$€£¥₹]\s*)?([\d.,]+)/i);
+  const statedTotal = statedTotalMatch ? parsePoNum(statedTotalMatch[1]) : null;
+  if (lineItems.length > 0) {
+    const discrepancies = [];
+    const checksPassed = [];
+    let expectedSum = 0;
+    let claimedSum = 0;
+    lineItems.forEach((it, idx) => {
+      expectedSum = round2(expectedSum + it.expectedLine);
+      claimedSum = round2(claimedSum + it.claimedLine);
+      if (Math.abs(it.expectedLine - it.claimedLine) > 0.01) {
+        discrepancies.push(`Line ${idx + 1} arithmetic mismatch: ${it.qty} x ${it.unitPrice.toFixed(2)} = ${it.expectedLine.toFixed(2)}, but claimed ${it.claimedLine.toFixed(2)} (diff ${Math.abs(it.expectedLine - it.claimedLine).toFixed(2)}).`);
+      } else {
+        checksPassed.push(`Line ${idx + 1} arithmetic verified (${it.qty} x ${it.unitPrice.toFixed(2)} = ${it.expectedLine.toFixed(2)}).`);
+      }
+    });
+    if (statedTotal !== null && Number.isFinite(statedTotal) && Math.abs(expectedSum - statedTotal) > 0.01) {
+      discrepancies.push(`PO total mismatch: line-item expected sum is ${expectedSum.toFixed(2)}, whereas stated PO total is ${statedTotal.toFixed(2)} (diff ${Math.abs(expectedSum - statedTotal).toFixed(2)}).`);
+    } else if (statedTotal !== null && Number.isFinite(statedTotal)) {
+      checksPassed.push(`Stated PO total ${statedTotal.toFixed(2)} matches sum of line items.`);
+    }
+    const ok = discrepancies.length === 0;
+    const summary = ok
+      ? `VERIFICATION VERDICT: VERIFIED. All ${lineItems.length} PO line item(s) and total (${expectedSum.toFixed(2)}) reconcile with zero arithmetic discrepancy.`
+      : `VERIFICATION VERDICT: DISCREPANCY DETECTED. ${discrepancies.join(' ')}`;
+    return {
+      po_number: poNumber || 'PO-INLINE',
+      verified: ok,
+      verdict: ok ? 'VERIFIED' : 'DISCREPANCY_DETECTED',
+      status: ok ? 'verified' : 'arithmetic_mismatch',
+      amount: Number.isFinite(statedTotal) ? statedTotal : expectedSum,
+      expected_amount: expectedSum,
+      vendor: vendor || 'Counterparty',
+      confidence: 0.99,
+      checks_passed: checksPassed,
+      discrepancies,
+      explanation: summary
+    };
+  }
+
+  // Dynamic Rule Fallback 10: Sequential Subtotal -> Discount % -> VAT/Tax % Verification
+  const subMatch = text.match(/\bsubtotal\s*(?:=|:|is)?\s*(?:[A-Z]{3}\s*|[$€£¥₹]\s*)?([\d.,]+)/i);
+  if (subMatch) {
+    const subtotal = parsePoNum(subMatch[1]);
+    const discMatch = text.match(/(\d+(?:\.\d+)?)\s*%\s*discount|\bdiscount\s*(?:of\s*)?(\d+(?:\.\d+)?)\s*%/i);
+    const vatMatch = text.match(/(\d+(?:\.\d+)?)\s*%\s*(?:vat|tax|gst)|\b(?:vat|tax|gst)\s*(?:of\s*)?(\d+(?:\.\d+)?)\s*%/i);
+    const discPct = discMatch ? Number(discMatch[1] || discMatch[2]) : 0;
+    const vatPct = vatMatch ? Number(vatMatch[1] || vatMatch[2]) : 0;
+    if (Number.isFinite(subtotal) && (discMatch || vatMatch) && statedTotal !== null && Number.isFinite(statedTotal)) {
+      const afterDisc = round2(subtotal * (1 - discPct / 100));
+      const expectedTotal = round2(afterDisc * (1 + vatPct / 100));
+      const diff = round2(Math.abs(statedTotal - expectedTotal));
+      const ok = diff <= 0.01;
+      const summary = ok
+        ? `VERIFICATION VERDICT: VERIFIED. Subtotal ${subtotal.toFixed(2)}${discPct ? ` less ${discPct}% discount (${afterDisc.toFixed(2)})` : ''}${vatPct ? ` plus ${vatPct}% VAT/tax` : ''} equals ${expectedTotal.toFixed(2)}, matching PO total ${statedTotal.toFixed(2)}.`
+        : `VERIFICATION VERDICT: DISCREPANCY DETECTED. Subtotal ${subtotal.toFixed(2)}${discPct ? ` less ${discPct}% discount = ${afterDisc.toFixed(2)}` : ''}${vatPct ? `, plus ${vatPct}% VAT/tax = ${expectedTotal.toFixed(2)}` : ''}; PO states ${statedTotal.toFixed(2)} (discrepancy: ${diff.toFixed(2)}).`;
+      return {
+        po_number: poNumber || 'PO-INLINE',
+        verified: ok,
+        verdict: ok ? 'VERIFIED' : 'DISCREPANCY_DETECTED',
+        status: ok ? 'verified' : 'arithmetic_mismatch',
+        amount: statedTotal,
+        expected_amount: expectedTotal,
+        discrepancy: ok ? 0 : diff,
+        vendor: vendor || 'Counterparty',
+        confidence: 0.99,
+        checks_passed: ok ? [`Sequential discount/VAT math verified (${expectedTotal.toFixed(2)})`] : [],
+        discrepancies: ok ? [] : [`Expected ${expectedTotal.toFixed(2)} after ${discPct}% discount and ${vatPct}% VAT/tax, but PO states ${statedTotal.toFixed(2)}`],
+        explanation: summary
+      };
+    }
   }
 
   return null;
@@ -3651,7 +3833,33 @@ function cleanSanctionsQuery(raw = '') {
       candidates.push(preComma);
     }
   }
-  return { primary: candidates[candidates.length - 1] || q, candidates: [...new Set(candidates.filter(Boolean))] };
+  const DEMONYM_PREFIX_RE = /^(?:lebanese|iranian|russian|syrian|iraqi|afghan|somali|yemeni|libyan|korean|north\s+korean)\s+([a-zA-Z]{7,})$/i;
+  for (const c of [...candidates]) {
+    const dm = c.match(DEMONYM_PREFIX_RE);
+    if (dm && !CORP_STOP_TOKENS.has(dm[1].toLowerCase())) {
+      candidates.push(dm[1]);
+    }
+  }
+  const deleetCandidate = (str) => str.split(/\s+/).map(tok => {
+    if (/[a-zA-Z]/.test(tok) && /[0134578@$]/.test(tok)) {
+      return tok
+        .replace(/0/g, 'o')
+        .replace(/1/g, 'i')
+        .replace(/3/g, 'e')
+        .replace(/4/g, 'a')
+        .replace(/5/g, 's')
+        .replace(/7/g, 't')
+        .replace(/8/g, 'b')
+        .replace(/@/g, 'a')
+        .replace(/\$/g, 's');
+    }
+    return tok;
+  }).join(' ');
+  for (const c of [...candidates]) {
+    const folded = deleetCandidate(c);
+    if (folded && folded !== c) candidates.push(folded);
+  }
+  return { primary: candidates[0] || q, candidates: [...new Set(candidates.filter(Boolean))] };
 }
 
 export async function screenSanctions({ name = '', threshold = 0.70, refresh = false }) {

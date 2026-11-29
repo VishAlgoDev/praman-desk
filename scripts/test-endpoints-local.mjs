@@ -1144,6 +1144,45 @@ async function run() {
       throw new Error(`Canonical tencent-01-halt txHash check failed: ${JSON.stringify(tencCase.json)}`);
     }
 
+    // Chrome [ERIS] 9-case audit regression guards
+    console.log('\n--- Checking Chrome [ERIS] 9-Case Audit Regression Guards ---');
+    const eris1 = await check('/api/miner/sanctions-screen?name=' + encodeURIComponent('Lebanese Hezbollah'));
+    if (eris1.status !== 200 || eris1.json.matched !== true) {
+      throw new Error(`ERIS #1 Lebanese Hezbollah failed: ${JSON.stringify(eris1.json)}`);
+    }
+    const eris2 = await check('/api/miner/sanctions-screen?name=' + encodeURIComponent('K1m J0ng Un'));
+    if (eris2.status !== 200 || eris2.json.matched !== true) {
+      throw new Error(`ERIS #2 K1m J0ng Un failed: ${JSON.stringify(eris2.json)}`);
+    }
+    const eris3 = await check('/api/miner/vendor-verify?query=' + encodeURIComponent('Verify vendor with US EIN 94-2404110'));
+    if (eris3.status !== 200 || eris3.json.valid !== true || !/apple/i.test(String(eris3.json.registered_name || ''))) {
+      throw new Error(`ERIS #3 US EIN 94-2404110 failed: ${JSON.stringify(eris3.json)}`);
+    }
+    const eris4 = await check('/api/miner/vendor-verify?query=' + encodeURIComponent('Vendor check: Booking.com, VAT NL805734958B01, Amsterdam'));
+    if (eris4.status !== 200 || eris4.json.valid !== true || !/booking/i.test(String(eris4.json.registered_name || ''))) {
+      throw new Error(`ERIS #4 Booking.com VAT failed: ${JSON.stringify(eris4.json)}`);
+    }
+    const eris5 = await check('/api/miner/po-verify?prompt=' + encodeURIComponent('line 1: 12 units x USD 37.50 = USD 460.00; total 1,369.93'));
+    if (eris5.status !== 200 || eris5.json.verified !== false || eris5.json.status !== 'arithmetic_mismatch') {
+      throw new Error(`ERIS #5 PO line arithmetic failed: ${JSON.stringify(eris5.json)}`);
+    }
+    const eris6 = await check('/api/miner/po-verify?prompt=' + encodeURIComponent('subtotal 1,000, 10% discount, then 20% VAT; PO says 1,100'));
+    if (eris6.status !== 200 || eris6.json.verified !== false || eris6.json.status !== 'arithmetic_mismatch') {
+      throw new Error(`ERIS #6 PO discount+VAT failed: ${JSON.stringify(eris6.json)}`);
+    }
+    const eris7 = await check('/api/miner/invoice-reconcile?prompt=' + encodeURIComponent("net SGD 35,401.67, tax 5%, total 37,171.75; receipt SGD 22,303.05 'instalment 1 of 2'"));
+    if (eris7.status !== 200 || eris7.json.reconciled !== true || eris7.json.verdict !== 'PARTIAL_PAYMENT_RECONCILED' || Math.abs(Number(eris7.json.details?.remaining_balance) - 14868.7) > 0.01) {
+      throw new Error(`ERIS #7 invoice partial payment failed: ${JSON.stringify(eris7.json)}`);
+    }
+    const eris8 = await check('/api/miner/invoice-reconcile?prompt=' + encodeURIComponent('net EUR 1,000, VAT 19%, total 1,180; payment 1,180'));
+    if (eris8.status !== 200 || eris8.json.reconciled !== false || Number(eris8.json.discrepancy) !== 10) {
+      throw new Error(`ERIS #8 invoice VAT total check failed: ${JSON.stringify(eris8.json)}`);
+    }
+    const eris9 = await check('/api/miner/url-scan?url=' + encodeURIComponent('https://paypa1.com'));
+    if (eris9.status !== 200 || eris9.json.safe !== false || eris9.json.verdict !== 'MALICIOUS') {
+      throw new Error(`ERIS #9 paypa1.com url-scan failed: ${JSON.stringify(eris9.json)}`);
+    }
+
     console.log('\nALL SEASON II ADVERSARIAL REGRESSION GUARDS, SIGNED MEMO VERIFIER, PILOT INTAKE & LIVE VERIFICATION TESTS PASSED!');
   } finally {
     server.close();

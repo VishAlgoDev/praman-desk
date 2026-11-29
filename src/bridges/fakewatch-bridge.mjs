@@ -37,8 +37,32 @@ function levenshtein(a, b) {
 }
 
 const PROTECTED_BRANDS = [
-  'uniswap', 'metamask', 'opensea', 'binance', 'coinbase', 'stripe', 'paypal', 'ethereum', 'arbitrum', 'optimism', 'polygon'
+  'uniswap', 'metamask', 'opensea', 'binance', 'coinbase', 'stripe', 'paypal', 'ethereum', 'arbitrum', 'optimism', 'polygon',
+  'google', 'apple', 'microsoft', 'amazon', 'github', 'ledger', 'trezor', 'phantom', 'solana'
 ];
+
+function detectLocalTyposquat(domain = '') {
+  const sld = String(domain || '').toLowerCase().split('.')[0].replace(/[^a-z0-9]/g, '');
+  if (!sld) return null;
+  const deleet = sld
+    .replace(/vv/g, 'w')
+    .replace(/rn/g, 'm')
+    .replace(/0/g, 'o')
+    .replace(/1/g, 'l')
+    .replace(/3/g, 'e')
+    .replace(/4/g, 'a')
+    .replace(/5/g, 's');
+  const deleetAlt = deleet.replace(/l/g, 'i');
+  for (const brand of PROTECTED_BRANDS) {
+    if (sld === brand) continue;
+    if (deleet === brand || deleetAlt === brand) return brand;
+    if (Math.abs(sld.length - brand.length) <= 2) {
+      const dist = Math.min(levenshtein(sld, brand), levenshtein(deleet, brand));
+      if (dist === 1 || (dist === 2 && sld.length > 5)) return brand;
+    }
+  }
+  return null;
+}
 
 const FAKEWATCH_DOMAIN_CACHE = new Map();
 const FAKEWATCH_CACHE_TTL_MS = 60 * 1000;
@@ -107,41 +131,40 @@ export async function checkFakeWatchDomain(urlOrDomain) {
         risk_score = Math.max(0, Math.round((1 - (data.confidence || 0.8)) * 10));
       }
 
-      return setCachedFakeWatch(targetUrl.toLowerCase(), {
-        domain,
-        url: targetUrl,
-        verdict,
-        raw_verdict: data.verdict,
-        safe: data.safe,
-        risk_score,
-        detections: data.detections || 0,
-        sources: data.sources || [],
-        summary: data.summary || '',
-        confidence: data.confidence !== undefined ? data.confidence : 0.95,
-        source: 'FakeWatch Live Network (Miner #42420)',
-        details: data,
-        latency_ms: Math.round(performance.now() - tStart)
-      });
+      if (verdict !== 'UNKNOWN') {
+        return setCachedFakeWatch(targetUrl.toLowerCase(), {
+          domain,
+          url: targetUrl,
+          verdict,
+          raw_verdict: data.verdict,
+          safe: data.safe,
+          risk_score,
+          detections: data.detections || 0,
+          sources: data.sources || [],
+          summary: data.summary || '',
+          confidence: data.confidence !== undefined ? data.confidence : 0.95,
+          source: 'FakeWatch Live Network (Miner #42420)',
+          details: data,
+          latency_ms: Math.round(performance.now() - tStart)
+        });
+      }
     }
   } catch {
     // fall through to deterministic offline heuristics
   }
 
-  // 2. Offline / Fallback: Generalized Heuristic Typosquat Detection
-  const sld = domain.toLowerCase().split('.')[0].replace(/[^a-z0-9]/g, '');
-  for (const brand of PROTECTED_BRANDS) {
-    if (sld !== brand && Math.abs(sld.length - brand.length) <= 2) {
-      const dist = levenshtein(sld, brand);
-      if (dist === 1 || (dist === 2 && sld.length > 5)) {
-        return setCachedFakeWatch(targetUrl.toLowerCase(), {
-          domain,
-          verdict: 'PHISHING',
-          risk_score: 96,
-          source: `FakeWatch Heuristic Typosquat Shield (Target: ${brand})`,
-          latency_ms: Math.round(performance.now() - tStart)
-        });
-      }
-    }
+  // 2. Offline / Fallback: Generalized Heuristic Typosquat Detection (incl. leet-speak homoglyphs)
+  const typosquatTarget = detectLocalTyposquat(domain);
+  if (typosquatTarget) {
+    return setCachedFakeWatch(targetUrl.toLowerCase(), {
+      domain,
+      url: targetUrl,
+      verdict: 'PHISHING',
+      safe: false,
+      risk_score: 96,
+      source: `FakeWatch Heuristic Typosquat Shield (Target: ${typosquatTarget})`,
+      latency_ms: Math.round(performance.now() - tStart)
+    });
   }
 
   // 3. Offline / Fallback: Check deterministic local heuristic / blacklist
