@@ -1155,7 +1155,7 @@ async function run() {
       throw new Error(`ERIS #2 K1m J0ng Un failed: ${JSON.stringify(eris2.json)}`);
     }
     const eris3 = await check('/api/miner/vendor-verify?query=' + encodeURIComponent('Verify vendor with US EIN 94-2404110'));
-    if (eris3.status !== 200 || eris3.json.valid !== true || !/apple/i.test(String(eris3.json.registered_name || ''))) {
+    if (eris3.status !== 200 || eris3.json.valid !== true || !/apple/i.test(String(eris3.json.registered_name || '')) || /with/i.test(String(eris3.json.vendor || ''))) {
       throw new Error(`ERIS #3 US EIN 94-2404110 failed: ${JSON.stringify(eris3.json)}`);
     }
     const eris4 = await check('/api/miner/vendor-verify?query=' + encodeURIComponent('Vendor check: Booking.com, VAT NL805734958B01, Amsterdam'));

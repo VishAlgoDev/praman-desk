@@ -9258,7 +9258,7 @@ export async function handleApiRequest(req, res) {
           return sendJson(res, 200, {
             reconciled: nlEval.reconciled,
             discrepancy: nlEval.discrepancy,
-            verdict: nlEval.reconciled ? 'RECONCILED' : 'DISCREPANCY_DETECTED',
+            verdict: nlEval.verdict || (nlEval.reconciled ? 'RECONCILED' : 'DISCREPANCY_DETECTED'),
             explanation: nlEval.explanation,
             status: nlEval.status,
             summary: nlEval.explanation,
@@ -9720,10 +9720,10 @@ export async function handleApiRequest(req, res) {
           merged.vat_number || merged.vatNumber || merged.vat_id || merged.vatId || merged.vat || merged.tax_id || merged.taxId || merged.ein || merged.gstin || ''
         ).trim();
         if (!vatParam && vendorParam) {
-          const inlineVat = vendorParam.match(/(?:,?\s*(?:with\s+)?(?:vat(?:\s*(?:id|no|number|#))?|tax\s*id|ein|gstin)\s*[:=#]?\s*|\b)([A-Z]{2}[0-9A-Z]{8,12}|[0-9]{2}-?[0-9]{7}|[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z])\b/i);
+          const inlineVat = vendorParam.match(/(?:,?\s*(?:with\s+)?(?:(?:US|EU|UK)\s+)?(?:vat(?:\s*(?:id|no|number|#))?|tax\s*id|ein|fein|gstin)\s*[:=#]?\s*|\b)([A-Z]{2}[0-9A-Z]{8,12}|[0-9]{2}-?[0-9]{7}|[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z])\b/i);
           if (inlineVat) {
             vatParam = inlineVat[1].toUpperCase();
-            vendorParam = vendorParam.replace(inlineVat[0], ' ').replace(/\s+(?:vat|tax\s*id|ein|gstin)\s*$/i, '').trim();
+            vendorParam = vendorParam.replace(inlineVat[0], ' ').replace(/\s+(?:vat|tax\s*id|ein|fein|gstin|us)\s*$/i, '').trim();
           }
         }
         vendorParam = vendorParam
