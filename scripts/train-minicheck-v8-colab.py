@@ -32,6 +32,7 @@ def sh(cmd, cwd=None):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--intent", default="ALL", help="Intent family or ALL")
+    ap.add_argument("--force", action="store_true", help="Force retrain even if result.json exists")
     args = ap.parse_args()
 
     BASE_DIR.mkdir(parents=True, exist_ok=True)
@@ -63,6 +64,8 @@ def main():
     for intent_key in targets:
         cls, tr, va = SPECS[intent_key]
         run_dir = BASE_DIR / "runs" / intent_key
+        if args.force and run_dir.exists():
+            shutil.rmtree(run_dir)
         out_pkg = BASE_DIR / f"{intent_key}_v8.safetensors"
         bs = "4"
         ga = "4"
