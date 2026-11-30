@@ -186,6 +186,43 @@ export async function executeVerifiedAutonomousProcurement(job = {}) {
   const receiptLedger = [];
   const blockingReasons = [];
 
+  // Optional Countersign signed procurement memo pre-flight verification
+  let countersignVerification = null;
+  const csMemo = job.countersignMemo && typeof job.countersignMemo === 'object' ? job.countersignMemo : null;
+  if (csMemo) {
+    let recoveredSigner = null;
+    let sigError = null;
+    if (csMemo.digest && csMemo.signature) {
+      try {
+        const { recoverMessageAddress } = await import('viem');
+        recoveredSigner = await recoverMessageAddress({ message: { raw: csMemo.digest }, signature: csMemo.signature });
+      } catch (err) {
+        sigError = err.message || 'Invalid Countersign signature';
+      }
+    }
+    const expectedAgent = csMemo.agent ? String(csMemo.agent).toLowerCase() : null;
+    const signatureVerified = Boolean(recoveredSigner && (!expectedAgent || recoveredSigner.toLowerCase() === expectedAgent));
+    const docDecision = String(csMemo.payment_conditions?.document_decision || '').toUpperCase();
+    const memoDecision = String(csMemo.decision || '').toUpperCase();
+    countersignVerification = {
+      memoId: csMemo.id || null,
+      digest: csMemo.digest || null,
+      expectedAgent: csMemo.agent || null,
+      recoveredSigner,
+      signatureVerified,
+      decision: memoDecision || null,
+      documentDecision: docDecision || null,
+      ...(sigError ? { sigError } : {})
+    };
+    if (!signatureVerified) {
+      blockingReasons.push(`Countersign memo signature verification failed for ${csMemo.id || 'memo'}`);
+    }
+    if (docDecision === 'HOLD' || memoDecision === 'HOLD' || memoDecision === 'REVIEW' || memoDecision === 'STOP') {
+      const reasonsText = Array.isArray(csMemo.reasons) && csMemo.reasons.length ? `: ${csMemo.reasons.join('; ')}` : '';
+      blockingReasons.push(`Countersign procurement memo ${csMemo.id || ''} returned ${docDecision || memoDecision}${reasonsText}`);
+    }
+  }
+
   const steps = [
     { intent: 'SANCTIONS_SCREENING_MATCH_GENERAL', label: 'OFAC SDN & Non-SDN Sanctions Screen' },
     { intent: 'CORPORATE_REGISTRY_LOOKUP_GENERAL', label: 'GLEIF Legal Entity Verification' },
@@ -274,6 +311,7 @@ export async function executeVerifiedAutonomousProcurement(job = {}) {
       paymentAuthorized: false,
       deliverableAssessed: false,
       blockingReasons,
+      ...(countersignVerification ? { countersignVerification } : {}),
       visaCli: {
         package: '@visa/cli@5.0.0',
         runtime: cliRuntime,
@@ -362,6 +400,7 @@ export async function executeVerifiedAutonomousProcurement(job = {}) {
     deliverableAssessed: Boolean(postDelivery),
     postDelivery,
     blockingReasons: [],
+    ...(countersignVerification ? { countersignVerification } : {}),
     visaCli: {
       package: '@visa/cli@5.0.0',
       runtime: cliRuntime,

@@ -9182,6 +9182,39 @@ export async function handleApiRequest(req, res) {
         try { body = await readJsonBody(req); } catch { body = {}; }
       }
       const p = { ...q, ...body };
+      // Support both Praman EIP-191 text memos ({ message, signature }) and Countersign raw-digest memos ({ digest, signature, agent, id, ... })
+      const isCountersignMemo = Boolean(p.digest && p.signature && !p.message && !p.canonicalMessage);
+      if (isCountersignMemo) {
+        const digest = String(p.digest).trim();
+        const signature = String(p.signature).trim();
+        const expectedAgent = p.agent ? String(p.agent).trim().toLowerCase() : null;
+        let recoveredSigner = null;
+        let sigError = null;
+        try {
+          recoveredSigner = await recoverMessageAddress({ message: { raw: digest }, signature });
+        } catch (err) {
+          sigError = err.message || 'Invalid EIP-191 raw-digest signature format';
+        }
+        const signerMatchesAgent = Boolean(recoveredSigner && (!expectedAgent || recoveredSigner.toLowerCase() === expectedAgent));
+        const verified = Boolean(recoveredSigner && signerMatchesAgent);
+        return sendJson(res, 200, {
+          ok: true,
+          verified,
+          format: 'countersign-eip191-raw-digest',
+          algorithm: 'EIP-191 (raw 32-byte digest)',
+          memoId: p.id || null,
+          decision: p.decision || null,
+          documentDecision: p.payment_conditions?.document_decision || null,
+          digest,
+          validSignature: Boolean(recoveredSigner),
+          recoveredSigner,
+          expectedSigner: p.agent || null,
+          signerMatches: expectedAgent ? signerMatchesAgent : null,
+          ...(sigError ? { signatureError: sigError } : {}),
+          verifiedAt: new Date().toISOString()
+        });
+      }
+
       const message = typeof p.message === 'string'
         ? p.message
         : (p.memo && typeof p.memo === 'object' ? JSON.stringify(p.memo, null, 2) : (typeof p.canonicalMessage === 'string' ? p.canonicalMessage : ''));
