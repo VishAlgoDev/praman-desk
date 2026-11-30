@@ -75,18 +75,18 @@
     "etherscanUrl": "https://sepolia.etherscan.io/tx/0x1911a864d38788eb56b55f5c59749fc211a4cd5dde4b090c609e8d4b63ceb1cf"
   },
   {
-    "timestamp": "2026-11-28T15:43:38.847Z",
+    "timestamp": "2026-11-30T11:46:59.817Z",
     "event": "registerWasm",
     "intent": "URL_SAFE",
-    "wasmHash": "0x74167dac6e9f0c317eb83b1fc59361d06d9a7ead6c840baa235e6498a13a3ccb",
+    "wasmHash": "0x0fe8403a02fa4b5719964a71ec8bf39de50c5f07134a4a1652125c23a0d69860",
     "wasmUrl": "https://github.com/VishAlgoDev/praman-desk/releases/download/track3-v8/URL_SAFE_v8.safetensors",
     "wasmRunnableUrl": "https://karadakash1-praman-sanctions-evaluator.hf.space/URL_SAFE",
     "feeAddress": "0x98021b20Efdb7ae2C57366010a6E0fDE207b4466",
     "submitter": "0x98021b20Efdb7ae2C57366010a6E0fDE207b4466",
-    "txHash": "0x87d11c1bd84d15e9c9785356a6aec00481f234dd8fabc42e2dede7ba4ed9f19d",
-    "blockNumber": "12230940",
+    "txHash": "0xe267d987ba245aa791fa462d15b6db96883409b87547e4971b49a4493d4a75ef",
+    "blockNumber": "12243313",
     "status": "success",
-    "predictedRegistrationId": "302",
-    "etherscanUrl": "https://sepolia.etherscan.io/tx/0x87d11c1bd84d15e9c9785356a6aec00481f234dd8fabc42e2dede7ba4ed9f19d"
+    "predictedRegistrationId": "322",
+    "etherscanUrl": "https://sepolia.etherscan.io/tx/0xe267d987ba245aa791fa462d15b6db96883409b87547e4971b49a4493d4a75ef"
   }
 ]
