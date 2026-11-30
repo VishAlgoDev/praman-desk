@@ -19,8 +19,8 @@ SPECS = {
     "INVOICE_LEDGER_RECONCILE": ("hybrid", "v8_invoice_reconcile_train.jsonl", "v8_invoice_reconcile_val.jsonl"),
     "CONTRACT_OBLIGATION_AUDIT": ("judgment", "v8_contract_obligation_train.jsonl", "v8_contract_obligation_val.jsonl"),
     "FRAUD_RISK": ("judgment", "v8_fraud_risk_train.jsonl", "v8_fraud_risk_val.jsonl"),
-    "DOCUMENT_AUTHENTICITY": ("hybrid", "v8_document_authenticity_train.jsonl", "v8_document_authenticity_val.jsonl"),
-    "URL_SAFE": ("hybrid", "v8_url_scan_train.jsonl", "v8_url_scan_val.jsonl"),
+    "DOCUMENT_AUTHENTICITY": ("judgment", "v8_document_authenticity_train.jsonl", "v8_document_authenticity_val.jsonl"),
+    "URL_SAFE": ("judgment", "v8_url_scan_train.jsonl", "v8_url_scan_val.jsonl"),
 }
 
 
