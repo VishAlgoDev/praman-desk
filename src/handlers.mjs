@@ -3431,6 +3431,28 @@ async function fetchGleifRecordsWithFallback(companyTrim, countryCode) {
     }
   }
 
+  // 4. GLEIF fuzzycompletions fallback (catches entities whose primary legalName is non-Latin, e.g. Chinese/Japanese/Cyrillic, with English otherNames)
+  for (const cand of candidates.slice(0, 2)) {
+    const fuzzyUrl = `https://api.gleif.org/api/v1/fuzzycompletions?field=fulltext&q=${encodeURIComponent(cand)}`;
+    const fuzzyJson = await fetchJsonWithRetry(fuzzyUrl, { headers }, 2, 6500);
+    const items = Array.isArray(fuzzyJson?.data) ? fuzzyJson.data : [];
+    const relatedUrls = items
+      .map(it => it?.relationships?.['lei-records']?.links?.related)
+      .filter(Boolean)
+      .slice(0, 4);
+    if (relatedUrls.length > 0) {
+      const fetched = await Promise.all(
+        relatedUrls.map(u => fetchJsonWithRetry(u, { headers }, 2, 6500))
+      );
+      const matched = fetched.map(j => j?.data).filter(Boolean);
+      const filtered = countryCode
+        ? matched.filter(r => String(r?.attributes?.entity?.legalAddress?.country || '').toUpperCase() === countryCode)
+        : matched;
+      addRecords(filtered.length > 0 ? filtered : matched);
+      if (byLei.size > 0) return { records: [...byLei.values()], candidates };
+    }
+  }
+
   return { records: [], candidates };
 }
 
@@ -3713,10 +3735,15 @@ export async function lookupCorporateRegistry({
     const normCandTokens = companyTrim.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(t => t.length >= 2 && !['inc', 'ltd', 'llc', 'corp', 'the', 'and', 'plc', 'srl', 'gmbh', 'ag', 'se', 'co', 'nv', 'sa'].includes(t));
     if (normCandTokens.length > 0) {
       records = records.filter(r => {
-        const legalName = (r.attributes?.entity?.legalName?.name || '').toLowerCase();
+        const entity = r.attributes?.entity || {};
+        const namesToCheck = [
+          entity.legalName?.name || '',
+          ...(Array.isArray(entity.otherNames) ? entity.otherNames.map(o => o?.name || '') : []),
+          ...(Array.isArray(entity.transliteratedOtherNames) ? entity.transliteratedOtherNames.map(o => o?.name || '') : [])
+        ].join(' ').toLowerCase();
         const lei = (r.attributes?.lei || '').toLowerCase();
         if (lei === companyTrim.toLowerCase()) return true;
-        return normCandTokens.some(tok => legalName.includes(tok));
+        return normCandTokens.some(tok => namesToCheck.includes(tok));
       });
     }
   }
