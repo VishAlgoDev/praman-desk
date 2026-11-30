@@ -230,7 +230,7 @@ export async function lookupTvl(params = {}) {
 // --- 3. CRYPTO_YIELD_RATE_GENERAL ---
 export async function lookupCryptoYieldRate(params = {}) {
   const chain = cleanStr(params.chain || 'ethereum').toLowerCase();
-  const pool = cleanStr(params.pool || params.symbol || extractQuery(params));
+  const pool = cleanStr(params.pool || params.symbol || params.project || extractQuery(params));
   try {
     const res = await fetch('https://yields.llama.fi/pools', { headers: UA, signal: AbortSignal.timeout(FETCH_MS) });
     if (!res.ok) return fail('CRYPTO_YIELD_RATE_GENERAL', 'DefiLlama yields feed unreachable.');
@@ -384,7 +384,7 @@ export async function verifyCryptoTransfer(params = {}, { lookupOnchainTx } = {}
 
 // --- 7. VALIDATOR_PERFORMANCE_VERIFY_GENERAL ---
 export async function verifyValidatorPerformance(params = {}) {
-  const index = cleanStr(params.validator || params.index || extractQuery(params)).replace(/\D/g, '');
+  const index = cleanStr(params.validator_index || params.validator || params.index || extractQuery(params)).replace(/\D/g, '');
   if (!index) return fail('VALIDATOR_PERFORMANCE_VERIFY_GENERAL', 'No validator index supplied.');
   try {
     const res = await fetch(`https://beaconcha.in/api/v1/validator/${encodeURIComponent(index)}`, {
@@ -419,7 +419,8 @@ export async function verifyValidatorPerformance(params = {}) {
 
 // --- 8. CROSS_CHAIN_STATE_VERIFY_GENERAL ---
 export async function verifyCrossChainState(params = {}) {
-  const bridge = cleanStr(params.bridge || params.protocol || extractQuery(params) || 'stargate');
+  const bridge = cleanStr(params.bridge || params.protocol || params.reference || extractQuery(params) || 'stargate');
+  const chainsHint = cleanStr(params.chains || '');
   try {
     const res = await fetch('https://bridges.llama.fi/bridges?includeChains=true', { headers: UA, signal: AbortSignal.timeout(FETCH_MS) });
     if (!res.ok) return fail('CROSS_CHAIN_STATE_VERIFY_GENERAL', 'DefiLlama bridges feed unreachable.');
@@ -434,7 +435,7 @@ export async function verifyCrossChainState(params = {}) {
       intent: 'CROSS_CHAIN_STATE_VERIFY_GENERAL',
       bridge: row.displayName || row.name,
       volume_usd: tvl,
-      chains: row.chains || [],
+      chains: chainsHint ? chainsHint.split(/[,;\s]+/).filter(Boolean) : (row.chains || []),
       confidence: 0.89,
       summary,
       explanation: summary,
@@ -478,8 +479,8 @@ export async function verifyMiningHashprice(params = {}) {
 
 // --- 10. DNS_RECORD_LOOKUP_GENERAL ---
 export async function lookupDnsRecords(params = {}) {
-  const domain = parseDomainOnly(params.domain || params.host || extractQuery(params));
-  const rtype = cleanStr(params.type || 'A').toUpperCase();
+  const domain = parseDomainOnly(params.name || params.domain || params.host || extractQuery(params));
+  const rtype = cleanStr(params.record_type || params.type || 'A').toUpperCase();
   if (!domain) return fail('DNS_RECORD_LOOKUP_GENERAL', 'No valid domain supplied.');
   try {
     const j = await dnsGoogleQuery(domain, rtype);
@@ -827,7 +828,7 @@ export async function lookupMacroEconomicIndicator(params = {}) {
 
 // --- 22. FINANCIAL_DATA_GENERAL ---
 export async function lookupFinancialData(params = {}) {
-  const ticker = cleanStr(params.ticker || params.symbol || extractQuery(params)).toUpperCase().match(/\b[A-Z]{1,5}\b/)?.[0];
+  const ticker = cleanStr(params.asset || params.ticker || params.symbol || extractQuery(params)).toUpperCase().match(/\b[A-Z]{1,5}\b/)?.[0];
   if (!ticker) return fail('FINANCIAL_DATA_GENERAL', 'No ticker symbol supplied.');
   try {
     const res = await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(ticker)}?range=1d&interval=1d`, {
@@ -930,7 +931,7 @@ export async function searchAcademic(params = {}) {
 
 // --- 25. FACT_CHECK_GENERAL ---
 export async function runFactCheck(params = {}) {
-  const claim = extractQuery(params);
+  const claim = cleanStr(params.claim || extractQuery(params));
   if (!claim) return fail('FACT_CHECK_GENERAL', 'No claim to fact-check.');
   try {
     const wiki = await fetch(
@@ -993,19 +994,26 @@ export async function searchNews(params = {}) {
 
 // --- 27. NEWS_HEADLINES_GENERAL ---
 export async function fetchNewsHeadlines(params = {}) {
+  const topic = cleanStr(params.topic || '');
   const region = cleanStr(params.region || 'US');
   try {
-    const res = await fetch(`https://news.google.com/rss?hl=en-${region}&gl=${region}&ceid=${region}:en`, {
+    const feedUrl = topic
+      ? `https://news.google.com/rss/search?q=${encodeURIComponent(topic)}&hl=en-${region}&gl=${region}&ceid=${region}:en`
+      : `https://news.google.com/rss?hl=en-${region}&gl=${region}&ceid=${region}:en`;
+    const res = await fetch(feedUrl, {
       headers: UA,
       signal: AbortSignal.timeout(FETCH_MS)
     });
     if (!res.ok) return fail('NEWS_HEADLINES_GENERAL', 'Headlines feed unreachable.');
     const xml = await res.text();
     const titles = [...xml.matchAll(/<title>(?:<!\[CDATA\[)?([^\]<]+)/g)].map(m => m[1]).filter(t => !/Google News/i.test(t));
-    const summary = `HEADLINES (${region}): ${titles.slice(1, 4).join(' | ') || 'none'}.`;
+    const summary = topic
+      ? `HEADLINES (${topic}): ${titles.slice(1, 4).join(' | ') || 'none'}.`
+      : `HEADLINES (${region}): ${titles.slice(1, 4).join(' | ') || 'none'}.`;
     return {
       ok: titles.length > 1,
       intent: 'NEWS_HEADLINES_GENERAL',
+      topic: topic || null,
       region,
       headlines: titles.slice(1, 15),
       confidence: titles.length > 1 ? 0.9 : 0,

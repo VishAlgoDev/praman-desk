@@ -1126,6 +1126,9 @@ export async function detectWashTrading(params = {}) {
       }
       if (preferredChain) {
         pairs = pairs.filter(p => p?.chainId === preferredChain);
+      } else if (quoteTok && ['WETH', 'ETH', 'USDC', 'USDT', 'DAI', 'WBTC'].includes(baseTok)) {
+        const evm = pairs.filter(p => ['ethereum', 'base', 'arbitrum', 'polygon', 'optimism'].includes(p?.chainId));
+        if (evm.length) pairs = evm;
       }
       if (pairs.length > 1) {
         pairs.sort((a, b) => (Number(b?.liquidity?.usd || 0) + Number(b?.volume?.h24 || 0)) - (Number(a?.liquidity?.usd || 0) + Number(a?.volume?.h24 || 0)));

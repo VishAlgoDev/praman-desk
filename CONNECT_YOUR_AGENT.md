@@ -31,6 +31,15 @@ Open **Cursor Settings** -> **Features** -> **MCP Servers** -> **Add New MCP Ser
 
 ---
 
+## Commercial Suites (`#01–#58`)
+
+- Directory: `GET https://praman-desk.vercel.app/api/mission/ecosystem-directory`
+- Interactive workbench: https://praman-desk.vercel.app/desks#commercial-suites
+- Coze plugin OpenAPI stub: `examples/coze-plugin/openapi.json` (points at live MCP + mission routes)
+- Active Devnode miner: https://devnode.telegraphprotocol.com/api/miners/6265
+
+---
+
 ## 2. Quick Setup for Claude Code & Terminal Agents
 
 Add to your `mcpServers` configuration (`claude_code_config.json` or `~/.cursor/mcp.json`):

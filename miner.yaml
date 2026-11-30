@@ -1089,7 +1089,7 @@ endpoints:
     description: DeFi pool APY from DefiLlama yields index.
     params:
       query:
-        optional: [{ name: pool, type: string, intents: ["*"], description: "Pool symbol or project" }, { name: chain, type: string, intents: ["*"], description: "Chain" }, { name: query, type: string, intents: ["*"], description: "NL query" }]
+        optional: [{ name: project, type: string, intents: ["*"], description: "DeFi project slug" }, { name: symbol, type: string, intents: ["*"], description: "Pool or asset symbol" }, { name: pool, type: string, intents: ["*"], description: "Pool symbol or project" }, { name: chain, type: string, intents: ["*"], description: "Chain" }, { name: query, type: string, intents: ["*"], description: "NL query" }, { name: question, type: string, intents: ["*"], description: "Natural language" }, { name: prompt, type: string, intents: ["*"], description: "Prompt alias" }]
   - path: /api/miner/asset-reserve
     external_path: /api/miner/asset-reserve
     method: GET
@@ -1105,7 +1105,7 @@ endpoints:
     description: Verifies on-chain network metrics from Blockscout stats.
     params:
       query:
-        optional: [{ name: metric, type: string, intents: ["*"], description: "Metric name" }, { name: chain, type: string, intents: ["*"], description: "Chain" }, { name: query, type: string, intents: ["*"], description: "NL query" }]
+        optional: [{ name: metric, type: string, intents: ["*"], description: "Metric name" }, { name: chain, type: string, intents: ["*"], description: "Chain" }, { name: address, type: string, intents: ["*"], description: "Contract or address" }, { name: block, type: string, intents: ["*"], description: "Block height or hash" }, { name: query, type: string, intents: ["*"], description: "NL query" }, { name: question, type: string, intents: ["*"], description: "Natural language" }]
   - path: /api/miner/crypto-transfer
     external_path: /api/miner/crypto-transfer
     method: GET
@@ -1121,7 +1121,7 @@ endpoints:
     description: Ethereum validator balance and status from beaconcha.in.
     params:
       query:
-        optional: [{ name: validator, type: string, intents: ["*"], description: "Validator index" }, { name: query, type: string, intents: ["*"], description: "NL query" }]
+        optional: [{ name: validator_index, type: string, intents: ["*"], description: "Validator index" }, { name: validator, type: string, intents: ["*"], description: "Validator index alias" }, { name: query, type: string, intents: ["*"], description: "NL query" }, { name: prompt, type: string, intents: ["*"], description: "Prompt alias" }]
   - path: /api/miner/cross-chain-state
     external_path: /api/miner/cross-chain-state
     method: GET
@@ -1129,7 +1129,7 @@ endpoints:
     description: Bridge volume/state from DefiLlama bridges catalog.
     params:
       query:
-        optional: [{ name: bridge, type: string, intents: ["*"], description: "Bridge protocol" }, { name: query, type: string, intents: ["*"], description: "NL query" }]
+        optional: [{ name: reference, type: string, intents: ["*"], description: "Reference state or block" }, { name: chains, type: string, intents: ["*"], description: "Comma-separated chains" }, { name: bridge, type: string, intents: ["*"], description: "Bridge protocol" }, { name: query, type: string, intents: ["*"], description: "NL query" }]
   - path: /api/miner/mining-hashprice
     external_path: /api/miner/mining-hashprice
     method: GET
@@ -1137,7 +1137,7 @@ endpoints:
     description: Bitcoin network hashrate window from mempool.space.
     params:
       query:
-        optional: [{ name: query, type: string, intents: ["*"], description: "NL query" }]
+        optional: [{ name: block_height, type: string, intents: ["*"], description: "BTC block height" }, { name: query, type: string, intents: ["*"], description: "NL query" }]
   - path: /api/miner/dns-lookup
     external_path: /api/miner/dns-lookup
     method: GET
@@ -1145,7 +1145,7 @@ endpoints:
     description: Public DNS record lookup via Google DNS-over-HTTPS.
     params:
       query:
-        optional: [{ name: domain, type: string, intents: ["*"], description: "Domain name" }, { name: type, type: string, intents: ["*"], description: "Record type A/MX/TXT" }, { name: query, type: string, intents: ["*"], description: "NL query" }]
+        optional: [{ name: name, type: string, intents: ["*"], description: "DNS name" }, { name: record_type, type: string, intents: ["*"], description: "Record type A/MX/TXT" }, { name: domain, type: string, intents: ["*"], description: "Domain name alias" }, { name: type, type: string, intents: ["*"], description: "Record type alias" }, { name: query, type: string, intents: ["*"], description: "NL query" }]
   - path: /api/miner/email-security
     external_path: /api/miner/email-security
     method: GET
@@ -1153,7 +1153,7 @@ endpoints:
     description: MX/SPF/DMARC posture audit for a domain.
     params:
       query:
-        optional: [{ name: domain, type: string, intents: ["*"], description: "Domain" }, { name: email, type: string, intents: ["*"], description: "Email address" }, { name: query, type: string, intents: ["*"], description: "NL query" }]
+        optional: [{ name: domain, type: string, intents: ["*"], description: "Domain" }, { name: email, type: string, intents: ["*"], description: "Email address" }, { name: record_type, type: string, intents: ["*"], description: "DNS record type for audit" }, { name: query, type: string, intents: ["*"], description: "NL query" }]
   - path: /api/miner/threat-ip
     external_path: /api/miner/threat-ip
     method: GET
@@ -1217,7 +1217,7 @@ endpoints:
     description: Verifies claimed temperature against forecast band.
     params:
       query:
-        optional: [{ name: location, type: string, intents: ["*"], description: "City" }, { name: temperature, type: number, intents: ["*"], description: "Claimed temp C" }, { name: query, type: string, intents: ["*"], description: "NL query" }]
+        optional: [{ name: location, type: string, intents: ["*"], description: "City" }, { name: date, type: string, intents: ["*"], description: "Forecast date YYYY-MM-DD" }, { name: temperature, type: number, intents: ["*"], description: "Claimed temp C" }, { name: query, type: string, intents: ["*"], description: "NL query" }]
   - path: /api/miner/air-quality
     external_path: /api/miner/air-quality
     method: GET
@@ -1241,7 +1241,7 @@ endpoints:
     description: Live equity quote via Yahoo Finance.
     params:
       query:
-        optional: [{ name: ticker, type: string, intents: ["*"], description: "Ticker" }, { name: query, type: string, intents: ["*"], description: "NL query" }]
+        optional: [{ name: asset, type: string, intents: ["*"], description: "Asset or ticker symbol" }, { name: ticker, type: string, intents: ["*"], description: "Ticker alias" }, { name: query, type: string, intents: ["*"], description: "NL query" }]
   - path: /api/miner/loan-rate
     external_path: /api/miner/loan-rate
     method: GET
@@ -1249,7 +1249,7 @@ endpoints:
     description: Treasury 10Y benchmark and estimated mortgage spread quote.
     params:
       query:
-        optional: [{ name: spread_bps, type: number, intents: ["*"], description: "Mortgage spread bps" }, { name: query, type: string, intents: ["*"], description: "NL query" }]
+        optional: [{ name: rate, type: string, intents: ["*"], description: "Quoted rate or benchmark id" }, { name: spread_bps, type: number, intents: ["*"], description: "Mortgage spread bps" }, { name: query, type: string, intents: ["*"], description: "NL query" }]
   - path: /api/miner/academic-search
     external_path: /api/miner/academic-search
     method: GET
@@ -1265,7 +1265,7 @@ endpoints:
     description: Corpus-backed fact check via Wikipedia search.
     params:
       query:
-        optional: [{ name: query, type: string, intents: ["*"], description: "Claim text" }]
+        optional: [{ name: claim, type: string, intents: ["*"], description: "Claim to verify" }, { name: query, type: string, intents: ["*"], description: "Claim text alias" }, { name: question, type: string, intents: ["*"], description: "Question form" }]
   - path: /api/miner/news-search
     external_path: /api/miner/news-search
     method: GET
@@ -1281,7 +1281,7 @@ endpoints:
     description: Top regional news headlines RSS.
     params:
       query:
-        optional: [{ name: region, type: string, intents: ["*"], description: "Region code" }, { name: query, type: string, intents: ["*"], description: "NL query" }]
+        optional: [{ name: topic, type: string, intents: ["*"], description: "Headline topic" }, { name: region, type: string, intents: ["*"], description: "Region code" }, { name: query, type: string, intents: ["*"], description: "NL query" }]
   - path: /api/miner/entity-extraction
     external_path: /api/miner/entity-extraction
     method: GET

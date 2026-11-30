@@ -66,6 +66,13 @@ export const RPC_URL = process.env.SEPOLIA_RPC_URL || 'https://ethereum-sepolia-
 export const TEST_USDC = '0xcc194e1a843B658526D0D5C431f670028582Ae17';
 export const DIAMOND_PORT = '0x72a70e949362670Bf8bceAd24eFC5b8f950aa08b';
 export const CONTRIBUTOR_ADDRESS = '0x98021b20Efdb7ae2C57366010a6E0fDE207b4466';
+/** Active Sepolia Diamond registration (Devnode `/api/miners/{id}`). */
+export const PRAMAN_ACTIVE_MINER_REGISTRATION_ID = 6265;
+/** Legacy scored directory id (epoch leaderboard; unchanged on Devnode). */
+export const PRAMAN_SCORED_DIRECTORY_MINER_ID = 6217;
+export const PRAMAN_MINER_YAML_PIN_COMMIT = process.env.MINER_YAML_COMMIT || '65de69c';
+export const PRAMAN_BONDED_INTENT_COUNT = 35;
+export const PRAMAN_HTTP_INTENT_COUNT = 66;
 
 const USDC_ABI = parseAbi([
   'function balanceOf(address account) view returns (uint256)'
@@ -8044,8 +8051,9 @@ export async function handleApiRequest(req, res) {
       return sendJson(res, 200, {
         ok: true,
         service: 'praman-desk',
-        minerId: 6217,
-        diamondRegistration: 6223,
+        minerId: PRAMAN_ACTIVE_MINER_REGISTRATION_ID,
+        scoredDirectoryMinerId: PRAMAN_SCORED_DIRECTORY_MINER_ID,
+        diamondRegistration: PRAMAN_ACTIVE_MINER_REGISTRATION_ID,
         sdnEntriesLoaded: sdnEntries.size,
         sdnEvmAddressesLoaded: sdnEvmAddresses.size,
         wasmLoaded: Boolean(wasmEngine),
@@ -8094,23 +8102,24 @@ export async function handleApiRequest(req, res) {
         'WEATHER_CHECK_TEMPERATURE'
       ];
       const devnodeMiner = {
-        route_id: 6217,
-        miner_index: 6217,
+        route_id: PRAMAN_SCORED_DIRECTORY_MINER_ID,
+        miner_index: PRAMAN_ACTIVE_MINER_REGISTRATION_ID,
         slug: 'praman-compliance-miner',
         name: 'Praman Desk Compliance & Procurement Auditor',
         capabilities_count: bondedIntents.length,
+        http_capabilities_count: PRAMAN_HTTP_INTENT_COUNT,
         supported_intents: bondedIntents,
-        http_only_intents: ['MINING_INTELLIGENCE_GENERAL', 'CREATIVE_QUALITY_AUDIT_GENERAL'],
+        http_only_intents: ['MINING_INTELLIGENCE_GENERAL', 'MULTI_MINER_DISCREPANCY_ARBITRATION', 'CREATIVE_QUALITY_AUDIT_GENERAL'],
         status_note:
-          'Active scored Devnode directory miner #6217; latest 35-intent Sepolia Diamond registration #6223 (block 12230489).'
+          `Active Diamond registration #${PRAMAN_ACTIVE_MINER_REGISTRATION_ID} (${bondedIntents.length} bonded + ${PRAMAN_HTTP_INTENT_COUNT} HTTP routes on miner.yaml pin ${PRAMAN_MINER_YAML_PIN_COMMIT}); scored directory #${PRAMAN_SCORED_DIRECTORY_MINER_ID}.`
       };
       const onchainDiamond = {
         diamond_address: DIAMOND_PORT,
-        active_registration_id: 6223,
-        scored_directory_registration_id: 6217,
-        tx_hash: '0x503782545fd135d8f3bc5741e413fd560daeb04b3d413eb8acef1381016e9cd4',
-        block_number: 12230489,
-        yaml_pin_commit: '26330ee44',
+        active_registration_id: PRAMAN_ACTIVE_MINER_REGISTRATION_ID,
+        scored_directory_registration_id: PRAMAN_SCORED_DIRECTORY_MINER_ID,
+        tx_hash: '0xa0553e746f840827331f5a5707f9e7e8f95f5d33f12bb4d80899273b7af6d552',
+        block_number: 12246418,
+        yaml_pin_commit: PRAMAN_MINER_YAML_PIN_COMMIT,
         intents_count: bondedIntents.length,
         bonded_intents: bondedIntents
       };
@@ -8548,9 +8557,12 @@ export async function handleApiRequest(req, res) {
       return sendJson(res, 200, {
         ok: true,
         service: 'Praman Desk Clearing & Autonomous Verification',
-        minerId: 6217,
+        minerId: PRAMAN_ACTIVE_MINER_REGISTRATION_ID,
+        scoredDirectoryMinerId: PRAMAN_SCORED_DIRECTORY_MINER_ID,
         minerSlug: 'praman-compliance-miner',
-        diamondRegistration: 6223,
+        diamondRegistration: PRAMAN_ACTIVE_MINER_REGISTRATION_ID,
+        bondedIntentCount: PRAMAN_BONDED_INTENT_COUNT,
+        httpIntentCount: PRAMAN_HTTP_INTENT_COUNT,
         unitPricingUsd: {
           tradeAssuranceClearing: 0.05,
           spendGuardPreSign: 0.01,
@@ -8596,7 +8608,7 @@ export async function handleApiRequest(req, res) {
             jobs: acpJobs.slice(0, 10)
           }
         },
-        honestRailNotice: 'Financial settlement receipts reflect live testnet/sandbox rails (Ethereum Sepolia Diamond #6217/#6223, Solana Devnet, Base Virtuals ACP Sandbox). Entity screening & registries run against live production APIs (OFAC SDN, GLEIF, SEC EDGAR, ECB, public RPCs).',
+        honestRailNotice: `Financial settlement receipts reflect live testnet/sandbox rails (Ethereum Sepolia Diamond #${PRAMAN_ACTIVE_MINER_REGISTRATION_ID}, Solana Devnet, Base Virtuals ACP Sandbox). Entity screening & registries run against live production APIs (OFAC SDN, GLEIF, SEC EDGAR, ECB, public RPCs).`,
         commerceSpecUrl: 'https://github.com/VishAlgoDev/praman-desk/blob/main/COMMERCE.md',
         as_of: new Date().toISOString()
       });
@@ -9349,8 +9361,8 @@ export async function handleApiRequest(req, res) {
         invoiceAmount: matched ? matched.invoiceAmount : Number(params.invoiceAmount ?? params.invoice_amount ?? 1000),
         ofacStatus: cert.ofacSanctionsAudit?.status || 'CLEARED_ZERO_HIT',
         diamondRegistry: '0x72a70e949362670Bf8bceAd24eFC5b8f950aa08b',
-        minerId: 6217,
-        diamondRegistration: 6223,
+        minerId: PRAMAN_ACTIVE_MINER_REGISTRATION_ID,
+        diamondRegistration: PRAMAN_ACTIVE_MINER_REGISTRATION_ID,
         sealDigest: cert.cryptographicSeal?.sealDigest || null
       };
       const canonicalMessage = JSON.stringify(canonicalMemoObj, null, 2);
