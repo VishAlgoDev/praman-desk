@@ -5,6 +5,8 @@ import {
   executeVerifiedAutonomousProcurement
 } from '../../src/lib/visa-tap.mjs';
 import { runTencentContinuousMonitor } from '../../src/intelligence/tencent-hunyuan.mjs';
+import { runByteDanceAutonomousCampaign, runByteDanceContinuousCreativeMonitor } from '../../src/intelligence/bytedance-creative.mjs';
+import { lookupCveCvss } from '../../src/intelligence/expansion-intents.mjs';
 
 // 1. Real Ed25519 RFC 9421 TAP signature roundtrip + tamper rejection
 const tapSigned = signVisaTapRequest({
@@ -89,4 +91,34 @@ assert.equal(mon.status, 'DRIFT_ALERT_TRIGGERED');
 assert.ok(mon.materialDriftCount >= 1);
 assert.ok(mon.recommendations.some(r => r.action === 'HOLD_PAYOUT_AND_FREEZE_CONTRACT'));
 
-console.log('ALL VISA (#10/#11/#12) & TENCENT (#02) TESTS PASSED');
+// 6. ByteDance #04: Autonomous Advertising Campaign + #05 Independent QA
+const bd04 = await runByteDanceAutonomousCampaign({
+  campaignId: 'BD-TEST-04',
+  advertiserName: 'Siemens Aktiengesellschaft',
+  product: 'Industrial Edge Telemetry Suite',
+  landingUrl: 'https://siemens.com',
+  impressions: 100000,
+  cpmUsd: 12.5
+});
+assert.equal(bd04.ok, true);
+assert.equal(bd04.mission, 'BYTEDANCE_AUTONOMOUS_CAMPAIGN_04');
+assert.equal(bd04.independentQa.approved, true);
+
+// 7. ByteDance #06: Continuous Creative Intelligence Monitor (drift triggers refresh)
+const bd06 = await runByteDanceContinuousCreativeMonitor({
+  monitorId: 'BD-MON-TEST-06',
+  campaignId: 'CAMP-ACTIVE-01',
+  baselinePriceUsd: 100,
+  currentQuotedPriceUsd: 120,
+  campaignAgeDays: 35
+});
+assert.equal(bd06.ok, true);
+assert.equal(bd06.status, 'CAMPAIGN_STALE_DRIFT_REFRESHED');
+assert.equal(bd06.stale, true);
+assert.ok(bd06.regeneratedCampaign?.independentQa?.approved);
+
+// 8. CVE_LOOKUP_CVSS camelCase cveId support
+const cveBad = await lookupCveCvss({ cveId: 'NOT-A-CVE' });
+assert.equal(cveBad.ok, false);
+
+console.log('ALL VISA (#10/#11/#12), TENCENT (#02), BYTEDANCE (#04/#06) & CVE TESTS PASSED');

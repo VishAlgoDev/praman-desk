@@ -21,6 +21,7 @@ import { verifyEnterpriseAgentOutput } from './intelligence/agent-output-verifie
 import { invokeHunyuanBrief, runTencentContinuousMonitor } from './intelligence/tencent-hunyuan.mjs';
 import { executeVerifiedAutonomousProcurement, verifyVisaTapSignature } from './lib/visa-tap.mjs';
 import { evaluateCreativeQa } from './creative-qa.mjs';
+import { runByteDanceAutonomousCampaign, runByteDanceContinuousCreativeMonitor } from './intelligence/bytedance-creative.mjs';
 import {
   scanUrlVerdict,
   checkThreatIndicator,
@@ -8088,6 +8089,20 @@ export async function handleApiRequest(req, res) {
         ...out,
         incomingTapHeaderCheck: incomingTap
       });
+    }
+
+    // 0g4. POST /api/mission/bytedance-campaign (ByteDance #04 Autonomous Advertising Campaigns)
+    if (pathname === '/api/mission/bytedance-campaign' && req.method === 'POST') {
+      const body = await readJsonBody(req);
+      const out = await runByteDanceAutonomousCampaign(body);
+      return sendJson(res, 200, out);
+    }
+
+    // 0g5. POST /api/mission/bytedance-monitor (ByteDance #06 Continuous Creative Intelligence)
+    if (pathname === '/api/mission/bytedance-monitor' && req.method === 'POST') {
+      const body = await readJsonBody(req);
+      const out = await runByteDanceContinuousCreativeMonitor(body);
+      return sendJson(res, 200, out);
     }
 
     // 0h. POST /api/evaluator/sanctions-batch (Track 3 Option A: Stateless Deterministic Batch Evaluator)

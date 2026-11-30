@@ -525,7 +525,7 @@ export async function verifySslCertificate(params = {}) {
 // 5. CVE_LOOKUP_CVSS (NIST NVD v2 + CIRCL CVE fallback)
 // ----------------------------------------------------------------------------
 export async function lookupCveCvss(params = {}) {
-  const raw = cleanStr(params.cve_id || params.cve || params.id || params.query || params.question || params.prompt);
+  const raw = cleanStr(params.cve_id || params.cveId || params.cve || params.id || params.query || params.question || params.prompt);
   const cveMatch = raw.match(/CVE-\d{4}-\d{4,}/i);
   const cveId = cveMatch ? cveMatch[0].toUpperCase() : raw.toUpperCase();
   if (!/^CVE-\d{4}-\d{4,}$/.test(cveId)) {
@@ -594,7 +594,11 @@ export async function lookupCveCvss(params = {}) {
     if (mRes.ok) {
       const mj = await mRes.json();
       const cna = mj?.containers?.cna || {};
-      const metrics = cna.metrics || [];
+      const adpList = Array.isArray(mj?.containers?.adp) ? mj.containers.adp : [];
+      const metrics = [
+        ...(Array.isArray(cna.metrics) ? cna.metrics : []),
+        ...adpList.flatMap(a => Array.isArray(a?.metrics) ? a.metrics : [])
+      ];
       let cvssObj = null;
       for (const m of metrics) {
         cvssObj = m.cvssV4_0 || m.cvssV3_1 || m.cvssV3_0 || m.cvssV2_0 || null;
