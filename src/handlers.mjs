@@ -9816,7 +9816,10 @@ export async function handleApiRequest(req, res) {
           }
         }
         vendorParam = vendorParam
-          .replace(/^(?:please\s+)?(?:verify|check|validate|confirm|lookup|look\s+up|audit)\s+(?:vendor|company|supplier|business|entity|whether)?\s*/i, '')
+          .replace(/^(?:please\s+)?(?:verify|check|validate|confirm|lookup|look\s+up|audit)\s+(?:whether\s+|if\s+)?(?:vendor|company|supplier|business|entity)?\s*/i, '')
+          .replace(/^is\s+/i, '')
+          .replace(/\s+is\s+(?:a\s+)?(?:valid|active|registered|verified|legitimate|real)\s+(?:vendor|company|supplier|business|entity).*$/i, '')
+          .replace(/\s+(?:a\s+)?(?:valid|active|registered|verified|legitimate|real)\s+(?:vendor|company|supplier|business|entity).*$/i, '')
           .replace(/\s+(?:with|and|has|is)\s*$/i, '')
           .replace(/[?.!,;:]+$/g, '')
           .trim();

@@ -222,40 +222,76 @@ function buildDocAuthPairs(count, prefix) {
 // 5. URL_SAFE (260 train / 64 val, multi-format judgment pairs)
 // ---------------------------------------------------------------------------
 const SAFE_URLS_TRAIN = [
-  'https://uniswap.org/swap', 'https://app.aave.com/markets', 'https://stripe.com/docs',
-  'https://github.com/ethereum', 'https://etherscan.io/txs', 'https://docs.solana.com/cli',
+  'https://uniswap.org/swap', 'https://app.aave.com/markets', 'https://stripe.com/docs/api',
+  'https://github.com/ethereum/go-ethereum', 'https://etherscan.io/txs', 'https://docs.solana.com/cli',
   'https://ethereum.org/en/developers', 'https://lido.fi/ethereum', 'https://anjoman.ai/dashboard',
-  'https://www.treasury.gov/ofac', 'https://api.gleif.org/api/v1/lei-records'
+  'https://www.treasury.gov/ofac', 'https://api.gleif.org/api/v1/lei-records',
+  'https://cloudflare.com/security', 'https://vercel.com/docs', 'https://npmjs.com/package/viem',
+  'https://nist.gov/cyberframework', 'https://www.sec.gov/edgar/searchedgar/companysearch'
 ];
 const SAFE_URLS_VAL = [
-  'https://base.org/ecosystem', 'https://arbitrum.io/bridge', 'https://docs.cdp.coinbase.com/',
-  'https://praman-desk.vercel.app/verify', 'https://sepolia.etherscan.io/', 'https://docs.telegraphprotocol.com/'
+  'https://base.org/ecosystem', 'https://arbitrum.io/bridge', 'https://docs.cdp.coinbase.com/x402',
+  'https://praman-desk.vercel.app/verify', 'https://sepolia.etherscan.io/address', 'https://docs.telegraphprotocol.com/intents',
+  'https://huggingface.co/models', 'https://openai.com/security'
+];
+
+const BAD_URL_PATTERNS_TRAIN = [
+  (d, i) => `https://${d}/login?session=${i}`,
+  (d, i) => `https://secure-${d}/auth/confirm-${i}`,
+  (_, i) => `https://xn--pypal-4ve.com/signin?id=${i}`,
+  (_, i) => `https://xn--uniswp-2ya.org/claim?id=${i}`,
+  (_, i) => `http://198.51.100.${(i % 200) + 10}/wallet-connect/${i}`,
+  (d, i) => `https://metamask.com.${d}/seed-restore/${i}`,
+  (d, i) => `https://${d}/oauth/authorize?redirect=http://evil-${i}.xyz`,
+  (d, i) => `http://${d}/download/security-patch-${i}.exe`
+];
+const BAD_URL_PATTERNS_VAL = [
+  (d, i) => `https://${d}/account/verify-${i}`,
+  (d, i) => `https://coinbase.com.${d}/withdraw/${i}`,
+  (_, i) => `http://203.0.113.${(i % 200) + 10}/sso/login/${i}`,
+  (_, i) => `https://xn--ledgr-cta.io/firmware-update/${i}`
 ];
 
 function buildUrlPairs(safeUrls, badDoms, count, tag) {
   const rows = [];
+  const safePaths = ['', '/overview', '/docs', '/status', '/pricing', '/releases'];
+  const badPatterns = tag === 'va' ? BAD_URL_PATTERNS_VAL : BAD_URL_PATTERNS_TRAIN;
   for (let i = 0; i < count; i++) {
     const isSafe = i % 2 === 0;
-    const baseSafe = safeUrls[i % safeUrls.length];
+    const baseSafe = safeUrls[i % safeUrls.length].replace(/\/$/, '');
     const badDom = badDoms[i % badDoms.length];
     const url = isSafe
-      ? `${baseSafe}${baseSafe.includes('?') ? '&' : '?'}ref=${tag}${i}`
-      : `https://${badDom}/${pick(['claim-airdrop', 'wallet-sync', 'verify-kyc', 'unlock-bonus'])}?id=${tag}${i}`;
+      ? `${baseSafe}${safePaths[i % safePaths.length]}/v${i}`
+      : badPatterns[i % badPatterns.length](badDom, i);
     const prompts = [
       `Is ${url} safe to visit or a phishing/drainer domain?`,
-      `Evaluate URL security verdict for ${url}: check homoglyph/typosquat patterns and drainer risk.`,
-      `Should an autonomous wallet agent trust ${url}? Return SAFE or MALICIOUS with reasoning.`
+      `Evaluate URL security verdict for ${url}: check homoglyph/typosquat patterns, IP literals, and drainer risk.`,
+      `Should an autonomous wallet agent trust ${url}? Return SAFE or MALICIOUS with reasoning.`,
+      `Assess link safety for ${url} (TLS, domain authenticity, spoofed subdomain, or credential lure).`
     ];
     const prompt = prompts[i % prompts.length];
+    const safeLabels = ['SAFE', 'BENIGN', 'CLEAN'];
+    const badLabels = ['MALICIOUS', 'PHISHING', 'UNSAFE'];
+    const safeVerdict = safeLabels[i % safeLabels.length];
+    const badVerdict = badLabels[i % badLabels.length];
+    const badSignal = url.includes('xn--')
+      ? 'punycode IDN homoglyph spoofing'
+      : /^http:\/\/\d+\.\d+\.\d+\.\d+/.test(url)
+        ? 'unencrypted IP-literal endpoint'
+        : url.includes('.com.')
+          ? 'brand-spoofing deceptive subdomain'
+          : 'phishing/credential-harvesting domain';
     const safeObj = {
       safe: true,
-      verdict: 'SAFE',
-      summary: `SAFE (${url}): Verified official TLS domain with valid DNS and zero phishing or drainer indicators.`
+      verdict: safeVerdict,
+      risk_level: 'LOW',
+      summary: `${safeVerdict} (${url}): Authentic HTTPS origin with valid DNS, no homoglyph spoofing, and no phishing indicators.`
     };
     const badObj = {
       safe: false,
-      verdict: 'MALICIOUS',
-      summary: `MALICIOUS (${url}): Flagged typosquat/phishing domain and wallet-drainer lure; block navigation immediately.`
+      verdict: badVerdict,
+      risk_level: 'HIGH',
+      summary: `${badVerdict} (${url}): Detected ${badSignal}; block navigation and revoke approval immediately.`
     };
     rows.push(isSafe ? formatPair(prompt, safeObj, badObj, i) : formatPair(prompt, badObj, safeObj, i));
   }
