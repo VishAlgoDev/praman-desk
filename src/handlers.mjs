@@ -18,6 +18,8 @@ import { executeWebSearch, lookupOnchainTx, verifyTokenTotalSupply, checkWalletB
 import { SolanaSpendGuard, screenSolanaRecipient, loadInMemorySdnDatabase, MALICIOUS_DRAINER_ADDRESSES, SYSTEM_PROGRAM_ID, TOKEN_PROGRAM_ID, TOKEN_2022_PROGRAM_ID } from '../packages/praman-sdk/solana.js';
 import { enrichB2BIdentity, scoreFraudRisk, verifyPaymentMethod } from './intelligence/commercial-trust-intents.mjs';
 import { verifyEnterpriseAgentOutput } from './intelligence/agent-output-verifier.mjs';
+import { invokeHunyuanBrief, runTencentContinuousMonitor } from './intelligence/tencent-hunyuan.mjs';
+import { executeVerifiedAutonomousProcurement, verifyVisaTapSignature } from './lib/visa-tap.mjs';
 import { evaluateCreativeQa } from './creative-qa.mjs';
 import {
   scanUrlVerdict,
@@ -8034,11 +8036,26 @@ export async function handleApiRequest(req, res) {
       const stage03 = await verifyEnterpriseAgentOutput(body, { liveModel: Boolean(body.liveModel) });
       const stage01Cleared = Boolean(stage01.cleared || stage01.status === 'APPROVED');
       const overallApproved = stage01Cleared && stage03.verdict === 'GO';
+      const verdict = overallApproved ? 'SETTLED_AND_ATTESTED' : (stage03.verdict === 'HOLD_FOR_MISSING_EVIDENCE' && stage01Cleared ? 'HOLD_FOR_MISSING_EVIDENCE' : 'HALTED_POLICY_OR_CLAIM_MISMATCH');
+      const hunyuan = await invokeHunyuanBrief({
+        systemPrompt: 'Summarize enterprise supplier/invoice decision assurance strictly from verified Telegraph evidence.',
+        userPrompt: JSON.stringify({ vendor: body.vendor, verdict, stage01Cleared, stage03Verdict: stage03.verdict, flags: stage01.flags || [] }),
+        adpSessionId: body.adpSessionId || null
+      });
       return sendJson(res, 200, {
         ok: true,
         mission: 'TENCENT_DECISION_ASSURANCE_01_03',
         approved: overallApproved,
-        verdict: overallApproved ? 'SETTLED_AND_ATTESTED' : (stage03.verdict === 'HOLD_FOR_MISSING_EVIDENCE' && stage01Cleared ? 'HOLD_FOR_MISSING_EVIDENCE' : 'HALTED_POLICY_OR_CLAIM_MISMATCH'),
+        verdict,
+        decisionComparison: {
+          baselineWithoutTelegraph: 'BLIND_APPROVE',
+          withTelegraphIntelligence: verdict,
+          decisionChanged: !overallApproved
+        },
+        adpIntegration: {
+          adpSessionId: body.adpSessionId || null,
+          hunyuan
+        },
         stage01PreSpendGate: {
           status: stage01.status,
           cleared: stage01Cleared,
@@ -8047,6 +8064,29 @@ export async function handleApiRequest(req, res) {
         },
         stage03OutputVerification: stage03,
         timestamp: new Date().toISOString()
+      });
+    }
+
+    // 0g2. POST /api/mission/tencent-monitor (Tencent #02 Continuous Enterprise Intelligence)
+    if (pathname === '/api/mission/tencent-monitor' && req.method === 'POST') {
+      const body = await readJsonBody(req);
+      const out = await runTencentContinuousMonitor(body);
+      return sendJson(res, 200, out);
+    }
+
+    // 0g3. POST /api/mission/visa-procurement (Visa #10 / #11 / #12 CLI + TAP RFC 9421 + Verified Procurement)
+    if (pathname === '/api/mission/visa-procurement' && req.method === 'POST') {
+      const body = await readJsonBody(req);
+      const incomingTap = verifyVisaTapSignature({
+        url: `https://${req.headers.host || 'praman-desk.vercel.app'}${pathname}`,
+        method: req.method,
+        headers: req.headers,
+        rawBody: body
+      });
+      const out = await executeVerifiedAutonomousProcurement(body);
+      return sendJson(res, 200, {
+        ...out,
+        incomingTapHeaderCheck: incomingTap
       });
     }
 
