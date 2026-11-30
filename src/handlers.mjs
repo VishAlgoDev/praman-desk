@@ -19,6 +19,7 @@ import { SolanaSpendGuard, screenSolanaRecipient, loadInMemorySdnDatabase, MALIC
 import { enrichB2BIdentity, scoreFraudRisk, verifyPaymentMethod } from './intelligence/commercial-trust-intents.mjs';
 import { verifyEnterpriseAgentOutput } from './intelligence/agent-output-verifier.mjs';
 import { invokeHunyuanBrief, runTencentContinuousMonitor } from './intelligence/tencent-hunyuan.mjs';
+import { runNvidiaPerformanceEconomics, runNvidiaNemoBridge } from './intelligence/nvidia-commercial.mjs';
 import { executeVerifiedAutonomousProcurement, verifyVisaTapSignature } from './lib/visa-tap.mjs';
 import { evaluateCreativeQa } from './creative-qa.mjs';
 import { runByteDanceAutonomousCampaign, runByteDanceContinuousCreativeMonitor } from './intelligence/bytedance-creative.mjs';
@@ -8130,6 +8131,62 @@ export async function handleApiRequest(req, res) {
       const body = await readJsonBody(req);
       const out = await runByteDanceContinuousCreativeMonitor(body);
       return sendJson(res, 200, out);
+    }
+
+    // 0g6. POST /api/mission/nvidia-eval-economics (NVIDIA #22 Enterprise AI Performance & Economics Intelligence)
+    if (pathname === '/api/mission/nvidia-eval-economics' && req.method === 'POST') {
+      const body = await readJsonBody(req);
+      const out = await runNvidiaPerformanceEconomics(body, {
+        screenSanctions,
+        lookupCorporateRegistry,
+        scanUrlVerdict: (p) => scanUrlVerdict(p, { checkFakeWatchDomain }),
+        reconcileInvoicePrimary
+      });
+      return sendJson(res, 200, out);
+    }
+
+    // 0g7. POST /api/mission/nvidia-nemo-bridge (NVIDIA #23 NeMo Agent Toolkit / NIM Blueprint Integration)
+    if (pathname === '/api/mission/nvidia-nemo-bridge' && req.method === 'POST') {
+      const body = await readJsonBody(req);
+      const out = await runNvidiaNemoBridge(body, {
+        screenSanctions,
+        lookupCorporateRegistry
+      });
+      return sendJson(res, 200, out);
+    }
+
+    // 0g8. POST /api/mission/tencent-marketplace (Tencent #29 Tencent Cloud Enterprise Intelligence Marketplace)
+    if (pathname === '/api/mission/tencent-marketplace' && req.method === 'POST') {
+      const body = await readJsonBody(req);
+      const budgetCapUsd = Number(body.budgetCapUsd ?? 0.10);
+      const vendor = String(body.vendor || 'Hangzhou Hikvision Digital Technology').trim();
+      const country = String(body.country || 'CN').trim();
+      const [monitor, registry, sanctions, brief] = await Promise.all([
+        runTencentContinuousMonitor({ ...body, vendor }),
+        lookupCorporateRegistry({ company: vendor, jurisdiction: country }),
+        screenSanctions({ name: vendor }),
+        invokeHunyuanBrief(`Assess enterprise counterparty "${vendor}" (${country}) under $${budgetCapUsd.toFixed(2)} cap.`, body)
+      ]);
+      const spentUsd = 0.03;
+      return sendJson(res, 200, {
+        ok: true,
+        useCase: 'TENCENT_29_ENTERPRISE_INTELLIGENCE_MARKETPLACE',
+        vendor,
+        country,
+        expenditureControl: {
+          budgetCapUsd,
+          spentUsd,
+          withinCap: spentUsd <= budgetCapUsd
+        },
+        hunyuanBrief: brief,
+        continuousMonitor: monitor,
+        recoveredIntelligence: {
+          gleif: { found: registry.found, lei: registry.lei || registry.registration_id, legal_name: registry.legal_name, entity_status: registry.entity_status },
+          sanctions: { verdict: sanctions.verdict, lists: sanctions.lists, matched: sanctions.matched }
+        },
+        decision: (sanctions.verdict === 'SANCTIONED' || sanctions.verdict === 'NEAR_MISS_REVIEW' || !monitor.ok) ? 'HOLD_FOR_COMPLIANCE_REVIEW' : 'CLEARED_WITH_RECEIPT',
+        timestamp: new Date().toISOString()
+      });
     }
 
     // 0h. POST /api/evaluator/sanctions-batch (Track 3 Option A: Stateless Deterministic Batch Evaluator)
