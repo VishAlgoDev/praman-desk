@@ -1,0 +1,495 @@
+{
+  "generatedAt": "2026-11-30T17:31:50.976Z",
+  "endpointBase": "https://praman-desk.vercel.app",
+  "note": "Full unmodified Countersign DEMO-PO-011W memo verification + Visa #12 procurement gate responses (dry-run live:false, RFC 9421 Ed25519 TAP proofs).",
+  "runs": [
+    {
+      "label": "HOLD",
+      "memoUrl": "https://countersign.ink/api/memos/commodities-2026-11-23-3435f1fa",
+      "memoId": "commodities-2026-11-23-3435f1fa",
+      "memoVerify": {
+        "ok": true,
+        "verified": true,
+        "format": "countersign-eip191-raw-digest",
+        "algorithm": "EIP-191 (raw 32-byte digest)",
+        "memoId": "commodities-2026-11-23-3435f1fa",
+        "decision": "REVIEW",
+        "documentDecision": "HOLD",
+        "digest": "0xc3d40142b0b043f73928aa915ee0d35b96ea344309fabb90b006f5a0cda1e9fa",
+        "validSignature": true,
+        "recoveredSigner": "0x77301A935d97F9c08d1F50829060B0Eb31346d5E",
+        "expectedSigner": "0x77301A935d97F9c08d1F50829060B0Eb31346d5E",
+        "signerMatches": true,
+        "verifiedAt": "2026-11-30T17:31:50.812Z"
+      },
+      "visaProcurement": {
+        "ok": true,
+        "jobId": "VISA-PROC-1796059911449",
+        "mission": "VISA_INTELLIGENT_COMMERCE_10_11_12",
+        "vendor": "Scientex Berhad",
+        "domain": "scientex.com.my",
+        "verdict": "BLOCKED_PRE_PROCUREMENT",
+        "paymentAuthorized": false,
+        "deliverableAssessed": false,
+        "blockingReasons": [
+          "Countersign procurement memo commodities-2026-11-23-3435f1fa returned HOLD: Container number: expected TGHU1234567, found TGHU1234572. Request a terminal discharge record for the container, bill of lading and voyage on this order.; No usable answer: Container discharged by payment deadline; No usable answer: Authoritative order documents; The miner returned a different registration number for \"Scientex Berhad\". Confirm the legal entity before paying.",
+          "Corporate registry check failed for \"Scientex Berhad\" (found=false, status=UNKNOWN)"
+        ],
+        "countersignVerification": {
+          "memoId": "commodities-2026-11-23-3435f1fa",
+          "digest": "0xc3d40142b0b043f73928aa915ee0d35b96ea344309fabb90b006f5a0cda1e9fa",
+          "expectedAgent": "0x77301A935d97F9c08d1F50829060B0Eb31346d5E",
+          "recoveredSigner": "0x77301A935d97F9c08d1F50829060B0Eb31346d5E",
+          "signatureVerified": true,
+          "decision": "REVIEW",
+          "documentDecision": "HOLD"
+        },
+        "visaCli": {
+          "package": "@visa/cli@5.0.0",
+          "runtime": {
+            "installed": false,
+            "platform": "linux",
+            "note": "visa-tool not in PATH; using native RFC 9421 TAP + x402/MPP runtime."
+          },
+          "tapProtocol": "RFC_9421_ED25519",
+          "commands": [
+            "visa-tool discover '{\"target\":\"https://praman-desk.vercel.app/api/mcp\"}'",
+            "visa-tool attest_http_request '{\"url\":\"https://praman-desk.vercel.app/api/mission/visa-procurement\",\"method\":\"POST\"}'",
+            "visa-tool pay '{\"target\":\"https://devnode.telegraphprotocol.com/api/ask\",\"max\":\"0.25\",\"idempotency_key\":\"a8c10f44-3758-4d43-ab3c-6991330f926d\"}'"
+          ]
+        },
+        "economics": {
+          "grossRevenueUsd": 35,
+          "intelligenceBudgetUsd": 0.25,
+          "intelligenceCostUsdc": 0.04,
+          "netMarginUsd": 34.96,
+          "marginPct": 99.89,
+          "lossAvertedUsd": 100000
+        },
+        "receiptLedger": [
+          {
+            "step": "OFAC SDN & Non-SDN Sanctions Screen",
+            "intent": "SANCTIONS_SCREENING_MATCH_GENERAL",
+            "idempotencyKey": "a8c10f44-3758-4d43-ab3c-6991330f926d",
+            "costUsdc": 0.01,
+            "diamondPort": "0x72a70e949362670Bf8bceAd24eFC5b8f950aa08b",
+            "tapVerified": true,
+            "tapKeyId": "praman-tap-7291dbd69f6f75f6",
+            "livePurchase": {
+              "ok": false,
+              "settled": false,
+              "mode": "SIMULATED_OFFLINE",
+              "simulated_offline": true,
+              "intent": "SANCTIONS_SCREENING_MATCH_GENERAL",
+              "minerId": null,
+              "costUsdc": 0,
+              "receiptHash": null,
+              "signalHash": null,
+              "note": "Executed in keyless CI/offline mode. Set TELEGRAPH_MODE=live or pass --live with a funded contributor wallet for real Devnode 402 settlement."
+            },
+            "result": {
+              "screened": true,
+              "name": "Scientex Berhad",
+              "matched": false,
+              "near_miss": false,
+              "review_required": false,
+              "verdict": "CLEAR",
+              "confidence": 1,
+              "matches": [],
+              "potential_matches": [],
+              "lists": [
+                "US Treasury OFAC SDN",
+                "US Treasury Consolidated Non-SDN (incl. CMIC-EO13959)"
+              ],
+              "match_score": 0,
+              "query_name": "Scientex Berhad",
+              "match_found": false,
+              "match_count": 0,
+              "near_miss_count": 0,
+              "sdn_list_size": 20022,
+              "sdn_last_loaded": "2026-11-30T11:36:13.273Z",
+              "sdn_age_hours": 5.9,
+              "sdn_fresh_24h": true,
+              "source": "US Treasury OFAC SDN & Consolidated Non-SDN Lists (treasury.gov/ofac)",
+              "source_url": "https://sanctionssearch.ofac.treas.gov/",
+              "summary": "VERDICT: NO SANCTIONS MATCH (CLEAN COUNTERPARTY). Screening of \"Scientex Berhad\" against the US Treasury OFAC SDN list and Consolidated Non-SDN Sanctions List (20022 indexed records) returned zero sanctions matches. Counterparty is clear for standard commercial transaction processing as of 2026-11-30T17:31:51.936Z."
+            }
+          },
+          {
+            "step": "GLEIF Legal Entity Verification",
+            "intent": "CORPORATE_REGISTRY_LOOKUP_GENERAL",
+            "idempotencyKey": "da3fdce4-fa9e-473b-9a61-44bb2df3f3cc",
+            "costUsdc": 0.01,
+            "diamondPort": "0x72a70e949362670Bf8bceAd24eFC5b8f950aa08b",
+            "tapVerified": true,
+            "tapKeyId": "praman-tap-7291dbd69f6f75f6",
+            "livePurchase": {
+              "ok": false,
+              "settled": false,
+              "mode": "SIMULATED_OFFLINE",
+              "simulated_offline": true,
+              "intent": "CORPORATE_REGISTRY_LOOKUP_GENERAL",
+              "minerId": null,
+              "costUsdc": 0,
+              "receiptHash": null,
+              "signalHash": null,
+              "note": "Executed in keyless CI/offline mode. Set TELEGRAPH_MODE=live or pass --live with a funded contributor wallet for real Devnode 402 settlement."
+            },
+            "result": {
+              "verdict": "not_found",
+              "found": false,
+              "company": "Scientex Berhad",
+              "legal_name": null,
+              "registration_id": null,
+              "active": false,
+              "entity_status": null,
+              "registration_status": null,
+              "jurisdiction": null,
+              "registered_address": null,
+              "incorporated": null,
+              "status_active": 0,
+              "confidence": 0.35,
+              "results": [],
+              "source": "GLEIF Global LEI Index (api.gleif.org)",
+              "reason": "No corporate registry records found for \"Scientex Berhad\".",
+              "summary": "No corporate registry records found for \"Scientex Berhad\"."
+            }
+          },
+          {
+            "step": "Merchant Domain Phishing & Safety Check",
+            "intent": "URL_SCAN_VERDICT",
+            "idempotencyKey": "cc7575fa-2613-42d5-a29c-65a8510c65cc",
+            "costUsdc": 0.01,
+            "diamondPort": "0x72a70e949362670Bf8bceAd24eFC5b8f950aa08b",
+            "tapVerified": true,
+            "tapKeyId": "praman-tap-7291dbd69f6f75f6",
+            "livePurchase": {
+              "ok": false,
+              "settled": false,
+              "mode": "SIMULATED_OFFLINE",
+              "simulated_offline": true,
+              "intent": "URL_SCAN_VERDICT",
+              "minerId": null,
+              "costUsdc": 0,
+              "receiptHash": null,
+              "signalHash": null,
+              "note": "Executed in keyless CI/offline mode. Set TELEGRAPH_MODE=live or pass --live with a funded contributor wallet for real Devnode 402 settlement."
+            },
+            "result": {
+              "domain": "scientex.com.my",
+              "verdict": "UNKNOWN",
+              "risk_score": 45,
+              "source": "FakeWatch Heuristic Evaluator",
+              "note": "Domain not present in high-reputation whitelist; triggers manual review under enterprise spend policy.",
+              "latency_ms": 458
+            }
+          },
+          {
+            "step": "Merchant Fraud Risk Scoring",
+            "intent": "FRAUD_RISK_GENERAL",
+            "idempotencyKey": "9e24790b-3ad2-4ef4-8ff4-9a4313faa154",
+            "costUsdc": 0.01,
+            "diamondPort": "0x72a70e949362670Bf8bceAd24eFC5b8f950aa08b",
+            "tapVerified": true,
+            "tapKeyId": "praman-tap-7291dbd69f6f75f6",
+            "livePurchase": {
+              "ok": false,
+              "settled": false,
+              "mode": "SIMULATED_OFFLINE",
+              "simulated_offline": true,
+              "intent": "FRAUD_RISK_GENERAL",
+              "minerId": null,
+              "costUsdc": 0,
+              "receiptHash": null,
+              "signalHash": null,
+              "note": "Executed in keyless CI/offline mode. Set TELEGRAPH_MODE=live or pass --live with a funded contributor wallet for real Devnode 402 settlement."
+            },
+            "result": {
+              "ok": true,
+              "intent": "FRAUD_RISK_GENERAL",
+              "risk_score": 0.05,
+              "fraud_probability": 0.05,
+              "risk_score_pct": 5,
+              "risk_level": "LOW",
+              "recommend_action": "ALLOW_STANDARD_FLOW",
+              "signals": [],
+              "asn_org": null,
+              "domain_safety": {
+                "domain": "scientex.com.my",
+                "verdict": "UNKNOWN",
+                "risk_score": 45,
+                "source": "FakeWatch Heuristic Evaluator",
+                "note": "Domain not present in high-reputation whitelist; triggers manual review under enterprise spend policy.",
+                "latency_ms": 0,
+                "cached": true
+              },
+              "summary": "FRAUD RISK SCORE: 0.05 (5/100 - LOW). Action: ALLOW_STANDARD_FLOW. Signals triggered: NO_HIGH_RISK_INDICATORS.",
+              "explanation": "FRAUD RISK SCORE: 0.05 (5/100 - LOW). Action: ALLOW_STANDARD_FLOW. Signals triggered: NO_HIGH_RISK_INDICATORS.",
+              "reason": "FRAUD RISK SCORE: 0.05 (5/100 - LOW). Action: ALLOW_STANDARD_FLOW. Signals triggered: NO_HIGH_RISK_INDICATORS.",
+              "answer": "FRAUD RISK SCORE: 0.05 (5/100 - LOW). Action: ALLOW_STANDARD_FLOW. Signals triggered: NO_HIGH_RISK_INDICATORS.",
+              "results": [
+                "FRAUD RISK SCORE: 0.05 (5/100 - LOW). Action: ALLOW_STANDARD_FLOW. Signals triggered: NO_HIGH_RISK_INDICATORS."
+              ],
+              "confidence": 0.92,
+              "as_of": "2026-11-30T17:31:53.178Z"
+            }
+          }
+        ],
+        "timestamp": "2026-11-30T17:31:53.178Z",
+        "incomingTapHeaderCheck": {
+          "present": false,
+          "verified": false,
+          "reason": "No RFC 9421 Signature headers supplied"
+        }
+      }
+    },
+    {
+      "label": "PROCEED",
+      "memoUrl": "https://countersign.ink/api/memos/commodities-2026-11-24-devnet-release",
+      "memoId": "commodities-2026-11-24-devnet-release",
+      "memoVerify": {
+        "ok": true,
+        "verified": true,
+        "format": "countersign-eip191-raw-digest",
+        "algorithm": "EIP-191 (raw 32-byte digest)",
+        "memoId": "commodities-2026-11-24-devnet-release",
+        "decision": "GO",
+        "documentDecision": "PROCEED",
+        "digest": "0xd964b5fe548aa15be5a90e069b7f4adde1caabb8e7928ab158de353ddf882363",
+        "validSignature": true,
+        "recoveredSigner": "0x77301A935d97F9c08d1F50829060B0Eb31346d5E",
+        "expectedSigner": "0x77301A935d97F9c08d1F50829060B0Eb31346d5E",
+        "signerMatches": true,
+        "verifiedAt": "2026-11-30T17:31:50.783Z"
+      },
+      "visaProcurement": {
+        "ok": true,
+        "jobId": "VISA-PROC-1796059911667",
+        "mission": "VISA_INTELLIGENT_COMMERCE_10_11_12",
+        "vendor": "Scientex Berhad",
+        "domain": "scientex.com.my",
+        "verdict": "BLOCKED_PRE_PROCUREMENT",
+        "paymentAuthorized": false,
+        "deliverableAssessed": false,
+        "blockingReasons": [
+          "Corporate registry check failed for \"Scientex Berhad\" (found=false, status=UNKNOWN)"
+        ],
+        "countersignVerification": {
+          "memoId": "commodities-2026-11-24-devnet-release",
+          "digest": "0xd964b5fe548aa15be5a90e069b7f4adde1caabb8e7928ab158de353ddf882363",
+          "expectedAgent": "0x77301A935d97F9c08d1F50829060B0Eb31346d5E",
+          "recoveredSigner": "0x77301A935d97F9c08d1F50829060B0Eb31346d5E",
+          "signatureVerified": true,
+          "decision": "GO",
+          "documentDecision": "PROCEED"
+        },
+        "visaCli": {
+          "package": "@visa/cli@5.0.0",
+          "runtime": {
+            "installed": false,
+            "platform": "linux",
+            "note": "visa-tool not in PATH; using native RFC 9421 TAP + x402/MPP runtime."
+          },
+          "tapProtocol": "RFC_9421_ED25519",
+          "commands": [
+            "visa-tool discover '{\"target\":\"https://praman-desk.vercel.app/api/mcp\"}'",
+            "visa-tool attest_http_request '{\"url\":\"https://praman-desk.vercel.app/api/mission/visa-procurement\",\"method\":\"POST\"}'",
+            "visa-tool pay '{\"target\":\"https://devnode.telegraphprotocol.com/api/ask\",\"max\":\"0.25\",\"idempotency_key\":\"295bea46-04b7-4be0-8840-353591bfc19e\"}'"
+          ]
+        },
+        "economics": {
+          "grossRevenueUsd": 35,
+          "intelligenceBudgetUsd": 0.25,
+          "intelligenceCostUsdc": 0.04,
+          "netMarginUsd": 34.96,
+          "marginPct": 99.89,
+          "lossAvertedUsd": 100000
+        },
+        "receiptLedger": [
+          {
+            "step": "OFAC SDN & Non-SDN Sanctions Screen",
+            "intent": "SANCTIONS_SCREENING_MATCH_GENERAL",
+            "idempotencyKey": "295bea46-04b7-4be0-8840-353591bfc19e",
+            "costUsdc": 0.01,
+            "diamondPort": "0x72a70e949362670Bf8bceAd24eFC5b8f950aa08b",
+            "tapVerified": true,
+            "tapKeyId": "praman-tap-e1ad0d8512d7ed77",
+            "livePurchase": {
+              "ok": false,
+              "settled": false,
+              "mode": "SIMULATED_OFFLINE",
+              "simulated_offline": true,
+              "intent": "SANCTIONS_SCREENING_MATCH_GENERAL",
+              "minerId": null,
+              "costUsdc": 0,
+              "receiptHash": null,
+              "signalHash": null,
+              "note": "Executed in keyless CI/offline mode. Set TELEGRAPH_MODE=live or pass --live with a funded contributor wallet for real Devnode 402 settlement."
+            },
+            "result": {
+              "screened": true,
+              "name": "Scientex Berhad",
+              "matched": false,
+              "near_miss": false,
+              "review_required": false,
+              "verdict": "CLEAR",
+              "confidence": 1,
+              "matches": [],
+              "potential_matches": [],
+              "lists": [
+                "US Treasury OFAC SDN",
+                "US Treasury Consolidated Non-SDN (incl. CMIC-EO13959)"
+              ],
+              "match_score": 0,
+              "query_name": "Scientex Berhad",
+              "match_found": false,
+              "match_count": 0,
+              "near_miss_count": 0,
+              "sdn_list_size": 20022,
+              "sdn_last_loaded": "2026-11-30T11:36:13.273Z",
+              "sdn_age_hours": 5.9,
+              "sdn_fresh_24h": true,
+              "source": "US Treasury OFAC SDN & Consolidated Non-SDN Lists (treasury.gov/ofac)",
+              "source_url": "https://sanctionssearch.ofac.treas.gov/",
+              "summary": "VERDICT: NO SANCTIONS MATCH (CLEAN COUNTERPARTY). Screening of \"Scientex Berhad\" against the US Treasury OFAC SDN list and Consolidated Non-SDN Sanctions List (20022 indexed records) returned zero sanctions matches. Counterparty is clear for standard commercial transaction processing as of 2026-11-30T17:31:52.040Z."
+            }
+          },
+          {
+            "step": "GLEIF Legal Entity Verification",
+            "intent": "CORPORATE_REGISTRY_LOOKUP_GENERAL",
+            "idempotencyKey": "cdcc3652-2884-412e-a9a6-eb9c8f8e32db",
+            "costUsdc": 0.01,
+            "diamondPort": "0x72a70e949362670Bf8bceAd24eFC5b8f950aa08b",
+            "tapVerified": true,
+            "tapKeyId": "praman-tap-e1ad0d8512d7ed77",
+            "livePurchase": {
+              "ok": false,
+              "settled": false,
+              "mode": "SIMULATED_OFFLINE",
+              "simulated_offline": true,
+              "intent": "CORPORATE_REGISTRY_LOOKUP_GENERAL",
+              "minerId": null,
+              "costUsdc": 0,
+              "receiptHash": null,
+              "signalHash": null,
+              "note": "Executed in keyless CI/offline mode. Set TELEGRAPH_MODE=live or pass --live with a funded contributor wallet for real Devnode 402 settlement."
+            },
+            "result": {
+              "verdict": "not_found",
+              "found": false,
+              "company": "Scientex Berhad",
+              "legal_name": null,
+              "registration_id": null,
+              "active": false,
+              "entity_status": null,
+              "registration_status": null,
+              "jurisdiction": null,
+              "registered_address": null,
+              "incorporated": null,
+              "status_active": 0,
+              "confidence": 0.35,
+              "results": [],
+              "source": "GLEIF Global LEI Index (api.gleif.org)",
+              "reason": "No corporate registry records found for \"Scientex Berhad\".",
+              "summary": "No corporate registry records found for \"Scientex Berhad\"."
+            }
+          },
+          {
+            "step": "Merchant Domain Phishing & Safety Check",
+            "intent": "URL_SCAN_VERDICT",
+            "idempotencyKey": "3099017a-da49-478b-8bc8-62d85e4a0328",
+            "costUsdc": 0.01,
+            "diamondPort": "0x72a70e949362670Bf8bceAd24eFC5b8f950aa08b",
+            "tapVerified": true,
+            "tapKeyId": "praman-tap-e1ad0d8512d7ed77",
+            "livePurchase": {
+              "ok": false,
+              "settled": false,
+              "mode": "SIMULATED_OFFLINE",
+              "simulated_offline": true,
+              "intent": "URL_SCAN_VERDICT",
+              "minerId": null,
+              "costUsdc": 0,
+              "receiptHash": null,
+              "signalHash": null,
+              "note": "Executed in keyless CI/offline mode. Set TELEGRAPH_MODE=live or pass --live with a funded contributor wallet for real Devnode 402 settlement."
+            },
+            "result": {
+              "domain": "scientex.com.my",
+              "verdict": "UNKNOWN",
+              "risk_score": 45,
+              "source": "FakeWatch Heuristic Evaluator",
+              "note": "Domain not present in high-reputation whitelist; triggers manual review under enterprise spend policy.",
+              "latency_ms": 515
+            }
+          },
+          {
+            "step": "Merchant Fraud Risk Scoring",
+            "intent": "FRAUD_RISK_GENERAL",
+            "idempotencyKey": "b9325c4f-c6ca-4746-ba6f-ba565aae10b2",
+            "costUsdc": 0.01,
+            "diamondPort": "0x72a70e949362670Bf8bceAd24eFC5b8f950aa08b",
+            "tapVerified": true,
+            "tapKeyId": "praman-tap-e1ad0d8512d7ed77",
+            "livePurchase": {
+              "ok": false,
+              "settled": false,
+              "mode": "SIMULATED_OFFLINE",
+              "simulated_offline": true,
+              "intent": "FRAUD_RISK_GENERAL",
+              "minerId": null,
+              "costUsdc": 0,
+              "receiptHash": null,
+              "signalHash": null,
+              "note": "Executed in keyless CI/offline mode. Set TELEGRAPH_MODE=live or pass --live with a funded contributor wallet for real Devnode 402 settlement."
+            },
+            "result": {
+              "ok": true,
+              "intent": "FRAUD_RISK_GENERAL",
+              "risk_score": 0.05,
+              "fraud_probability": 0.05,
+              "risk_score_pct": 5,
+              "risk_level": "LOW",
+              "recommend_action": "ALLOW_STANDARD_FLOW",
+              "signals": [],
+              "asn_org": null,
+              "domain_safety": {
+                "domain": "scientex.com.my",
+                "verdict": "UNKNOWN",
+                "risk_score": 45,
+                "source": "FakeWatch Heuristic Evaluator",
+                "note": "Domain not present in high-reputation whitelist; triggers manual review under enterprise spend policy.",
+                "latency_ms": 0,
+                "cached": true
+              },
+              "summary": "FRAUD RISK SCORE: 0.05 (5/100 - LOW). Action: ALLOW_STANDARD_FLOW. Signals triggered: NO_HIGH_RISK_INDICATORS.",
+              "explanation": "FRAUD RISK SCORE: 0.05 (5/100 - LOW). Action: ALLOW_STANDARD_FLOW. Signals triggered: NO_HIGH_RISK_INDICATORS.",
+              "reason": "FRAUD RISK SCORE: 0.05 (5/100 - LOW). Action: ALLOW_STANDARD_FLOW. Signals triggered: NO_HIGH_RISK_INDICATORS.",
+              "answer": "FRAUD RISK SCORE: 0.05 (5/100 - LOW). Action: ALLOW_STANDARD_FLOW. Signals triggered: NO_HIGH_RISK_INDICATORS.",
+              "results": [
+                "FRAUD RISK SCORE: 0.05 (5/100 - LOW). Action: ALLOW_STANDARD_FLOW. Signals triggered: NO_HIGH_RISK_INDICATORS."
+              ],
+              "confidence": 0.92,
+              "as_of": "2026-11-30T17:31:53.362Z"
+            }
+          }
+        ],
+        "timestamp": "2026-11-30T17:31:53.363Z",
+        "incomingTapHeaderCheck": {
+          "present": false,
+          "verified": false,
+          "reason": "No RFC 9421 Signature headers supplied"
+        }
+      }
+    }
+  ],
+  "nextReleaseTestOrder": {
+    "poId": "PO-SIEMENS-2026-011W",
+    "vendor": "Siemens Aktiengesellschaft",
+    "lei": "W38RGI023J3WT1HWRP32",
+    "jurisdiction": "DE",
+    "domain": "siemens.com",
+    "amount": 1000,
+    "currency": "USD"
+  }
+}
