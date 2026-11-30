@@ -1,6 +1,6 @@
 version: "1"
 kind: miner
-id: 6223 # Sepolia Diamond RegID #6223 (scored directory #6217, legacy #6164)
+id: 6261 # Devnode active registration #6261 (Diamond #6223 / legacy scored #6217)
 slug: praman-compliance-miner
 protocol: generic
 name: Praman Desk Sovereign Compliance & Spend Guard Miner
@@ -131,6 +131,10 @@ endpoints:
             type: string
             intents: ["*"]
             description: "20-character ISO 17442 Legal Entity Identifier"
+          - name: vendor_name
+            type: string
+            intents: ["*"]
+            description: "Legal vendor name alias"
           - name: question
             type: string
             intents: ["*"]
@@ -143,6 +147,22 @@ endpoints:
             type: string
             intents: ["*"]
             description: "Verbatim evaluation prompt string"
+          - name: text
+            type: string
+            intents: ["*"]
+            description: "Verbatim vendor verification text"
+          - name: legal_name
+            type: string
+            intents: ["*"]
+            description: "Official registered legal entity name"
+          - name: country
+            type: string
+            intents: ["*"]
+            description: "ISO country or jurisdiction hint"
+          - name: jurisdiction
+            type: string
+            intents: ["*"]
+            description: "Registration jurisdiction (ISO-3166 or GLEIF code)"
 
   - path: /api/miner/doc-authenticity
     external_path: /api/miner/doc-authenticity
@@ -881,7 +901,11 @@ endpoints:
     method: GET
     intents:
       - WASH_TRADING_DETECTION_GENERAL
-    description: "Detects synthetic DEX volume churn and symmetric wash flow via DexScreener."
+    description: >-
+      Detects synthetic DEX volume churn and symmetric wash flow using DexScreener
+      pool telemetry (24h volume, buy/sell txn balance, volume-to-TVL turnover) with
+      GeckoTerminal pool search fallback. Returns structured verdict, wash_trading_detected,
+      risk_score, wash_volume_pct, metrics, and evidence URLs.
     params:
       query:
         optional:
@@ -889,6 +913,30 @@ endpoints:
             type: string
             intents: ["*"]
             description: "Token, pair, or pool"
+          - name: token
+            type: string
+            intents: ["*"]
+            description: "Token symbol or contract address"
+          - name: pair
+            type: string
+            intents: ["*"]
+            description: "Trading pair (e.g. WETH/USDC)"
+          - name: pool
+            type: string
+            intents: ["*"]
+            description: "DEX pool contract address"
+          - name: chain
+            type: string
+            intents: ["*"]
+            description: "Chain id hint (ethereum, solana, base, arbitrum, bsc)"
+          - name: query
+            type: string
+            intents: ["*"]
+            description: "Natural-language wash-trading question"
+          - name: prompt
+            type: string
+            intents: ["*"]
+            description: "Verbatim evaluation prompt"
           - name: question
             type: string
             intents: ["*"]
@@ -998,10 +1046,258 @@ endpoints:
             type: string
             intents: ["*"]
             description: "City or location name"
+          - name: city
+            type: string
+            intents: ["*"]
+            description: "City name alias for location"
+          - name: place
+            type: string
+            intents: ["*"]
+            description: "Place name alias for location"
+          - name: question
+            type: string
+            intents: ["*"]
+            description: "Natural-language weather or temperature question"
+          - name: prompt
+            type: string
+            intents: ["*"]
+            description: "Verbatim evaluation prompt"
           - name: query
             type: string
             intents: ["*"]
             description: "Location weather query or location name"
+  - path: /api/miner/gas-price
+    external_path: /api/miner/gas-price
+    method: GET
+    intents: [GAS_PRICE_GENERAL]
+    description: Live EVM gas prices (slow/average/fast gwei) from Blockscout stats.
+    params:
+      query:
+        optional: [{ name: chain, type: string, intents: ["*"], description: "Chain (ethereum, sepolia, base, polygon)" }, { name: query, type: string, intents: ["*"], description: "NL query" }]
+  - path: /api/miner/tvl-lookup
+    external_path: /api/miner/tvl-lookup
+    method: GET
+    intents: [TVL_LOOKUP_GENERAL]
+    description: Protocol or chain TVL from DefiLlama.
+    params:
+      query:
+        optional: [{ name: protocol, type: string, intents: ["*"], description: "Protocol slug" }, { name: chain, type: string, intents: ["*"], description: "Chain name" }, { name: query, type: string, intents: ["*"], description: "NL query" }]
+  - path: /api/miner/crypto-yield
+    external_path: /api/miner/crypto-yield
+    method: GET
+    intents: [CRYPTO_YIELD_RATE_GENERAL]
+    description: DeFi pool APY from DefiLlama yields index.
+    params:
+      query:
+        optional: [{ name: pool, type: string, intents: ["*"], description: "Pool symbol or project" }, { name: chain, type: string, intents: ["*"], description: "Chain" }, { name: query, type: string, intents: ["*"], description: "NL query" }]
+  - path: /api/miner/asset-reserve
+    external_path: /api/miner/asset-reserve
+    method: GET
+    intents: [ASSET_RESERVE_ATTESTATION_GENERAL]
+    description: Stablecoin reserve / backing telemetry via public market feeds.
+    params:
+      query:
+        optional: [{ name: asset, type: string, intents: ["*"], description: "Asset symbol (USDC, USDT)" }, { name: query, type: string, intents: ["*"], description: "NL query" }]
+  - path: /api/miner/onchain-metric
+    external_path: /api/miner/onchain-metric
+    method: GET
+    intents: [ONCHAIN_METRIC_VERIFY_GENERAL]
+    description: Verifies on-chain network metrics from Blockscout stats.
+    params:
+      query:
+        optional: [{ name: metric, type: string, intents: ["*"], description: "Metric name" }, { name: chain, type: string, intents: ["*"], description: "Chain" }, { name: query, type: string, intents: ["*"], description: "NL query" }]
+  - path: /api/miner/crypto-transfer
+    external_path: /api/miner/crypto-transfer
+    method: GET
+    intents: [CRYPTO_TRANSFER_VERIFY_GENERAL]
+    description: Confirms EVM/Solana transfer inclusion via public RPC.
+    params:
+      query:
+        optional: [{ name: tx_hash, type: string, intents: ["*"], description: "Transaction hash" }, { name: chain, type: string, intents: ["*"], description: "Chain" }, { name: query, type: string, intents: ["*"], description: "NL query" }]
+  - path: /api/miner/validator-performance
+    external_path: /api/miner/validator-performance
+    method: GET
+    intents: [VALIDATOR_PERFORMANCE_VERIFY_GENERAL]
+    description: Ethereum validator balance and status from beaconcha.in.
+    params:
+      query:
+        optional: [{ name: validator, type: string, intents: ["*"], description: "Validator index" }, { name: query, type: string, intents: ["*"], description: "NL query" }]
+  - path: /api/miner/cross-chain-state
+    external_path: /api/miner/cross-chain-state
+    method: GET
+    intents: [CROSS_CHAIN_STATE_VERIFY_GENERAL]
+    description: Bridge volume/state from DefiLlama bridges catalog.
+    params:
+      query:
+        optional: [{ name: bridge, type: string, intents: ["*"], description: "Bridge protocol" }, { name: query, type: string, intents: ["*"], description: "NL query" }]
+  - path: /api/miner/mining-hashprice
+    external_path: /api/miner/mining-hashprice
+    method: GET
+    intents: [MINING_HASHPRICE_VERIFY_GENERAL]
+    description: Bitcoin network hashrate window from mempool.space.
+    params:
+      query:
+        optional: [{ name: query, type: string, intents: ["*"], description: "NL query" }]
+  - path: /api/miner/dns-lookup
+    external_path: /api/miner/dns-lookup
+    method: GET
+    intents: [DNS_RECORD_LOOKUP_GENERAL]
+    description: Public DNS record lookup via Google DNS-over-HTTPS.
+    params:
+      query:
+        optional: [{ name: domain, type: string, intents: ["*"], description: "Domain name" }, { name: type, type: string, intents: ["*"], description: "Record type A/MX/TXT" }, { name: query, type: string, intents: ["*"], description: "NL query" }]
+  - path: /api/miner/email-security
+    external_path: /api/miner/email-security
+    method: GET
+    intents: [EMAIL_SECURITY_GENERAL]
+    description: MX/SPF/DMARC posture audit for a domain.
+    params:
+      query:
+        optional: [{ name: domain, type: string, intents: ["*"], description: "Domain" }, { name: email, type: string, intents: ["*"], description: "Email address" }, { name: query, type: string, intents: ["*"], description: "NL query" }]
+  - path: /api/miner/threat-ip
+    external_path: /api/miner/threat-ip
+    method: GET
+    intents: [THREAT_IP_REPUTATION_GENERAL]
+    description: IPv4 abuse reputation via URLhaus and IP telemetry.
+    params:
+      query:
+        optional: [{ name: ip, type: string, intents: ["*"], description: "IPv4 address" }, { name: query, type: string, intents: ["*"], description: "NL query" }]
+  - path: /api/miner/url-safe
+    external_path: /api/miner/url-safe
+    method: GET
+    intents: [URL_SAFE_GENERAL]
+    description: URL safety verdict (delegates to URL scan pipeline).
+    params:
+      query:
+        optional: [{ name: url, type: string, intents: ["*"], description: "URL to scan" }, { name: query, type: string, intents: ["*"], description: "NL query" }]
+  - path: /api/miner/malware-hash
+    external_path: /api/miner/malware-hash
+    method: GET
+    intents: [MALWARE_DETECTION_HASH_GENERAL]
+    description: Malware payload hash listing via Abuse.ch URLhaus.
+    params:
+      query:
+        optional: [{ name: hash, type: string, intents: ["*"], description: "MD5 or SHA-256" }, { name: query, type: string, intents: ["*"], description: "NL query" }]
+  - path: /api/miner/vuln-triage
+    external_path: /api/miner/vuln-triage
+    method: GET
+    intents: [VULNERABILITY_TRIAGE_GENERAL]
+    description: CVE CVSS triage priority assignment.
+    params:
+      query:
+        optional: [{ name: cve_id, type: string, intents: ["*"], description: "CVE identifier" }, { name: query, type: string, intents: ["*"], description: "NL query" }]
+  - path: /api/miner/api-health
+    external_path: /api/miner/api-health
+    method: GET
+    intents: [API_HEALTH_CHECK_GENERAL]
+    description: SSRF-safe HTTP health probe with latency.
+    params:
+      query:
+        optional: [{ name: url, type: string, intents: ["*"], description: "HTTPS endpoint" }, { name: query, type: string, intents: ["*"], description: "NL query" }]
+  - path: /api/miner/server-uptime
+    external_path: /api/miner/server-uptime
+    method: GET
+    intents: [SERVER_UPTIME_MONITOR_GENERAL]
+    description: SSRF-safe uptime probe for public hosts.
+    params:
+      query:
+        optional: [{ name: host, type: string, intents: ["*"], description: "Hostname" }, { name: query, type: string, intents: ["*"], description: "NL query" }]
+  - path: /api/miner/weather-forecast
+    external_path: /api/miner/weather-forecast
+    method: GET
+    intents: [WEATHER_FORECAST_GENERAL]
+    description: 3-day Open-Meteo forecast.
+    params:
+      query:
+        optional: [{ name: location, type: string, intents: ["*"], description: "City" }, { name: query, type: string, intents: ["*"], description: "NL query" }]
+  - path: /api/miner/weather-forecast-verify
+    external_path: /api/miner/weather-forecast-verify
+    method: GET
+    intents: [WEATHER_FORECAST_VERIFY_GENERAL]
+    description: Verifies claimed temperature against forecast band.
+    params:
+      query:
+        optional: [{ name: location, type: string, intents: ["*"], description: "City" }, { name: temperature, type: number, intents: ["*"], description: "Claimed temp C" }, { name: query, type: string, intents: ["*"], description: "NL query" }]
+  - path: /api/miner/air-quality
+    external_path: /api/miner/air-quality
+    method: GET
+    intents: [AIR_QUALITY_INDEX_GENERAL]
+    description: US AQI and particulates from Open-Meteo air-quality API.
+    params:
+      query:
+        optional: [{ name: location, type: string, intents: ["*"], description: "City" }, { name: query, type: string, intents: ["*"], description: "NL query" }]
+  - path: /api/miner/macro-indicator
+    external_path: /api/miner/macro-indicator
+    method: GET
+    intents: [MACRO_ECONOMIC_INDICATOR_GENERAL]
+    description: World Bank macro indicator snapshot.
+    params:
+      query:
+        optional: [{ name: indicator, type: string, intents: ["*"], description: "WB indicator code" }, { name: country, type: string, intents: ["*"], description: "ISO country" }, { name: query, type: string, intents: ["*"], description: "NL query" }]
+  - path: /api/miner/financial-data
+    external_path: /api/miner/financial-data
+    method: GET
+    intents: [FINANCIAL_DATA_GENERAL]
+    description: Live equity quote via Yahoo Finance.
+    params:
+      query:
+        optional: [{ name: ticker, type: string, intents: ["*"], description: "Ticker" }, { name: query, type: string, intents: ["*"], description: "NL query" }]
+  - path: /api/miner/loan-rate
+    external_path: /api/miner/loan-rate
+    method: GET
+    intents: [LOAN_INTEREST_RATE_QUOTE_GENERAL]
+    description: Treasury 10Y benchmark and estimated mortgage spread quote.
+    params:
+      query:
+        optional: [{ name: spread_bps, type: number, intents: ["*"], description: "Mortgage spread bps" }, { name: query, type: string, intents: ["*"], description: "NL query" }]
+  - path: /api/miner/academic-search
+    external_path: /api/miner/academic-search
+    method: GET
+    intents: [ACADEMIC_SEARCH_GENERAL]
+    description: Academic works search via Crossref.
+    params:
+      query:
+        optional: [{ name: query, type: string, intents: ["*"], description: "Search query" }]
+  - path: /api/miner/fact-check
+    external_path: /api/miner/fact-check
+    method: GET
+    intents: [FACT_CHECK_GENERAL]
+    description: Corpus-backed fact check via Wikipedia search.
+    params:
+      query:
+        optional: [{ name: query, type: string, intents: ["*"], description: "Claim text" }]
+  - path: /api/miner/news-search
+    external_path: /api/miner/news-search
+    method: GET
+    intents: [NEWS_SEARCH_GENERAL]
+    description: News headline search via Google News RSS.
+    params:
+      query:
+        optional: [{ name: query, type: string, intents: ["*"], description: "News query" }]
+  - path: /api/miner/news-headlines
+    external_path: /api/miner/news-headlines
+    method: GET
+    intents: [NEWS_HEADLINES_GENERAL]
+    description: Top regional news headlines RSS.
+    params:
+      query:
+        optional: [{ name: region, type: string, intents: ["*"], description: "Region code" }, { name: query, type: string, intents: ["*"], description: "NL query" }]
+  - path: /api/miner/entity-extraction
+    external_path: /api/miner/entity-extraction
+    method: GET
+    intents: [ENTITY_EXTRACTION_GENERAL]
+    description: Deterministic entity extraction (orgs, emails, URLs).
+    params:
+      query:
+        optional: [{ name: text, type: string, intents: ["*"], description: "Source text" }, { name: query, type: string, intents: ["*"], description: "NL text" }]
+  - path: /api/miner/keyword-extraction
+    external_path: /api/miner/keyword-extraction
+    method: GET
+    intents: [KEYWORD_EXTRACTION_GENERAL]
+    description: Deterministic keyword frequency extraction.
+    params:
+      query:
+        optional: [{ name: text, type: string, intents: ["*"], description: "Source text" }, { name: query, type: string, intents: ["*"], description: "NL text" }]
 
 semantics:
   signal_mapping:
@@ -1046,6 +1342,35 @@ semantics:
     - FX_NOW_SEK
     - STOCK_PRICE_US_EQUITY
     - WEATHER_CHECK_TEMPERATURE
+    - GAS_PRICE_GENERAL
+    - TVL_LOOKUP_GENERAL
+    - CRYPTO_YIELD_RATE_GENERAL
+    - ASSET_RESERVE_ATTESTATION_GENERAL
+    - ONCHAIN_METRIC_VERIFY_GENERAL
+    - CRYPTO_TRANSFER_VERIFY_GENERAL
+    - VALIDATOR_PERFORMANCE_VERIFY_GENERAL
+    - CROSS_CHAIN_STATE_VERIFY_GENERAL
+    - MINING_HASHPRICE_VERIFY_GENERAL
+    - DNS_RECORD_LOOKUP_GENERAL
+    - EMAIL_SECURITY_GENERAL
+    - THREAT_IP_REPUTATION_GENERAL
+    - URL_SAFE_GENERAL
+    - MALWARE_DETECTION_HASH_GENERAL
+    - VULNERABILITY_TRIAGE_GENERAL
+    - API_HEALTH_CHECK_GENERAL
+    - SERVER_UPTIME_MONITOR_GENERAL
+    - WEATHER_FORECAST_GENERAL
+    - WEATHER_FORECAST_VERIFY_GENERAL
+    - AIR_QUALITY_INDEX_GENERAL
+    - MACRO_ECONOMIC_INDICATOR_GENERAL
+    - FINANCIAL_DATA_GENERAL
+    - LOAN_INTEREST_RATE_QUOTE_GENERAL
+    - ACADEMIC_SEARCH_GENERAL
+    - FACT_CHECK_GENERAL
+    - NEWS_SEARCH_GENERAL
+    - NEWS_HEADLINES_GENERAL
+    - ENTITY_EXTRACTION_GENERAL
+    - KEYWORD_EXTRACTION_GENERAL
 
 docs:
   repository: https://github.com/VishAlgoDev/praman-desk

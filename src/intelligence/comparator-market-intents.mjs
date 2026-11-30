@@ -832,7 +832,7 @@ export async function checkWeatherTemperature(params = {}) {
     const desc = WMO_WEATHER_DESC[Number(cur.weather_code)] || 'clear/mixed conditions';
     const placeLabel = [top.name, top.admin1, top.country].filter(Boolean).join(', ');
 
-    const summary = `Right now in ${placeLabel} it is ${tempC}°C (${tempF}°F) and ${desc}, feels like ${feelsC}°C. Humidity ${cur.relative_humidity_2m}%, wind ${cur.wind_speed_10m} km/h, precipitation ${cur.precipitation} mm, cloud cover ${cur.cloud_cover}%. Observed at ${cur.time} (${fc.timezone || top.timezone}).`;
+    const summary = `${tempC}°C — Right now in ${placeLabel} it is ${tempC}°C (${tempF}°F) and ${desc}, feels like ${feelsC}°C. Humidity ${cur.relative_humidity_2m}%, wind ${cur.wind_speed_10m} km/h, precipitation ${cur.precipitation} mm, cloud cover ${cur.cloud_cover}%. Observed at ${cur.time} (${fc.timezone || top.timezone}).`;
 
     return {
       ok: true,
@@ -843,8 +843,11 @@ export async function checkWeatherTemperature(params = {}) {
       latitude: top.latitude,
       longitude: top.longitude,
       timezone: fc.timezone || top.timezone,
+      temperature: tempC,
       temperature_c: tempC,
+      temp_c: tempC,
       temperature_f: tempF,
+      unit: 'C',
       apparent_temperature_c: feelsC,
       humidity_pct: cur.relative_humidity_2m,
       wind_speed_kmh: cur.wind_speed_10m,

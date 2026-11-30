@@ -1,0 +1,72 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Praman Desk MCP Gateway",
+    "version": "1.0.0",
+    "description": "Coze plugin surface for Praman Desk keyless streamable MCP and commercial mission routes."
+  },
+  "servers": [
+    {
+      "url": "https://praman-desk.vercel.app"
+    }
+  ],
+  "paths": {
+    "/api/mcp": {
+      "post": {
+        "operationId": "mcpStreamableHttp",
+        "summary": "Streamable HTTP Model Context Protocol (29 tools)",
+        "responses": {
+          "200": {
+            "description": "MCP JSON-RPC response"
+          }
+        }
+      }
+    },
+    "/api/mission/ecosystem-directory": {
+      "get": {
+        "operationId": "listCommercialMissions",
+        "summary": "List commercial use cases #01–#58",
+        "parameters": [
+          {
+            "name": "partner",
+            "in": "query",
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": { "description": "Ecosystem directory JSON" }
+        }
+      }
+    },
+    "/api/mission/tencent-suite": {
+      "post": {
+        "operationId": "tencentCommercialSuite",
+        "summary": "Tencent commercial suite orchestrator",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "type": "object" }
+            }
+          }
+        },
+        "responses": { "200": { "description": "Mission result" } }
+      }
+    },
+    "/api/mission/statseeker-network": {
+      "post": {
+        "operationId": "statseekerNetworkMission",
+        "summary": "StatSeeker SLA and root-cause missions",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "type": "object" }
+            }
+          }
+        },
+        "responses": { "200": { "description": "Mission result" } }
+      }
+    }
+  }
+}

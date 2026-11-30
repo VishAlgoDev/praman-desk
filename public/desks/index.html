@@ -306,6 +306,7 @@
           <button type="button" class="desk-tab" id="tabbtn-3" role="tab" aria-selected="false" aria-controls="desk-3" data-desk-id="settlement-ledger">Settlement Ledger <span class="badge" id="ledger-tab-count">32</span></button>
           <button type="button" class="desk-tab" id="tabbtn-4" role="tab" aria-selected="false" aria-controls="desk-4" data-desk-id="mining-registry">Mining Registry</button>
           <button type="button" class="desk-tab" id="tabbtn-5" role="tab" aria-selected="false" aria-controls="desk-5" data-desk-id="verification-labs">Procurement &amp; WASM</button>
+          <button type="button" class="desk-tab" id="tabbtn-6" role="tab" aria-selected="false" aria-controls="desk-6" data-desk-id="commercial-suites">Commercial Suites</button>
         </div>
         <div style="display:flex;gap:0.5rem;align-items:center">
           <a class="btn" href="/verify?case=po-ali-9021">Verify Signed Memo</a>
@@ -936,6 +937,35 @@ Rosneft</textarea>
           </div>
         </div>
       </section>
+
+      <!-- DESK 6: COMMERCIAL SUITES #01–#58 -->
+      <section class="desk-panel" id="desk-6" role="tabpanel" aria-labelledby="tabbtn-6" hidden>
+        <div class="desk-heading">
+          <div>
+            <span class="eyebrow">Desk 6 / Commercial Suites</span>
+            <h1>Partner missions #01–#58</h1>
+            <p class="section-lead">Filter by ecosystem partner, then run live checks against <span class="mono">/api/mission/*</span> orchestrators. Directory served from <span class="mono">GET /api/mission/ecosystem-directory</span>.</p>
+          </div>
+          <button type="button" class="btn btn-brand" id="cs-directory-btn">Load Ecosystem Directory</button>
+        </div>
+
+        <div class="card card-pad" style="margin-bottom:1.15rem">
+          <div class="desk-tabs" id="cs-partner-pills" role="tablist" aria-label="Partner filter" style="margin-bottom:0.85rem">
+            <button type="button" class="desk-tab" data-cs-partner="all" aria-selected="true">All</button>
+            <button type="button" class="desk-tab" data-cs-partner="tencent" aria-selected="false">Tencent</button>
+            <button type="button" class="desk-tab" data-cs-partner="bytedance" aria-selected="false">ByteDance</button>
+            <button type="button" class="desk-tab" data-cs-partner="visa" aria-selected="false">Visa</button>
+            <button type="button" class="desk-tab" data-cs-partner="nvidia" aria-selected="false">NVIDIA</button>
+            <button type="button" class="desk-tab" data-cs-partner="statseeker" aria-selected="false">StatSeeker</button>
+            <button type="button" class="desk-tab" data-cs-partner="ethereum" aria-selected="false">Ethereum</button>
+            <button type="button" class="desk-tab" data-cs-partner="alibaba" aria-selected="false">Alibaba</button>
+            <button type="button" class="desk-tab" data-cs-partner="praman" aria-selected="false">Praman</button>
+          </div>
+          <div id="cs-mission-grid" class="grid-3" aria-live="polite"></div>
+        </div>
+
+        <pre id="cs-mission-out" class="pre-out dark-island" aria-live="polite" hidden></pre>
+      </section>
     </div>
   </main>
 
@@ -965,7 +995,7 @@ Rosneft</textarea>
           <h3>Product</h3>
           <ul>
             <li><a href="/">Company Overview</a></li>
-            <li><a href="/desks">Operator Desks (6 Workflows)</a></li>
+            <li><a href="/desks">Operator Desks (7 Workflows)</a></li>
             <li><a href="/verify">Cryptographic Receipt Verifier</a></li>
             <li><a href="/docs">Docs &amp; 29-Tool MCP</a></li>
             <li><a href="/roadmap">Roadmap &amp; Pilot Intake</a></li>
@@ -979,7 +1009,7 @@ Rosneft</textarea>
             <li><a href="https://anjoman.ai/docs" target="_blank" rel="noopener">Telegraph Protocol Docs</a></li>
             <li><a href="https://anjoman.ai/dashboard/apps/praman-desk-2" target="_blank" rel="noopener">Praman on Anjoman Apps</a></li>
             <li><a href="https://anjoman.ai/dashboard/explore/miners/6217" target="_blank" rel="noopener">Diamond Miner Node #6217</a></li>
-            <li><a href="https://devnode.telegraphprotocol.com/api/miners/6217" target="_blank" rel="noopener">Devnode Miner #6217 API</a></li>
+            <li><a href="https://devnode.telegraphprotocol.com/api/miners/6261" target="_blank" rel="noopener">Devnode Miner #6217 API</a></li>
           </ul>
         </nav>
         <nav class="footer-col" aria-label="Verified Contracts">

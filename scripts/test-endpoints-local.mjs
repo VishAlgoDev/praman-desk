@@ -1207,6 +1207,40 @@ async function run() {
       throw new Error(`FX_NOW_CAD/SEK currency param failed: ${JSON.stringify({ cad: fxCad.json, sek: fxSek.json })}`);
     }
 
+    const catalogGas = await check('/api/miner/gas-price?chain=ethereum');
+    if (catalogGas.status !== 200 || catalogGas.json.intent !== 'GAS_PRICE_GENERAL' || !(catalogGas.json.confidence > 0)) throw new Error('Catalog GAS_PRICE_GENERAL regression failed');
+
+    console.log('\n--- Commercial Suites Workstream 2 mission routes ---');
+    const ecoDir = await check('/api/mission/ecosystem-directory');
+    if (ecoDir.status !== 200 || ecoDir.json.total !== 58 || !Array.isArray(ecoDir.json.items)) {
+      throw new Error(`ecosystem-directory failed: ${JSON.stringify(ecoDir.json)}`);
+    }
+    const statseeker = await check('/api/mission/statseeker-network', 'POST', { mode: 'sla_credit', downtimeMinutes: 52, monthlyFeeUsd: 5000 });
+    if (statseeker.status !== 200 || statseeker.json.useCase !== 'STATSEEKER_44_SLA_CREDIT_AUDIT') {
+      throw new Error(`statseeker-network failed: ${JSON.stringify(statseeker.json)}`);
+    }
+    const p2p = await check('/api/mission/p2p-staking-assurance', 'POST', { mode: 'multi_rpc' });
+    if (p2p.status !== 200 || !('quorumMet' in p2p.json)) {
+      throw new Error(`p2p-staking-assurance failed: ${JSON.stringify(p2p.json)}`);
+    }
+    const ethSuite = await check('/api/mission/ethereum-suite', 'POST', { mode: 'rwa', token: '0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238', chain: 'ethereum' });
+    if (ethSuite.status !== 200 || ethSuite.json.useCase !== 'ETH_COMMERCE_52_RWA_SUPPLY') {
+      throw new Error(`ethereum-suite failed: ${JSON.stringify(ethSuite.json)}`);
+    }
+    const landed = await check('/api/mission/alibaba-landed-cost', 'POST', { fobUsd: 12000, supplier: 'Siemens AG', originCountry: 'CN', destCountry: 'US' });
+    if (landed.status !== 200 || landed.json.useCase !== 'ALIBABA_58_LANDED_COST' || !(landed.json.landedCostUsd > 0)) {
+      throw new Error(`alibaba-landed-cost failed: ${JSON.stringify(landed.json)}`);
+    }
+    const tencentSuite = await check('/api/mission/tencent-suite', 'POST', { mode: 'monitor', vendor: 'Siemens AG', domain: 'siemens.com' });
+    if (tencentSuite.status !== 200 || !tencentSuite.json.commercialSuite) {
+      throw new Error(`tencent-suite failed: ${JSON.stringify(tencentSuite.json)}`);
+    }
+    const bytedanceSuite = await check('/api/mission/bytedance-suite', 'POST', { mode: 'monitor' });
+    const nvidiaIndustrial = await check('/api/mission/nvidia-industrial', 'POST', { mode: 'default' });
+    if (bytedanceSuite.status !== 200 || nvidiaIndustrial.status !== 200 || !nvidiaIndustrial.json.frontierBaseline) {
+      throw new Error(`suite orchestrators failed: ${JSON.stringify({ bytedance: bytedanceSuite.json, nvidia: nvidiaIndustrial.json })}`);
+    }
+
     console.log('\nALL SEASON II ADVERSARIAL REGRESSION GUARDS, SIGNED MEMO VERIFIER, PILOT INTAKE & LIVE VERIFICATION TESTS PASSED!');
   } finally {
     server.close();

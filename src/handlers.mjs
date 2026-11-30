@@ -43,6 +43,15 @@ import {
   checkWeatherTemperature,
   marketSwrCache
 } from './intelligence/comparator-market-intents.mjs';
+import {
+  CATALOG_EXPANSION_ROUTES,
+  CATALOG_EXPANSION_HANDLERS
+} from './intelligence/catalog-expansion-intents.mjs';
+import { runCommercialSuiteMission, listEcosystemDirectory } from './intelligence/commercial-suites.mjs';
+import { runStatseekerNetworkMission } from './intelligence/statseeker-network.mjs';
+import { runP2pStakingAssurance } from './intelligence/p2p-staking.mjs';
+import { runEthereumCommerceSuite } from './intelligence/ethereum-commerce.mjs';
+import { runAlibabaLandedCost } from './intelligence/alibaba-landed-cost.mjs';
 
 const goldRushAggregator = new GoldRushAggregator();
 
@@ -1295,7 +1304,24 @@ function parseVendorVerifyQuery(rawVendor = '', rawJurisdiction = '') {
     .trim();
   if (/^(?:with|for|of|by|in|on|at|to|us|eu|uk)$/i.test(s)) s = '';
 
-  return { vendor: s, extractedVat, jurisdiction };
+  let domain = '';
+  const domainHint = cleaned.match(/\b(?:domain|website|site|url)\s+([a-z0-9][-a-z0-9.]*\.[a-z]{2,})\b/i);
+  if (domainHint) {
+    domain = domainHint[1].toLowerCase();
+  } else {
+    const bareDomain = cleaned.match(/\b([a-z0-9][-a-z0-9.]*\.(?:com|net|org|io|co|ai))\b/i);
+    if (bareDomain && !/\.(?:inc|ltd|corp)$/i.test(bareDomain[1])) domain = bareDomain[1].toLowerCase();
+  }
+  if (domain) {
+    const domEsc = domain.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    s = s
+      .replace(new RegExp(`\\bwith\\s+domain\\s+${domEsc}\\b`, 'ig'), '')
+      .replace(new RegExp(`\\b${domEsc}\\b`, 'ig'), '')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  return { vendor: s, extractedVat, jurisdiction, domain };
 }
 
 export async function verifyVendorPrimary({
@@ -1334,6 +1360,7 @@ export async function verifyVendorPrimary({
 
   const parsedQ = parseVendorVerifyQuery(rawVendorInput, country || jurisdiction);
   const vendorTrim = parsedQ.vendor;
+  const domainHint = parsedQ.domain || '';
   if (!countryCode && parsedQ.jurisdiction) countryCode = parsedQ.jurisdiction;
   const vatTrim = String(rawVatInput || parsedQ.extractedVat || '').trim().toUpperCase();
   const vatClean = vatTrim.replace(/[\s.-]+/g, '');
@@ -1485,14 +1512,90 @@ export async function verifyVendorPrimary({
     return { record, url };
   };
 
-  const [vatRegistryResult, secEdgarResult, initialGleifRes] = await Promise.all([
+  const querySecEdgarByCompanyName = async (lookupName) => {
+    const q = String(lookupName || '').trim();
+    if (q.length < 3) return null;
+    const nameTokens = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter(w => w.length >= 2 && !/^(?:inc|llc|ltd|corp|co|company|limited)$/.test(w));
+    const eftsUrl = `https://efts.sec.gov/LATEST/search-index?q=${encodeURIComponent(`"${q}"`)}`;
+    const secHeaders = { Accept: 'application/json', 'User-Agent': 'PramanDesk/1.0 (audit@praman-desk.vercel.app)' };
+    const efts = await fetchJsonWithRetry(eftsUrl, { headers: secHeaders }, 1, 5500);
+    const hits = efts?.hits?.hits || [];
+    const targetTokens = nameTokens(q);
+    for (const h of hits.slice(0, 6)) {
+      const display = String(h?._source?.display_names?.[0] || h?._source?.entity_name || '').trim();
+      const cikRaw = h?._source?.ciks?.[0];
+      if (!cikRaw || !display) continue;
+      const dTokens = nameTokens(display);
+      const shared = targetTokens.filter(t => dTokens.includes(t));
+      if (targetTokens.length > 0 && dTokens.length > 0 && shared.length === 0) continue;
+      const cik = String(cikRaw).padStart(10, '0');
+      const subUrl = `https://data.sec.gov/submissions/CIK${cik}.json`;
+      const sub = await fetchJsonWithRetry(subUrl, { headers: secHeaders }, 1, 5500);
+      if (!sub?.name) continue;
+      const addr = sub?.addresses?.business || sub?.addresses?.mailing || null;
+      const addrStr = addr ? [addr.street1, addr.city, addr.stateOrCountry, addr.zipCode].filter(Boolean).join(', ') : null;
+      return {
+        valid: true,
+        name: String(sub.name).trim(),
+        cik,
+        address: addrStr,
+        state: sub.stateOfIncorporation || null,
+        _registry: 'SEC EDGAR company search (efts.sec.gov)',
+        _url: subUrl
+      };
+    }
+    return null;
+  };
+
+  const queryRdapDomainEntity = async (domain) => {
+    const dom = String(domain || '').trim().toLowerCase();
+    if (!dom || !/^[a-z0-9][-a-z0-9.]*\.[a-z]{2,}$/.test(dom)) return null;
+    try {
+      const r = await fetch(`https://rdap.org/domain/${encodeURIComponent(dom)}`, {
+        headers: { Accept: 'application/json' },
+        signal: AbortSignal.timeout(4500)
+      });
+      if (!r.ok) return null;
+      const rdap = await r.json();
+      let entityName = null;
+      for (const ent of rdap.entities || []) {
+        const vcard = ent.vcardArray?.[1];
+        if (!Array.isArray(vcard)) continue;
+        for (const row of vcard) {
+          if (row[0] === 'fn' && row[3]) entityName = String(row[3]).trim();
+        }
+      }
+      return {
+        domain: dom,
+        entityName,
+        url: `https://rdap.org/domain/${dom}`
+      };
+    } catch {
+      return null;
+    }
+  };
+
+  const [vatRegistryResult, secEdgarResult, initialGleifRes, rdapDomainResult] = await Promise.all([
     queryVatComply(),
     querySecEdgarEin(),
-    queryGleif(vendorTrim, countryCode)
+    queryGleif(vendorTrim, countryCode),
+    domainHint ? queryRdapDomainEntity(domainHint) : Promise.resolve(null)
   ]);
-  const gleifRes = (!initialGleifRes.record && !vendorTrim && secEdgarResult?.name)
+  let gleifRes = (!initialGleifRes.record && !vendorTrim && secEdgarResult?.name)
     ? await queryGleif(secEdgarResult.name, countryCode || 'US')
     : initialGleifRes;
+  let secNameResult = secEdgarResult;
+  if (!gleifRes.record && vendorTrim && !secNameResult) {
+    secNameResult = await querySecEdgarByCompanyName(vendorTrim);
+    if (secNameResult?.name && !gleifRes.record) {
+      gleifRes = await queryGleif(secNameResult.name, countryCode || 'US');
+    }
+  }
+  if (!gleifRes.record && rdapDomainResult?.entityName) {
+    const rdapGleif = await queryGleif(rdapDomainResult.entityName, countryCode);
+    if (rdapGleif.record) gleifRes = rdapGleif;
+  }
+  const secResolved = secNameResult || secEdgarResult;
   const gleifRecord = gleifRes.record;
   const gleifUrl = gleifRes.url;
 
@@ -1560,13 +1663,13 @@ export async function verifyVendorPrimary({
       vatMismatchReason = `VAT ${vatClean} is INVALID in VIES, and GLEIF match "${entity?.legalName?.name || vendorTrim}" is domiciled in ${gleifCountry} rather than ${vatCountry}.`;
     }
   }
-  if (isUsEin && secEdgarResult?.valid && vendorTrim) {
-    const sTokens = extractCoreTokens(secEdgarResult.name);
+  if (isUsEin && secResolved?.valid && vendorTrim) {
+    const sTokens = extractCoreTokens(secResolved.name);
     const vTokens = extractCoreTokens(vendorTrim);
     const shared = sTokens.filter(t => vTokens.includes(t));
     if (sTokens.length > 0 && vTokens.length > 0 && shared.length === 0) {
       vatEntityMismatch = true;
-      vatMismatchReason = `US EIN ${secEdgarResult.ein} is registered in SEC EDGAR to "${secEdgarResult.name}", not "${vendorTrim}".`;
+      vatMismatchReason = `US EIN ${secResolved.ein} is registered in SEC EDGAR to "${secResolved.name}", not "${vendorTrim}".`;
     }
   }
 
@@ -1580,7 +1683,11 @@ export async function verifyVendorPrimary({
     valid = false;
   } else if (isUsEin) {
     // For US EIN, require valid IRS prefix AND live SEC EDGAR confirmation (never approve format-only)
-    valid = Boolean(usEinValidPrefix && secEdgarResult?.valid);
+    valid = Boolean(usEinValidPrefix && secResolved?.valid);
+  } else if (secResolved?.valid && gleifRecord && isIssued) {
+    valid = true;
+  } else if (secResolved?.valid && !hasVat && !vatEntityMismatch) {
+    valid = true;
   } else {
     valid = Boolean((gleifRecord && isIssued && taxFormatValid) || (gleifRecord && isIssued && !hasVat));
   }
@@ -1591,7 +1698,7 @@ export async function verifyVendorPrimary({
     : hasVatRegistryBool
     ? vatRegistryResult.valid
     : isUsEin
-    ? (secEdgarResult?.valid ? true : false)
+    ? (secResolved?.valid ? true : false)
     : (hasVat && !isEuOrUkVat) ? taxFormatValid : null;
 
   let taxSummary = '';
@@ -1599,8 +1706,10 @@ export async function verifyVendorPrimary({
     taxSummary = vatMismatchReason;
   } else if (!hasVat) {
     taxSummary = `Tax/VAT ID not specified; identity verified via official GLEIF LEI (${attr?.lei || 'N/A'}).`;
-  } else if (secEdgarResult?.valid) {
-    taxSummary = `Live SEC EDGAR confirmed US EIN ${secEdgarResult.ein} belongs to ${secEdgarResult.name} (CIK ${secEdgarResult.cik}).`;
+  } else if (secResolved?.valid && secResolved?.ein) {
+    taxSummary = `Live SEC EDGAR confirmed US EIN ${secResolved.ein} belongs to ${secResolved.name} (CIK ${secResolved.cik}).`;
+  } else if (secResolved?.valid) {
+    taxSummary = `Live SEC EDGAR company search confirmed registered filer ${secResolved.name} (CIK ${secResolved.cik}).`;
   } else if (vatRegistryResult && vatRegistryResult.valid === true) {
     taxSummary = `Live VIES/VATComply registry confirmed ${vatClean} as VALID (${taxFormatType}).`;
   } else if (vatRegistryResult && vatRegistryResult.valid === false) {
@@ -1614,37 +1723,38 @@ export async function verifyVendorPrimary({
   }
 
   const gleifSummary = gleifRecord
-    ? `${entity?.legalName?.name || vendorTrim || secEdgarResult?.name} is ${reg?.status} in GLEIF (LEI ${attr?.lei}, jurisdiction ${entity?.jurisdiction}).`
-    : `No active GLEIF LEI record matched "${vendorTrim || secEdgarResult?.name || vatClean}".`;
+    ? `${entity?.legalName?.name || vendorTrim || secResolved?.name} is ${reg?.status} in GLEIF (LEI ${attr?.lei}, jurisdiction ${entity?.jurisdiction}).`
+    : `No active GLEIF LEI record matched "${vendorTrim || secResolved?.name || vatClean}".`;
 
   const evidenceUrls = [];
-  if (secEdgarResult?._url) evidenceUrls.push(secEdgarResult._url);
+  if (secResolved?._url) evidenceUrls.push(secResolved._url);
+  if (rdapDomainResult?.url) evidenceUrls.push(rdapDomainResult.url);
   if (attr?.lei) evidenceUrls.push(`https://search.gleif.org/#/record/${attr.lei}`);
   else if (gleifUrl) evidenceUrls.push(gleifUrl);
   if (vatRegistryResult?._url) evidenceUrls.push(vatRegistryResult._url);
   else if (vatUrl) evidenceUrls.push(vatUrl);
 
   const sources = [];
-  if (secEdgarResult?.valid) sources.push(secEdgarResult._registry);
+  if (secResolved?.valid) sources.push(secResolved._registry);
   if (gleifRecord) sources.push('GLEIF Global LEI Index (api.gleif.org)');
   if (vatRegistryResult?._registry) sources.push(vatRegistryResult._registry);
   else if (vatRegistryResult) sources.push('VIES / VATComply (api.vatcomply.com)');
   if (!sources.length) sources.push('GLEIF + VATComply');
 
   return {
-    vendor: vendorTrim || secEdgarResult?.name || vatName || vatClean,
+    vendor: vendorTrim || secResolved?.name || vatName || vatClean,
     vat_number: vatTrim || leiTrim || null,
     valid,
     vat_valid: vatVerified,
     tax_id_valid: taxIdVerified,
-    vat_entity_match: hasVatRegistryBool ? (!vatEntityMismatch && vatRegistryResult.valid === true) : (isUsEin && secEdgarResult?.valid ? !vatEntityMismatch : null),
+    vat_entity_match: hasVatRegistryBool ? (!vatEntityMismatch && vatRegistryResult.valid === true) : (isUsEin && secResolved?.valid ? !vatEntityMismatch : null),
     status: vatEntityMismatch
       ? 'vat_entity_mismatch'
       : vatRegistryUnavailable
       ? 'vat_registry_unavailable'
       : (valid ? 'verified' : 'unverified'),
-    registered_name: valid ? (secEdgarResult?.name || vatName || entity?.legalName?.name || null) : null,
-    registered_address: valid ? (secEdgarResult?.address || vatAddr || addressStr || null) : null,
+    registered_name: valid ? (secResolved?.name || vatName || entity?.legalName?.name || null) : null,
+    registered_address: valid ? (secResolved?.address || vatAddr || addressStr || null) : null,
     gleif_name: entity?.legalName?.name || null,
     gleif_address: addressStr || null,
     lei: attr?.lei || (leiRegex.test(leiTrim) ? leiTrim : null),
@@ -1661,6 +1771,7 @@ export async function verifyVendorPrimary({
     source: sources.join(' + '),
     source_url: attr?.lei ? `https://search.gleif.org/#/record/${attr.lei}` : (vatRegistryResult?._url || vatUrl || gleifUrl),
     evidence_urls: evidenceUrls,
+    confidence: valid ? 0.95 : vatEntityMismatch ? 0.9 : hasVatRegistryBool || gleifRecord ? 0.75 : 0.4,
     summary: `${valid ? 'COMBINED VERDICT: APPROVED (STATUTORY VERIFICATION CONFIRMED).' : vatEntityMismatch ? 'COMBINED VERDICT: ONBOARDING HOLD (VAT/TAX ENTITY MISMATCH).' : 'COMBINED VERDICT: UNVERIFIED (STATUTORY REGISTRATION NOT CONFIRMED).'} ${gleifSummary} ${taxSummary}`
   };
 }
@@ -8189,6 +8300,66 @@ export async function handleApiRequest(req, res) {
       });
     }
 
+    const commercialDeps = {
+      screenSanctions,
+      lookupCorporateRegistry,
+      scanUrlVerdict: (p) => scanUrlVerdict(p, { checkFakeWatchDomain }),
+      reconcileInvoicePrimary,
+      evaluateStablecoinGate,
+      lookupOnchainTx
+    };
+
+    // 0g9. GET /api/mission/ecosystem-directory — Commercial use cases #01–#58
+    if (pathname === '/api/mission/ecosystem-directory' && req.method === 'GET') {
+      const q = Object.fromEntries(urlObj.searchParams.entries());
+      return sendJson(res, 200, listEcosystemDirectory(q));
+    }
+
+    // 0g10. POST /api/mission/statseeker-network (#39–#41, #44)
+    if (pathname === '/api/mission/statseeker-network' && req.method === 'POST') {
+      const body = await readJsonBody(req);
+      const out = await runStatseekerNetworkMission(body);
+      return sendJson(res, 200, out);
+    }
+
+    // 0g11. POST /api/mission/p2p-staking-assurance (#45–#49)
+    if (pathname === '/api/mission/p2p-staking-assurance' && req.method === 'POST') {
+      const body = await readJsonBody(req);
+      const out = await runP2pStakingAssurance(body);
+      return sendJson(res, 200, out);
+    }
+
+    // 0g12. POST /api/mission/ethereum-suite (#51–#54)
+    if (pathname === '/api/mission/ethereum-suite' && req.method === 'POST') {
+      const body = await readJsonBody(req);
+      const out = await runEthereumCommerceSuite(body, commercialDeps);
+      return sendJson(res, 200, out);
+    }
+
+    // 0g13. POST /api/mission/alibaba-landed-cost (#58)
+    if (pathname === '/api/mission/alibaba-landed-cost' && req.method === 'POST') {
+      const body = await readJsonBody(req);
+      const out = await runAlibabaLandedCost(body, commercialDeps);
+      return sendJson(res, 200, out);
+    }
+
+    // 0g14–0g17. Partner suite orchestrators
+    if (pathname === '/api/mission/tencent-suite' && req.method === 'POST') {
+      const body = await readJsonBody(req);
+      const out = await runCommercialSuiteMission('tencent', body.mode, body, commercialDeps);
+      return sendJson(res, 200, out);
+    }
+    if (pathname === '/api/mission/bytedance-suite' && req.method === 'POST') {
+      const body = await readJsonBody(req);
+      const out = await runCommercialSuiteMission('bytedance', body.mode, body, commercialDeps);
+      return sendJson(res, 200, out);
+    }
+    if (pathname === '/api/mission/nvidia-industrial' && req.method === 'POST') {
+      const body = await readJsonBody(req);
+      const out = await runCommercialSuiteMission('nvidia', body.mode, body, commercialDeps);
+      return sendJson(res, 200, out);
+    }
+
     // 0h. POST /api/evaluator/sanctions-batch (Track 3 Option A: Stateless Deterministic Batch Evaluator)
     if (pathname === '/api/evaluator/sanctions-batch' && req.method === 'POST') {
       const body = await readJsonBody(req);
@@ -9424,7 +9595,8 @@ export async function handleApiRequest(req, res) {
       '/api/shipment-delay', '/api/ip-geolocation', '/api/token-holders', '/api/wash-trading',
       '/api/telegraph-knowledge', '/api/web-search', '/api/onchain-tx', '/api/token-supply',
       '/api/wallet-balance', '/api/research-query', '/api/arbitrate', '/api/liquidity-depth',
-      '/api/b2b-identity', '/api/fraud-risk', '/api/payment-method-verify'
+      '/api/b2b-identity', '/api/fraud-risk', '/api/payment-method-verify',
+      ...Object.keys(CATALOG_EXPANSION_ROUTES).map(p => p.replace('/api/miner/', '/api/'))
     ]);
     if (pathname.startsWith('/api/miner/') || pathname.startsWith('/api/gold-rush/') || TOP_MINER_ALIASES.has(pathname)) {
       let body = {};
@@ -10562,6 +10734,23 @@ export async function handleApiRequest(req, res) {
       if (pathname === '/api/miner/weather-check' || pathname === '/api/weather-check') {
         const out = await checkWeatherTemperature(merged);
         return sendJson(res, 200, out);
+      }
+
+      // 35. Catalog expansion intents (Workstream 1 Step 1.4)
+      for (const [routePath, intentId] of Object.entries(CATALOG_EXPANSION_ROUTES)) {
+        const alias = routePath.replace('/api/miner/', '/api/');
+        if (pathname === routePath || pathname === alias) {
+          const handler = CATALOG_EXPANSION_HANDLERS[intentId];
+          let out;
+          if (intentId === 'URL_SAFE_GENERAL') {
+            out = await handler(merged, { checkFakeWatchDomain });
+          } else if (intentId === 'CRYPTO_TRANSFER_VERIFY_GENERAL') {
+            out = await handler(merged, { lookupOnchainTx });
+          } else {
+            out = await handler(merged);
+          }
+          return sendJson(res, 200, out);
+        }
       }
     }
 

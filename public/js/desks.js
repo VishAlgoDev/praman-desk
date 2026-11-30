@@ -1,4 +1,4 @@
-/* Praman Operator Desks Controller (6 Interactive Desks + Ledger + Track 3 + Client 651B WASM) */
+/* Praman Operator Desks Controller (7 Interactive Desks + Ledger + Track 3 + Client 651B WASM) */
 (function () {
   "use strict";
 
@@ -11,7 +11,8 @@
     "spend-guard",
     "settlement-ledger",
     "mining-registry",
-    "verification-labs"
+    "verification-labs",
+    "commercial-suites"
   ];
   const HASH_ALIASES = {
     "#disposition-board": 0,
@@ -22,7 +23,8 @@
     "#mining": 4,
     "#mining-registry": 4,
     "#procurement-verify": 5,
-    "#verification-labs": 5
+    "#verification-labs": 5,
+    "#commercial-suites": 6
   };
 
   function esc(v) {
@@ -964,4 +966,89 @@
   $("#biz-btn")?.addEventListener("click", (e) => {
     pvCall(e.currentTarget, $("#biz-out"), "/api/business");
   });
+
+  /* ---------------- Desk 6: Commercial Suites #01–#58 ---------------- */
+  let csCatalog = [];
+  let csPartner = "all";
+
+  const CS_LIVE_ROUTES = {
+    "/api/mission/tencent-assurance": { method: "POST", body: { vendor: "Stripe, Inc.", domain: "stripe.com", poCommitment: "450.00", statedTotal: "450.00", spendAmountUsdc: "450.00", output: "Stripe verification bundle" } },
+    "/api/mission/tencent-monitor": { method: "POST", body: { vendor: "Siemens AG", domain: "siemens.com" } },
+    "/api/mission/bytedance-campaign": { method: "POST", body: { advertiserName: "Siemens Aktiengesellschaft", landingUrl: "https://siemens.com" } },
+    "/api/mission/bytedance-monitor": { method: "POST", body: { advertiserName: "Siemens Aktiengesellschaft" } },
+    "/api/mission/nvidia-eval-economics": { method: "POST", body: {} },
+    "/api/mission/nvidia-nemo-bridge": { method: "POST", body: { vendor: "Siemens AG" } },
+    "/api/mission/visa-procurement": { method: "POST", body: { vendor: "Scientex Berhad", budgetCapUsd: 250, sku: "MARKET_INTEL_REPORT", mode: "dry_run" } },
+    "/api/mission/statseeker-network": { method: "POST", body: { mode: "sla_credit", downtimeMinutes: 47 } },
+    "/api/mission/p2p-staking-assurance": { method: "POST", body: { mode: "multi_rpc" } },
+    "/api/mission/ethereum-suite": { method: "POST", body: { mode: "treasury", amountUsdc: 100, beneficiary: "Siemens AG" } },
+    "/api/mission/alibaba-landed-cost": { method: "POST", body: { fobUsd: 10000, supplier: "Siemens AG", originCountry: "CN" } },
+    "/api/mission/tencent-suite": { method: "POST", body: { mode: "monitor" } },
+    "/api/mission/bytedance-suite": { method: "POST", body: { mode: "monitor" } },
+    "/api/mission/nvidia-industrial": { method: "POST", body: { mode: "default" } }
+  };
+
+  function csRender() {
+    const grid = $("#cs-mission-grid");
+    if (!grid) return;
+    const items = csCatalog.filter((x) => csPartner === "all" || x.partner === csPartner);
+    grid.innerHTML = items
+      .map(
+        (row) => `<article class="card card-pad" style="margin:0">
+          <div style="display:flex;justify-content:space-between;gap:0.5rem;align-items:flex-start">
+            <span class="badge">#${String(row.id).padStart(2, "0")}</span>
+            <span class="mono" style="font-size:0.72rem;color:var(--ink-muted)">${esc(row.partnerLabel)}</span>
+          </div>
+          <h3 style="margin:0.55rem 0 0;font-size:0.95rem;line-height:1.25">${esc(row.title)}</h3>
+          <p class="mono" style="font-size:0.72rem;color:var(--ink-secondary);margin:0.45rem 0 0">${esc(row.method)} ${esc(row.route)}</p>
+          <button type="button" class="btn btn-primary cs-run-btn" style="margin-top:0.75rem;width:100%" data-cs-route="${esc(row.route)}">Run Live Check</button>
+        </article>`
+      )
+      .join("") || '<p style="color:var(--ink-muted);margin:0">No missions for this partner filter.</p>';
+
+    $$(".cs-run-btn", grid).forEach((btn) => {
+      btn.addEventListener("click", (e) => csRunMission(e.currentTarget.dataset.csRoute, e.currentTarget));
+    });
+  }
+
+  async function csLoadDirectory() {
+    try {
+      const r = await fetch("/api/mission/ecosystem-directory");
+      const j = await r.json();
+      csCatalog = Array.isArray(j.items) ? j.items : [];
+      csRender();
+      toast(`Loaded ${csCatalog.length} commercial missions`);
+    } catch (err) {
+      toast("Directory load failed: " + err.message);
+    }
+  }
+
+  function csRunMission(route, btn) {
+    const out = $("#cs-mission-out");
+    if (!out) return;
+    out.hidden = false;
+    const spec = CS_LIVE_ROUTES[route];
+    if (spec) {
+      const opts = { method: spec.method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(spec.body) };
+      pvCall(btn, out, route, opts);
+      return;
+    }
+    pvCall(btn, out, route.includes("?") ? route : `${route}?query=health`);
+  }
+
+  $("#cs-directory-btn")?.addEventListener("click", () => csLoadDirectory());
+
+  const csPills = $("#cs-partner-pills");
+  if (csPills) {
+    $$("[data-cs-partner]", csPills).forEach((pill) => {
+      pill.addEventListener("click", () => {
+        $$("[data-cs-partner]", csPills).forEach((p) => p.setAttribute("aria-selected", "false"));
+        pill.setAttribute("aria-selected", "true");
+        csPartner = pill.dataset.csPartner || "all";
+        csRender();
+      });
+    });
+  }
+
+  csLoadDirectory();
 })();

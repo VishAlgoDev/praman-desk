@@ -968,8 +968,62 @@ export async function getTokenHolderCount(params = {}, { verifyTokenTotalSupply 
 // ----------------------------------------------------------------------------
 // 9. WASH_TRADING_DETECTION_GENERAL
 // ----------------------------------------------------------------------------
+async function mapGeckoPoolToDexPair(pool, included = []) {
+  const rel = pool?.relationships || {};
+  const tokenIds = [
+    rel?.base_token?.data?.id,
+    rel?.quote_token?.data?.id
+  ].filter(Boolean);
+  const tokens = included.filter(i => tokenIds.includes(i.id));
+  const base = tokens.find(t => t.id === tokenIds[0]);
+  const quote = tokens.find(t => t.id === tokenIds[1]);
+  const attrs = pool?.attributes || {};
+  return {
+    pairAddress: attrs.address || pool?.id?.split('_').pop() || '',
+    chainId: attrs.network || 'ethereum',
+    dexId: attrs.dex || 'geckoterminal',
+    baseToken: { symbol: base?.attributes?.symbol || 'BASE' },
+    quoteToken: { symbol: quote?.attributes?.symbol || 'QUOTE' },
+    liquidity: { usd: Number(attrs.reserve_in_usd || 0) },
+    volume: { h24: Number(attrs.volume_usd?.h24 || attrs.volume_usd || 0) },
+    txns: {
+      h24: {
+        buys: Number(attrs.transactions?.h24?.buys || attrs.tx_count?.h24?.buys || 0),
+        sells: Number(attrs.transactions?.h24?.sells || attrs.tx_count?.h24?.sells || 0)
+      }
+    },
+    url: attrs.url || null
+  };
+}
+
+async function fetchGeckoTerminalPairs(query) {
+  const q = String(query || '').trim();
+  if (!q) return [];
+  try {
+    const gRes = await fetch(
+      `https://api.geckoterminal.com/api/v2/search/pools?query=${encodeURIComponent(q)}`,
+      { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(4500) }
+    );
+    if (!gRes.ok) return [];
+    const gj = await gRes.json();
+    const pools = Array.isArray(gj?.data) ? gj.data : [];
+    const included = Array.isArray(gj?.included) ? gj.included : [];
+    const mapped = [];
+    for (const p of pools.slice(0, 8)) {
+      mapped.push(await mapGeckoPoolToDexPair(p, included));
+    }
+    return mapped.filter(x => x && (x.volume?.h24 > 0 || x.liquidity?.usd > 0));
+  } catch {
+    return [];
+  }
+}
+
 export async function detectWashTrading(params = {}) {
-  const subject = cleanStr(params.subject || params.pool || params.token || params.query || params.question || params.prompt);
+  const subject = cleanStr(
+    [params.subject, params.pool, params.token, params.pair, params.query, params.question, params.prompt]
+      .filter(Boolean)
+      .join(' ')
+  );
   if (!subject) {
     return {
       ok: false,
@@ -992,18 +1046,28 @@ export async function detectWashTrading(params = {}) {
   const preferredChain = rawChain ? (CHAIN_ALIAS[rawChain] || rawChain) : null;
 
   let cleanQuery = subject;
+  const dollarTicker = subject.match(/\$([A-Za-z0-9]{2,12})\b/);
   if (!addrMatch) {
-    // Extract explicit trading pair (e.g. WETH/USDC, PEPE/WETH) or token ticker
+  // Extract explicit trading pair (e.g. WETH/USDC, PEPE/WETH) or token ticker
     const slashPair = subject.match(/\b([A-Za-z0-9]{2,12})\s*\/\s*([A-Za-z0-9]{2,12})\b/);
     if (slashPair) {
       cleanQuery = `${slashPair[1]}/${slashPair[2]}`;
+    } else if (dollarTicker) {
+      cleanQuery = dollarTicker[1].toUpperCase();
     } else {
-      const stripped = subject
-        .replace(/^(?:please\s+)?(?:is|are|does|check|detect|analyze|analyse|audit|evaluate|verify|assess)\s+/gi, '')
-        .replace(/\b(?:is|are|showing|exhibiting|experiencing|having|wash[\s-]?trading|synthetic\s+volume|churn|fake\s+volume|volume\s+manipulation|on\s+(?:ethereum|eth|solana|sol|base|bsc|bnb|arbitrum|polygon|uniswap|raydium|pancakeswap|orca|aerodrome)|uniswap|pancakeswap|raydium|sushiswap|dex|pool|pair|token|for|the|any|of|in|on|at|with|and|or|\?)\b/gi, ' ')
-        .replace(/\s+/g, ' ')
-        .trim();
-      if (stripped) cleanQuery = stripped;
+      const forToken = subject.match(/\bfor\s+\$?([A-Za-z0-9]{2,12})\b/i);
+      if (forToken) {
+        cleanQuery = forToken[1].toUpperCase();
+      } else {
+        const stripped = subject
+          .replace(/^(?:please\s+)?(?:is|are|does|check|detect|analyze|analyse|audit|evaluate|verify|assess)\s+/gi, '')
+          .replace(/\b(?:showing|exhibiting|experiencing|having)\s+wash[\s-]?trading\b/gi, '')
+          .replace(/\b(?:wash[\s-]?trading|synthetic\s+volume|fake\s+volume|volume\s+manipulation)\b/gi, '')
+          .replace(/\b(?:for|the|token|pair|pool)\b/gi, ' ')
+          .replace(/\s+/g, ' ')
+          .trim();
+        if (stripped.length >= 2) cleanQuery = stripped.toUpperCase();
+      }
     }
   } else {
     cleanQuery = addrMatch[0];
@@ -1044,7 +1108,7 @@ export async function detectWashTrading(params = {}) {
       }
     }
     if (pairs.length > 0) {
-      const queryUpper = cleanQuery.toUpperCase().trim();
+      const queryUpper = cleanQuery.toUpperCase().trim().replace(/^\$/, '');
       const [baseTok, quoteTok] = queryUpper.split('/').map(s => s.trim());
       if (!addrMatch && baseTok) {
         const symMatched = pairs.filter(p => {
@@ -1052,9 +1116,13 @@ export async function detectWashTrading(params = {}) {
           const q = String(p?.quoteToken?.symbol || '').toUpperCase();
           return quoteTok
             ? ((b === baseTok && q === quoteTok) || (b === quoteTok && q === baseTok))
-            : (b === baseTok);
+            : (b === baseTok || q === baseTok);
         });
-        if (symMatched.length) pairs = symMatched;
+        if (symMatched.length) {
+          pairs = symMatched;
+          const baseOnly = symMatched.filter(p => String(p?.baseToken?.symbol || '').toUpperCase() === baseTok);
+          if (baseOnly.length) pairs = baseOnly;
+        }
       }
       if (preferredChain) {
         pairs = pairs.filter(p => p?.chainId === preferredChain);
@@ -1066,13 +1134,20 @@ export async function detectWashTrading(params = {}) {
   } catch {}
 
   if (!pairs.length) {
+    pairs = await fetchGeckoTerminalPairs(cleanQuery || subject);
+  }
+
+  if (!pairs.length) {
     return {
       ok: true,
       intent: 'WASH_TRADING_DETECTION_GENERAL',
       subject,
       verdict: 'inconclusive',
+      wash_trading_detected: false,
+      risk_score: 0,
       wash_volume_pct: 0,
       signals: ['INSUFFICIENT_DEX_TELEMETRY'],
+      evidence: { sources: [], feeds: ['DexScreener', 'GeckoTerminal'] },
       summary: `Inconclusive: no active DEX pool telemetry returned for "${subject}".`,
       confidence: 0.35,
       as_of: new Date().toISOString()
@@ -1090,8 +1165,18 @@ export async function detectWashTrading(params = {}) {
   const buyRatio = totalTx > 0 ? buys24 / totalTx : 0.5;
   const avgTradeSize = totalTx > 0 ? vol24 / totalTx : 0;
 
-  if (vol24 < 1000 || totalTx < 20) {
-    const r2 = n => Number(Number(n || 0).toFixed(2));
+  const r2 = n => Number(Number(n || 0).toFixed(2));
+  const poolUrl = top.url || (top.pairAddress
+    ? `https://dexscreener.com/${top.chainId}/${top.pairAddress}`
+    : null);
+  const evidence = {
+    sources: [poolUrl, 'https://api.dexscreener.com/latest/dex/search', 'https://api.geckoterminal.com/api/v2/search/pools'].filter(Boolean),
+    pair_address: top.pairAddress || null,
+    chain: top.chainId,
+    dex: top.dexId
+  };
+
+  if (vol24 < 250 && totalTx < 5) {
     return {
       ok: true,
       intent: 'WASH_TRADING_DETECTION_GENERAL',
@@ -1100,6 +1185,8 @@ export async function detectWashTrading(params = {}) {
       chain: top.chainId,
       dex: top.dexId,
       verdict: 'inconclusive',
+      wash_trading_detected: false,
+      risk_score: 10,
       wash_volume_pct: 0,
       signals: [`INSUFFICIENT_DEX_ACTIVITY:vol_${Math.round(vol24)}_txns_${totalTx}`],
       metrics: {
@@ -1110,6 +1197,7 @@ export async function detectWashTrading(params = {}) {
         sells_24h: sells24,
         avg_trade_usd: r2(avgTradeSize)
       },
+      evidence,
       summary: `Inconclusive: ${top.baseToken?.symbol}/${top.quoteToken?.symbol} on ${top.chainId} (${top.dexId}) has insufficient 24h activity ($${r2(vol24)} vol, ${totalTx} txns) to classify wash trading.`,
       confidence: 0.35,
       as_of: new Date().toISOString()
@@ -1118,16 +1206,20 @@ export async function detectWashTrading(params = {}) {
 
   let washPct = 4;
   const signals = [];
-  if (turnover > 25) {
-    washPct += Math.min(55, (turnover - 25) * 1.2);
+  if (turnover > 20) {
+    washPct += Math.min(55, (turnover - 20) * 1.2);
     signals.push(`ABNORMAL_TURNOVER_RATIO:${turnover.toFixed(1)}x_24h_vol_to_tvl`);
-  } else if (turnover > 10) {
+  } else if (turnover > 8) {
     washPct += 18;
     signals.push(`ELEVATED_TURNOVER_RATIO:${turnover.toFixed(1)}x`);
   }
-  if (totalTx >= 200 && Math.abs(buyRatio - 0.5) < 0.015) {
+  if (totalTx >= 100 && Math.abs(buyRatio - 0.5) < 0.025) {
     washPct += 24;
     signals.push(`SYMMETRIC_BOT_ORDERFLOW:${buys24}_buys_vs_${sells24}_sells`);
+  }
+  if (totalTx >= 50 && avgTradeSize > 0 && avgTradeSize < 25) {
+    washPct += 12;
+    signals.push(`MICRO_TRADE_CHURN:avg_usd_${Math.round(avgTradeSize)}`);
   }
   if (liq > 0 && liq < 25000 && vol24 > 250000) {
     washPct += 30;
@@ -1139,7 +1231,8 @@ export async function detectWashTrading(params = {}) {
 
   const washVolumePct = Math.min(98, Math.max(0, Number(washPct.toFixed(2))));
   const verdict = washVolumePct >= 60 ? 'wash_trading' : washVolumePct >= 35 ? 'likely_wash_trading' : 'organic';
-  const summary = `WASH TRADING ANALYSIS (${verdict.toUpperCase()}): ${top.baseToken?.symbol}/${top.quoteToken?.symbol} on ${top.chainId} (${top.dexId}) shows ${washVolumePct}% estimated synthetic flow ($${Math.round(vol24).toLocaleString('en-US')} 24h vol / $${Math.round(liq).toLocaleString('en-US')} TVL, avg tx $${Math.round(avgTradeSize).toLocaleString('en-US')}).`;
+  const washTradingDetected = verdict === 'wash_trading' || verdict === 'likely_wash_trading';
+  const summary = `WASH TRADING ANALYSIS (${verdict.toUpperCase()}): ${top.baseToken?.symbol}/${top.quoteToken?.symbol} on ${top.chainId} (${top.dexId}) shows ${washVolumePct}% estimated synthetic flow ($${Math.round(vol24).toLocaleString('en-US')} 24h vol / $${Math.round(liq).toLocaleString('en-US')} TVL, ${buys24} buys / ${sells24} sells, avg tx $${Math.round(avgTradeSize).toLocaleString('en-US')}).`;
 
   return {
     ok: true,
@@ -1149,10 +1242,22 @@ export async function detectWashTrading(params = {}) {
     chain: top.chainId,
     dex: top.dexId,
     verdict,
+    wash_trading_detected: washTradingDetected,
+    risk_score: washVolumePct,
     wash_volume_pct: washVolumePct,
     signals,
-    metrics: { liquidity_usd: liq, volume_24h_usd: vol24, turnover_ratio: Number(turnover.toFixed(2)), buys_24h: buys24, sells_24h: sells24 },
-    confidence: 0.90,
+    metrics: {
+      liquidity_usd: r2(liq),
+      volume_24h_usd: r2(vol24),
+      turnover_ratio: Number(turnover.toFixed(2)),
+      buys_24h: buys24,
+      sells_24h: sells24,
+      buy_ratio: Number(buyRatio.toFixed(4)),
+      avg_trade_usd: r2(avgTradeSize),
+      volume_change_24h_pct: null
+    },
+    evidence,
+    confidence: verdict === 'organic' ? 0.85 : 0.9,
     summary,
     explanation: summary,
     answer: summary,

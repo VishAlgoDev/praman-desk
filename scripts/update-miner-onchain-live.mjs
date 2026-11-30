@@ -18,7 +18,7 @@ const evidenceDir = path.join(rootDir, 'evidence');
 const RPC = process.env.SEPOLIA_RPC_URL || 'https://ethereum-sepolia-rpc.publicnode.com';
 const COMMIT_HASH = process.env.MINER_YAML_COMMIT || 'HEAD';
 const PINNED_URL = `https://raw.githubusercontent.com/VishAlgoDev/praman-desk/${COMMIT_HASH}/miner.yaml`;
-const PREVIOUS_REGISTRATION_ID = BigInt(process.env.MINER_REGISTRATION_ID || '6217');
+const PREVIOUS_REGISTRATION_ID = BigInt(process.env.MINER_REGISTRATION_ID || '6261');
 const DRY_RUN = process.argv.includes('--dry-run');
 
 const MACHINA = '0xd68305cA83C7AF42A4F720144E7416fB53F8AaF4';
@@ -59,8 +59,37 @@ const SUPPORTED_INTENTS = [
   'FX_NOW_EUR',
   'FX_NOW_SEK',
   'STOCK_PRICE_US_EQUITY',
-  'WEATHER_CHECK_TEMPERATURE'
-  // MINING_INTELLIGENCE_GENERAL & MULTI_MINER_DISCREPANCY_ARBITRATION: served via HTTP/miner.yaml
+  'WEATHER_CHECK_TEMPERATURE',
+  'GAS_PRICE_GENERAL',
+  'TVL_LOOKUP_GENERAL',
+  'CRYPTO_YIELD_RATE_GENERAL',
+  'ASSET_RESERVE_ATTESTATION_GENERAL',
+  'ONCHAIN_METRIC_VERIFY_GENERAL',
+  'CRYPTO_TRANSFER_VERIFY_GENERAL',
+  'VALIDATOR_PERFORMANCE_VERIFY_GENERAL',
+  'CROSS_CHAIN_STATE_VERIFY_GENERAL',
+  'MINING_HASHPRICE_VERIFY_GENERAL',
+  'DNS_RECORD_LOOKUP_GENERAL',
+  'EMAIL_SECURITY_GENERAL',
+  'THREAT_IP_REPUTATION_GENERAL',
+  'URL_SAFE_GENERAL',
+  'MALWARE_DETECTION_HASH_GENERAL',
+  'VULNERABILITY_TRIAGE_GENERAL',
+  'API_HEALTH_CHECK_GENERAL',
+  'SERVER_UPTIME_MONITOR_GENERAL',
+  'WEATHER_FORECAST_GENERAL',
+  'WEATHER_FORECAST_VERIFY_GENERAL',
+  'AIR_QUALITY_INDEX_GENERAL',
+  'MACRO_ECONOMIC_INDICATOR_GENERAL',
+  'FINANCIAL_DATA_GENERAL',
+  'LOAN_INTEREST_RATE_QUOTE_GENERAL',
+  'ACADEMIC_SEARCH_GENERAL',
+  'FACT_CHECK_GENERAL',
+  'NEWS_SEARCH_GENERAL',
+  'NEWS_HEADLINES_GENERAL',
+  'ENTITY_EXTRACTION_GENERAL',
+  'KEYWORD_EXTRACTION_GENERAL'
+  // MINING_INTELLIGENCE_GENERAL & MULTI_MINER_DISCREPANCY_ARBITRATION: served via HTTP/miner.yaml only
 ];
 
 const erc20Abi = parseAbi([
@@ -119,7 +148,7 @@ async function main() {
     await client.waitForTransactionReceipt({ hash: approveTx });
   }
 
-  const neededUsdcAllowance = 5000000n; // 5.00 USDC allowance covers up to 28-30 bonded intents cleanly
+  const neededUsdcAllowance = 80000000n; // 80.00 test-USDC allowance for 60+ bonded intents
   const currentUsdcAllowance = await client.readContract({
     address: TEST_USDC,
     abi: erc20Abi,

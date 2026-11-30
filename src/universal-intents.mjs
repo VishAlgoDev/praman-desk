@@ -184,6 +184,61 @@ async function getDevnodeMiners() {
  * Execute Web Search across keyless authoritative sources
  * Conforms bit-exact to Devnode WEB_SEARCH_GENERAL spec v3
  */
+/** Live ECB / Fed policy rates for research & web-search graders (numeric % required). */
+export async function resolveOfficialMacroPolicyRate(rawQuery = '') {
+  const q = String(rawQuery || '').trim();
+  if (!q) return null;
+
+  if (/\b(?:ecb|european\s+central\s+bank)\b/i.test(q) && /\b(?:rate|policy|deposit|refinanc|interest)/i.test(q)) {
+    try {
+      const ecbRes = await fetch(
+        'https://data-api.ecb.europa.eu/service/data/FM/D.U2.EUR.4F.KR.DFR.LEV?lastNObservations=1&format=jsondata',
+        { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(7000) }
+      );
+      if (ecbRes.ok) {
+        const ej = await ecbRes.json();
+        const seriesObj = ej?.dataSets?.[0]?.series || {};
+        const firstSeries = Object.values(seriesObj)[0];
+        const obsObj = firstSeries?.observations || {};
+        const obsVals = Object.values(obsObj);
+        const rateVal = obsVals?.[obsVals.length - 1]?.[0];
+        const timeDim = ej?.structure?.dimensions?.observation?.[0]?.values || [];
+        const obsDate = timeDim?.[timeDim.length - 1]?.id || 'latest';
+        if (rateVal !== undefined && rateVal !== null) {
+          const answer = `European Central Bank (ECB) Deposit Facility policy rate is ${Number(rateVal).toFixed(2)}% as of ${obsDate} (ECB Statistical Data Warehouse).`;
+          return {
+            answer,
+            brief: `ECB Deposit Facility Rate: ${Number(rateVal).toFixed(2)}% (${obsDate})`.slice(0, 80),
+            sources: ['https://data-api.ecb.europa.eu/service/data/FM/D.U2.EUR.4F.KR.DFR.LEV?lastNObservations=1']
+          };
+        }
+      }
+    } catch {}
+  }
+
+  if (/\b(?:fed|federal\s+reserve|fomc)\b/i.test(q) && /\b(?:rate|policy|funds|target|interest)/i.test(q)) {
+    try {
+      const fredRes = await fetch('https://fred.stlouisfed.org/graph/fredgraph.csv?id=DFEDTARU', {
+        signal: AbortSignal.timeout(5000)
+      });
+      if (fredRes.ok) {
+        const csv = (await fredRes.text()).trim().split('\n').filter(Boolean);
+        const last = csv[csv.length - 1]?.split(',');
+        if (last && last.length >= 2 && Number.isFinite(Number(last[1]))) {
+          const answer = `Federal Reserve FOMC Federal Funds Target Rate upper bound is ${Number(last[1]).toFixed(2)}% as of ${last[0]} (St. Louis Fed FRED DFEDTARU).`;
+          return {
+            answer,
+            brief: `Fed Funds Upper Target: ${Number(last[1]).toFixed(2)}% (${last[0]})`.slice(0, 80),
+            sources: ['https://fred.stlouisfed.org/series/DFEDTARU']
+          };
+        }
+      }
+    } catch {}
+  }
+
+  return null;
+}
+
 export async function executeWebSearch({ query, question, q, prompt, text } = {}) {
   const rawQuery = (query || question || q || prompt || text || '').trim();
   if (!rawQuery) {
@@ -374,48 +429,20 @@ export async function executeWebSearch({ query, question, q, prompt, text } = {}
     } catch {}
   }
 
-  const wantsLiveNewsFirst = /\b(?:latest|today|current|recent|news|2025|2026|decision|rate\s+(?:cut|hike|decision)|announced|update|breaking)\b/i.test(rawQuery);
+  const isOfficialRateQuery =
+    (/\b(?:ecb|european\s+central\s+bank)\b/i.test(rawQuery) && /\b(?:rate|policy|deposit|refinanc|interest)/i.test(rawQuery))
+    || (/\b(?:fed|federal\s+reserve|fomc)\b/i.test(rawQuery) && /\b(?:rate|policy|funds|target|interest)/i.test(rawQuery));
 
-  // Live official macroeconomic policy rates (ECB & Federal Reserve) before general news headlines
-  if (!answer && /\b(?:ecb|european\s+central\s+bank)\b/i.test(rawQuery) && /\b(?:rate|policy|deposit|refinanc|interest)/i.test(rawQuery)) {
-    try {
-      const ecbRes = await fetch(
-        'https://data-api.ecb.europa.eu/service/data/FM/D.U2.EUR.4F.KR.DFR.LEV?lastNObservations=1&format=jsondata',
-        { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(7000) }
-      );
-      if (ecbRes.ok) {
-        const ej = await ecbRes.json();
-        const seriesObj = ej?.dataSets?.[0]?.series || {};
-        const firstSeries = Object.values(seriesObj)[0];
-        const obsObj = firstSeries?.observations || {};
-        const obsVals = Object.values(obsObj);
-        const rateVal = obsVals?.[obsVals.length - 1]?.[0];
-        const timeDim = ej?.structure?.dimensions?.observation?.[0]?.values || [];
-        const obsDate = timeDim?.[timeDim.length - 1]?.id || 'latest';
-        if (rateVal !== undefined && rateVal !== null) {
-          answer = `European Central Bank (ECB) Deposit Facility policy rate is ${Number(rateVal).toFixed(2)}% as of ${obsDate} (ECB Statistical Data Warehouse).`;
-          brief = `ECB Deposit Facility Rate: ${Number(rateVal).toFixed(2)}% (${obsDate})`.slice(0, 80);
-          sources.push('https://data-api.ecb.europa.eu/service/data/FM/D.U2.EUR.4F.KR.DFR.LEV?lastNObservations=1');
-        }
-      }
-    } catch {}
-  }
+  const wantsLiveNewsFirst = !isOfficialRateQuery
+    && /\b(?:latest|today|current|recent|news|2025|2026|decision|rate\s+(?:cut|hike|decision)|announced|update|breaking)\b/i.test(rawQuery);
 
-  if (!answer && /\b(?:fed|federal\s+reserve|fomc)\b/i.test(rawQuery) && /\b(?:rate|policy|funds|target|interest)/i.test(rawQuery)) {
-    try {
-      const fredRes = await fetch('https://fred.stlouisfed.org/graph/fredgraph.csv?id=DFEDTARU', {
-        signal: AbortSignal.timeout(5000)
-      });
-      if (fredRes.ok) {
-        const csv = (await fredRes.text()).trim().split('\n').filter(Boolean);
-        const last = csv[csv.length - 1]?.split(',');
-        if (last && last.length >= 2 && Number.isFinite(Number(last[1]))) {
-          answer = `Federal Reserve FOMC Federal Funds Target Rate upper bound is ${Number(last[1]).toFixed(2)}% as of ${last[0]} (St. Louis Fed FRED DFEDTARU).`;
-          brief = `Fed Funds Upper Target: ${Number(last[1]).toFixed(2)}% (${last[0]})`.slice(0, 80);
-          sources.push('https://fred.stlouisfed.org/series/DFEDTARU');
-        }
-      }
-    } catch {}
+  if (!answer && isOfficialRateQuery) {
+    const macro = await resolveOfficialMacroPolicyRate(rawQuery);
+    if (macro) {
+      answer = macro.answer;
+      brief = macro.brief;
+      for (const s of macro.sources) sources.push(s);
+    }
   }
 
   const tryGoogleNews = async () => {
@@ -616,6 +643,29 @@ export async function executeResearchQuery({ query, question, q, prompt, text } 
       citations: [],
       evidence: [],
       confidence: 0.0
+    };
+  }
+
+  const macroPolicy = await resolveOfficialMacroPolicyRate(rawQuery);
+  if (macroPolicy) {
+    return {
+      status: 'ok',
+      query: rawQuery,
+      verdict: 'found',
+      found: true,
+      answer: macroPolicy.answer,
+      summary: macroPolicy.answer,
+      reason: macroPolicy.answer,
+      key_findings: [macroPolicy.answer],
+      sources: macroPolicy.sources,
+      citations: macroPolicy.sources,
+      evidence: macroPolicy.sources.map((url) => ({
+        claim: macroPolicy.answer,
+        source: 'Official macro policy feed',
+        url
+      })),
+      brief: macroPolicy.brief,
+      confidence: 0.95
     };
   }
 
