@@ -449,7 +449,7 @@
       </nav>
 
       <div class="header-controls">
-        <button type="button" class="icon-btn" data-open-cmd aria-label="Open command search">
+        <button type="button" class="icon-btn" data-open-cmd aria-label="Search commands (Ctrl+K)">
           <span>Search</span>
           <span class="kbd-pill">Ctrl+K</span>
         </button>
@@ -491,7 +491,7 @@
         <div class="hero-grid">
           <div class="hero-copy">
             <div class="hero-eyebrows">
-              <span class="badge badge-ok"><span class="dot-pulse" aria-hidden="true"></span> MAINNET-PATH CLEARINGHOUSE</span>
+              <span class="badge badge-ok"><span class="dot-pulse" aria-hidden="true"></span> LIVE TESTNET CLEARINGHOUSE</span>
               <span class="badge badge-brand">DETERMINISTIC MATH ENGINE</span>
               <span class="badge">EIP-191 + SHA-256 MEMOS</span>
             </div>
@@ -517,7 +517,7 @@
             </div>
           </div>
 
-          <aside class="memo-card" aria-label="Live Signed Clearing Memo">
+          <aside class="memo-card" aria-label="Live Signed Clearing Memo" style="min-height:360px">
             <div class="memo-head">
               <div>
                 <span class="eyebrow">Signed Clearing Memo</span>
@@ -602,7 +602,7 @@
 
         <div class="cards-4">
           <article class="card role-card">
-            <div class="hairline-slot" id="hl-vault" aria-hidden="true"></div>
+            <div class="hairline-slot" id="hl-vault" role="img" aria-label="Escrow clearance vault"></div>
             <div>
               <h3>Procurement &amp; Freight Ops</h3>
               <p>Split-settle partial deliveries cleanly. Release verified conforming units while refunding documented cargo damage automatically.</p>
@@ -611,7 +611,7 @@
           </article>
 
           <article class="card role-card">
-            <div class="hairline-slot" id="hl-padlock" aria-hidden="true"></div>
+            <div class="hairline-slot" id="hl-padlock" role="img" aria-label="Pre-signature spend lock"></div>
             <div>
               <h3>AI Agent Builders</h3>
               <p>Wrap Solana and EVM disbursements with pre-signature session caps, OFAC SDN checks, and Token-2022 TLV-12/14 freeze traps.</p>
@@ -620,7 +620,7 @@
           </article>
 
           <article class="card role-card">
-            <div class="hairline-slot" id="hl-riffle" aria-hidden="true"></div>
+            <div class="hairline-slot" id="hl-riffle" role="img" aria-label="Statutory receipt verification"></div>
             <div>
               <h3>Risk &amp; Compliance Auditors</h3>
               <p>Inspect statutory certificates, verify raw SHA-256 digests and EIP-191 signatures client-side, and review GSQ historical trails.</p>
@@ -629,7 +629,7 @@
           </article>
 
           <article class="card role-card">
-            <div class="hairline-slot" id="hl-branches" aria-hidden="true"></div>
+            <div class="hairline-slot" id="hl-branches" role="img" aria-label="Multi-miner consensus quorum"></div>
             <div>
               <h3>Telegraph Protocol Operators</h3>
               <p>Audit 32 settled transactions across 15 registered miners, evaluate batch sanctions calls, and run 651-byte WASM scoring in-browser.</p>
@@ -657,8 +657,10 @@
           id="archify-workflow-frame"
           class="diagram-iframe"
           data-theme-sync
+          data-reload-on-theme="true"
           src="/diagrams/clearing-workflow.html?embed=1&theme=light"
           title="Praman Autonomous Clearing and Halt Workflow Diagram"
+          style="min-height:460px"
           loading="lazy"
         ></iframe>
 
@@ -702,8 +704,10 @@
           id="pencil-iframe"
           class="telemetry-embed-frame"
           data-theme-sync
+          data-reload-on-theme="true"
           src="/pencil/?embed=1&theme=light"
           title="Praman Live Verification Telemetry"
+          style="min-height:520px"
           loading="eager"
         ></iframe>
       </div>
@@ -871,7 +875,7 @@
           </a>
           <a class="flowing-row" href="/verify?case=po-ali-9021">
             <span class="flowing-row-title">03 / EIP-191 &amp; EAS Statutory Receipt Verifier</span>
-            <span class="flowing-row-sub">Schema #d84485... · Client-Side SHA-256 + Signer Recovery</span>
+            <span class="flowing-row-sub">Schema #351bc4ec... · Client-Side SHA-256 + Signer Recovery</span>
           </a>
           <a class="flowing-row" href="/docs#mcp-integration">
             <span class="flowing-row-title">04 / Keyless 29-Tool Streamable MCP Server</span>
@@ -1029,7 +1033,7 @@
           <ul>
             <li><a href="https://anjoman.ai" target="_blank" rel="noopener">About Telegraph &amp; Anjoman</a></li>
             <li><a href="https://anjoman.ai/docs" target="_blank" rel="noopener">Telegraph Protocol Docs</a></li>
-            <li><a href="https://anjoman.ai/dashboard/apps/praman-desk" target="_blank" rel="noopener">Praman on Anjoman Apps</a></li>
+            <li><a href="https://anjoman.ai/dashboard/apps/praman-desk-2" target="_blank" rel="noopener">Praman on Anjoman Apps</a></li>
             <li><a href="https://anjoman.ai/dashboard/explore/miners/6217" target="_blank" rel="noopener">Diamond Miner Node #6217</a></li>
             <li><a href="https://devnode.telegraphprotocol.com/api/miners/6217" target="_blank" rel="noopener">Devnode Miner #6217 API</a></li>
           </ul>
@@ -1050,7 +1054,7 @@
       <div class="footer-bottom">
         <span>2026 Praman · Clearing Infrastructure for Autonomous Finance</span>
         <div class="footer-utils">
-          <button type="button" class="footer-motion-btn" id="motion-toggle" aria-pressed="false" aria-label="Reduce page animations">Animations: Auto</button>
+          <button type="button" class="footer-motion-btn" id="motion-toggle" aria-pressed="false" aria-label="Animations: Auto (click to reduce)">Animations: Auto</button>
           <span class="mono">Ethereum Sepolia &amp; Solana Devnet</span>
         </div>
       </div>

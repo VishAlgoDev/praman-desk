@@ -37,8 +37,18 @@ jobs:
       - name: Run MCP 29-Tool Protocol Suite
         run: npm run mcp:test
 
-      - name: Run SDK & Solana Spend Guard Suite (JS + Devnet + Python)
-        run: npm run sdk:test
+      - name: Run SDK & Solana Spend Guard Suite against Local Server (JS + Python)
+        run: |
+          node bin/server.mjs &
+          SERVER_PID=$!
+          for i in $(seq 1 20); do
+            if curl -fsS http://127.0.0.1:3000/api/health >/dev/null 2>&1; then break; fi
+            sleep 0.5
+          done
+          PRAMAN_ENDPOINT=http://127.0.0.1:3000 npm run sdk:test
+          EXIT_CODE=$?
+          kill $SERVER_PID || true
+          exit $EXIT_CODE
 
       - name: Run ByteDance #5 Creative QA & Virtuals ACP v2 Suites
         run: |
@@ -57,7 +67,8 @@ jobs:
               const health = await fetch(base + "/api/health").then(r => r.json());
               assert.equal(health.ok, true, "health.ok");
               const biz = await fetch(base + "/api/business").then(r => r.json());
-              assert.equal(biz.minerId, 6164, "biz.minerId");
+              assert.equal(biz.minerId, 6217, "biz.minerId");
+              assert.equal(biz.diamondRegistration, 6223, "biz.diamondRegistration");
               const sg = await fetch(base + "/api/spend-guard/evaluate", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },

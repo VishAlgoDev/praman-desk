@@ -407,7 +407,7 @@ export function parseSolanaInstruction(instruction) {
         const destination = toPubkeyString(keys[2]);
         const owner = toPubkeyString(keys[3]);
 
-        const isUSDC = mint === USDC_SPL_MINT;
+        const isUSDC = mint === USDC_SPL_MINT || mint === '4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU';
         const asset = isUSDC ? 'USDC' : mint;
         const normalizedAmount = Number(rawAmount) / Math.pow(10, decimals);
 
@@ -458,9 +458,9 @@ export function inspectSolanaTransaction(tx) {
 
     for (const ci of compiledInstructions) {
       const progId = staticKeys[ci.programIdIndex] || '';
-      programIds.add(progId);
+      if (progId) programIds.add(progId);
 
-      let hasUnresolvedAlt = false;
+      let hasUnresolvedAlt = !progId;
       const keys = (ci.accountKeyIndexes || []).map(idx => {
         const pk = staticKeys[idx];
         if (!pk) hasUnresolvedAlt = true;
@@ -657,15 +657,21 @@ export class SolanaSpendGuard {
         }
       }
 
-      // Check Single Spend Cap
-      const singleCap = this.maxSingleSpend[asset];
-      if (singleCap !== undefined && amount > singleCap) {
-        const certHash = this._generateCertHash('HALTED', { asset, amount, singleCap });
-        throw new PramanSpendGuardError(`[PRAMAN CIRCUIT BREAKER] Transaction HALTED: Transfer of ${amount.toFixed(4)} ${asset} exceeds single spend cap of ${singleCap} ${asset}`, {
+      // Check Single Spend Cap (fallback to SPL_TOKEN / USDC cap for non-mainnet SPL mints when configured)
+      const capKey = this.maxSingleSpend[asset] !== undefined
+        ? asset
+        : (asset !== 'SOL' && this.maxSingleSpend.SPL_TOKEN !== undefined ? 'SPL_TOKEN' : asset);
+      const singleCap = this.maxSingleSpend[capKey];
+      const effectiveAmount = (transfer.type === 'TokenProgram.transfer' && transfer.decimals === undefined && context.splDecimals != null)
+        ? amount / Math.pow(10, context.splDecimals)
+        : amount;
+      if (singleCap !== undefined && effectiveAmount > singleCap) {
+        const certHash = this._generateCertHash('HALTED', { asset, amount: effectiveAmount, singleCap });
+        throw new PramanSpendGuardError(`[PRAMAN CIRCUIT BREAKER] Transaction HALTED: Transfer of ${effectiveAmount.toFixed(4)} ${asset} exceeds single spend cap of ${singleCap} ${asset}`, {
           status: 'HALTED',
           reason: 'SINGLE_SPEND_CAP_EXCEEDED',
           asset,
-          amount,
+          amount: effectiveAmount,
           cap: singleCap,
           recipient,
           certHash,
@@ -675,14 +681,17 @@ export class SolanaSpendGuard {
 
       // Check Session Spend Cap with running in-tx accumulator (SEC-01)
       const currentSession = runningSessionSpend[asset] || 0;
-      const sessionCap = this.maxSessionSpend[asset];
-      if (sessionCap !== undefined && (currentSession + amount) > sessionCap) {
-        const certHash = this._generateCertHash('HALTED', { asset, attempted: amount, currentSession, sessionCap });
-        throw new PramanSpendGuardError(`[PRAMAN CIRCUIT BREAKER] Transaction HALTED: Cumulative spend of ${(currentSession + amount).toFixed(4)} ${asset} exceeds session cap of ${sessionCap} ${asset}`, {
+      const sessCapKey = this.maxSessionSpend[asset] !== undefined
+        ? asset
+        : (asset !== 'SOL' && this.maxSessionSpend.SPL_TOKEN !== undefined ? 'SPL_TOKEN' : asset);
+      const sessionCap = this.maxSessionSpend[sessCapKey];
+      if (sessionCap !== undefined && (currentSession + effectiveAmount) > sessionCap) {
+        const certHash = this._generateCertHash('HALTED', { asset, attempted: effectiveAmount, currentSession, sessionCap });
+        throw new PramanSpendGuardError(`[PRAMAN CIRCUIT BREAKER] Transaction HALTED: Cumulative spend of ${(currentSession + effectiveAmount).toFixed(4)} ${asset} exceeds session cap of ${sessionCap} ${asset}`, {
           status: 'HALTED',
           reason: 'SESSION_SPEND_CAP_EXCEEDED',
           asset,
-          amount,
+          amount: effectiveAmount,
           currentSession,
           cap: sessionCap,
           recipient,
@@ -692,7 +701,7 @@ export class SolanaSpendGuard {
       }
 
       // Accumulate for subsequent transfers in the same transaction
-      runningSessionSpend[asset] = currentSession + amount;
+      runningSessionSpend[asset] = currentSession + effectiveAmount;
     }
 
     // 4b. Inspect Token-2022 Mint Extensions & Freeze Authority if provided synchronously or via guardTransactionAsync
@@ -803,7 +812,11 @@ export class SolanaSpendGuard {
 
     // If Keypair or custom signer without signTransaction
     wrapped.signTransaction = async function(tx) {
-      self.guardTransaction(tx, context);
+      if (context.connection) {
+        await self.guardTransactionAsync(context.connection, tx, context);
+      } else {
+        self.guardTransaction(tx, context);
+      }
 
       if (typeof tx.sign === 'function') {
         if (tx.version !== undefined) {

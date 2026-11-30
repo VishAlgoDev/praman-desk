@@ -284,7 +284,7 @@
       const syncBtn = () => {
         const reduced = document.documentElement.dataset.motion === "reduced";
         btn.setAttribute("aria-pressed", reduced ? "true" : "false");
-        btn.setAttribute("aria-label", reduced ? "Enable animations" : "Reduce page animations");
+        btn.setAttribute("aria-label", reduced ? "Animations: Reduced (click to restore)" : "Animations: Auto (click to reduce)");
         btn.textContent = reduced ? "Animations: Reduced" : "Animations: Auto";
       };
       syncBtn();

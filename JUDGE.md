@@ -51,8 +51,8 @@ npm run mcp:test          # 27 integration tests across 29 keyless MCP tools
 - **Sovereign Settlement Contract (`PramanEscrow.sol` on Ethereum Sepolia):** [`0x202f3a3ae0dfb60c11f81b6ca82a18a6bbc7342c`](https://sepolia.etherscan.io/address/0x202f3a3ae0dfb60c11f81b6ca82a18a6bbc7342c)
   - **Deal #0 (`PO-ALI-9021` `settleSplit`, `1.00 TEST_USDC` -> `0.80` seller / `0.20` buyer refund, `8000 bps`):** Block `12227282` — [`0xbfc22464...50e6e99`](https://sepolia.etherscan.io/tx/0xbfc224642b555cbeb957f3272740f0c8ff3830df2ff191f2c9513f09e50e6e99)
   - **Deal #1 (`PO-ALI-9021-HALT` `haltAndRefund`, `0.50 TEST_USDC` full buyer refund):** Block `12227285` — [`0xc69358c2...7d428e0`](https://sepolia.etherscan.io/tx/0xc69358c2763421436fb75e582e11220ccf0fad5662a1f5c7192bd935c7d428e0)
-- **Telegraph Diamond Miner Node (`Reg #6217`, `35` bonded intents / Devnode `#6164`):** On [`0x72a70e949362670Bf8bceAd24eFC5b8f950aa08b`](https://sepolia.etherscan.io/address/0x72a70e949362670Bf8bceAd24eFC5b8f950aa08b)
-- **Track 03 Evaluators (`324` signed EvalPool pairs + `651B` WASM Comparator):** Plus MiniCheck LoRA-v2 submissions (`RegIDs #295-#300`, queued for multi-Space re-validation in `evidence/adapter-registrations-v8.json`).
+- **Telegraph Diamond Miner Node (Scored directory `#6217`, 35-intent upgrade `#6223`):** On [`0x72a70e949362670Bf8bceAd24eFC5b8f950aa08b`](https://sepolia.etherscan.io/address/0x72a70e949362670Bf8bceAd24eFC5b8f950aa08b)
+- **Track 03 Evaluators (`364` signed EvalPool pairs + `651B` local WASM circuit breaker):** Plus MiniCheck LoRA-v2 submissions (`RegIDs #295-#299, #302` in `evidence/adapter-registrations-v8.json`).
 - **Solana Devnet Spend-Guarded Settlement (`0.001 SOL`):** [`4ZBB3wax...`](https://solscan.io/tx/4ZBB3waxEuQ5QqQrbfE1HCvNgANepswfHEXXyhGQKZ9QT8gstpKe8AgsFEusgLJ7sbYM7xGagHcTnPBCszfjx1yg?cluster=devnet)
 - **In-Browser EIP-191 + WebCrypto SHA-256 Tamper Test:** [`https://praman-desk.vercel.app/verify?case=po-ali-9021`](https://praman-desk.vercel.app/verify?case=po-ali-9021) (edit any character in the memo box and click *Recompute SHA-256 & Verify Signer* to confirm deterministic failure).
 

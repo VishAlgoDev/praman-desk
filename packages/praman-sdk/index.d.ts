@@ -16,7 +16,8 @@ export interface SpendClearanceInput {
 
 export interface SpendClearanceResult {
   cleared: boolean;
-  verdict: 'CLEAR' | 'SANCTIONED' | 'DISCREPANCY_DETECTED' | 'MANUAL_REVIEW';
+  status?: 'APPROVED' | 'HALTED';
+  verdict: 'APPROVED_FOR_PAYMENT' | 'REJECT_AND_FREEZE' | 'HOLD_TRAVEL_RULE' | 'CLEAR' | 'SANCTIONED' | 'DISCREPANCY_DETECTED' | 'MANUAL_REVIEW';
   variance?: number;
   sdnCheck?: {
     matched: boolean;

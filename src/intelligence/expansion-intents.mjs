@@ -964,9 +964,11 @@ export async function detectWashTrading(params = {}) {
 
   // Extract pool/pair/token address, chain hint, or clean ticker from natural-language prompts
   const addrMatch = subject.match(/0x[a-fA-F0-9]{40}|[1-9A-HJ-NP-Za-km-z]{32,44}/);
+  const explicitChainRaw = cleanStr(params.chain || params.network || '');
   const chainMatch = subject.match(/\b(?:on|chain|network)\s+(ethereum|eth|solana|sol|base|bsc|bnb|arbitrum|arb|polygon|matic|optimism|avalanche|avax)\b/i);
   const CHAIN_ALIAS = { eth: 'ethereum', sol: 'solana', bnb: 'bsc', arb: 'arbitrum', matic: 'polygon', avax: 'avalanche' };
-  const preferredChain = chainMatch ? (CHAIN_ALIAS[chainMatch[1].toLowerCase()] || chainMatch[1].toLowerCase()) : null;
+  const rawChain = (explicitChainRaw || chainMatch?.[1] || '').toLowerCase();
+  const preferredChain = rawChain ? (CHAIN_ALIAS[rawChain] || rawChain) : null;
 
   let cleanQuery = subject;
   if (!addrMatch) {
@@ -1010,28 +1012,35 @@ export async function detectWashTrading(params = {}) {
       if (exactPools.length) pairs = exactPools;
     }
     if (!pairs.length) {
-      const sRes = await fetch(`https://api.dexscreener.com/latest/dex/search?q=${encodeURIComponent(cleanQuery)}`, { signal: AbortSignal.timeout(4000) });
-      if (sRes.ok) {
-        const sj = await sRes.json();
-        if (Array.isArray(sj?.pairs)) pairs.push(...sj.pairs);
+      const searchTerms = preferredChain ? [`${cleanQuery} ${preferredChain}`, cleanQuery] : [cleanQuery];
+      for (const term of searchTerms) {
+        const sRes = await fetch(`https://api.dexscreener.com/latest/dex/search?q=${encodeURIComponent(term)}`, { signal: AbortSignal.timeout(4000) });
+        if (sRes.ok) {
+          const sj = await sRes.json();
+          if (Array.isArray(sj?.pairs)) pairs.push(...sj.pairs);
+        }
+        if (preferredChain && pairs.some(p => p?.chainId === preferredChain)) break;
       }
     }
-    if (pairs.length > 1) {
+    if (pairs.length > 0) {
       const queryUpper = cleanQuery.toUpperCase().trim();
       const [baseTok, quoteTok] = queryUpper.split('/').map(s => s.trim());
       if (!addrMatch && baseTok) {
         const symMatched = pairs.filter(p => {
           const b = String(p?.baseToken?.symbol || '').toUpperCase();
           const q = String(p?.quoteToken?.symbol || '').toUpperCase();
-          return quoteTok ? (b === baseTok && q === quoteTok) : (b === baseTok);
+          return quoteTok
+            ? ((b === baseTok && q === quoteTok) || (b === quoteTok && q === baseTok))
+            : (b === baseTok);
         });
         if (symMatched.length) pairs = symMatched;
       }
       if (preferredChain) {
-        const chainMatched = pairs.filter(p => p?.chainId === preferredChain);
-        if (chainMatched.length) pairs = chainMatched;
+        pairs = pairs.filter(p => p?.chainId === preferredChain);
       }
-      pairs.sort((a, b) => (Number(b?.liquidity?.usd || 0) + Number(b?.volume?.h24 || 0)) - (Number(a?.liquidity?.usd || 0) + Number(a?.volume?.h24 || 0)));
+      if (pairs.length > 1) {
+        pairs.sort((a, b) => (Number(b?.liquidity?.usd || 0) + Number(b?.volume?.h24 || 0)) - (Number(a?.liquidity?.usd || 0) + Number(a?.volume?.h24 || 0)));
+      }
     }
   } catch {}
 
@@ -1059,6 +1068,32 @@ export async function detectWashTrading(params = {}) {
   const totalTx = buys24 + sells24;
   const buyRatio = totalTx > 0 ? buys24 / totalTx : 0.5;
   const avgTradeSize = totalTx > 0 ? vol24 / totalTx : 0;
+
+  if (vol24 < 1000 || totalTx < 20) {
+    const r2 = n => Number(Number(n || 0).toFixed(2));
+    return {
+      ok: true,
+      intent: 'WASH_TRADING_DETECTION_GENERAL',
+      subject,
+      pair: `${top.baseToken?.symbol}/${top.quoteToken?.symbol}`,
+      chain: top.chainId,
+      dex: top.dexId,
+      verdict: 'inconclusive',
+      wash_volume_pct: 0,
+      signals: [`INSUFFICIENT_DEX_ACTIVITY:vol_${Math.round(vol24)}_txns_${totalTx}`],
+      metrics: {
+        liquidity_usd: r2(liq),
+        volume_24h_usd: r2(vol24),
+        turnover_ratio: r2(turnover),
+        buys_24h: buys24,
+        sells_24h: sells24,
+        avg_trade_usd: r2(avgTradeSize)
+      },
+      summary: `Inconclusive: ${top.baseToken?.symbol}/${top.quoteToken?.symbol} on ${top.chainId} (${top.dexId}) has insufficient 24h activity ($${r2(vol24)} vol, ${totalTx} txns) to classify wash trading.`,
+      confidence: 0.35,
+      as_of: new Date().toISOString()
+    };
+  }
 
   let washPct = 4;
   const signals = [];

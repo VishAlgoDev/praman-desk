@@ -356,8 +356,9 @@ function normalizeCurrencyCode(raw = '') {
 }
 
 function parseFxQuery(params = {}) {
-  let from = normalizeCurrencyCode(params.from || params.base || params.source_currency || '');
-  let to = normalizeCurrencyCode(params.to || params.quote || params.target_currency || '');
+  let from = normalizeCurrencyCode(params.from || params.from_currency || params.base || params.source_currency || '');
+  let to = normalizeCurrencyCode(params.to || params.to_currency || params.quote || params.target_currency || params.currency || '');
+  if (!from && to) from = 'USD';
   let amount = Number(params.amount ?? params.value ?? 1);
   if (!Number.isFinite(amount) || amount <= 0) amount = 1;
 

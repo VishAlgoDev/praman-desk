@@ -1,4 +1,6 @@
-# Telegraph Hackathon Season II — Official Submission Dossier
+# Telegraph Hackathon Season II — Official Submission Dossier (Historical Archive)
+
+> **NOTE FOR JUDGES (Nov 30, 2026):** This early dossier was superseded by [`README.md`](README.md) and [`JUDGE.md`](JUDGE.md). Current canonical numbers as of Nov 30: Miner **`#6217`** (scored directory) / **`#6223`** (`35` intents), **`20,022`** OFAC SDN + Non-SDN/CMIC entries, **`29`**-tool Streamable HTTP MCP (`/api/mcp`), **`364`** signed EvalPool pairs, **`32`** `calls[]` ledger rows, and **`11/11` JS + `30/30` Solana + `9/9` Python** SDK tests.
 
 **Project Name**: Praman Desk  
 **Subtitle**: Pre-Transaction Policy Engine & Spend Gate for Autonomous Agentic Wallets  

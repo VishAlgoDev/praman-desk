@@ -10,27 +10,28 @@ const CODE_SNIPPETS = {
     "disputeResolutionAuthorized": true,
     "reconciledDisbursementUsdc": 80000
   }'`,
-  solana: `import { SolanaSpendGuard } from "praman-sdk/solana";
+  solana: `import { SolanaSpendGuard } from "praman-sdk/solana"; // npm install praman-sdk
 
 const guard = new SolanaSpendGuard({
-  maxSingleSpendUsdc: 500,
-  sessionSpendCapUsdc: 1500,
-  requireResolvedLookupTables: true,
-  blockToken2022Extensions: ["PermanentDelegate", "TransferHook", "FreezeAuthority"]
+  maxSingleSpend: { SOL: 5, USDC: 500 },
+  maxSessionSpend: { SOL: 15, USDC: 1500 },
+  requireResolvedLookupTables: true
 });
 
-await guard.verifyBeforeSign(transaction, { rpcConnection });`,
-  python: `# Clone/install packages/praman-sdk and add packages/ to PYTHONPATH
-from praman_sdk.praman import PramanClient
+const verdict = await guard.guardTransactionAsync(connection, transaction);`,
+  python: `# Copy packages/praman-sdk/praman.py or add packages/praman-sdk to PYTHONPATH
+from praman import PramanDesk
 
-client = PramanClient("https://praman-desk.vercel.app")
-verdict = client.audit_trade_assurance(
-    scenario="alibaba_reconciled",
+client = PramanDesk("https://praman-desk.vercel.app")
+verdict = client.clear_spend(
+    vendor="Siemens Aktiengesellschaft",
+    amount=80000,
+    invoice_number="INV-9021",
     po_number="PO-ALI-9021",
-    pier_pass_receipt="CN-LAX-88201",
-    reconciled_usdc=80000,
+    lei="W38RGI023J3WT1HWRP32",
+    jurisdiction="DE",
 )
-print(verdict["status"], verdict["certHash"])`,
+print(verdict["cleared"], verdict["verdict"], verdict.get("certHash"))`,
   mcp: `{
   "mcpServers": {
     "praman-desk": {

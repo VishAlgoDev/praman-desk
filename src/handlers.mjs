@@ -1234,7 +1234,7 @@ function parseVendorVerifyQuery(rawVendor = '', rawJurisdiction = '') {
   let jurisdiction = rawJurisdiction ? resolveJurisdictionCountryCode(rawJurisdiction) : '';
   const cleaned = text.replace(/^["'“”]+|["'“”]+$/g, '').replace(/[?!.]+$/g, '').trim();
 
-  const vatMatch = cleaned.match(/\b((?:AT|BE|BG|CY|CZ|DE|DK|EE|EL|ES|FI|FR|GB|HR|HU|IE|IT|LT|LU|LV|MT|NL|PL|PT|RO|SE|SI|SK|XI)[0-9A-Z]{8,12}|[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z])\b/);
+  const vatMatch = cleaned.match(/\b((?:AT|BE|BG|CY|CZ|DE|DK|EE|EL|ES|FI|FR|GB|HR|HU|IE|IT|LT|LU|LV|MT|NL|PL|PT|RO|SE|SI|SK|XI)(?=[0-9A-Z]*\d)[0-9A-Z]{8,12}|[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z])\b/);
   if (vatMatch && /\b(?:with|vat|tax|gstin|verify|check|is|vendor)\b/i.test(cleaned)) {
     extractedVat = vatMatch[1];
   }
@@ -1374,8 +1374,12 @@ export async function verifyVendorPrimary({
   const gstinChecksumOk = isGstin ? validateIndianGstinChecksum(vatClean) : false;
   const isEuVatPrefix = hasVat && euVatRegex.test(vatClean) && EU_VIES_PREFIXES.has(vatClean.slice(0, 2));
   const isEuOrUkVat = hasVat && !isGstin && (isEuVatPrefix || ukVatRegex.test(vatClean));
+  const INVALID_IRS_EIN_PREFIXES = new Set(['00', '07', '08', '09', '17', '18', '19', '28', '29', '49', '69', '70', '78', '79', '89', '96', '97']);
+  const isUsEinSyntax = hasVat && !isGstin && !isEuOrUkVat && usEinRegex.test(vatTrim);
+  const einDigits = isUsEinSyntax ? vatClean.replace(/\D/g, '') : '';
+  const usEinValidPrefix = isUsEinSyntax && einDigits.length === 9 && !INVALID_IRS_EIN_PREFIXES.has(einDigits.slice(0, 2)) && einDigits.slice(2) !== '0000000';
   const taxFormatValid = hasVat
-    ? (isGstin ? gstinChecksumOk : (isEuOrUkVat || usEinRegex.test(vatTrim) || leiRegex.test(vatClean)))
+    ? (isGstin ? gstinChecksumOk : isUsEinSyntax ? usEinValidPrefix : (isEuOrUkVat || leiRegex.test(vatClean)))
     : true;
 
   const taxFormatType = !hasVat
@@ -1384,8 +1388,8 @@ export async function verifyVendorPrimary({
     ? (gstinChecksumOk ? 'Indian GSTIN (15-char, Mod-36 checksum valid)' : 'Indian GSTIN (invalid Mod-36 checksum)')
     : ukVatRegex.test(vatClean)
     ? 'UK VAT (GB)'
-    : usEinRegex.test(vatClean)
-    ? 'US EIN (IRS Format)'
+    : isUsEinSyntax
+    ? (usEinValidPrefix ? 'US EIN (IRS Format)' : 'US EIN (invalid IRS prefix)')
     : leiRegex.test(vatClean)
     ? 'ISO 17442 LEI (20-char)'
     : isEuVatPrefix
@@ -1425,9 +1429,9 @@ export async function verifyVendorPrimary({
     return null;
   };
 
-  const isUsEin = hasVat && !isGstin && !isEuOrUkVat && usEinRegex.test(vatTrim);
+  const isUsEin = isUsEinSyntax;
   const querySecEdgarEin = async () => {
-    if (!isUsEin) return null;
+    if (!isUsEin || !usEinValidPrefix) return null;
     const digits = vatClean.replace(/\D/g, '');
     if (digits.length !== 9) return null;
     const dashed = `${digits.slice(0, 2)}-${digits.slice(2)}`;
@@ -1544,6 +1548,22 @@ export async function verifyVendorPrimary({
       vatEntityMismatch = true;
       vatMismatchReason = `VIES redacted registered entity name for VAT ${vatClean} and no matching GLEIF legal entity record confirmed "${vendorTrim}".`;
     }
+  } else if (hasVatRegistryBool && !vatRegistryResult.valid && gleifCountry && vatCountry) {
+    const gleifIso2 = String(gleifCountry).split('-')[0].toUpperCase();
+    const normIso = (c) => (c === 'EL' ? 'GR' : c);
+    if (normIso(gleifIso2) !== normIso(vatCountry)) {
+      vatEntityMismatch = true;
+      vatMismatchReason = `VAT ${vatClean} is INVALID in VIES, and GLEIF match "${entity?.legalName?.name || vendorTrim}" is domiciled in ${gleifCountry} rather than ${vatCountry}.`;
+    }
+  }
+  if (isUsEin && secEdgarResult?.valid && vendorTrim) {
+    const sTokens = extractCoreTokens(secEdgarResult.name);
+    const vTokens = extractCoreTokens(vendorTrim);
+    const shared = sTokens.filter(t => vTokens.includes(t));
+    if (sTokens.length > 0 && vTokens.length > 0 && shared.length === 0) {
+      vatEntityMismatch = true;
+      vatMismatchReason = `US EIN ${secEdgarResult.ein} is registered in SEC EDGAR to "${secEdgarResult.name}", not "${vendorTrim}".`;
+    }
   }
 
   let valid = false;
@@ -1555,8 +1575,8 @@ export async function verifyVendorPrimary({
     // Fail closed when an EU/UK VAT ID was supplied but live VIES/VATComply lookup failed or timed out
     valid = false;
   } else if (isUsEin) {
-    // For US EIN, require either SEC EDGAR EIN match or an issued GLEIF record matching the supplied vendor name
-    valid = Boolean(secEdgarResult?.valid) || Boolean(vendorTrim && gleifRecord && isIssued && taxFormatValid);
+    // For US EIN, require valid IRS prefix AND live SEC EDGAR confirmation (never approve format-only)
+    valid = Boolean(usEinValidPrefix && secEdgarResult?.valid);
   } else {
     valid = Boolean((gleifRecord && isIssued && taxFormatValid) || (gleifRecord && isIssued && !hasVat));
   }
@@ -1567,7 +1587,7 @@ export async function verifyVendorPrimary({
     : hasVatRegistryBool
     ? vatRegistryResult.valid
     : isUsEin
-    ? (secEdgarResult?.valid ? true : null)
+    ? (secEdgarResult?.valid ? true : false)
     : (hasVat && !isEuOrUkVat) ? taxFormatValid : null;
 
   let taxSummary = '';
@@ -1613,7 +1633,7 @@ export async function verifyVendorPrimary({
     valid,
     vat_valid: vatVerified,
     tax_id_valid: taxIdVerified,
-    vat_entity_match: hasVatRegistryBool ? !vatEntityMismatch : null,
+    vat_entity_match: hasVatRegistryBool ? (!vatEntityMismatch && vatRegistryResult.valid === true) : (isUsEin && secEdgarResult?.valid ? !vatEntityMismatch : null),
     status: vatEntityMismatch
       ? 'vat_entity_mismatch'
       : vatRegistryUnavailable
@@ -7450,16 +7470,20 @@ async function lookupCveCvssFast(merged = {}, fallbackFn) {
     };
     let result = null;
     try {
-      result = await Promise.any([
-        fetchFastJson(`https://cve.circl.lu/api/cve/${cveId}`, 'CIRCL CVE 5.0'),
-        fetchFastJson(`https://cveawg.mitre.org/api/cve/${cveId}`, 'MITRE CVE AWG'),
-        fallbackFn({ ...merged, cve_id: cveId }).then(out => {
-          if (!out?.ok || out.cvss_score == null) throw new Error('fallback incomplete');
-          return out;
-        })
-      ]);
-    } catch {
-      result = await fallbackFn({ ...merged, cve_id: cveId });
+      const nvdOut = await fallbackFn({ ...merged, cve_id: cveId });
+      if (nvdOut?.ok && nvdOut.cvss_score != null) {
+        result = nvdOut;
+      }
+    } catch {}
+    if (!result) {
+      try {
+        result = await Promise.any([
+          fetchFastJson(`https://cve.circl.lu/api/cve/${cveId}`, 'CIRCL CVE 5.0'),
+          fetchFastJson(`https://cveawg.mitre.org/api/cve/${cveId}`, 'MITRE CVE AWG')
+        ]);
+      } catch {
+        result = await fallbackFn({ ...merged, cve_id: cveId });
+      }
     }
     if (result?.ok && result.cvss_score != null) {
       CVE_FAST_CACHE.set(cveId, { ts: Date.now(), data: result });
@@ -7878,8 +7902,8 @@ export async function handleApiRequest(req, res) {
       return sendJson(res, 200, {
         ok: true,
         service: 'praman-desk',
-        minerId: 6164,
-        diamondRegistration: 6217,
+        minerId: 6217,
+        diamondRegistration: 6223,
         sdnEntriesLoaded: sdnEntries.size,
         sdnEvmAddressesLoaded: sdnEvmAddresses.size,
         wasmLoaded: Boolean(wasmEngine),
@@ -7918,25 +7942,33 @@ export async function handleApiRequest(req, res) {
         'IP_GEOLOCATION_GENERAL',
         'TOKEN_HOLDER_COUNT_GENERAL',
         'WASH_TRADING_DETECTION_GENERAL',
-        'TELEGRAPH_KNOWLEDGE_GENERAL'
+        'TELEGRAPH_KNOWLEDGE_GENERAL',
+        'CRYPTO_PRICE_USD',
+        'CURRENCY_EXCHANGE_CONVERT',
+        'FX_NOW_CAD',
+        'FX_NOW_EUR',
+        'FX_NOW_SEK',
+        'STOCK_PRICE_US_EQUITY',
+        'WEATHER_CHECK_TEMPERATURE'
       ];
       const devnodeMiner = {
-        route_id: 6164,
-        miner_index: 6164,
+        route_id: 6217,
+        miner_index: 6217,
         slug: 'praman-compliance-miner',
         name: 'Praman Desk Compliance & Procurement Auditor',
         capabilities_count: bondedIntents.length,
         supported_intents: bondedIntents,
         http_only_intents: ['MINING_INTELLIGENCE_GENERAL', 'CREATIVE_QUALITY_AUDIT_GENERAL'],
         status_note:
-          'Active Devnode miner #6164; Sepolia Diamond on-chain registration #6217 (28 bonded / 30 capabilities).'
+          'Active scored Devnode directory miner #6217; latest 35-intent Sepolia Diamond registration #6223 (block 12230489).'
       };
       const onchainDiamond = {
         diamond_address: DIAMOND_PORT,
-        active_registration_id: 6217,
-        tx_hash: '0x38998dd4d3a2ea697342a6336ccd69cb004bb9024d8107f4f0d46d19bdc32e6f',
-        block_number: 12227860,
-        yaml_pin_commit: '51fc63505',
+        active_registration_id: 6223,
+        scored_directory_registration_id: 6217,
+        tx_hash: '0x503782545fd135d8f3bc5741e413fd560daeb04b3d413eb8acef1381016e9cd4',
+        block_number: 12230489,
+        yaml_pin_commit: '26330ee44',
         intents_count: bondedIntents.length,
         bonded_intents: bondedIntents
       };
@@ -8100,7 +8132,7 @@ export async function handleApiRequest(req, res) {
         retiredLegacyAdapter: {
           registrationId: 469,
           status: 'retired_ephemeral_tunnel',
-          supersededBy: 'POST /api/evaluator/sanctions-batch + 301 attested EvalPool pairs + comparator.wasm (1043/1043)'
+          supersededBy: 'POST /api/evaluator/sanctions-batch + 364 attested EvalPool pairs + 651B local comparator.wasm (1043/1043)'
         },
         sdnEntriesLoaded: sdnEntries.size,
         sdnEvmAddressesLoaded: sdnEvmAddresses.size,
@@ -8206,9 +8238,9 @@ export async function handleApiRequest(req, res) {
       return sendJson(res, 200, {
         ok: true,
         service: 'Praman Desk Clearing & Autonomous Verification',
-        minerId: 6164,
+        minerId: 6217,
         minerSlug: 'praman-compliance-miner',
-        diamondRegistration: 6217,
+        diamondRegistration: 6223,
         unitPricingUsd: {
           tradeAssuranceClearing: 0.05,
           spendGuardPreSign: 0.01,
@@ -8243,7 +8275,7 @@ export async function handleApiRequest(req, res) {
             route: 'POST /api/spend-guard/evaluate',
             solanaRoute: 'POST /api/audit/solana-spend-guard',
             solanaDevnetTx: solanaDevnet?.signature || null,
-            sdnRecordsInMemory: sdnEntries?.size || 19629
+            sdnRecordsInMemory: sdnEntries?.size || 20022
           },
           bytedanceCreativeQa: {
             route: 'POST /api/creative-qa/audit',
@@ -8254,7 +8286,7 @@ export async function handleApiRequest(req, res) {
             jobs: acpJobs.slice(0, 10)
           }
         },
-        honestRailNotice: 'Financial settlement receipts reflect live testnet/sandbox rails (Ethereum Sepolia Diamond #6217, Solana Devnet, Base Virtuals ACP Sandbox). Entity screening & registries run against live production APIs (OFAC SDN, GLEIF, SEC EDGAR, ECB, public RPCs).',
+        honestRailNotice: 'Financial settlement receipts reflect live testnet/sandbox rails (Ethereum Sepolia Diamond #6217/#6223, Solana Devnet, Base Virtuals ACP Sandbox). Entity screening & registries run against live production APIs (OFAC SDN, GLEIF, SEC EDGAR, ECB, public RPCs).',
         commerceSpecUrl: 'https://github.com/VishAlgoDev/praman-desk/blob/main/COMMERCE.md',
         as_of: new Date().toISOString()
       });
@@ -8268,17 +8300,19 @@ export async function handleApiRequest(req, res) {
         lookupCorporateRegistry,
         checkFakeWatchDomain
       });
-      try {
-        fs.mkdirSync(evidenceDir, { recursive: true });
-        fs.appendFileSync(path.join(evidenceDir, 'creative-qa-runs.jsonl'), JSON.stringify({
-          campaignId: out.campaignId,
-          advertiser: out.advertiser?.name || null,
-          verdict: out.verdict,
-          spendAmountUsdc: out.financials?.spendAmountUsdc || 0,
-          canonicalSha256: out.canonicalSha256,
-          timestamp: out.timestamp
-        }) + '\n', 'utf8');
-      } catch {}
+      if (process.env.PRAMAN_WRITE_EVIDENCE === '1') {
+        try {
+          fs.mkdirSync(evidenceDir, { recursive: true });
+          fs.appendFileSync(path.join(evidenceDir, 'creative-qa-runs.jsonl'), JSON.stringify({
+            campaignId: out.campaignId,
+            advertiser: out.advertiser?.name || null,
+            verdict: out.verdict,
+            spendAmountUsdc: out.financials?.spendAmountUsdc || 0,
+            canonicalSha256: out.canonicalSha256,
+            timestamp: out.timestamp
+          }) + '\n', 'utf8');
+        } catch {}
+      }
       return sendJson(res, 200, out);
     }
 
@@ -9005,8 +9039,8 @@ export async function handleApiRequest(req, res) {
         invoiceAmount: matched ? matched.invoiceAmount : Number(params.invoiceAmount ?? params.invoice_amount ?? 1000),
         ofacStatus: cert.ofacSanctionsAudit?.status || 'CLEARED_ZERO_HIT',
         diamondRegistry: '0x72a70e949362670Bf8bceAd24eFC5b8f950aa08b',
-        minerId: 6164,
-        diamondRegistration: 6217,
+        minerId: 6217,
+        diamondRegistration: 6223,
         sealDigest: cert.cryptographicSeal?.sealDigest || null
       };
       const canonicalMessage = JSON.stringify(canonicalMemoObj, null, 2);
@@ -9097,7 +9131,7 @@ export async function handleApiRequest(req, res) {
         ? (recoveredSigner.toLowerCase() === expectedSigner)
         : null;
       validSignature = Boolean(
-        recoveredSigner && (expectedSigner ? signerMatches === true : matchesOfficialPramanSigner)
+        recoveredSigner && matchesOfficialPramanSigner && (!expectedSigner || signerMatches === true)
       );
       const verified = Boolean(validSignature && sha256Matches !== false);
 
@@ -9720,7 +9754,7 @@ export async function handleApiRequest(req, res) {
           merged.vat_number || merged.vatNumber || merged.vat_id || merged.vatId || merged.vat || merged.tax_id || merged.taxId || merged.ein || merged.gstin || ''
         ).trim();
         if (!vatParam && vendorParam) {
-          const inlineVat = vendorParam.match(/(?:,?\s*(?:with\s+)?(?:(?:US|EU|UK)\s+)?(?:vat(?:\s*(?:id|no|number|#))?|tax\s*id|ein|fein|gstin)\s*[:=#]?\s*|\b)([A-Z]{2}[0-9A-Z]{8,12}|[0-9]{2}-?[0-9]{7}|[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z])\b/i);
+          const inlineVat = vendorParam.match(/(?:,?\s*(?:with\s+)?(?:(?:US|EU|UK)\s+)?(?:vat(?:\s*(?:id|no|number|#))?|tax\s*id|ein|fein|gstin)\s*[:=#]?\s*|\b)((?:AT|BE|BG|CY|CZ|DE|DK|EE|EL|ES|FI|FR|GB|HR|HU|IE|IT|LT|LU|LV|MT|NL|PL|PT|RO|SE|SI|SK|XI)(?=[0-9A-Za-z]*\d)[0-9A-Za-z]{8,12}|[0-9]{2}-[0-9]{7}|[0-9]{2}[A-Za-z]{5}[0-9]{4}[A-Za-z][1-9A-Za-z][Zz][0-9A-Za-z])\b/i);
           if (inlineVat) {
             vatParam = inlineVat[1].toUpperCase();
             vendorParam = vendorParam.replace(inlineVat[0], ' ').replace(/\s+(?:vat|tax\s*id|ein|fein|gstin|us)\s*$/i, '').trim();

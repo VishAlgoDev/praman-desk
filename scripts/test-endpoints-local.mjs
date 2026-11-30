@@ -201,7 +201,7 @@ async function run() {
     // 1. /api/health & /api/status
     const health = await check('/api/health');
     const appStatus = await check('/api/status');
-    if (health.status !== 200 || !health.json.ok || (health.json.sdnEntriesLoaded || 0) < 19000 || health.json.minerId !== 6164) {
+    if (health.status !== 200 || !health.json.ok || (health.json.sdnEntriesLoaded || 0) < 19000 || health.json.minerId !== 6217 || health.json.diamondRegistration !== 6223) {
       throw new Error(`Health check failed: ${JSON.stringify(health.json)}`);
     }
     if (appStatus.status !== 200 || !appStatus.json.ok || (appStatus.json.sdnEntriesLoaded || 0) < 19000) {
@@ -989,7 +989,7 @@ async function run() {
     if (
       bizRes.status !== 200 ||
       bizRes.json.ok !== true ||
-      bizRes.json.minerId !== 6164 ||
+      bizRes.json.minerId !== 6217 ||
       !(bizRes.json.liveMetrics?.sepoliaPaidSignals >= 30) ||
       !bizRes.json.honestRailNotice
     ) {
@@ -1181,6 +1181,30 @@ async function run() {
     const eris9 = await check('/api/miner/url-scan?url=' + encodeURIComponent('https://paypa1.com'));
     if (eris9.status !== 200 || eris9.json.safe !== false || eris9.json.verdict !== 'MALICIOUS') {
       throw new Error(`ERIS #9 paypa1.com url-scan failed: ${JSON.stringify(eris9.json)}`);
+    }
+
+    // Issue #2 (Chrysolite494) & Devnode #6223 regression guards
+    console.log('\n--- Checking Issue #2 & Devnode #6223 Guards ---');
+    const iss2_1 = await check('/api/miner/vendor-verify?vendor=' + encodeURIComponent('Microsoft Corporation'));
+    if (iss2_1.status !== 200 || iss2_1.json.vat_number !== null || iss2_1.json.valid !== true) {
+      throw new Error(`Issue #2-1 Microsoft Corporation failed: ${JSON.stringify(iss2_1.json)}`);
+    }
+    const iss2_2 = await check('/api/miner/vendor-verify?vendor=' + encodeURIComponent('Apple Inc') + '&ein=00-0000000');
+    if (iss2_2.status !== 200 || iss2_2.json.valid !== false) {
+      throw new Error(`Issue #2-2 fake EIN 00-0000000 failed: ${JSON.stringify(iss2_2.json)}`);
+    }
+    const iss2_3 = await check('/api/miner/wash-trading?subject=' + encodeURIComponent('WETH/USDC on ethereum'));
+    if (iss2_3.status !== 200 || (iss2_3.json.chain && iss2_3.json.chain !== 'ethereum') || iss2_3.json.verdict === 'organic' && Number(iss2_3.json.metrics?.volume_24h_usd || 0) < 1000) {
+      throw new Error(`Issue #2-3 wash-trading ethereum guard failed: ${JSON.stringify(iss2_3.json)}`);
+    }
+    const iss2_4 = await check('/api/miner/vendor-verify?vendor=' + encodeURIComponent('Philips NL000000000B01'));
+    if (iss2_4.status !== 200 || iss2_4.json.valid !== false || iss2_4.json.vat_entity_match !== false) {
+      throw new Error(`Issue #2-4 Philips invalid VAT guard failed: ${JSON.stringify(iss2_4.json)}`);
+    }
+    const fxCad = await check('/api/miner/fx-now?currency=CAD');
+    const fxSek = await check('/api/miner/fx-now?currency=SEK');
+    if (fxCad.status !== 200 || fxCad.json.to !== 'CAD' || fxSek.status !== 200 || fxSek.json.to !== 'SEK') {
+      throw new Error(`FX_NOW_CAD/SEK currency param failed: ${JSON.stringify({ cad: fxCad.json, sek: fxSek.json })}`);
     }
 
     console.log('\nALL SEASON II ADVERSARIAL REGRESSION GUARDS, SIGNED MEMO VERIFIER, PILOT INTAKE & LIVE VERIFICATION TESTS PASSED!');

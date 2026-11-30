@@ -1,6 +1,6 @@
 version: "1"
 kind: miner
-id: 6217 # Sepolia Diamond RegID #6217 (legacy directory alias #6164)
+id: 6223 # Sepolia Diamond RegID #6223 (scored directory #6217, legacy #6164)
 slug: praman-compliance-miner
 protocol: generic
 name: Praman Desk Sovereign Compliance & Spend Guard Miner
@@ -916,6 +916,10 @@ endpoints:
     params:
       query:
         optional:
+          - name: symbol
+            type: string
+            intents: ["*"]
+            description: "Crypto ticker symbol (e.g. BTC, ETH)"
           - name: query
             type: string
             intents: ["*"]
@@ -929,6 +933,18 @@ endpoints:
     params:
       query:
         optional:
+          - name: from_currency
+            type: string
+            intents: ["*"]
+            description: "Source ISO-4217 currency code"
+          - name: to_currency
+            type: string
+            intents: ["*"]
+            description: "Target ISO-4217 currency code"
+          - name: amount
+            type: number
+            intents: ["*"]
+            description: "Amount to convert"
           - name: query
             type: string
             intents: ["*"]
@@ -944,6 +960,10 @@ endpoints:
     params:
       query:
         optional:
+          - name: currency
+            type: string
+            intents: ["*"]
+            description: "Target currency code (CAD, EUR, SEK)"
           - name: query
             type: string
             intents: ["*"]
@@ -957,6 +977,10 @@ endpoints:
     params:
       query:
         optional:
+          - name: ticker
+            type: string
+            intents: ["*"]
+            description: "US equity ticker symbol (e.g. AAPL, MSFT)"
           - name: query
             type: string
             intents: ["*"]
@@ -970,6 +994,10 @@ endpoints:
     params:
       query:
         optional:
+          - name: location
+            type: string
+            intents: ["*"]
+            description: "City or location name"
           - name: query
             type: string
             intents: ["*"]

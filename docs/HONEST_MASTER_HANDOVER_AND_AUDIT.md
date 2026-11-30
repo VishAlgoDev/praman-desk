@@ -1,5 +1,6 @@
-# Honest Master Handover & Forensic System Audit (`Praman Desk`)
+# Honest Master Handover & Forensic System Audit (`Praman Desk` — Historical Nov 28 Snapshot)
 
+> **NOTE:** Superseded on Nov 30 by [`README.md`](../README.md) and [`JUDGE.md`](../JUDGE.md) (`#6217` scored / `#6223` 35 intents, `20,022` OFAC entries, `364` EvalPool pairs, `30/30` Solana unit tests, static counterfactual benchmark in [`WITH_VS_WITHOUT_TELEGRAPH_REPORT.md`](WITH_VS_WITHOUT_TELEGRAPH_REPORT.md)).
 > **HANDOVER STANDARD: ZERO TRUST • ZERO DEFECT • ZERO HALLUCINATIONS • 100% FACTUAL GROUND TRUTH**  
 > *Target Repository*: [`telegraph-h2`](https://github.com/VishAlgoDev/praman-desk) (`main`)  
 > *Live Production Mirror*: [`https://praman-desk.vercel.app`](https://praman-desk.vercel.app)  

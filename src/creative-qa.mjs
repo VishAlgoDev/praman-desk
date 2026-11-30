@@ -35,7 +35,7 @@ export async function evaluateCreativeQa(payload = {}, deps = {}) {
   const landingUrl = String(p.landingUrl || p.landing_url || p.ctaUrl || p.url || '').trim();
   const region = String(p.region || p.market || 'GLOBAL').trim().toUpperCase();
   const creativeTitle = String(p.creativeTitle || p.title || '').trim();
-  const creativeCopy = String(p.creativeCopy || p.copy || p.script || p.caption || '').trim();
+  const creativeCopy = String(p.creativeCopy || p.copy || p.script || p.caption || p.claimText || '').trim();
   const combinedCopy = `${creativeTitle} ${creativeCopy}`.trim();
 
   const isSponsored = p.isSponsored !== false;
@@ -51,11 +51,14 @@ export async function evaluateCreativeQa(payload = {}, deps = {}) {
   );
 
   // Numerical Insertion Order validation (either impressions * cpmUsd / 1000 or direct spendAmountUsdc)
-  const rawSpend = p.spendAmountUsdc ?? p.mediaBudgetUsd ?? p.budgetUsd ?? p.statedTotalUsd;
-  const spendAmountUsdc = rawSpend !== undefined && rawSpend !== null && rawSpend !== '' ? Number(rawSpend) : 0;
-  const singleCapUsd = Number(p.singleCapUsd ?? p.approvalCapUsd ?? 5000);
   const impressions = p.impressions !== undefined && p.impressions !== null && p.impressions !== '' ? Number(p.impressions) : null;
   const cpmUsd = p.cpmUsd !== undefined && p.cpmUsd !== null && p.cpmUsd !== '' ? Number(p.cpmUsd) : null;
+  const derivedFromCpm = (Number.isFinite(impressions) && impressions > 0 && Number.isFinite(cpmUsd) && cpmUsd > 0)
+    ? Math.round(((impressions * cpmUsd) / 1000) * 100) / 100
+    : null;
+  const rawSpend = p.spendAmountUsdc ?? p.mediaBudgetUsd ?? p.budgetUsd ?? p.statedTotalUsd ?? derivedFromCpm;
+  const spendAmountUsdc = rawSpend !== undefined && rawSpend !== null && rawSpend !== '' ? Number(rawSpend) : 0;
+  const singleCapUsd = Number(p.singleCapUsd ?? p.approvalCapUsd ?? 5000);
   const statedTotalUsd = p.statedTotalUsd !== undefined && p.statedTotalUsd !== null && p.statedTotalUsd !== ''
     ? Number(p.statedTotalUsd)
     : spendAmountUsdc;
@@ -142,8 +145,10 @@ export async function evaluateCreativeQa(payload = {}, deps = {}) {
   // 651B WASM Insertion-Order & Budget Cap Gate
   const wasmEngine = await getWasmInstance();
   let computedTotalUsd = spendAmountUsdc;
-  if (Number.isFinite(impressions) && impressions > 0 && Number.isFinite(cpmUsd) && cpmUsd > 0) {
-    computedTotalUsd = Math.round(((impressions * cpmUsd) / 1000) * 100) / 100;
+  if (p.computedTotalUsd !== undefined && p.computedTotalUsd !== null && p.computedTotalUsd !== '' && Number.isFinite(Number(p.computedTotalUsd))) {
+    computedTotalUsd = Math.round(Number(p.computedTotalUsd) * 100) / 100;
+  } else if (derivedFromCpm !== null) {
+    computedTotalUsd = derivedFromCpm;
   }
   const computedCents = Math.round(computedTotalUsd * 100);
   const statedCents = Math.round((Number.isFinite(statedTotalUsd) ? statedTotalUsd : 0) * 100);
