@@ -87,8 +87,8 @@ async function checkUrlHaus(indicatorType, value) {
 // 1. URL_SCAN_VERDICT
 // ----------------------------------------------------------------------------
 export async function scanUrlVerdict(params = {}, { checkFakeWatchDomain } = {}) {
-  const rawUrl = cleanStr(params.url || params.domain || params.query || params.question || params.prompt || params.subject);
-  if (!rawUrl) {
+  const rawInput = cleanStr(params.url || params.domain || params.query || params.question || params.prompt || params.subject);
+  if (!rawInput) {
     return {
       ok: false,
       intent: 'URL_SCAN_VERDICT',
@@ -100,7 +100,19 @@ export async function scanUrlVerdict(params = {}, { checkFakeWatchDomain } = {})
     };
   }
 
-  const normalizedUrl = /^https?:\/\//i.test(rawUrl) ? rawUrl : `https://${rawUrl}`;
+  // Extract explicit URL or domain token when input is a natural-language question
+  let rawUrl = rawInput;
+  if (/\s/.test(rawInput)) {
+    const urlMatch = rawInput.match(/(?:https?|javascript|data|vbscript):\/\/[^\s"'<>)]+|(?:javascript|data|vbscript):[^\s"'<>)]+/i);
+    if (urlMatch) {
+      rawUrl = urlMatch[0].replace(/[.,;?!)]+$/, '');
+    } else {
+      const domMatch = rawInput.match(/\b(?:xn--[a-z0-9-]+|[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)(?:\.(?:[a-z0-9-]{1,63}))*\.[a-z]{2,}(?:\/[^\s"'<>)]*)?\b|\b\d{1,3}(?:\.\d{1,3}){3}(?::\d+)?(?:\/[^\s"'<>)]*)?\b/i);
+      if (domMatch) rawUrl = domMatch[0].replace(/[.,;?!)]+$/, '');
+    }
+  }
+
+  const normalizedUrl = /^(?:https?|javascript|data|vbscript):/i.test(rawUrl) ? rawUrl : `https://${rawUrl}`;
   const host = extractHostname(normalizedUrl);
   const signals = [];
   let malicious = false;
@@ -118,17 +130,22 @@ export async function scanUrlVerdict(params = {}, { checkFakeWatchDomain } = {})
     suspicious = true;
     signals.push('IDN_PUNYCODE_HOMOGRAPH');
   }
-  if (/(?:wallet-?connect|claim-?airdrop|metamask-?restore|seed-?phrase|drainer|unisvvap|secure-?verify)/i.test(normalizedUrl)) {
+  if (/(?:wallet-?connect|claim-?airdrop|metamask-?restore|seed-?phrase|drainer|unisvvap|secure-?verify|airdrop-?claim|firmware-?update|verify-?wallet)/i.test(normalizedUrl)) {
     malicious = true;
     signals.push('PHISHING_LURE_PATTERN');
   }
   const sldRaw = (host.split('.')[0] || '').toLowerCase().replace(/[^a-z0-9]/g, '');
   const sldDeleet = sldRaw.replace(/vv/g, 'w').replace(/rn/g, 'm').replace(/0/g, 'o').replace(/1/g, 'l').replace(/3/g, 'e').replace(/4/g, 'a').replace(/5/g, 's');
   const sldDeleetAlt = sldDeleet.replace(/l/g, 'i');
-  for (const brand of ['paypal', 'stripe', 'coinbase', 'binance', 'metamask', 'uniswap', 'google', 'apple', 'microsoft', 'amazon', 'github']) {
+  for (const brand of ['paypal', 'stripe', 'coinbase', 'binance', 'metamask', 'uniswap', 'google', 'apple', 'microsoft', 'amazon', 'github', 'ledger', 'trezor', 'phantom', 'opensea', 'aave', 'lido']) {
     if (sldRaw !== brand && (sldDeleet === brand || sldDeleetAlt === brand)) {
       malicious = true;
       signals.push(`HOMOGLYPH_TYPOSQUAT:${brand}`);
+      break;
+    }
+    if (host.toLowerCase().includes(`${brand}.com.`) || host.toLowerCase().includes(`${brand}-airdrop`) || host.toLowerCase().includes(`secure-${brand}`)) {
+      malicious = true;
+      signals.push(`BRAND_SPOOF_SUBDOMAIN:${brand}`);
       break;
     }
   }

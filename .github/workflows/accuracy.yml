@@ -81,7 +81,7 @@ jobs:
               assert.equal(liq.status, "confirmed", "ARB/USDC liquidity depth confirmed");
               const hf = await fetch("https://karadakash1-praman-sanctions-evaluator.hf.space/health").then(r => r.json());
               assert.equal(hf.ok, true, "HF Space /health ok");
-              assert.equal(hf.ready, true, "HF Space adapterexec ready");
+              assert.equal(hf.stage, "ready", "HF Space adapterexec ready");
               console.log("All live production + Track 3 evaluator checks passed!");
             })().catch(e => { console.error(e); process.exit(1); });
           '
