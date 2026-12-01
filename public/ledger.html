@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Praman Desk — Public Settlement Ledger</title>
+  <style>
+    :root { --bg: #080c14; --panel: #0e1526; --border: #1c2844; --text: #f8fafc; --muted: #94a3b8; --brand: #3b82f6; }
+    body { margin: 0; font-family: Inter, system-ui, sans-serif; background: var(--bg); color: var(--text); }
+    main { max-width: 1100px; margin: 0 auto; padding: 2rem 1.25rem 4rem; }
+    h1 { font-size: 1.35rem; font-weight: 600; margin: 0 0 0.35rem; }
+    p { color: var(--muted); margin: 0 0 1.25rem; font-size: 0.92rem; }
+    a { color: var(--brand); }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Public settlement ledger</h1>
+    <p>Live JSON from <a href="/api/ledger">/api/ledger</a> — Sepolia Telegraph miner calls, Takar resolvers, x402 receipts. <a href="/desks#settlement-ledger">Open full desk</a> · <a href="/">Home</a></p>
+    <pre id="out" style="background:var(--panel);border:1px solid var(--border);padding:1rem;border-radius:8px;overflow:auto;font-size:0.78rem;font-family:JetBrains Mono,monospace;">Loading…</pre>
+  </main>
+  <script>
+    fetch('/api/ledger').then(r => r.json()).then(j => {
+      document.getElementById('out').textContent = JSON.stringify(j, null, 2);
+    }).catch(e => { document.getElementById('out').textContent = String(e); });
+  </script>
+</body>
+</html>

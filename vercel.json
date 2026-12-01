@@ -47,6 +47,10 @@
       "destination": "/roadmap/index.html"
     },
     {
+      "source": "/ledger",
+      "destination": "/ledger.html"
+    },
+    {
       "source": "/api/(.*)",
       "destination": "/api/index.mjs"
     }

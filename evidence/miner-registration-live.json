@@ -1,8 +1,8 @@
 {
-  "previousRegistrationId": "6268",
-  "registrationId": "6269",
-  "txHash": "0xf0fee7737e2d7101ce69cb3cbcc73b8dd21fa62e110dbb7249feeaf0eebdd885",
-  "blockNumber": 12246766,
+  "previousRegistrationId": "6269",
+  "registrationId": "6276",
+  "txHash": "0xc9fb68e75f0071151624227fe669d10629c809cb0fc6c0ef618e1f65a1bfd7a3",
+  "blockNumber": 12248025,
   "diamond": "0x72a70e949362670Bf8bceAd24eFC5b8f950aa08b",
   "miner": "0x98021b20Efdb7ae2C57366010a6E0fDE207b4466",
   "yamlUrl": "https://raw.githubusercontent.com/VishAlgoDev/praman-desk/7275880/miner.yaml",
@@ -44,5 +44,5 @@
     "STOCK_PRICE_US_EQUITY",
     "WEATHER_CHECK_TEMPERATURE"
   ],
-  "updatedAt": "2026-12-01T00:11:25.312Z"
+  "updatedAt": "2026-12-01T04:40:34.577Z"
 }

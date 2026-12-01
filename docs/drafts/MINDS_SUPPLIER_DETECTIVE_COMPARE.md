@@ -14,7 +14,7 @@
 | Safety | Often approves | OFAC SDN + EVM wallet screen (19,565 SDN rows) | Procurement = sanctions exposure |
 | Math | Float / rounding drift | 1,043-vector WASM comparator on line items | Auditor-grade **deterministic** math |
 | Spend proof | None | **57** paid Sepolia receipts on `/api/ledger` | Shows real x402 usage, not demo mocks |
-| Access | Anjoman wallet required for many stacks | **Keyless** HTTP + 18-tool `/api/mcp` | Unblocks builders during wallet provisioning issues |
+| Access | Anjoman wallet required for many stacks | **Keyless** HTTP + **29** MCP tools (`/api/mcp`) | Unblocks builders during wallet provisioning issues |
 
 **Reproduce (no wallet, ~30s):**
 
@@ -26,8 +26,6 @@ node examples/general-purpose-mind/test-general-purpose-mind.mjs
 
 Both hit **production** `praman-desk.vercel.app`, not local handler imports (Ahmed criterion #1).
 
-**Limitations (honest):** Devnode scored index may lag our **9** on-chain bonds; `MINING_INTELLIGENCE_GENERAL` is HTTP-only until Sepolia Diamond allows bond (asked on bounties #200). We are not claiming rank dominance on volume — we are claiming **reproducible spend safety + on-chain settlement trail**.
+**Limitations (honest):** Devnode **#6269** card shows **28/35 approved** (4 rejects on vendor/wash/url/cve being fixed via re-pin); catalog intents **36–66** HTTP-only until Diamond allowlist expands. We are not claiming rank-1 miner volume — we claim **reproducible spend safety + on-chain settlement trail**.
 
-Happy to run this exact Siemens JSON alongside Supplier Detective in a live thread if useful.
-
-**Coords:** Devnode miner #6127 / Route #5281 / Diamond #6142.
+**Coords:** Devnode **#6269** · Judge `JUDGE.md` · Public ledger `https://praman-desk.vercel.app/ledger`

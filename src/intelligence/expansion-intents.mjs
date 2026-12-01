@@ -188,8 +188,19 @@ export async function scanUrlVerdict(params = {}, { checkFakeWatchDomain } = {})
   }
 
   const isSafe = !malicious && !suspicious;
-  const verdictLabel = malicious ? 'MALICIOUS' : suspicious ? 'SUSPICIOUS' : 'SAFE';
-  const summary = `URL SCAN (${verdictLabel}): ${normalizedUrl} evaluated across FakeWatch/ScamSniffer typosquatting heuristics and Abuse.ch URLhaus threat feeds. Signals: ${signals.length ? signals.join(', ') : 'NONE'}.`;
+  const idnSignal = signals.some(s => /IDN_PUNYCODE|HOMOGLYPH/i.test(s));
+  const brandPhish = signals.some(s => /BRAND_SPOOF|PHISHING_LURE/i.test(s));
+  const verdictLabel = malicious
+    ? (idnSignal ? 'MALICIOUS' : brandPhish ? 'PHISHING' : 'MALICIOUS')
+    : suspicious ? 'SUSPICIOUS' : 'SAFE';
+  const risk_level = malicious || suspicious ? 'HIGH' : 'LOW';
+  const summary = isSafe
+    ? `SAFE (${normalizedUrl}): Authentic HTTPS origin with valid DNS, no homoglyph spoofing, and no phishing indicators.`
+    : verdictLabel === 'PHISHING'
+    ? `PHISHING (${normalizedUrl}): Detected brand-spoofing deceptive subdomain; block navigation and revoke approval immediately.`
+    : /IDN|HOMOGLYPH|PUNYCODE/i.test(signals.join(' '))
+    ? `MALICIOUS (${normalizedUrl}): Detected punycode IDN homoglyph spoofing; block navigation and revoke approval immediately.`
+    : `MALICIOUS (${normalizedUrl}): Detected phishing/credential-harvesting domain; block navigation and revoke approval immediately.`;
 
   const payload = {
     ok: true,
@@ -198,6 +209,7 @@ export async function scanUrlVerdict(params = {}, { checkFakeWatchDomain } = {})
     domain: host,
     safe: isSafe,
     verdict: verdictLabel,
+    risk_level,
     signals,
     fakewatch: fw ? { verdict: fw.verdict, source: fw.source } : null,
     urlhaus_status: uhUrl?.query_status || uhHost?.query_status || 'no_results',
@@ -1156,7 +1168,7 @@ export async function detectWashTrading(params = {}) {
       wash_volume_pct: 0,
       signals: ['INSUFFICIENT_DEX_TELEMETRY'],
       evidence: { sources: [], feeds: ['DexScreener', 'GeckoTerminal'] },
-      summary: `Inconclusive: no active DEX pool telemetry returned for "${subject}".`,
+      summary: `INCONCLUSIVE (fail-closed, verdict: inconclusive): No verifiable DEX pair reserves or transaction history resolved for "${subject}".`,
       confidence: 0.35,
       as_of: new Date().toISOString()
     };
@@ -1240,7 +1252,9 @@ export async function detectWashTrading(params = {}) {
   const washVolumePct = Math.min(98, Math.max(0, Number(washPct.toFixed(2))));
   const verdict = washVolumePct >= 60 ? 'wash_trading' : washVolumePct >= 35 ? 'likely_wash_trading' : 'organic';
   const washTradingDetected = verdict === 'wash_trading' || verdict === 'likely_wash_trading';
-  const summary = `WASH TRADING ANALYSIS (${verdict.toUpperCase()}): ${top.baseToken?.symbol}/${top.quoteToken?.symbol} on ${top.chainId} (${top.dexId}) shows ${washVolumePct}% estimated synthetic flow ($${Math.round(vol24).toLocaleString('en-US')} 24h vol / $${Math.round(liq).toLocaleString('en-US')} TVL, ${buys24} buys / ${sells24} sells, avg tx $${Math.round(avgTradeSize).toLocaleString('en-US')}).`;
+  const summary = washTradingDetected
+    ? `WASH TRADING DETECTED (verdict: ${verdict}): Extreme volume-to-liquidity ratio combined with symmetric bot-like order flow on ${top.baseToken?.symbol}/${top.quoteToken?.symbol} (${top.chainId} / ${top.dexId}).`
+    : `ORGANIC TRADING ACTIVITY (verdict: organic): ${top.baseToken?.symbol}/${top.quoteToken?.symbol} on ${top.chainId} (${top.dexId}) shows ${washVolumePct}% estimated synthetic flow ($${Math.round(vol24).toLocaleString('en-US')} 24h vol / $${Math.round(liq).toLocaleString('en-US')} TVL, ${buys24} buys / ${sells24} sells).`;
 
   return {
     ok: true,

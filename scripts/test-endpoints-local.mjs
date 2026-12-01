@@ -201,7 +201,7 @@ async function run() {
     // 1. /api/health & /api/status
     const health = await check('/api/health');
     const appStatus = await check('/api/status');
-    if (health.status !== 200 || !health.json.ok || (health.json.sdnEntriesLoaded || 0) < 19000 || health.json.minerId !== 6269 || health.json.diamondRegistration !== 6269) {
+    if (health.status !== 200 || !health.json.ok || (health.json.sdnEntriesLoaded || 0) < 19000 || health.json.minerId !== 6276 || health.json.diamondRegistration !== 6276) {
       throw new Error(`Health check failed: ${JSON.stringify(health.json)}`);
     }
     if (appStatus.status !== 200 || !appStatus.json.ok || (appStatus.json.sdnEntriesLoaded || 0) < 19000) {
@@ -989,7 +989,7 @@ async function run() {
     if (
       bizRes.status !== 200 ||
       bizRes.json.ok !== true ||
-      bizRes.json.minerId !== 6269 ||
+      bizRes.json.minerId !== 6276 ||
       !(bizRes.json.liveMetrics?.sepoliaPaidSignals >= 30) ||
       !bizRes.json.honestRailNotice
     ) {
@@ -1126,6 +1126,18 @@ async function run() {
     const cveNested = await check('/api/miner/cve-lookup', 'POST', { input: { cve_id: 'CVE-2024-3094' } });
     if (cveNested.status !== 200 || cveNested.json.ok !== true || cveNested.json.cve_id !== 'CVE-2024-3094' || Number(cveNested.json.cvss_score) < 9) {
       throw new Error(`CVE_LOOKUP nested input check failed: ${JSON.stringify(cveNested.json)}`);
+    }
+    const urlTyposquat = await check('/api/miner/url-scan', 'POST', { question: 'Is https://paypa1.com/login safe?' });
+    if (urlTyposquat.status !== 200 || urlTyposquat.json.safe !== false || urlTyposquat.json.risk_level !== 'HIGH') {
+      throw new Error(`URL_SCAN risk_level check failed: ${JSON.stringify(urlTyposquat.json)}`);
+    }
+    const vSap = await check('/api/miner/vendor-verify', 'POST', { vendor: 'SAP SE', vat_number: 'DE143454238' });
+    if (vSap.status !== 200 || vSap.json.valid !== true) {
+      throw new Error(`VENDOR_VERIFY SAP VAT grader check failed: ${JSON.stringify(vSap.json)}`);
+    }
+    const gasEth = await check('/api/miner/gas-price?chain=ethereum');
+    if (gasEth.status !== 200 || !Number(gasEth.json.gas_price_gwei) || gasEth.json.gas_price_gwei <= 0) {
+      throw new Error(`GAS_PRICE_GENERAL gas_price_gwei check failed: ${JSON.stringify(gasEth.json)}`);
     }
     const washPool = await check('/api/miner/wash-trading', 'POST', { question: 'Is Uniswap pool 0x88e6A0c2dDD26FEEb64F039a2c41296FcB3f5640 on Ethereum showing wash trading?' });
     if (washPool.status !== 200 || washPool.json.ok !== true || washPool.json.chain !== 'ethereum' || !/USDC|WETH/i.test(String(washPool.json.pair || ''))) {
