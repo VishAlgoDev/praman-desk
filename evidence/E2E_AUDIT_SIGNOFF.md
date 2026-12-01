@@ -15,7 +15,7 @@
 
 ## Truth-in-docs remediation
 
-- Canonical **Devnode `#6268`** (`35` bonded + `66` HTTP); scored directory **`#6217`** preserved for epoch history.
+- Canonical **Devnode `#6269`** (`35` bonded + `66` HTTP); scored directory **`#6217`** preserved for epoch history.
 - `/api/health`, `/api/status`, `/api/business` telemetry aligned to `#6265`.
 - `miner.yaml` Devnode schema warnings cleared (12 catalog param aliases).
 - Public HTML footer links → `#6265`.

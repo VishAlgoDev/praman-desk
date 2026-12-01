@@ -15,7 +15,7 @@ const UA = { 'User-Agent': 'PramanDesk/1.0 (+https://praman-desk.vercel.app)' };
 async function fetchDevnodeFrontierBaseline() {
   try {
     const [minerRes, epochsRes] = await Promise.all([
-      fetch(`${TELEGRAPH_DEVNODE}/api/miners/6268`, { headers: { Accept: 'application/json', ...UA }, signal: AbortSignal.timeout(6500) }),
+      fetch(`${TELEGRAPH_DEVNODE}/api/miners/6269`, { headers: { Accept: 'application/json', ...UA }, signal: AbortSignal.timeout(6500) }),
       fetch(`${TELEGRAPH_DEVNODE}/api/epochs`, { headers: { Accept: 'application/json', ...UA }, signal: AbortSignal.timeout(6500) })
     ]);
     if (!minerRes.ok || !epochsRes.ok) throw new Error('Devnode HTTP error');
@@ -69,7 +69,7 @@ async function fetchDevnodeFrontierBaseline() {
 
 /**
  * #22 — Enterprise AI Performance & Economics Intelligence
- * Measures competing providers (general LLM vs NVIDIA NIM specialist vs Telegraph Miner #6268)
+ * Measures competing providers (general LLM vs NVIDIA NIM specialist vs Telegraph Miner #6269)
  * on correctness, completeness, reliability, latency, and cost per successfully fulfilled task.
  */
 export async function runNvidiaPerformanceEconomics(params = {}, deps = {}) {
@@ -144,7 +144,7 @@ export async function runNvidiaPerformanceEconomics(params = {}, deps = {}) {
   // Benchmark comparison: Telegraph specialist vs NIM vs Devnode leaderboard-derived frontier baseline
   const providers = [
     {
-      provider: 'Telegraph Ranked Specialist (#6268 + 651B WASM)',
+      provider: 'Telegraph Ranked Specialist (#6269 + 651B WASM)',
       modelClass: 'Deterministic + Specialist Miner',
       correctnessRate: Number((passedTasks / totalTasks).toFixed(4)),
       completenessRate: Number((results.filter(r => r.specialistComplete).length / totalTasks).toFixed(4)),

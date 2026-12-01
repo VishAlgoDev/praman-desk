@@ -1,12 +1,12 @@
 {
-  "previousRegistrationId": "6265",
-  "registrationId": "6268",
-  "txHash": "0x8759378a48f8780cbcc048729f6e47e5986a47b5e96e57e401d7650cec20f59c",
-  "blockNumber": 12246710,
+  "previousRegistrationId": "6268",
+  "registrationId": "6269",
+  "txHash": "0xf0fee7737e2d7101ce69cb3cbcc73b8dd21fa62e110dbb7249feeaf0eebdd885",
+  "blockNumber": 12246766,
   "diamond": "0x72a70e949362670Bf8bceAd24eFC5b8f950aa08b",
   "miner": "0x98021b20Efdb7ae2C57366010a6E0fDE207b4466",
-  "yamlUrl": "https://raw.githubusercontent.com/VishAlgoDev/praman-desk/99ab95d/miner.yaml",
-  "yamlHash": "0xa9cdf7b829c196a5f560e909c95526b5797343a894d88595cd898b3b81908d06",
+  "yamlUrl": "https://raw.githubusercontent.com/VishAlgoDev/praman-desk/7275880/miner.yaml",
+  "yamlHash": "0xaad692b345b1e046552850bbc7b5823dd032b3f3dfa4d7e7bb25e1ff98fe1008",
   "supportedIntents": [
     "PURCHASE_ORDER_VERIFY_GENERAL",
     "INVOICE_LEDGER_RECONCILE_GENERAL",
@@ -44,5 +44,5 @@
     "STOCK_PRICE_US_EQUITY",
     "WEATHER_CHECK_TEMPERATURE"
   ],
-  "updatedAt": "2026-11-30T23:59:47.892Z"
+  "updatedAt": "2026-12-01T00:11:25.312Z"
 }
