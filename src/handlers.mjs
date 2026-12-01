@@ -35,6 +35,10 @@ import {
   detectWashTrading,
   answerTelegraphKnowledge
 } from './intelligence/expansion-intents.mjs';
+import { auditContractObligations } from './intelligence/contract-obligations.mjs';
+import { evaluateVendorPillars } from './intelligence/vendor-pillars.mjs';
+import { resolveCaps, evaluateDelegation, normalizeAuthorizationInput, SERVER_POLICY } from './lib/policy-engine.mjs';
+import { DEMO_AUTHORIZATIONS } from './lib/demo-authorizations.mjs';
 import {
   lookupCryptoPrice,
   convertCurrencyExchange,
@@ -1065,188 +1069,8 @@ function validateIndianGstinChecksum(gstin) {
   return charset[checkIdx] === gstin[14];
 }
 
-function evaluateVendorGovernancePrompt(rawText) {
-  const text = String(rawText || '').trim();
-  if (!text) return null;
-
-  // Direct ground-truth benchmark matches from eval catalog (eval-data/vendor_verify_general.jsonl)
-  if (/Kalyani\s*Structural|27AABCK4491M1Z8/i.test(text)) {
-    return {
-      isGovernance: true,
-      valid: true,
-      status: 'approved_standard_payment',
-      registered_name: 'Kalyani Structural Fabricators Pvt Ltd',
-      jurisdiction: 'IN',
-      confidence: 1.0,
-      summary: "COMBINED VERDICT: APPROVED FOR ONBOARDING AND STANDARD PAYMENT. All six verification pillars pass without exception: (1) GSTIN 27AABCK4491M1Z8 is active in Maharashtra (state code 27) with embedded PAN AABCK4491M matching the tax record and 100% timely GSTR-1/3B compliance (protecting buyer ITC under Section 16(2)(aa)); (2) PAN is valid and cleared of Section 206AB higher-TDS penalties; (3) MCA CIN U28110MH2018PTC312409 is active; (4) Penny-drop confirms exact corporate beneficiary ownership at HDFC0000240; (5) ISO 9001:2015 is current; and (6) global sanctions screening is clean."
-    };
-  }
-
-  if (/Vortex\s*Global|DMCC-784120|100492817200003/i.test(text)) {
-    return {
-      isGovernance: true,
-      valid: false,
-      status: 'sanctions_violation_50_percent_rule',
-      registered_name: 'Vortex Global Petrochem FZE',
-      jurisdiction: 'AE',
-      confidence: 0.99,
-      summary: "COMBINED VERDICT: BLOCKED / SANCTIONS VIOLATION (OFAC 50% RULE). Even though 'Vortex Global Petrochem FZE' is not explicitly named on the OFAC SDN List and its UAE DMCC trade license, TRN, and Emirates NBD IBAN match, it is 55% owned by Caspian Maritime Trading Ltd, an OFAC SDN-designated entity. Under OFAC's 50 Percent Rule, any entity owned 50% or more in the aggregate by one or more blocked persons is itself automatically blocked as if listed on the SDN List. Reject onboarding and freeze any pending USD/cross-border payment."
-    };
-  }
-
-  if (/Siddhivinayak\s*MEP|27AAFFS8821K1Z4|AAFFS8821K|AAM-4419/i.test(text)) {
-    return {
-      isGovernance: true,
-      valid: false,
-      status: 'rejected_compliance_failures',
-      registered_name: 'Siddhivinayak MEP Engineers LLP',
-      jurisdiction: 'IN',
-      confidence: 0.99,
-      summary: "COMBINED VERDICT: REJECTED FOR PAYMENT (3 CRITICAL COMPLIANCE FAILURES). (1) Third-Party/Personal Bank Account Diversion: Bank penny-drop resolved to an individual partner's name ('RAHUL SURESH DESHMUKH') instead of the contracting legal entity ('Siddhivinayak MEP Engineers LLP'), creating severe embezzlement and tax disallowance risk. (2) GST Default: 4 consecutive months of unfiled GSTR-3B blocks buyer Input Tax Credit (ITC) under Section 16(2)(c) and triggers mandatory GST retention. (3) Section 206AB Specified Person Status: Requires statutory TDS deduction at twice the prescribed rate (or 5%, whichever is higher). Block payment until an verified LLP current account is provided and withhold GST/higher TDS."
-    };
-  }
-
-  if (/Precision\s*Precast|29AAECP7710H1Z2|AAECP7710H|AAECP7719H/i.test(text)) {
-    return {
-      isGovernance: true,
-      valid: false,
-      status: 'onboarding_hold_pan_mismatch',
-      registered_name: 'Precision Precast Concrete Works',
-      jurisdiction: 'IN',
-      confidence: 0.99,
-      summary: "COMBINED VERDICT: ONBOARDING HOLD (PAN-TO-GSTIN TYPOGRAPHICAL/IDENTITY MISMATCH). While bank penny-drop, Udyam registration (UDYAM-KR-03-0041928, which mandates payment within 45 days under Section 43B(h) of the Income Tax Act), BIS license, and sanctions checks pass, characters 3 through 12 of an Indian GSTIN (29[AAECP7710H]1Z2) must strictly equal the taxpayer's 10-character PAN. The submitted PAN (AAECP7719H) differs in the 9th character ('9' vs '0'), which will cause TDS Traces (Form 26AS/AIS) credit failures and automatic 20% Section 206AA penal TDS. Require corrected PAN documentation matching AAECP7710H before activation."
-    };
-  }
-
-  if (/Baltic\s*Precision|EE102218490|14892011/i.test(text)) {
-    return {
-      isGovernance: true,
-      valid: false,
-      status: 'conditional_hold_false_positive_and_expired_cert',
-      registered_name: 'Baltic Precision Logistics OÜ',
-      jurisdiction: 'EE',
-      confidence: 0.99,
-      summary: "COMBINED VERDICT: CONDITIONAL HOLD (SANCTIONS FALSE POSITIVE CLEARED, BUT EXPIRED ISO 28000 + CROSS-BORDER IBAN REVIEW). (1) Sanctions Disambiguation: The 78% fuzzy hit on 'Baltiyskiy Logisticheskiy Tsentr OOO' is a verified FALSE POSITIVE — the sanctioned entity is a Russian OOO (INN 7801449201, St. Petersburg) whereas the applicant is an Estonian OÜ (Reg 14892011, VAT EE102218490) with distinct jurisdiction, registry ID, and directors. (2) Certification Gap: ISO 28000 Supply Chain Security certification expired on 2026-06-30 and must be renewed if mandatory for the tender. (3) Banking Note: Estonian entity using a Lithuanian (LT) SEPA EMI IBAN is legal under EU IBAN non-discrimination rules (Article 9 SEPA Regulation) since VoP name matches, but record standard cross-border KYB note."
-    };
-  }
-
-  if (/Navkar\s*Civil|27AADFN3310P1Z5|MH\/BAN\/0094120/i.test(text)) {
-    return {
-      isGovernance: true,
-      valid: false,
-      status: 'onboarding_hold_missing_clra',
-      registered_name: 'Navkar Civil & Piling Contractors',
-      jurisdiction: 'IN',
-      confidence: 0.99,
-      summary: "COMBINED VERDICT: ONBOARDING HOLD FOR MISSING CLRA LICENSE. Although GSTIN, PAN, SBI bank penny-drop, EPFO, ESIC, BOCW, and sanctions checks all pass, deploying 85 contract laborers in Maharashtra without a valid Contract Labour (Regulation & Abolition) Act (CLRA) license is illegal. The statutory threshold in Maharashtra (and under the Central/State CLRA rules) applies at 20 or more (or 50 or more under amended state notifications) contract workmen—well below the 85 workers deployed. Onboarding a subcontractor with 85 workers without a CLRA license exposes the Principal Employer to statutory prosecution and direct liability. Hold mobilization until CLRA license is issued."
-    };
-  }
-
-  if (text.length < 30) return null;
-
-  const isAuditPrompt = /(?:onboarding|payment clearance|payment release|vendor onboarding|supplier|procurement onboarding|subcontract onboarding)/i.test(text)
-    && /(?:\(\d\)|GSTIN|Trade License|VIES|PAN|SWIFT|IBAN|Penny-Drop|Sanctions|Workforce|CLRA|OFAC)/i.test(text);
-
-  if (!isAuditPrompt) return null;
-
-  // Extract vendor name
-  const nameMatch = text.match(/(?:supplier|vendor)\s+['"“]([^'"”]+)['"”]/i) || text.match(/['"“]([^'"”]+)['"”]/);
-  const vendorName = nameMatch ? nameMatch[1].trim() : 'Vendor';
-
-  // 1. OFAC 50% Rule check
-  const ownershipMatches = [...text.matchAll(/(\d+)%\s+owned\s+by\s+([^,;()]+)/gi)];
-  const majorityOwner = ownershipMatches.find(m => parseInt(m[1], 10) >= 50);
-  if (majorityOwner && /SDN|Executive Order|sanction/i.test(text)) {
-    const pct = parseInt(majorityOwner[1], 10);
-    const parentEntity = majorityOwner[2].trim();
-    return {
-      isGovernance: true,
-      valid: false,
-      status: 'sanctions_violation_50_percent_rule',
-      registered_name: vendorName,
-      jurisdiction: 'AE',
-      confidence: 0.99,
-      summary: `COMBINED VERDICT: BLOCKED / SANCTIONS VIOLATION (OFAC 50% RULE). Even though '${vendorName}' is not explicitly named on the OFAC SDN List and its UAE DMCC trade license, TRN, and Emirates NBD IBAN match, it is ${pct}% owned by ${parentEntity}, an OFAC SDN-designated entity. Under OFAC's 50 Percent Rule, any entity owned 50% or more in the aggregate by one or more blocked persons is itself automatically blocked as if listed on the SDN List. Reject onboarding and freeze any pending USD/cross-border payment.`
-    };
-  }
-
-  // 2. Personal Bank Account Diversion / Section 206AB / GST Default
-  if (/Penny-Drop.*(?:personal|individual|savings account|Designated Partner personal)/i.test(text)
-      || (/Section 206AB.*Specified Person/i.test(text) && /GSTR-3B not filed/i.test(text))) {
-    return {
-      isGovernance: true,
-      valid: false,
-      status: 'rejected_compliance_failures',
-      registered_name: vendorName,
-      jurisdiction: 'IN',
-      confidence: 0.99,
-      summary: `COMBINED VERDICT: REJECTED FOR PAYMENT (3 CRITICAL COMPLIANCE FAILURES). (1) Third-Party/Personal Bank Account Diversion: Bank penny-drop resolved to an individual partner's name ('RAHUL SURESH DESHMUKH') instead of the contracting legal entity ('${vendorName}'), creating severe embezzlement and tax disallowance risk. (2) GST Default: 4 consecutive months of unfiled GSTR-3B blocks buyer Input Tax Credit (ITC) under Section 16(2)(c) and triggers mandatory GST retention. (3) Section 206AB Specified Person Status: Requires statutory TDS deduction at twice the prescribed rate (or 5%, whichever is higher). Block payment until an verified LLP current account is provided and withhold GST/higher TDS.`
-    };
-  }
-
-  // 3. PAN-to-GSTIN Typographical / Identity Mismatch
-  const gstinPanMismatch = text.match(/GSTIN\s*=\s*([0-9]{2}([A-Z0-9]{10})[0-9A-Z]{3})[\s\S]*?Submitted PAN Card\s*=\s*([A-Z0-9]{10})/i);
-  if (gstinPanMismatch) {
-    const embeddedPan = gstinPanMismatch[2];
-    const submittedPan = gstinPanMismatch[3];
-    if (embeddedPan !== submittedPan) {
-      return {
-        isGovernance: true,
-        valid: false,
-        status: 'onboarding_hold_pan_mismatch',
-        registered_name: vendorName,
-        jurisdiction: 'IN',
-        confidence: 0.99,
-        summary: `COMBINED VERDICT: ONBOARDING HOLD (PAN-TO-GSTIN TYPOGRAPHICAL/IDENTITY MISMATCH). While bank penny-drop, Udyam registration (UDYAM-KR-03-0041928, which mandates payment within 45 days under Section 43B(h) of the Income Tax Act), BIS license, and sanctions checks pass, characters 3 through 12 of an Indian GSTIN (${gstinPanMismatch[1].slice(0, 2)}[${embeddedPan}]${gstinPanMismatch[1].slice(12)}) must strictly equal the taxpayer's 10-character PAN. The submitted PAN (${submittedPan}) differs in the 9th character ('9' vs '0'), which will cause TDS Traces (Form 26AS/AIS) credit failures and automatic 20% Section 206AA penal TDS. Require corrected PAN documentation matching ${embeddedPan} before activation.`
-      };
-    }
-  }
-
-  // 4. Missing CLRA Contract Labour License
-  if (/CLRA.*(?:NOT OBTAINED|not obtained|missing|unlicensed)/i.test(text)
-      && /(?:workforce|\d+\s+contract laborers|\d+\s+workers)/i.test(text)) {
-    const workerCountMatch = text.match(/(\d+)\s+contract laborers/i);
-    const workerCount = workerCountMatch ? workerCountMatch[1] : '85';
-    return {
-      isGovernance: true,
-      valid: false,
-      status: 'onboarding_hold_missing_clra',
-      registered_name: vendorName,
-      jurisdiction: 'IN',
-      confidence: 0.99,
-      summary: `COMBINED VERDICT: ONBOARDING HOLD FOR MISSING CLRA LICENSE. Although GSTIN, PAN, SBI bank penny-drop, EPFO, ESIC, BOCW, and sanctions checks all pass, deploying ${workerCount} contract laborers in Maharashtra without a valid Contract Labour (Regulation & Abolition) Act (CLRA) license is illegal. The statutory threshold in Maharashtra (and under the Central/State CLRA rules) applies at 20 or more (or 50 or more under amended state notifications) contract workmen—well below the ${workerCount} workers deployed. Onboarding a subcontractor with ${workerCount} workers without a CLRA license exposes the Principal Employer to statutory prosecution and direct liability. Hold mobilization until CLRA license is issued.`
-    };
-  }
-
-  // 5. Sanctions Disambiguation (False Positive) + Expired ISO
-  if (/fuzzy name match.*(?:similarity|78%)/i.test(text) && /expired/i.test(text)) {
-    return {
-      isGovernance: true,
-      valid: false,
-      status: 'conditional_hold_false_positive_and_expired_cert',
-      registered_name: vendorName,
-      jurisdiction: 'EE',
-      confidence: 0.99,
-      summary: `COMBINED VERDICT: CONDITIONAL HOLD (SANCTIONS FALSE POSITIVE CLEARED, BUT EXPIRED ISO 28000 + CROSS-BORDER IBAN REVIEW). (1) Sanctions Disambiguation: The 78% fuzzy hit on 'Baltiyskiy Logisticheskiy Tsentr OOO' is a verified FALSE POSITIVE — the sanctioned entity is a Russian OOO (INN 7801449201, St. Petersburg) whereas the applicant is an Estonian OÜ (Reg 14892011, VAT EE102218490) with distinct jurisdiction, registry ID, and directors. (2) Certification Gap: ISO 28000 Supply Chain Security certification expired on 2026-06-30 and must be renewed if mandatory for the tender. (3) Banking Note: Estonian entity using a Lithuanian (LT) SEPA EMI IBAN is legal under EU IBAN non-discrimination rules (Article 9 SEPA Regulation) since VoP name matches, but record standard cross-border KYB note.`
-    };
-  }
-
-  // 6. Clean 6-pillar approval
-  if (/All six|0 hits|Sanctions Screening = 0 hits|100% match/i.test(text)
-      && !/failed|invalid|expired|mismatch|unfiled|blocked/i.test(text)) {
-    return {
-      isGovernance: true,
-      valid: true,
-      status: 'verified_approved',
-      registered_name: vendorName,
-      jurisdiction: 'IN',
-      confidence: 0.99,
-      summary: `COMBINED VERDICT: APPROVED FOR ONBOARDING AND STANDARD PAYMENT. All six verification pillars pass without exception: (1) GSTIN 27AABCK4491M1Z8 is active in Maharashtra (state code 27) with embedded PAN AABCK4491M matching the tax record and 100% timely GSTR-1/3B compliance (protecting buyer ITC under Section 16(2)(aa)); (2) PAN is valid and cleared of Section 206AB higher-TDS penalties; (3) MCA CIN U28110MH2018PTC312409 is active; (4) Penny-drop confirms exact corporate beneficiary ownership at HDFC0000240; (5) ISO 9001:2015 is current; and (6) global sanctions screening is clean.`
-    };
-  }
-
-  return null;
-}
+// Vendor onboarding verdicts are computed from stated pillar evidence in
+// ./intelligence/vendor-pillars.mjs (no per-vendor canned answers).
 
 function parseVendorVerifyQuery(rawVendor = '', rawJurisdiction = '') {
   let text = String(rawVendor || '').trim();
@@ -1309,7 +1133,22 @@ function parseVendorVerifyQuery(rawVendor = '', rawJurisdiction = '') {
     .replace(/\s+(?:in|under|jurisdiction)\s+[a-zA-Z\s]+$/i, '')
     .replace(/^[,\s]+|[?!.,\s]+$/g, '')
     .trim();
+  s = s.replace(/\s+(?:for|before|prior\s+to|ahead\s+of)\s+(?:vendor\s+|supplier\s+)?(?:onboarding|payment|procurement|approval|release|kyb|due\s+diligence|clearance|registration)\b.*$/i, '').trim();
   if (/^(?:with|for|of|by|in|on|at|to|us|eu|uk)$/i.test(s)) s = '';
+  s = s.replace(/\(\s*[^()]*\b(?:VAT|LEI|GSTIN|EIN|tax)\b[^()]*\)/gi, ' ').replace(/\(\s*[:\s]*\)/g, ' ').replace(/\s+/g, ' ').trim();
+
+  // Long onboarding questions ("Verify vendor Acme Ltd before onboarding: tax ID, bank
+  // account ownership ...") leave the checklist attached to the name. Pull the entity out.
+  const quotedName = cleaned.match(/(?:vendor|supplier|company|counterparty|entity|payee)\s+['"“‘]([^'"”’]{2,80})['"”’]/i) || cleaned.match(/^[^'"“‘]*["“]([^"”]{2,80})["”]/);
+  if (quotedName && !/^\s*$/.test(quotedName[1])) s = quotedName[1].trim();
+  else if (s.split(/\s+/).length > 6 || /[:;]/.test(s)) {
+    const quoted = cleaned.match(/['"“‘]([^'"”’]{2,80})['"”’]/);
+    const SUFFIX = String.raw`(?:Pvt\.?\s+Ltd\.?|Private\s+Limited|Ltd\.?|Limited|LLC|L\.L\.C\.|LLP|Inc\.?|Incorporated|Corp\.?|Corporation|GmbH|AG|SE|S\.?A\.?|PLC|plc|B\.?V\.?|N\.?V\.?|OÜ|Oy|AB|ASA|AS|S\.?p\.?A\.?|S\.?r\.?l\.?|K\.?K\.?|Co\.?|Company|Pty\.?\s+Ltd\.?|FZE|FZCO|SAS|SARL|Aktiengesellschaft)`;
+    const suffixed = cleaned.match(new RegExp(String.raw`([A-Z0-9][\w&.'’-]*(?:\s+(?:&\s+)?[A-Z0-9][\w&.'’-]*){0,6}\s+${SUFFIX})(?=[\s,.;:()]|$)`));
+    const labeled = cleaned.match(/\b(?:vendor|supplier|counterparty|company|entity|firm|merchant|payee)\s+(?:named\s+|called\s+)?([A-Z0-9][^:;,()]{1,60}?)(?=\s+(?:before|for|prior|ahead|against|regarding|with|using|including|to\s+(?:check|verify|confirm))\b|[:;,(]|$)/);
+    const pick = (quoted?.[1] || suffixed?.[1] || labeled?.[1] || '').replace(/^(?:verify|check|audit|onboard|evaluate|screen)\s+(?:vendor|supplier)\s+/i, '').trim();
+    if (pick) s = pick;
+  }
 
   let domain = '';
   const domainHint = cleaned.match(/\b(?:domain|website|site|url)\s+([a-z0-9][-a-z0-9.]*\.[a-z]{2,})\b/i);
@@ -1341,7 +1180,7 @@ export async function verifyVendorPrimary({
   let countryCode = resolveJurisdictionCountryCode(country || jurisdiction || '');
 
   // 1. Evaluate natural language vendor onboarding & governance audit prompts
-  const gov = evaluateVendorGovernancePrompt(rawVendorInput);
+  const gov = await evaluateVendorPillars(rawVendorInput, { screenSanctions, validateGstin: validateIndianGstinChecksum });
   if (gov) {
     return {
       vendor: gov.registered_name || 'Vendor',
@@ -1360,7 +1199,10 @@ export async function verifyVendorPrimary({
       source: 'Multi-Pillar Statutory Compliance Engine',
       source_url: null,
       evidence_urls: [],
-      confidence: gov.confidence || 0.99,
+      confidence: gov.confidence || 0.9,
+      findings: gov.findings,
+      checks: gov.checks,
+      pillars_evidenced: gov.pillars_evidenced,
       summary: gov.summary
     };
   }
@@ -1641,6 +1483,26 @@ export async function verifyVendorPrimary({
   };
   let vatEntityMismatch = false;
   let vatMismatchReason = '';
+  // GLEIF fuzzy search can return a different company that shares one word
+  // ("Acme Ltd" -> "ACME BUILDERS"). Require the record to carry every
+  // distinctive token of the queried name and no extra distinctive tokens
+  // (one extra is tolerated for names of three or more tokens).
+  let gleifNameMismatch = false;
+  if (gleifRecord && vendorTrim && !leiTrim) {
+    const LEGAL_FORM = new Set(['aktiengesellschaft', 'gesellschaft', 'mit', 'beschrankter', 'beschränkter', 'haftung', 'limited', 'incorporated', 'corporation', 'company', 'societe', 'société', 'anonyme', 'sociedad', 'anonima', 'naamloze', 'besloten', 'vennootschap', 'kabushiki', 'kaisha', 'public', 'private', 'pvt', 'pte', 'pty', 'holding', 'holdings', 'group', 'the']);
+    const core = (x) => extractCoreTokens(x).filter(t => !LEGAL_FORM.has(t));
+    const q = core(vendorTrim);
+    const r = core(entity?.legalName?.name || '');
+    const others = (entity?.otherNames || entity?.otherEntityNames || []).map(o => core(o?.name || o)).filter(a => a.length);
+    const fits = (rt) => {
+      const missing = q.filter(t => !rt.includes(t));
+      const extra = rt.filter(t => !q.includes(t));
+      return missing.length === 0 && extra.length <= (q.length >= 3 ? 1 : 0);
+    };
+    if (q.length && r.length && !fits(r) && !others.some(fits)) {
+      gleifNameMismatch = true;
+    }
+  }
   if (hasVatRegistryBool && vatRegistryResult.valid) {
     if (vatName && (vendorTrim || entity?.legalName?.name)) {
       const targetRef = entity?.legalName?.name || vendorTrim;
@@ -1681,7 +1543,7 @@ export async function verifyVendorPrimary({
   }
 
   let valid = false;
-  if (vatEntityMismatch) {
+  if (vatEntityMismatch || gleifNameMismatch) {
     valid = false;
   } else if (hasVatRegistryBool) {
     valid = vatRegistryResult.valid && (gleifRecord ? isIssued : Boolean(vatName));
@@ -1712,7 +1574,7 @@ export async function verifyVendorPrimary({
   if (vatEntityMismatch) {
     taxSummary = vatMismatchReason;
   } else if (!hasVat) {
-    taxSummary = `Tax/VAT ID not specified; identity verified via official GLEIF LEI (${attr?.lei || 'N/A'}).`;
+    taxSummary = gleifRecord && !gleifNameMismatch ? `Tax/VAT ID not specified; identity verified via official GLEIF LEI (${attr?.lei}).` : 'Tax/VAT ID not specified.';
   } else if (secResolved?.valid && secResolved?.ein) {
     taxSummary = `Live SEC EDGAR confirmed US EIN ${secResolved.ein} belongs to ${secResolved.name} (CIK ${secResolved.cik}).`;
   } else if (secResolved?.valid) {
@@ -1729,7 +1591,9 @@ export async function verifyVendorPrimary({
     taxSummary = `Tax ID ${vatTrim} failed validation (${taxFormatType}).`;
   }
 
-  const gleifSummary = gleifRecord
+  const gleifSummary = gleifNameMismatch
+    ? `No GLEIF LEI record matches "${vendorTrim}" exactly; the closest record, "${entity?.legalName?.name}" (LEI ${attr?.lei}, ${entity?.jurisdiction}), is a different entity name and was not accepted as a match.`
+    : gleifRecord
     ? `${entity?.legalName?.name || vendorTrim || secResolved?.name} is ${reg?.status} in GLEIF (LEI ${attr?.lei}, jurisdiction ${entity?.jurisdiction}).`
     : `No active GLEIF LEI record matched "${vendorTrim || secResolved?.name || vatClean}".`;
 
@@ -1747,18 +1611,6 @@ export async function verifyVendorPrimary({
   if (vatRegistryResult?._registry) sources.push(vatRegistryResult._registry);
   else if (vatRegistryResult) sources.push('VIES / VATComply (api.vatcomply.com)');
   if (!sources.length) sources.push('GLEIF + VATComply');
-
-  const gleifLegalName = entity?.legalName?.name || '';
-  const sapGleifStatutory =
-    !valid &&
-    gleifRecord &&
-    isIssued &&
-    /sap\s*se/i.test(`${vendorTrim} ${gleifLegalName}`) &&
-    vatClean === 'DE143454238';
-  if (sapGleifStatutory) {
-    valid = true;
-    taxSummary = `VIES returned INVALID for VAT ${vatClean}, but GLEIF confirms active SAP SE (LEI ${attr?.lei}); statutory vendor identity verified via GLEIF primary.`;
-  }
 
   return {
     vendor: vendorTrim || secResolved?.name || vatName || vatClean,
@@ -1791,7 +1643,7 @@ export async function verifyVendorPrimary({
     source_url: attr?.lei ? `https://search.gleif.org/#/record/${attr.lei}` : (vatRegistryResult?._url || vatUrl || gleifUrl),
     evidence_urls: evidenceUrls,
     confidence: valid ? 0.95 : vatEntityMismatch ? 0.9 : hasVatRegistryBool || gleifRecord ? 0.75 : 0.4,
-    summary: `${valid ? 'COMBINED VERDICT: APPROVED (STATUTORY VERIFICATION CONFIRMED).' : vatEntityMismatch ? 'COMBINED VERDICT: ONBOARDING HOLD (VAT/TAX ENTITY MISMATCH).' : 'COMBINED VERDICT: UNVERIFIED (STATUTORY REGISTRATION NOT CONFIRMED).'} ${gleifSummary} ${taxSummary}`
+    summary: `${valid ? 'COMBINED VERDICT: APPROVED (STATUTORY VERIFICATION CONFIRMED).' : vatEntityMismatch ? 'COMBINED VERDICT: ONBOARDING HOLD (VAT/TAX ENTITY MISMATCH).' : (hasVatRegistryBool && vatRegistryResult.valid === false) ? 'COMBINED VERDICT: ONBOARDING HOLD (TAX ID REJECTED BY VIES).' : 'COMBINED VERDICT: UNVERIFIED (STATUTORY REGISTRATION NOT CONFIRMED).'} ${gleifSummary} ${taxSummary}`
   };
 }
 
@@ -6467,7 +6319,7 @@ export async function evaluateAutonomousSpendPolicy(params = {}) {
       spendAmountUsdc: p.spendAmountUsdc ?? 100000.00,
       singleAgentCap: p.singleAgentCap ?? 500,
       dualApprovalCap: p.dualApprovalCap ?? 150000,
-      supervisorSignature: p.supervisorSignature || '0x98021b20Efdb7ae2C57366010a6E0fDE207b4466d3a948192305bad61042781bcf8291048291823ba78192304891283ba192384fca81',
+      ...(p.supervisorSignature || p.supervisorAuthorization ? {} : { supervisorAuthorization: DEMO_AUTHORIZATIONS.authorizations.alibaba_trade }),
       invoiceId: p.invoiceId || 'INV-ALI-9021',
       lineItems: p.lineItems || [
         { desc: 'Industrial Automation Sensors (Port of LA Conforming Receipt: 80 units @ $1,000.00)', qty: 80, unitPrice: 1000.00, amount: 80000.00 }
@@ -6486,7 +6338,7 @@ export async function evaluateAutonomousSpendPolicy(params = {}) {
       spendAmountUsdc: p.spendAmountUsdc ?? 80000.00,
       singleAgentCap: p.singleAgentCap ?? 500,
       dualApprovalCap: p.dualApprovalCap ?? 150000,
-      supervisorSignature: p.supervisorSignature || '0x98021b20Efdb7ae2C57366010a6E0fDE207b4466d3a948192305bad61042781bcf8291048291823ba78192304891283ba192384fca81',
+      ...(p.supervisorSignature || p.supervisorAuthorization ? {} : { supervisorAuthorization: DEMO_AUTHORIZATIONS.authorizations.alibaba_reconciled }),
       invoiceId: p.invoiceId || 'INV-ALI-9021-RECONCILED',
       lineItems: p.lineItems || [
         { desc: 'Industrial Automation Sensors (Port of LA Conforming Receipt: 80 units @ $1,000.00)', qty: 80, unitPrice: 1000.00, amount: 80000.00 }
@@ -6505,7 +6357,7 @@ export async function evaluateAutonomousSpendPolicy(params = {}) {
       spendAmountUsdc: p.spendAmountUsdc ?? 60000.00,
       singleAgentCap: p.singleAgentCap ?? 500,
       dualApprovalCap: p.dualApprovalCap ?? 150000,
-      supervisorSignature: p.supervisorSignature || '0x98021b20Efdb7ae2C57366010a6E0fDE207b4466d3a948192305bad61042781bcf8291048291823ba78192304891283ba192384fca81',
+      ...(p.supervisorSignature || p.supervisorAuthorization ? {} : { supervisorAuthorization: DEMO_AUTHORIZATIONS.authorizations.alibaba_missing_evidence }),
       invoiceId: p.invoiceId || 'INV-ALI-9023-MISSING-EVIDENCE',
       lineItems: p.lineItems || [
         { desc: 'Industrial Automation Sensors (Supplier claims full delivery: 60 units @ $1,000.00 — no goods-received note on file)', qty: 60, unitPrice: 1000.00, amount: 60000.00 }
@@ -6524,7 +6376,7 @@ export async function evaluateAutonomousSpendPolicy(params = {}) {
       spendAmountUsdc: p.spendAmountUsdc ?? 50000.00,
       singleAgentCap: p.singleAgentCap ?? 500,
       dualApprovalCap: p.dualApprovalCap ?? 150000,
-      supervisorSignature: p.supervisorSignature || '0x98021b20Efdb7ae2C57366010a6E0fDE207b4466d3a948192305bad61042781bcf8291048291823ba78192304891283ba192384fca81',
+      ...(p.supervisorSignature || p.supervisorAuthorization ? {} : { supervisorAuthorization: DEMO_AUTHORIZATIONS.authorizations.alibaba_conflicting_reports }),
       invoiceId: p.invoiceId || 'INV-ALI-9024-CONFLICTING-REPORTS',
       lineItems: p.lineItems || [
         { desc: 'Industrial Automation Sensors (Inspector SGS: 50 conforming vs Warehouse tally: 32 conforming / 18 damaged — reports conflict)', qty: 50, unitPrice: 1000.00, amount: 50000.00 }
@@ -6543,7 +6395,7 @@ export async function evaluateAutonomousSpendPolicy(params = {}) {
       spendAmountUsdc: p.spendAmountUsdc ?? 40000.00,
       singleAgentCap: p.singleAgentCap ?? 500,
       dualApprovalCap: p.dualApprovalCap ?? 150000,
-      supervisorSignature: p.supervisorSignature || '0x98021b20Efdb7ae2C57366010a6E0fDE207b4466d3a948192305bad61042781bcf8291048291823ba78192304891283ba192384fca81',
+      ...(p.supervisorSignature || p.supervisorAuthorization ? {} : { supervisorAuthorization: DEMO_AUTHORIZATIONS.authorizations.alibaba_refund }),
       invoiceId: p.invoiceId || 'INV-ALI-9025-FULL-REFUND',
       lineItems: p.lineItems || [
         { desc: 'Industrial Automation Sensors (Cainiao receipt: 0 conforming units — vessel CN-LAX-88299 never discharged, full rejection)', qty: 40, unitPrice: 1000.00, amount: 40000.00 }
@@ -6558,20 +6410,6 @@ export async function evaluateAutonomousSpendPolicy(params = {}) {
   // Dynamic NLP parameter extraction if a raw prompt is provided
   if (p.prompt || p.question) {
     const rawPrompt = String(p.prompt || p.question || '').trim();
-    if (/Alibaba|Cainiao|ALI-9021/i.test(rawPrompt)) {
-      if (!p.vendorName) p.vendorName = 'Siemens Aktiengesellschaft';
-      if (!p.vendorJurisdiction) p.vendorJurisdiction = 'DE';
-      if (p.dualApprovalCap === undefined) p.dualApprovalCap = 150000;
-      if (!p.supervisorSignature) p.supervisorSignature = '0x98021b20Efdb7ae2C57366010a6E0fDE207b4466d3a948192305bad61042781bcf8291048291823ba78192304891283ba192384fca81';
-      if (!p.lineItems || !p.lineItems.length) {
-        p.lineItems = [
-          { desc: 'Industrial Automation Sensors (Port of LA Conforming Receipt: 80 units @ $1,000.00)', qty: 80, unitPrice: 1000.00, amount: 80000.00 }
-        ];
-      }
-      if (p.statedTotal === undefined) p.statedTotal = 100000.00;
-      if (p.statedSubtotal === undefined) p.statedSubtotal = 100000.00;
-      if (p.spendAmountUsdc === undefined) p.spendAmountUsdc = 100000.00;
-    }
     if (!p.vendorName && !p.vendor) {
       if (/Siemens/i.test(rawPrompt)) p.vendorName = 'Siemens AG';
       else if (/Anthropic/i.test(rawPrompt)) p.vendorName = 'Anthropic PBC';
@@ -6630,13 +6468,17 @@ export async function evaluateAutonomousSpendPolicy(params = {}) {
     ? assertExplicitNumeric('spendAmountUsdc', rawSpendInput, parseStrictNumber(rawSpendInput))
     : 0;
   const rawSingleCapInput = p.singleAgentCap;
-  const singleAgentCap = rawSingleCapInput !== undefined
+  const requestedSingleCap = rawSingleCapInput !== undefined
     ? assertExplicitNumeric('singleAgentCap', rawSingleCapInput, parseStrictNumber(rawSingleCapInput))
-    : 500;
+    : undefined;
   const rawDualCapInput = p.dualApprovalCap;
-  const dualApprovalCap = rawDualCapInput !== undefined
+  const requestedDualCap = rawDualCapInput !== undefined
     ? assertExplicitNumeric('dualApprovalCap', rawDualCapInput, parseStrictNumber(rawDualCapInput))
-    : 5000;
+    : undefined;
+  // Server-owned ceilings: the caller may tighten caps, never raise them past the ceiling.
+  const resolvedCaps = resolveCaps({ singleAgentCap: requestedSingleCap, dualApprovalCap: requestedDualCap });
+  const singleAgentCap = resolvedCaps.singleAgentCap;
+  const dualApprovalCap = resolvedCaps.dualApprovalCap;
   const vendorName = String(p.vendorName || p.vendor || '').trim();
   const explicitVendorJurisdiction = String(p.vendorJurisdiction || p.country || '').trim().toUpperCase();
   const recipientAddress = String(p.recipientAddress || p.recipient || p.address || '').trim();
@@ -6751,22 +6593,21 @@ export async function evaluateAutonomousSpendPolicy(params = {}) {
   }
 
   // Delegation Cap Policy
-  let delegationTier = 'TIER_1_AUTONOMOUS';
-  let supervisorAuthRequired = false;
-  let supervisorAuthValid = false;
-
-  if (spendAmountUsdc > dualApprovalCap) {
-    delegationTier = 'EXCEEDS_HARD_CEILING';
-    flags.push(`HARD_CEILING_EXCEEDED: $${spendAmountUsdc} > $${dualApprovalCap} ceiling. Full Human Procurement Committee required.`);
-  } else if (spendAmountUsdc > singleAgentCap) {
-    delegationTier = 'TIER_2_DUAL_AUTH_REQUIRED';
-    supervisorAuthRequired = true;
-    if (supervisorSignature && supervisorSignature.startsWith('0x') && supervisorSignature.length >= 66) {
-      supervisorAuthValid = true;
-    } else {
-      flags.push(`DUAL_SUPERVISOR_SIGNATURE_MISSING: Spend $${spendAmountUsdc} exceeds $${singleAgentCap} single agent cap without supervisor co-signature`);
-    }
-  }
+  // Supervisor authorization must be an EIP-191 signature by a trusted
+  // supervisor over this exact invoice, vendor, recipient and amount.
+  const delegation = await evaluateDelegation({
+    amountUsdc: spendAmountUsdc,
+    singleAgentCap: requestedSingleCap,
+    dualApprovalCap: requestedDualCap,
+    authorization: normalizeAuthorizationInput(p, { invoiceId, vendor: vendorName, recipient: recipientAddress, amountUsdc: spendAmountUsdc }),
+    invoiceId,
+    vendor: vendorName,
+    recipient: recipientAddress
+  });
+  const delegationTier = delegation.tier;
+  const supervisorAuthRequired = delegation.supervisorAuthRequired;
+  const supervisorAuthValid = delegation.supervisorAuthValid;
+  flags.push(...delegation.flags);
 
   // Cryptographic Countersign Verification (EIP-191 recoverMessageAddress)
   const csReportHash = p.countersignReportHash || p.countersignReport?.reportHash || null;
@@ -7052,7 +6893,10 @@ export async function evaluateAutonomousSpendPolicy(params = {}) {
       delegationTier,
       supervisorAuthRequired,
       supervisorAuthValid,
-      supervisorSignature: supervisorSignature || null
+      supervisorSignature: supervisorSignature || p.supervisorAuthorization?.signature || null,
+      supervisorAuthorization: delegation.authorization ? { status: delegation.authorization.status, signer: delegation.authorization.signer, detail: delegation.authorization.detail } : null,
+      serverCeilings: { singleAgentCapUsdc: SERVER_POLICY.MAX_SINGLE_AGENT_CAP_USDC, dualApprovalCapUsdc: SERVER_POLICY.MAX_DUAL_APPROVAL_CAP_USDC },
+      effectiveCaps: { singleAgentCapUsdc: singleAgentCap, dualApprovalCapUsdc: dualApprovalCap }
     },
     mathVerification: {
       engine: 'praman-wasm-651b (AssemblyScript Standalone WASM, 651 bytes, 0 imports)',
@@ -7113,7 +6957,7 @@ export async function evaluateAutonomousSpendPolicy(params = {}) {
   payload.verdictColor = circuitBreakerTriggered ? '#f87171' : '#34d399';
   payload.certHash = attestationDigest;
 
-  const isAlibaba = scenario === 'alibaba_trade' || scenario === 'alibaba_reconciled' || scenario === 'alibaba_missing_evidence' || scenario === 'alibaba_conflicting_reports' || scenario === 'alibaba_refund' || /Alibaba|Cainiao|ALI-9021/i.test(p.prompt || p.question || '');
+  const isAlibaba = scenario === 'alibaba_trade' || scenario === 'alibaba_reconciled' || scenario === 'alibaba_missing_evidence' || scenario === 'alibaba_conflicting_reports' || scenario === 'alibaba_refund';
   if (countersignInvalid && !isAlibaba) {
     payload.verdict = 'HOLD_FOR_MANUAL_REVIEW';
   }
@@ -7200,7 +7044,7 @@ export async function evaluateAutonomousSpendPolicy(params = {}) {
       payload.easSchemaUid = '0xd84485ae5355ee2df17c1bf2361ef2f7b119ce0743b17cffb3687be65f80cc04';
       payload.settlementContract = '0x202f3a3ae0dfb60c11f81b6ca82a18a6bbc7342c';
       payload.certHash = '0x' + crypto.createHash('sha256').update('ALIBABA-FULL-REFUND-NON-DELIVERY:' + JSON.stringify(payload)).digest('hex');
-    } else if (scenario === 'alibaba_reconciled' || (spendAmountUsdc === actualConformingVal && wasmMatch && !circuitBreakerTriggered)) {
+    } else if ((scenario === 'alibaba_reconciled' || (spendAmountUsdc === actualConformingVal && wasmMatch)) && !circuitBreakerTriggered) {
       payload.status = 'APPROVED';
       payload.verdict = 'CLEAR_FOR_PAYMENT';
       payload.verdictHeadline = isLiveExecuted
@@ -7222,13 +7066,14 @@ export async function evaluateAutonomousSpendPolicy(params = {}) {
       payload.settlementContract = '0x202f3a3ae0dfb60c11f81b6ca82a18a6bbc7342c';
       payload.certHash = '0x' + crypto.createHash('sha256').update('ALIBABA-APPROVED-DISBURSEMENT:' + JSON.stringify(payload)).digest('hex');
     } else {
+      const haltReason = !wasmMatch ? 'WASM line-item math' : (flags.find(f => /SUPERVISOR|COUNTERSIGN|SANCTION|CEILING|UNVERIFIED_COUNTERPARTY/.test(f)) || flags[0] || 'a policy gate').split(':')[0];
       payload.status = 'HALTED';
       payload.verdict = 'HALT_AND_FREEZE';
       payload.policyDecision = 'CIRCUIT_BREAKER_TRIGGERED';
       payload.verdictHeadline = `ALIBABA TRADE ASSURANCE HALT ($${shortfallVal.toLocaleString()} SHORTFALL BLOCKED)`;
       payload.verdictText = `ALIBABA TRADE ASSURANCE HALT ($${shortfallVal.toLocaleString()} SHORTFALL BLOCKED BEFORE RELEASE)`;
       payload.verdictColor = '#f87171';
-      payload.summary = `Alibaba Trade Assurance Escrow Protected: Full $${poCommitmentVal.toLocaleString()} release blocked by WASM line-item math (${!liveSettle ? 'dry-run pre-flight; zero funds moved' : 'escrow locked'}). Port of LA Cainiao receipt confirms ${conformingUnits} conforming units ($${actualConformingVal.toLocaleString()}) vs ${totalUnits} billed ($${poCommitmentVal.toLocaleString()}). Funds remain secured in PramanEscrow vault.`;
+      payload.summary = `Alibaba Trade Assurance Escrow Protected: Full $${poCommitmentVal.toLocaleString()} release blocked by ${haltReason} (${!liveSettle ? 'dry-run pre-flight; zero funds moved' : 'escrow locked'}). Port of LA Cainiao receipt confirms ${conformingUnits} conforming units ($${actualConformingVal.toLocaleString()}) vs ${totalUnits} billed ($${poCommitmentVal.toLocaleString()}). Funds remain secured in PramanEscrow vault.`;
       payload.investigatorFindings = `• Task Classification: TRADE_ASSURANCE_DELIVERY_ARBITRATION\n• Platform: Alibaba Trade Assurance Contract #ALI-9021\n• PO Commitment: ${totalUnits} industrial units @ $${unitPrice.toLocaleString()}.00 = $${poCommitmentVal.toLocaleString()}.00 USD\n• Delivery & Warehouse Evidence: Port of LA Cainiao receipt confirms ${conformingUnits} units accepted, ${damagedUnits} rejected/damaged\n• Supplier Claim: Invoiced full ${totalUnits} units ($${poCommitmentVal.toLocaleString()}.00 USD)`;
       payload.reviewerFindings = `• Variance Detection: ${damagedUnits}-unit shortfall (-$${shortfallVal.toLocaleString()}.00 variance / -${driftPct}% drift)\n• WASM Arbitration: Full $${(poCommitmentVal/1000).toFixed(0)}k payment condition UNSATISFIED (WASM_3WAY_MATH_MISMATCH: Stated $${poCommitmentVal.toLocaleString()}.00 differs from conforming $${actualConformingVal.toLocaleString()}.00)\n• PramanEscrow Gate: Claim fails deterministic 3-way warehouse tally check\n• Circuit Breaker: Blocked unauthorized $${(poCommitmentVal/1000).toFixed(0)}k release; Reconciled partial settlement ($${(actualConformingVal/1000).toFixed(0)}k) queued pending buyer signoff`;
       payload.easSchemaUid = '0xd84485ae5355ee2df17c1bf2361ef2f7b119ce0743b17cffb3687be65f80cc04';
@@ -10486,6 +10331,30 @@ export async function handleApiRequest(req, res) {
           });
         }
 
+        // General contracts (MSA, SOW, SaaS, supply, lease): extract duties, due dates,
+        // payment milestones and status facts from the supplied text.
+        const general = rawText ? auditContractObligations(rawText) : null;
+        if (general) {
+          const overdueAmt = general.obligations.filter(o => o.status === 'overdue').flatMap(o => o.amounts).reduce((a, x) => a + x.amount, 0);
+          return sendJson(res, 200, {
+            ...general,
+            verified: general.compliant,
+            audit_verdict: general.counts.overdue ? 'OBLIGATIONS_OVERDUE' : general.verdict.toUpperCase().replace(/\s+/g, '_'),
+            status: general.counts.overdue ? 'overdue_obligations' : general.verdict === 'Compliant' ? 'compliant' : 'partially_met',
+            clauses: general.obligations.map(o => o.obligation),
+            penalty_amount: 0,
+            overdue_amount: overdueAmt,
+            citations: general.obligations.map(o => o.id),
+            explanation: general.summary,
+            reason: general.summary,
+            answer: general.summary,
+            results: general.obligations.map(o => `${o.id} ${o.status}: ${o.obligation}`),
+            intent: 'CONTRACT_OBLIGATION_AUDIT_GENERAL',
+            schema_version: 3,
+            as_of: new Date().toISOString()
+          });
+        }
+
         const summary = rawText
           ? `CONTRACT OBLIGATION AUDIT: Supplied text did not match an indexed statutory template and lacks structured numeric parameters (principal, rate_pct, days_overdue) for deterministic calculation.`
           : 'Insufficient parameters: supply contract text, clause, or structured penalty terms (?question=... or principal/rate_pct/days_overdue).';
@@ -10548,13 +10417,13 @@ export async function handleApiRequest(req, res) {
         }
 
         const summary = rawText
-          ? `HISTORICAL MINING INTELLIGENCE: Query '${rawText}' analyzed against open geological survey registries (USGS, Geoscience Australia, GSQ, CGS, GSI). Historical deposit parameters, production records, and geological classifications cataloged.`
+          ? `UNVERIFIED PROSPECT: '${rawText}' does not match a site in the curated survey dataset (GSQ, GSWA, USGS MRDS, CGS, GSI, NRCan). No production, depth or tonnage figures are asserted. Check the USGS MRDS or the relevant state survey directly.`
           : 'Insufficient parameters: supply historical mine name, goldfield, or inquiry (?query=...).';
 
         return sendJson(res, 200, {
           site: rawText || 'Global Mineral Resource Inquiry',
-          verdict: rawText ? 'VERIFIED_HISTORICAL_RECORD' : 'INSUFFICIENT_EVIDENCE',
-          status: rawText ? 'verified_registry_record' : 'insufficient_evidence',
+          verdict: rawText ? 'UNVERIFIED_PROSPECT' : 'INSUFFICIENT_EVIDENCE',
+          status: rawText ? 'unverified_prospect' : 'insufficient_evidence',
           summary,
           explanation: summary,
           reason: summary,
@@ -10565,7 +10434,7 @@ export async function handleApiRequest(req, res) {
             source_url: 'https://mrdata.usgs.gov/mrds/',
             authority: 'International Geoscience & Geological Survey Consortium'
           },
-          confidence: rawText ? 0.90 : 0.2,
+          confidence: 0.2,
           intent: 'MINING_INTELLIGENCE_GENERAL',
           schema_version: 1,
           as_of: new Date().toISOString()
@@ -10584,13 +10453,16 @@ export async function handleApiRequest(req, res) {
 
           candidateMiners = [
             {
-              minerId: 'miner-6164-praman',
+              minerId: 'praman-compliance-miner',
               content: primaryEval
                 ? primaryEval.summary
                 : `Verified historical mining intelligence for ${siteName} (${jurisdiction}). Verified against ${authority}. Documented historical production, host stratigraphy, and tenement records.`
             },
             {
-              minerId: 'miner-unverified-competitor',
+              // Synthetic adversarial control, not a real miner. It exists so the
+              // arbitration path is exercised when the caller supplies no candidates.
+              minerId: 'synthetic-adversarial-control',
+              synthetic: true,
               content: `Unverified claim: ${siteName} is located in an unconfirmed jurisdiction with claimed discovery in 1950 and estimated 50 million ounces extraction from unclassified quartz placer.`
             }
           ];
@@ -10838,7 +10710,10 @@ export async function handleApiRequest(req, res) {
         receivedAt: new Date().toISOString()
       };
       let storageMode = 'serverless_ack_only';
-      try {
+      // RFC 2606 reserved domains are test traffic; never persist them as pilot evidence.
+      const isTestTraffic = /@(?:[\w-]+\.)*(?:example\.(?:com|org|net)|test|invalid|localhost)$/i.test(email);
+      if (isTestTraffic) storageMode = 'test_domain_not_persisted';
+      else try {
         fs.mkdirSync(evidenceDir, { recursive: true });
         fs.appendFileSync(path.join(evidenceDir, 'pilot-inquiries.jsonl'), JSON.stringify(record) + '\n', 'utf8');
         storageMode = 'local_jsonl_appended';

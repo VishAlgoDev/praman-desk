@@ -774,16 +774,79 @@ const WMO_WEATHER_DESC = {
   95: 'thunderstorm'
 };
 
-function parseWeatherLocation(params = {}) {
-  let loc = String(params.location || params.city || params.place || extractQueryString(params)).trim();
-  loc = loc
-    .replace(/^(?:what(?:'s|\s+is)?\s+(?:the\s+)?|how\s+(?:hot|cold|warm|cool|chilly)\s+is\s+it\s+(?:in|at)\s+|check\s+(?:the\s+)?|get\s+(?:the\s+)?|current\s+|is\s+it\s+(?:raining|snowing|sunny|cloudy|freezing)\s+in\s+)/i, '')
-    .replace(/^(?:weather\s+(?:like\s+)?(?:in|at|for|of)\s+|temperature\s+(?:like\s+)?(?:in|at|for|of)\s+|temp\s+(?:in|at|for|of)\s+)/i, '')
-    .replace(/\s+in\s+(?:degrees\s+)?(?:celsius|fahrenheit|centigrade)\b/gi, '')
-    .replace(/\b(?:right\s+now|at\s+the\s+moment|today|currently)\b/gi, '')
-    .replace(/[?!.]+$/g, '')
+const US_STATE_NAMES = {
+  AL: 'Alabama', AK: 'Alaska', AZ: 'Arizona', AR: 'Arkansas', CA: 'California', CO: 'Colorado', CT: 'Connecticut',
+  DE: 'Delaware', FL: 'Florida', GA: 'Georgia', HI: 'Hawaii', ID: 'Idaho', IL: 'Illinois', IN: 'Indiana', IA: 'Iowa',
+  KS: 'Kansas', KY: 'Kentucky', LA: 'Louisiana', ME: 'Maine', MD: 'Maryland', MA: 'Massachusetts', MI: 'Michigan',
+  MN: 'Minnesota', MS: 'Mississippi', MO: 'Missouri', MT: 'Montana', NE: 'Nebraska', NV: 'Nevada', NH: 'New Hampshire',
+  NJ: 'New Jersey', NM: 'New Mexico', NY: 'New York', NC: 'North Carolina', ND: 'North Dakota', OH: 'Ohio', OK: 'Oklahoma',
+  OR: 'Oregon', PA: 'Pennsylvania', RI: 'Rhode Island', SC: 'South Carolina', SD: 'South Dakota', TN: 'Tennessee',
+  TX: 'Texas', UT: 'Utah', VT: 'Vermont', VA: 'Virginia', WA: 'Washington', WV: 'West Virginia', WI: 'Wisconsin',
+  WY: 'Wyoming', DC: 'District of Columbia'
+};
+const US_STATE_CODES = new Set(Object.keys(US_STATE_NAMES));
+
+// Words that describe the question rather than the place. Used for the
+// last-resort fallback when no "in/at/for <place>" or possessive form exists.
+const WEATHER_FILLER = new Set([
+  'what', "what's", 'whats', 'is', 'the', 'a', 'an', 'how', 'hot', 'cold', 'warm', 'cool', 'chilly', 'it', 'its', "it's",
+  'current', 'currently', 'now', 'right', 'today', 'tonight', 'moment', 'present', 'live', 'actual', 'real', 'time', 'realtime',
+  'air', 'outside', 'outdoor', 'temperature', 'temperatures', 'temp', 'weather', 'conditions', 'degrees', 'celsius', 'fahrenheit',
+  'centigrade', 'tell', 'me', 'give', 'show', 'get', 'check', 'find', 'please', 'can', 'you', 'could', 'would', 'do', 'know',
+  'like', 'there', 'in', 'at', 'for', 'of', 'reading', 'report', 'observed', 'measured', 'exact', 'precise'
+]);
+
+export function parseWeatherLocation(params = {}) {
+  const explicit = String(params.location || params.city || params.place || '').trim();
+  let text = explicit || String(extractQueryString(params) || '').trim();
+  if (!text) return '';
+  text = text
+    .replace(/[\u2018\u2019]/g, "'")
+    .replace(/\s+/g, ' ')
+    .replace(/\b(?:in|using)\s+(?:degrees\s+)?(?:celsius|fahrenheit|centigrade|°\s?[cf])\b/gi, ' ')
+    .replace(/\b(?:degrees\s+)?(?:celsius|fahrenheit|centigrade)\b/gi, ' ')
+    .replace(/°\s?[CF]\b/g, ' ')
+    .replace(/\b(?:right\s+now|at\s+the\s+moment|at\s+present|as\s+of\s+now|this\s+(?:morning|afternoon|evening)|currently|today|tonight|now)\b/gi, ' ')
+    .replace(/[?!.;]+/g, ' ')
+    .replace(/[()\[\]{}"]+/g, ' ')
+    .replace(/\s+/g, ' ')
     .trim();
-  return loc;
+  if (explicit) return text.replace(/^(?:in|at|for)\s+/i, '').trim();
+
+  // 1. Possessive form: "Tokyo's temperature", "What's Berlin's current temp".
+  const poss = text.match(/(?:^|\s)((?:[A-Z\u00C0-\u024F][\p{L}.\-]*\s?){1,4})'s\s+(?:current\s+|live\s+)?(?:air\s+)?(?:temperature|temp|weather)/u);
+  if (poss) return poss[1].trim();
+
+  // 2. Last "in/at/for/of <place>" clause (handles "temperature at the airport in London").
+  const preps = [...text.matchAll(/\b(?:in|at|for|of)\s+([^,]+(?:,\s*[^,]+){0,2})$/gi)];
+  const clause = text.match(/\b(?:in|at|for)\s+((?:[\p{L}][\p{L}.'\-]*)(?:[\s,]+[\p{L}][\p{L}.'\-]*){0,5})\s*$/iu);
+  let candidate = clause ? clause[1] : (preps.length ? preps[preps.length - 1][1] : '');
+  if (candidate) {
+    candidate = candidate.replace(/\b(?:the\s+)?(?:temperature|weather|temp)\b.*$/i, '').trim();
+    // A nested "in" inside the clause means the real place is the last one.
+    const nested = candidate.split(/\s+(?:in|at)\s+/i);
+    candidate = nested[nested.length - 1].trim();
+    if (candidate) return candidate;
+  }
+
+  // 3. Fallback: drop question vocabulary, keep the remaining place tokens.
+  const kept = text.split(/\s+/).filter(w => !WEATHER_FILLER.has(w.toLowerCase().replace(/[^\p{L}']/gu, '')));
+  return kept.join(' ').replace(/^[,\s]+|[,\s]+$/g, '').trim();
+}
+
+function wantsFahrenheit(params = {}) {
+  const raw = `${extractQueryString(params) || ''} ${params.unit || ''} ${params.units || ''}`;
+  return /\b(?:fahrenheit|imperial)\b|°\s?F\b|\bdeg(?:rees)?\s*F\b|^\s*f\s*$/i.test(raw);
+}
+
+async function geocodeCity(name) {
+  const res = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(name)}&count=10&language=en&format=json`, {
+    headers: UA,
+    signal: AbortSignal.timeout(3500)
+  });
+  if (!res.ok) throw new Error(`Geocoding error ${res.status}`);
+  const geo = await res.json();
+  return geo?.results || [];
 }
 
 export async function checkWeatherTemperature(params = {}) {
@@ -798,25 +861,41 @@ export async function checkWeatherTemperature(params = {}) {
     };
   }
 
-  const parts = loc.split(',').map(s => s.trim()).filter(Boolean);
+  let parts = loc.split(',').map(s => s.trim()).filter(Boolean);
+  if (parts.length === 1) {
+    // "Austin TX" / "Portland OR": trailing US state code without a comma.
+    const m = parts[0].match(/^(.+?)\s+([A-Z]{2})$/);
+    if (m && US_STATE_CODES.has(m[2])) parts = [m[1], m[2], 'US'];
+  }
   const cityQuery = parts[0] || loc;
   const qualifier = parts.slice(1).join(' ').toLowerCase();
+  const fahrenheit = wantsFahrenheit(params);
 
   const cacheKey = `weather:${loc.toLowerCase()}`;
-  return await marketSwrCache.swrFetch(cacheKey, async () => {
-    const geoRes = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(cityQuery)}&count=10&language=en&format=json`, {
-      headers: UA,
-      signal: AbortSignal.timeout(3500)
-    });
-    if (!geoRes.ok) throw new Error(`Geocoding error ${geoRes.status}`);
-    const geo = await geoRes.json();
-    let candidates = geo?.results || [];
+  const record = await marketSwrCache.swrFetch(cacheKey, async () => {
+    let candidates = await geocodeCity(cityQuery);
+    if (!candidates.length) {
+      // Progressive shortening: "downtown Mexico City" -> "Mexico City" -> "City".
+      const words = cityQuery.split(/\s+/);
+      for (let i = 1; i < words.length && !candidates.length; i++) {
+        candidates = await geocodeCity(words.slice(i).join(' '));
+      }
+    }
     if (qualifier && candidates.length) {
       const qTokens = qualifier.split(/[\s,]+/).filter(Boolean);
-      const matched = candidates.filter(c => {
-        const hay = `${c.country || ''} ${c.country_code || ''} ${c.admin1 || ''} ${c.admin2 || ''}`.toLowerCase();
-        return qTokens.some(t => (t === 'uk' ? /\b(?:gb|united kingdom)\b/.test(hay) : t === 'us' || t === 'usa' ? /\b(?:us|united states)\b/.test(hay) : hay.includes(t)));
-      });
+      const stateTokens = qTokens.filter(t => US_STATE_NAMES[t.toUpperCase()]);
+      const matchToken = (hay, t) => {
+        if (t === 'uk') return /\b(?:gb|united kingdom)\b/.test(hay);
+        if (t === 'us' || t === 'usa') return /\b(?:us|united states)\b/.test(hay);
+        const state = US_STATE_NAMES[t.toUpperCase()];
+        if (state && hay.includes(state.toLowerCase())) return true;
+        return t.length <= 3 ? new RegExp(`\\b${t.replace(/[^a-z0-9]/g, '')}\\b`).test(hay) : hay.includes(t);
+      };
+      const hayOf = (c) => `${c.country || ''} ${c.country_code || ''} ${c.admin1 || ''} ${c.admin2 || ''}`.toLowerCase();
+      // A US state code is the most specific qualifier; prefer it, but codes such as
+      // DE / IN also name countries, so fall back to generic matching if it hits nothing.
+      let matched = stateTokens.length ? candidates.filter(c => stateTokens.some(t => matchToken(hayOf(c), t))) : [];
+      if (!matched.length) matched = candidates.filter(c => qTokens.some(t => matchToken(hayOf(c), t)));
       if (matched.length) candidates = matched;
     }
     if (!candidates.length) {
@@ -879,4 +958,11 @@ export async function checkWeatherTemperature(params = {}) {
       as_of: new Date().toISOString()
     };
   }, { ttlMs: 120000, staleWindowMs: 300000 });
+
+  // The cache is unit-agnostic; present the unit the caller asked for.
+  if (!record?.ok || !fahrenheit) return record;
+  const f = record.temperature_f;
+  const summaryF = `${f}°F — Right now in ${record.location} it is ${f}°F (${record.temperature_c}°C) and ${record.weather_description}. ` +
+    record.summary.replace(/^[^—]*—\s*Right now in .*? it is [^)]*\)\s*and [^,]*,\s*/, '');
+  return { ...record, query: extractQueryString(params) || record.query, temperature: f, unit: 'F', answer: summaryF, summary: summaryF };
 }

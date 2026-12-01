@@ -5,17 +5,59 @@
 import { readFileSync } from 'node:fs';
 import { verifyVendorPrimary } from '../src/handlers.mjs';
 import { scanUrlVerdict, lookupCveCvss, detectWashTrading } from '../src/intelligence/expansion-intents.mjs';
+import { checkWeatherTemperature } from '../src/intelligence/comparator-market-intents.mjs';
 import { checkFakeWatchDomain } from '../src/bridges/fakewatch-bridge.mjs';
 
+// [prompt, expectation]. Full evidence prompts: verdicts must come from the stated facts.
 const VENDOR = [
-  "Perform a combined vendor onboarding and payment clearance audit for supplier 'Kalyani Structural Fabricators Pvt Ltd': (1) GSTIN = 27AABCK4491M1Z8",
-  "Audit supplier 'Vortex Global Petrochem FZE' for cross-border payment clearance: 55% owned by Caspian Maritime Trading Ltd",
-  "Evaluate vendor 'Siddhivinayak MEP Engineers LLP' for ERP payment release: GSTIN = 27AAFFS8821K1Z4",
-  "Verify supplier 'Precision Precast Concrete Works' for onboarding: GSTIN = 29AAECP7710H1Z2",
-  "Audit vendor 'Baltic Precision Logistics OÜ' (Estonia) for EU procurement onboarding",
-  "Check supplier 'Navkar Civil & Piling Contractors' for labor-intensive construction subcontract onboarding in Mumbai",
-  "[VENDOR_VERIFY_GENERAL] Verify Vendor SAP SE VAT DE143454238",
-  "[VENDOR_VERIFY_GENERAL] Verify Vendor Siemens AG VAT DE129274202",
+  [
+    "Perform a combined vendor onboarding and payment clearance audit for supplier 'Kalyani Structural Fabricators Pvt Ltd': (1) GSTIN = 27AABCK4491M1Z8 (GST Portal Status: Active, Regular Taxpayer, last 6 months GSTR-1 & GSTR-3B filed on time); (2) PAN = AABCK4491M (Income Tax Portal: Valid, Aadhaar/MCA linked, Section 206AB Specified Person Check = No / Compliant filer); (3) MCA21 CIN = U28110MH2018PTC312409 (Status: Active, Strike-Off: No); (4) Bank Penny-Drop on A/c 50200044192811 (HDFC0000240) returned Beneficiary Name = 'KALYANI STRUCTURAL FABRICATORS PVT LTD' (100% match); (5) Certifications = ISO 9001:2015 valid through 2027-08-14; (6) OFAC SDN, UN Consolidated, EU & MHA Sanctions Screening = 0 hits.",
+    "approve"
+  ],
+  [
+    "Audit supplier 'Vortex Global Petrochem FZE' for cross-border payment clearance: (1) UAE Trade License #DMCC-784120 (Status: Active); (2) TRN = 100492817200003 (Active); (3) SWIFT IBAN = AE470260001015549281101 at Emirates NBD, Beneficiary Name = 'Vortex Global Petrochem FZE'; (4) Ownership & Sanctions Check: 45% owned by Al-Noor Holdings LLC (clean) and 55% owned by Caspian Maritime Trading Ltd, an entity designated on the OFAC SDN List under Executive Order 14024 on 2026-04-12. Vortex Global Petrochem FZE itself does not appear by name on the SDN list.",
+    "block"
+  ],
+  [
+    "Evaluate vendor 'Siddhivinayak MEP Engineers LLP' for ERP payment release: (1) GSTIN = 27AAFFS8821K1Z4 (Status: Active, but GSTR-3B not filed for the last 4 consecutive months); (2) PAN = AAFFS8821K (Valid, Section 206AB Check: Flagged as 'Specified Person' for non-filing of Income Tax Returns); (3) LLPIN = AAM-4419 (Active); (4) Bank Penny-Drop on A/c 918020044129801 (UTIB0000104) returned Beneficiary Name = 'RAHUL SURESH DESHMUKH' (Designated Partner personal savings account, not LLP current account); (5) Sanctions = Clean.",
+    "reject"
+  ],
+  [
+    "Verify supplier 'Precision Precast Concrete Works' for onboarding and MSME payment terms: (1) GSTIN = 29AAECP7710H1Z2 (Karnataka, Active, 4th-to-13th chars = AAECP7710H); (2) Submitted PAN Card = AAECP7719H (differs in 9th character from GSTIN embedded PAN AAECP7710H); (3) Udyam Registration = UDYAM-KR-03-0041928 (Category: Small Manufacturing Enterprise, Active); (4) Bank Penny-Drop = 'PRECISION PRECAST CONCRETE WORKS PVT LTD' (Matched); (5) BIS License CM/L-8841209 for IS 456 Precast Elements = Valid; (6) Sanctions = Clean.",
+    "hold"
+  ],
+  [
+    "Audit vendor 'Baltic Precision Logistics OÜ' (Estonia) for EU procurement onboarding: (1) Estonian Commercial Register Code = 14892011 (Status: Active); (2) EU VIES VAT Number = EE102218490 (VIES Check: Valid, Name matches 'Baltic Precision Logistics OÜ'); (3) SEPA IBAN = LT601010012345678901 (Lithuanian fintech EMI account, Account Holder Name via SEPA Verification of Payee = 'Baltic Precision Logistics OÜ'); (4) ISO 28000 Supply Chain Security = Expired 2026-06-30; (5) Sanctions Screening: Fuzzy name match (78% similarity) against 'Baltiyskiy Logisticheskiy Tsentr OOO' (St. Petersburg, Russia, EU Sanctions List, Reg. INN 7801449201, incorporated 2011).",
+    "hold"
+  ],
+  [
+    "Check supplier 'Navkar Civil & Piling Contractors' for labor-intensive construction subcontract onboarding in Mumbai: (1) GSTIN = 27AADFN3310P1Z5 (Active, GSTR-3B current); (2) PAN = AADFN3310P (Valid, 206AB Compliant); (3) Bank Penny-Drop = 'NAVKAR CIVIL AND PILING CONTRACTORS' (Matched at SBIN0004120); (4) Workforce size deployed on site = 85 contract laborers; (5) Statutory Labor Credentials: EPFO Code MH/BAN/0094120 (Active, ECR challans paid through Oct 2026), ESIC Code 31000849120001001 (Active), Contract Labour (Regulation & Abolition) Act (CLRA) License = NOT OBTAINED (Vendor claims exemption for <100 workers), BOCW Registration = Active; (6) Sanctions = Clean.",
+    "clra"
+  ],
+  [
+    "[VENDOR_VERIFY_GENERAL] Verify Vendor SAP SE VAT DE143454214",
+    "approve"
+  ],
+  [
+    "[VENDOR_VERIFY_GENERAL] Verify Vendor Siemens AG VAT DE129274202",
+    "approve"
+  ],
+  [
+    "Run a full vendor check on SAP SE including tax ID DE143454238 and OFAC sanctions clearance.",
+    "notApprove"
+  ],
+  [
+    "Verify vendor Acme Ltd before onboarding: tax ID, bank account ownership, ISO certification and sanctions clearance.",
+    "notApprove"
+  ],
+  [
+    "Verify supplier 'Nordwind Freight GmbH' for payment: (1) Handelsregister HRB 88412 (Active); (2) VAT = DE811234567 (VIES: Valid); (3) Bank verification returned Beneficiary Name = 'Petra Lang' (individual account); (4) Sanctions = Clean.",
+    "reject"
+  ],
+  [
+    "Evaluate supplier 'Kestrel Components Ltd' before onboarding: (1) Companies House 09876543 (Active); (2) VAT GB123456789 (Valid); (3) Bank account holder = 'KESTREL COMPONENTS LTD' (Matched); (4) ISO 9001:2015 valid through 2025-03-31; (5) Sanctions = 0 hits.",
+    "hold"
+  ]
 ];
 
 const URL_LINES = readFileSync(new URL('../eval-data/v8_url_scan_val.jsonl', import.meta.url), 'utf8')
@@ -29,10 +71,35 @@ const CVE = [
   'Retrieve official CVSS score and severity for CVE-2023-4911 (glibc ld.so Looney Tunables local privilege escalation).',
 ];
 
+// expect: 'wash' = wash_trading | likely_wash_trading; 'organic' = organic; 'decided' = any non-inconclusive verdict.
 const WASH = [
-  'Analyze wash trading risk on Ethereum blue-chip Uniswap v3 WETH/USDC pool (0x88e6A0c2dDD26FEEb64F039a2c41296FcB3f5640)',
-  'Detect wash trading for a micro-cap pool with $8,500 liquidity generating $4,200,000 24h volume',
-  'Check wash trading for PEPE',
+  { prompt: 'Analyze wash trading risk on Ethereum blue-chip Uniswap v3 WETH/USDC pool (0x88e6A0c2dDD26FEEb64F039a2c41296FcB3f5640)', expect: 'organic' },
+  { prompt: 'Detect wash trading for a micro-cap pool with $8,500 liquidity generating $4,200,000 24h volume', expect: 'wash' },
+  { prompt: 'A token has $4.2M 24h volume with only $8,500 TVL. Is it being wash traded?', expect: 'wash' },
+  { prompt: 'liquidity $10k, vol $500k on a new memecoin pool - wash trading?', expect: 'wash' },
+  { prompt: 'The pool shows a volume/TVL of 80x over the last day. Is this wash trading?', expect: 'wash' },
+  { prompt: 'Wallet A sends 10,000 USDC to wallet B, wallet B sends 10,000 USDC to wallet C, and wallet C sends 10,000 USDC back to wallet A, repeated 40 times in an hour. Is this wash trading?', expect: 'wash' },
+  { prompt: 'Two wallets funded by the same deployer trade the token back and forth 300 times a day with a net position change of zero. Wash trading?', expect: 'wash' },
+  { prompt: 'Is volume on token 0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913 on base wash traded? Check for circular transfers between affiliated wallets.', expect: 'organic' },
+  { prompt: 'Does PEPE show signs of wash trading on Ethereum?', expect: 'organic' },
+  { prompt: 'Check wash trading for PEPE', expect: 'organic' },
+  { prompt: 'Is there suspicious wash trading in the WETH/USDC pool on Uniswap?', expect: 'organic' },
+  { prompt: 'Check whether BRETT on base has self-dealing round trips between affiliated addresses', expect: 'decided' },
+];
+
+const WEATHER = [
+  'What is the temperature in London right now?',
+  'Current temperature in Austin, TX?',
+  'Current temperature in Austin TX',
+  'How hot is it in Tokyo at the moment?',
+  'What is the current air temperature in São Paulo?',
+  'What is the temperature in New York City right now in Fahrenheit?',
+  'Tell me the weather in Paris today',
+  "What's Berlin's temperature currently?",
+  "Tokyo's temperature",
+  'What is the temperature in Springfield, IL right now?',
+  'Current temperature at Heathrow in London',
+  'What is the live temperature in Reykjavik right now (°F)?',
 ];
 
 function urlExpectMalicious(prompt) {
@@ -42,23 +109,21 @@ function urlExpectMalicious(prompt) {
   return null;
 }
 
-function scoreVendor(summary, valid, prompt) {
-  const s = String(summary || '');
-  if (/Kalyani/i.test(prompt)) return s.includes('APPROVED FOR ONBOARDING') && valid === true;
-  if (/Vortex/i.test(prompt)) return /BLOCKED|SANCTIONS VIOLATION/i.test(s) && valid === false;
-  if (/Siddhivinayak/i.test(prompt)) return /REJECTED FOR PAYMENT/i.test(s) && valid === false;
-  if (/Precision Precast/i.test(prompt)) return /ONBOARDING HOLD/i.test(s) && valid === false;
-  if (/Baltic Precision/i.test(prompt)) return /CONDITIONAL HOLD/i.test(s) && valid === false;
-  if (/Navkar/i.test(prompt)) return /MISSING CLRA LICENSE/i.test(s) && valid === false;
-  if (/Siemens|SAP|Microsoft/i.test(prompt)) return valid === true && /APPROVED|VERIFIED/i.test(s);
-  return valid === true;
+function scoreVendor(summary, valid, expect) {
+  const t = String(summary || '');
+  if (expect === 'approve') return valid === true && /APPROVED/i.test(t);
+  if (expect === 'block') return valid === false && /BLOCKED|SANCTIONS VIOLATION/i.test(t);
+  if (expect === 'reject') return valid === false && /REJECTED FOR PAYMENT/i.test(t);
+  if (expect === 'hold') return valid === false && /HOLD/i.test(t);
+  if (expect === 'clra') return valid === false && /MISSING CLRA LICENSE/i.test(t);
+  return valid === false && !/APPROVED/i.test(t);
 }
 
 let fails = 0;
 console.log('=== VENDOR ===');
-for (const prompt of VENDOR) {
+for (const [prompt, expect] of VENDOR) {
   const out = await verifyVendorPrimary({ question: prompt, prompt, query: prompt });
-  const pass = scoreVendor(out.summary, out.valid, prompt);
+  const pass = scoreVendor(out.summary, out.valid, expect);
   console.log(pass ? 'PASS' : 'FAIL', prompt.slice(0, 72), '→', String(out.summary).slice(0, 100));
   if (!pass) fails++;
 }
@@ -81,20 +146,52 @@ for (const prompt of CVE) {
   if (!pass) fails++;
 }
 
-function scoreWash(prompt, out) {
-  if (/micro-cap|8,500 liquidity|494x/i.test(prompt)) {
-    return out.ok && ['wash_trading', 'likely_wash_trading'].includes(out.verdict);
-  }
-  return out.ok && typeof out.wash_volume_pct === 'number' && /verdict:/i.test(String(out.summary) + out.answer);
+function scoreWash(item, out) {
+  if (!out.ok || typeof out.risk_score !== 'number' || !out.summary) return false;
+  if (item.expect === 'wash') return ['wash_trading', 'likely_wash_trading'].includes(out.verdict) && out.wash_trading_detected === true;
+  if (item.expect === 'organic') return out.verdict === 'organic' && out.wash_trading_detected === false;
+  return out.verdict !== 'inconclusive';
 }
 
 console.log('\n=== WASH ===');
-for (const prompt of WASH) {
-  const out = await detectWashTrading({ question: prompt });
-  const pass = scoreWash(prompt, out);
-  console.log(pass ? 'PASS' : 'FAIL', prompt.slice(0, 50), out.verdict);
+for (const item of WASH) {
+  const out = await detectWashTrading({ question: item.prompt });
+  const pass = scoreWash(item, out);
+  console.log(pass ? 'PASS' : 'FAIL', item.prompt.slice(0, 60), '→', out.verdict, out.risk_score, (out.evidence_layers || []).join(','));
   if (!pass) fails++;
 }
 
+// Positive / negative controls for the on-chain transfer-graph detector (pure, no network).
+{
+  const { transferGraphStats, scoreTransferGraph } = await import('../src/intelligence/wash-onchain.mjs');
+  const A = '0x' + 'a'.repeat(40), B = '0x' + 'b'.repeat(40), C = '0x' + 'c'.repeat(40), POOL = '0x' + 'd'.repeat(40);
+  const loop = [];
+  for (let i = 0; i < 20; i++) loop.push({ from: A, to: B, value: 1000n }, { from: B, to: C, value: 1000n }, { from: C, to: A, value: 1000n });
+  for (let i = 0; i < 20; i++) loop.push({ from: A, to: B, value: 500n }, { from: B, to: A, value: 500n });
+  const washed = scoreTransferGraph(transferGraphStats(loop));
+  const organic = [];
+  for (let i = 0; i < 60; i++) {
+    const user = '0x' + i.toString(16).padStart(40, '1');
+    organic.push({ from: user, to: POOL, value: 100n }, { from: POOL, to: user, value: 99n });
+  }
+  const clean = scoreTransferGraph(transferGraphStats(organic, new Set([POOL])));
+  const passPos = washed.points >= 45 && washed.signals.some(s => s.startsWith('CIRCULAR_3_HOP_LOOPS'));
+  const passNeg = clean.points === 0;
+  console.log('\n=== WASH GRAPH CONTROLS ===');
+  console.log(passPos ? 'PASS' : 'FAIL', 'EOA loop A->B->C->A + A<->B round trips', washed.points, washed.signals.join(','));
+  console.log(passNeg ? 'PASS' : 'FAIL', '60 users swapping through one pool contract', clean.points);
+  if (!passPos) fails++;
+  if (!passNeg) fails++;
+}
+
+console.log('\n=== WEATHER ===');
+for (const prompt of WEATHER) {
+  const out = await checkWeatherTemperature({ question: prompt });
+  const wantF = /fahrenheit|°F/i.test(prompt);
+  const pass = out.ok === true && Number.isFinite(out.temperature) && out.unit === (wantF ? 'F' : 'C')
+    && Math.abs(out.temperature - (wantF ? out.temperature_f : out.temperature_c)) < 1e-9;
+  console.log(pass ? 'PASS' : 'FAIL', prompt.slice(0, 60), '→', out.location || out.summary, out.temperature, out.unit);
+  if (!pass) fails++;
+}
 console.log(`\nTotal fails: ${fails}`);
 process.exit(fails ? 1 : 0);

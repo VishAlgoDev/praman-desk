@@ -477,13 +477,15 @@ export async function verifyPaymentMethod(params = {}) {
       scheme: binMeta?.scheme || scheme,
       card_type: binMeta?.type || null,
       brand: binMeta?.brand || scheme,
-      issuer: binMeta?.issuer || `${scheme} network IIN prefix verified (issuer directory rate-limited or unlisted)`,
+      issuer: binMeta?.issuer || null,
+      issuer_verified: Boolean(binMeta),
+      directory_status: binMeta ? 'BIN_DIRECTORY_VERIFIED' : 'BIN_DIRECTORY_UNVERIFIED',
       country: binMeta?.country || null,
       test_sandbox_bin: Boolean(binMeta?.testBin),
       luhn_valid: luhnValid,
       valid: binValid
     };
-    checks.push(`BIN ${bin6}: ${binValid ? `VALID (${binResult.scheme}, issuer: ${binResult.issuer})` : 'INVALID'}`);
+    checks.push(`BIN ${bin6}: ${binValid ? (binMeta ? `VALID (${binResult.scheme}, issuer: ${binResult.issuer})` : `FORMAT VALID (${binResult.scheme} IIN range${luhnValid ? ', Luhn pass' : ''}); issuer NOT confirmed by BIN directory`) : 'INVALID'}`);
   }
 
   if (routingMatch) {

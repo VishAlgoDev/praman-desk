@@ -7,6 +7,7 @@
  * DAOs, and ERP systems before releasing treasury funds.
  */
 
+import { resolveCaps, verifySupervisorAuthorization, SERVER_POLICY } from '../src/lib/policy-engine.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -120,6 +121,7 @@ export async function clearSpendComposite({
   sha256_digest = '',
   currency = 'USD',
   dual_signoff_present = false,
+  supervisor_authorization = null,
   payment_url = '',
 }) {
   const flags = [];
@@ -186,6 +188,31 @@ export async function clearSpendComposite({
     flags.push(`INVOICE_DISCREPANCY: ${reconResult.discrepancy}`);
   }
 
+  // 3a. Server-owned ceiling: a caller-supplied approval_cap can never exceed it.
+  let effectiveApprovalCap = approval_cap;
+  if (approval_cap !== undefined && approval_cap !== null && Number.isFinite(Number(approval_cap))) {
+    const caps = resolveCaps({ dualApprovalCap: Number(approval_cap) });
+    flags.push(...caps.flags);
+    effectiveApprovalCap = Math.min(Number(approval_cap), SERVER_POLICY.MAX_DUAL_APPROVAL_CAP_USDC);
+  }
+  // 3b. Dual sign-off is a claim, not proof. It only counts when backed by a
+  // trusted supervisor's EIP-191 authorization over this invoice and amount.
+  let dualSignoffVerified = false;
+  let supervisorCheck = null;
+  if (dual_signoff_present || supervisor_authorization) {
+    supervisorCheck = await verifySupervisorAuthorization(supervisor_authorization, {
+      invoiceId: invoice_id || 'INVOICE-UNSPECIFIED',
+      vendor,
+      recipient: supervisor_authorization?.recipient || '',
+      amountUsdc: reconResult.details.invoice_total,
+    });
+    dualSignoffVerified = supervisorCheck.valid;
+    if (dual_signoff_present && !dualSignoffVerified) {
+      flags.push(`DUAL_SIGNOFF_UNVERIFIED: dual_signoff_present was asserted without a valid trusted-supervisor signature (${supervisorCheck.status})`);
+    }
+  }
+  dual_signoff_present = dualSignoffVerified;
+
   // 3. Purchase Order Spend Authority (fail closed when approval_cap is omitted instead of inventing a $50k ceiling)
   const hasExplicitCap =
     approval_cap !== undefined &&
@@ -197,7 +224,7 @@ export async function clearSpendComposite({
         poNumber: resolvedPoNumber,
         vendor,
         poAmount: reconResult.details.invoice_total,
-        approvalCap: Number(approval_cap),
+        approvalCap: Number(effectiveApprovalCap),
         currency,
         dualSignoffPresent: dual_signoff_present,
       })
@@ -248,6 +275,8 @@ export async function clearSpendComposite({
   const hasCriticalFailure = !reconResult.reconciled || (docResult && !docResult.authentic);
   const requiresDualSignoff = poResult.status === 'approval_cap_exceeded' && !dual_signoff_present;
   const hasUnverifiedCap = poResult.status === 'unverified_approval_cap' && !dual_signoff_present;
+  // KYB failures are blocking: an unregistered or malformed-tax-ID counterparty is not cleared.
+  const hasKybFailure = flags.some(f => f.startsWith('COUNTERPARTY_UNREGISTERED_IN_GLEIF') || f.startsWith('COUNTERPARTY_TAX_FORMAT_INVALID'));
 
   let cleared = false;
   let risk_level = 'LOW';
@@ -265,6 +294,10 @@ export async function clearSpendComposite({
     cleared = false;
     risk_level = 'CRITICAL_BLOCK';
     action = 'REJECT_AND_HOLD';
+  } else if (hasKybFailure) {
+    cleared = false;
+    risk_level = 'HIGH';
+    action = 'HOLD_FOR_KYB_REVIEW';
   } else if (requiresDualSignoff) {
     cleared = false;
     risk_level = 'MEDIUM';
@@ -298,6 +331,7 @@ export async function clearSpendComposite({
     sanctions: sanctionsResult,
     reconciliation: reconResult,
     spend_authorization: poResult,
+    supervisor_authorization: supervisorCheck ? { valid: supervisorCheck.valid, status: supervisorCheck.status, signer: supervisorCheck.signer } : null,
     provenance: docResult,
   };
 }
@@ -496,8 +530,12 @@ export const TOOLS = [
         },
         dual_signoff_present: {
           type: 'boolean',
-          description: 'Whether dual sign-off is attached.',
+          description: 'Claims dual sign-off. Only honored together with a valid supervisor_authorization; a bare true is flagged DUAL_SIGNOFF_UNVERIFIED.',
           default: false,
+        },
+        supervisor_authorization: {
+          type: 'object',
+          description: 'EIP-191 grant from a trusted supervisor: { signature, invoiceId, vendor, recipient, authorizedUsdc, nonce, expiresAt }. Message format: PRAMAN_SPEND_AUTHORIZATION_V1 + canonical JSON (see src/lib/policy-engine.mjs).',
         },
         payment_url: {
           type: 'string',
@@ -1020,6 +1058,7 @@ export async function executeMcpTool(name, inputArgs = {}) {
             sha256_digest: args.sha256_digest,
             currency: args.currency ?? 'USD',
             dual_signoff_present: Boolean(args.dual_signoff_present),
+            supervisor_authorization: args.supervisor_authorization ?? null,
             payment_url: args.payment_url ?? '',
           });
           break;
@@ -1146,11 +1185,13 @@ export async function executeMcpTool(name, inputArgs = {}) {
           const primaryInfo = evaluateMiningIntelligencePrompt(targetSite);
           const candidates = Array.isArray(args.candidates) && args.candidates.length > 0 ? args.candidates : [
             {
-              minerId: 'miner-6164-praman',
+              minerId: 'praman-compliance-miner',
               content: primaryInfo ? primaryInfo.summary : `Resource deposit ${targetSite}`
             },
             {
-              minerId: 'miner-unverified-peer',
+              // Synthetic adversarial control, not a real miner (caller supplied no candidates).
+              minerId: 'synthetic-adversarial-control',
+              synthetic: true,
               content: `${targetSite} is estimated to contain 45 million ounces based on unverified preliminary press reports.`
             }
           ];
@@ -1238,7 +1279,7 @@ export async function executeMcpTool(name, inputArgs = {}) {
         content: [
           {
             type: 'text',
-            text: JSON.stringify({ error: err.message, stack: err.stack }, null, 2),
+            text: JSON.stringify({ error: err.message }, null, 2),
           },
         ],
         isError: true,

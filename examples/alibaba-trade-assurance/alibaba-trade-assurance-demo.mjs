@@ -22,7 +22,7 @@ async function runAlibabaScenario() {
   console.log(`
 ╔════════════════════════════════════════════════════════════════════════════╗
 ║   PRAMAN DESK x ALIBABA TRADE ASSURANCE CLEARING GATEWAY                   ║
-║   Cross-Border B2B Escrow Arbitration · Devnode #6164 · PramanEscrow       ║
+║   Cross-Border B2B Escrow Arbitration · Devnode #6296 · PramanEscrow       ║
 ╚════════════════════════════════════════════════════════════════════════════╝
 `);
 
@@ -61,7 +61,6 @@ async function runAlibabaScenario() {
       statedSubtotal: 100000.00,
       singleAgentCap: 500,
       dualApprovalCap: 150000,
-      supervisorSignature: '0x98021b20Efdb7ae2C57366010a6E0fDE207b4466d3a948192305bad61042781bcf8291048291823ba78192304891283ba192384fca81',
       lineItems: [
         { desc: 'Industrial Automation Sensors (Conforming Accepted)', qty: 80, unitPrice: 1000.00, amount: 80000.00 }
       ]
@@ -72,7 +71,11 @@ async function runAlibabaScenario() {
   console.log(`[Mind 2: WASM 651B]  Status: ${resA.status} | Policy: ${resA.policyDecision}`);
   console.log(`   Flags: ${resA.flags.join(' | ')}`);
 
-  console.log(`\n➔ CIRCUIT BREAKER VERDICT: [LOCKED_PRAMAN_CIRCUIT_BREAKER]`);
+  // Supervisor authorization comes from the server preset: a real EIP-191 grant by the
+  // AUX3 supervisor wallet for invoice INV-ALI-9021 (see scripts/sign-demo-authorizations.mjs).
+  console.log(`   Supervisor grant: ${resA.policyCaps?.supervisorAuthorization?.status || 'n/a'}`);
+  if (resA.status !== 'HALTED') { console.error(`CASE A FAILED: expected HALTED, got ${resA.status}`); process.exitCode = 1; }
+  console.log(`\n➔ CIRCUIT BREAKER VERDICT: [${resA.status === 'HALTED' ? 'LOCKED_PRAMAN_CIRCUIT_BREAKER' : 'NOT_HALTED'}]`);
   console.log(`   Escrow Released:     🛑 NO (FUNDS SECURED IN PRAMAN ESCROW)`);
   console.log(`   Discrepancy Detected: $20,000.00 Line-Item Math Variance (80 received vs 100 billed)`);
   console.log(`   Capital Preserved:   $100,000.00 PO Protected (Sepolia Deal #1 haltAndRefund TX confirmed)\n`);
@@ -96,7 +99,6 @@ async function runAlibabaScenario() {
       statedSubtotal: 80000.00,
       singleAgentCap: 500,
       dualApprovalCap: 150000,
-      supervisorSignature: '0x98021b20Efdb7ae2C57366010a6E0fDE207b4466d3a948192305bad61042781bcf8291048291823ba78192304891283ba192384fca81',
       lineItems: [
         { desc: 'Industrial Automation Sensors (Conforming Accepted)', qty: 80, unitPrice: 1000.00, amount: 80000.00 }
       ]
@@ -107,7 +109,8 @@ async function runAlibabaScenario() {
   console.log(`[Mind 2: WASM 651B]  Status: ${resB.status} | Policy: ${resB.policyDecision} | DryRun: ${Boolean(resB.dryRun)}`);
   console.log(`   Flags: ${resB.flags.length === 0 ? 'NONE (ALL CHECKS PASSED)' : resB.flags.join(' | ')}`);
 
-  console.log(`\n➔ SETTLEMENT VERDICT: [PREFLIGHT_CLEARED_FOR_SETTLEMENT]`);
+  if (resB.status !== 'APPROVED') { console.error(`CASE B FAILED: expected APPROVED, got ${resB.status}`); process.exitCode = 1; }
+  console.log(`\n➔ SETTLEMENT VERDICT: [${resB.status === 'APPROVED' ? 'PREFLIGHT_CLEARED_FOR_SETTLEMENT' : 'NOT_CLEARED'}]`);
   console.log(`   Mode:                ${resB.liveSettleExecuted ? 'LIVE ON-CHAIN SETTLED' : 'DRY-RUN PRE-FLIGHT (liveSettle: false, zero funds moved in this call)'}`);
   console.log(`   Authorized Split:    $80,000.00 USDC to Supplier | $20,000.00 refunded to Buyer (0.80 / 0.20 TEST_USDC on Sepolia)`);
   console.log(`   EAS Schema UID:      ${resB.easSchemaUid || '0xd84485ae5355ee2df17c1bf2361ef2f7b119ce0743b17cffb3687be65f80cc04'}`);

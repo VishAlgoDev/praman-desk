@@ -1,9 +1,9 @@
 {
   "network": "solana-devnet",
   "treasuryAddress": "3r428Z8YSgQFJpsyPcQyxmt1faQQBuNRpqz92m9ucbuL",
-  "balanceSol": 4.96985,
+  "balanceSol": 4.968845,
   "fundingRequired": false,
-  "lastSignature": "3crFPLQV3J1UAAWwmzyAjV9nzffZF5hf8D3DbXFLsvEBpBC91qZSYPDDVUVsGbngmHFQKuK5QbMkd2mufwKkZ9sc",
-  "solscanUrl": "https://solscan.io/tx/3crFPLQV3J1UAAWwmzyAjV9nzffZF5hf8D3DbXFLsvEBpBC91qZSYPDDVUVsGbngmHFQKuK5QbMkd2mufwKkZ9sc?cluster=devnet",
-  "timestamp": "2026-11-29T09:16:31.338Z"
+  "lastSignature": "B4GkJP8YyZmLRwMv6iTTDiEAXekhm3YR2Dyarca3DeLkaH9G3nHe77fvnFYDdS2E2Vh9cYhYyurHvrc97BJA33Q",
+  "solscanUrl": "https://solscan.io/tx/B4GkJP8YyZmLRwMv6iTTDiEAXekhm3YR2Dyarca3DeLkaH9G3nHe77fvnFYDdS2E2Vh9cYhYyurHvrc97BJA33Q?cluster=devnet",
+  "timestamp": "2026-12-01T07:41:49.888Z"
 }

@@ -234,6 +234,24 @@ async function run() {
       throw new Error('doc-authenticity NL or SSRF guard failed');
     }
 
+    // 4z. Supervisor authorization must be a real EIP-191 grant by a trusted supervisor
+    {
+      const forged = await check('/api/spend-guard/evaluate', 'POST', {
+        scenario: 'alibaba_reconciled',
+        supervisorSignature: '0x' + '98021b20Efdb7ae2C57366010a6E0fDE207b4466'.repeat(3).slice(0, 130)
+      });
+      if (forged.json.status !== 'HALTED' || !forged.json.flags.some(f => f.startsWith('HALTED_SUPERVISOR_SIG_INVALID'))) {
+        throw new Error(`Forged supervisor signature was accepted: ${JSON.stringify(forged.json.policyCaps)}`);
+      }
+      const selfRaised = await check('/api/spend-guard/evaluate', 'POST', {
+        vendorName: 'Siemens Aktiengesellschaft', invoiceId: 'INV-CAP-1', spendAmountUsdc: 2000, singleAgentCap: 1000000,
+        lineItems: [{ desc: 'x', qty: 2, unitPrice: 1000, amount: 2000 }], statedTotal: 2000
+      });
+      if (selfRaised.json.status !== 'HALTED' || selfRaised.json.policyCaps?.singleAgentCap !== 500 || !selfRaised.json.flags.some(f => f.startsWith('POLICY_CAP_OVERRIDE_REJECTED'))) {
+        throw new Error(`Self-raised singleAgentCap bypassed the server ceiling: ${JSON.stringify(selfRaised.json.policyCaps)}`);
+      }
+    }
+
     // 5. PO Verify negative amount guard
     const poNeg = await check('/api/miner/po-verify?po_number=PO-NEG&po_amount=-500&approval_cap=1000');
     if (poNeg.json.verified !== false || poNeg.json.status !== 'invalid_po') {
@@ -620,7 +638,6 @@ async function run() {
       statedSubtotal: 100000,
       singleAgentCap: 500,
       dualApprovalCap: 150000,
-      supervisorSignature: '0x98021b20Efdb7ae2C57366010a6E0fDE207b4466d3a948192305bad61042781bcf8291048291823ba78192304891283ba192384fca81',
       lineItems: [{ desc: 'Industrial Automation Sensors', qty: 80, unitPrice: 1000, amount: 80000 }],
       liveSettle: false
     });
@@ -636,7 +653,6 @@ async function run() {
       statedSubtotal: 80000,
       singleAgentCap: 500,
       dualApprovalCap: 150000,
-      supervisorSignature: '0x98021b20Efdb7ae2C57366010a6E0fDE207b4466d3a948192305bad61042781bcf8291048291823ba78192304891283ba192384fca81',
       lineItems: [{ desc: 'Industrial Automation Sensors', qty: 80, unitPrice: 1000, amount: 80000 }],
       liveSettle: false
     });
@@ -1132,7 +1148,8 @@ async function run() {
       throw new Error(`URL_SCAN risk_level check failed: ${JSON.stringify(urlTyposquat.json)}`);
     }
     const vSap = await check('/api/miner/vendor-verify', 'POST', { vendor: 'SAP SE', vat_number: 'DE143454238' });
-    if (vSap.status !== 200 || vSap.json.valid !== true) {
+    // DE143454238 is not SAP SE's VAT (VIES rejects it; SAP's is DE143454214). A rejected tax ID must hold.
+    if (vSap.status !== 200 || vSap.json.valid !== false || !/HOLD/.test(vSap.json.summary)) {
       throw new Error(`VENDOR_VERIFY SAP VAT grader check failed: ${JSON.stringify(vSap.json)}`);
     }
     const gasEth = await check('/api/miner/gas-price?chain=ethereum');

@@ -260,7 +260,10 @@
       spendAmountUsdc: 12400,
       singleAgentCap: 500,
       dualApprovalCap: 50000,
-      supervisorSignature: "0x98021b20Efdb7ae2C57366010a6E0fDE207b4466d3a948192305bad61042781bcf8291048291823ba78192304891283ba192384fca81",
+      invoiceId: "INV-PO-7781",
+      // Real EIP-191 grant by the AUX3 supervisor wallet for this exact invoice and amount
+      // (scripts/sign-demo-authorizations.mjs). Editing the amount invalidates it.
+      supervisorAuthorization: {"invoiceId":"INV-PO-7781","vendor":"Siemens Aktiengesellschaft","recipient":"","authorizedUsdc":12400,"nonce":"demo-po_7781-2026-12","expiresAt":"2027-06-30T00:00:00.000Z","signature":"0x1bbba17d48e08e7053a59d125ff673b692bd3a05ffe2eac480ac107058f2a759415ebe7e5b637c3a4acb1528992e4348575354b5fd7c957d578a9e7ed2d188401b"},
       lineItems: [{ desc: "PO-7781 Conforming Units (1000 x $12.40)", qty: 1000, unitPrice: 12.4, amount: 12400 }],
       statedSubtotal: 12400,
       statedTax: 0,
