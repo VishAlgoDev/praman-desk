@@ -779,6 +779,7 @@ function parseWeatherLocation(params = {}) {
   loc = loc
     .replace(/^(?:what(?:'s|\s+is)?\s+the\s+|current\s+|is\s+it\s+(?:raining|snowing|sunny|cloudy)\s+in\s+)/i, '')
     .replace(/^(?:weather\s+(?:like\s+)?(?:in|at|for)\s+|temperature\s+(?:in|at|for)\s+)/i, '')
+    .replace(/\s+in\s+(?:degrees\s+)?(?:celsius|fahrenheit)\b/gi, '')
     .replace(/\b(?:right\s+now|at\s+the\s+moment|today|currently)\b/gi, '')
     .replace(/[?!.]+$/g, '')
     .trim();

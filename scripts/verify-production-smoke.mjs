@@ -7,7 +7,7 @@ const checks = [
   { path: '/', expect: 200 },
   { path: '/desks', expect: 200 },
   { path: '/docs', expect: 200 },
-  { path: '/api/health', expect: 200, json: (j) => j.ok && j.minerId === 6269 },
+  { path: '/api/health', expect: 200, json: (j) => j.ok && j.minerId === 6276 },
   { path: '/api/mission/ecosystem-directory', expect: 200, json: (j) => j.ok && (j.total || j.items?.length || 0) >= 58 },
   { path: '/api/miner/gas-price?chain=ethereum', expect: 200, json: (j) => j.intent === 'GAS_PRICE_GENERAL' },
   { path: '/api/miner/weather-check?query=London', expect: 200, json: (j) => (j.temperature ?? j.temp_c) != null },

@@ -8,13 +8,13 @@
 
 ## Form — short title (≈80 chars)
 
-`Praman Desk: pre-payment spend firewall, Miner #6269, 66 HTTP intents, Sepolia escrow`
+`Praman Desk: pre-payment spend firewall, Miner #6276, 66 HTTP intents, Sepolia escrow`
 
 ---
 
 ## Form — one-paragraph pitch
 
-Praman Desk is a fail-closed pre-payment verification layer for autonomous agents, DAO treasuries, and cross-border procurement. Before funds move or escrows settle, it runs deterministic WASM invoice math (651-byte comparator, 1,043/1,043 vectors), OFAC/GLEIF/vendor checks, Solana pre-signature Token-2022 guards, and Telegraph miner intelligence. Live at **https://praman-desk.vercel.app** with **29 keyless MCP tools**, **Commercial Suites #01–#58**, Alibaba/Takar Sepolia escrow proofs, and **Devnode miner #6269** (`35` bonded on-chain intents, `66` HTTP routes, `0` miner.yaml schema warnings). Reproduce in ~90s: [JUDGE.md](../JUDGE.md). Shareable countersign demo: **`DEMO-PO-011W`**.
+Praman Desk is a fail-closed pre-payment verification layer for autonomous agents, DAO treasuries, and cross-border procurement. Before funds move or escrows settle, it runs deterministic WASM invoice math (651-byte comparator, 1,043/1,043 vectors), OFAC/GLEIF/vendor checks, Solana pre-signature Token-2022 guards, and Telegraph miner intelligence. Live at **https://praman-desk.vercel.app** with **29 keyless MCP tools**, **Commercial Suites #01–#58**, Alibaba/Takar Sepolia escrow proofs, and **Devnode miner #6276** (`35` bonded on-chain intents, `66` HTTP routes, `0` miner.yaml schema warnings — poll grading live). Reproduce in ~90s: [JUDGE.md](../JUDGE.md). Shareable countersign demo: **`DEMO-PO-011W`**.
 
 ---
 
@@ -28,16 +28,16 @@ Praman Desk is a fail-closed pre-payment verification layer for autonomous agent
 
 ---
 
-## Track 02 — Miner (#6269) (bullets for form)
+## Track 02 — Miner (#6276) (bullets for form)
 
 | Field | Value |
 |--------|--------|
-| **Devnode miner** | **#6269** `praman-compliance-miner` — https://devnode.telegraphprotocol.com/api/miners/6269 |
-| **On-chain registration** | Sepolia Diamond `0x72a70e949362670Bf8bceAd24eFC5b8f950aa08b` · tx `0xf0fee7737e2d7101ce69cb3cbcc73b8dd21fa62e110dbb7249feeaf0eebdd885` (block `12246766`) |
-| **YAML pin** | `7275880` → https://raw.githubusercontent.com/VishAlgoDev/praman-desk/7275880/miner.yaml |
-| **Bonded intents (on-chain)** | **35** (Diamond facet allowlist cap; full **66** served over HTTP on Vercel) |
+| **Devnode miner** | **#6276** `praman-compliance-miner` — https://devnode.telegraphprotocol.com/api/miners/6276 |
+| **On-chain registration** | Sepolia Diamond `0x72a70e949362670Bf8bceAd24eFC5b8f950aa08b` · re-pin tx `0xc9fb68e75f0071151624227fe669d10629c809cb0fc6c0ef618e1f65a1bfd7a3` (block `12248025`) |
+| **YAML pin** | Poll Devnode `yaml_url`; target commit `ab12578` after final re-pin when grader queue + local gates green |
+| **Bonded intents (on-chain)** | **35** (Diamond facet allowlist cap; full **66** served over HTTP on Vercel — e.g. `GAS_PRICE_GENERAL` is HTTP-only, not bonded) |
 | **Schema warnings** | **0** |
-| **Grading snapshot (poll for live)** | See `evidence/DEVNODE_6269_MONITOR.md` — typically **15+ approved**, queue draining; **WASH_TRADING** may show **rejected** from grading during pre-hotfix window (prod POST/GET wash now returns `ok: true`; re-pin / new registration ID for re-grade if needed) |
+| **Grading snapshot (poll for live)** | `node scripts/poll-devnode-miner.mjs 6276` — do **not** paste stale counts; 3 early rejects may be from pre-hotfix `7275880` pin |
 
 **Spot-check curls (no wallet):**
 
@@ -75,7 +75,7 @@ Use verbatim from [DISCORD_SHOWCASE_SINGLE_POST.md](./DISCORD_SHOWCASE_SINGLE_PO
 
 ## Anjoman dashboard apps
 
-Refresh listings per [ANJOMAN_LISTING_REFRESH.md](./ANJOMAN_LISTING_REFRESH.md) — pin **#6269**, **35/66**, Commercial Suites, and `JUDGE.md` quickstart.
+Refresh listings per [ANJOMAN_LISTING_REFRESH.md](./ANJOMAN_LISTING_REFRESH.md) — pin **#6276**, **35/66**, Commercial Suites, and `JUDGE.md` quickstart.
 
 ---
 

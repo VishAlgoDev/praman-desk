@@ -81,10 +81,17 @@ for (const prompt of CVE) {
   if (!pass) fails++;
 }
 
+function scoreWash(prompt, out) {
+  if (/micro-cap|8,500 liquidity|494x/i.test(prompt)) {
+    return out.ok && ['wash_trading', 'likely_wash_trading'].includes(out.verdict);
+  }
+  return out.ok && typeof out.wash_volume_pct === 'number' && /verdict:/i.test(String(out.summary) + out.answer);
+}
+
 console.log('\n=== WASH ===');
 for (const prompt of WASH) {
   const out = await detectWashTrading({ question: prompt });
-  const pass = out.ok && typeof out.wash_volume_pct === 'number' && /verdict:/i.test(String(out.summary) + out.answer);
+  const pass = scoreWash(prompt, out);
   console.log(pass ? 'PASS' : 'FAIL', prompt.slice(0, 50), out.verdict);
   if (!pass) fails++;
 }
