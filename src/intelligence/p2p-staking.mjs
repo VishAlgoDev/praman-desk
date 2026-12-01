@@ -8,9 +8,16 @@ const UA = { 'User-Agent': 'PramanDesk/1.0 (+https://praman-desk.vercel.app)' };
 const FETCH_MS = 6000;
 
 const SEPOLIA_RPCS = [
-  'https://rpc.sepolia.org',
   'https://ethereum-sepolia-rpc.publicnode.com',
+  'https://sepolia.gateway.tenderly.co',
+  'https://gateway.tenderly.co/public/sepolia',
   'https://1rpc.io/sepolia'
+];
+
+const ETHEREUM_RPCS = [
+  'https://ethereum-rpc.publicnode.com',
+  'https://eth.llamarpc.com',
+  'https://cloudflare-eth.com'
 ];
 
 async function fetchJsonRpc(rpcUrl, method, params = []) {
@@ -29,7 +36,8 @@ async function fetchJsonRpc(rpcUrl, method, params = []) {
 /** #49 — Multi-RPC head agreement for chain state assurance */
 export async function runMultiRpcAssurance(params = {}) {
   const chain = String(params.chain || 'sepolia').toLowerCase();
-  const rpcList = Array.isArray(params.rpcs) && params.rpcs.length ? params.rpcs : SEPOLIA_RPCS;
+  const defaultRpcs = chain === 'ethereum' || chain === 'mainnet' ? ETHEREUM_RPCS : SEPOLIA_RPCS;
+  const rpcList = Array.isArray(params.rpcs) && params.rpcs.length ? params.rpcs : defaultRpcs;
   const results = await Promise.all(
     rpcList.map(async (url) => {
       try {
