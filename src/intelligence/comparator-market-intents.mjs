@@ -777,9 +777,9 @@ const WMO_WEATHER_DESC = {
 function parseWeatherLocation(params = {}) {
   let loc = String(params.location || params.city || params.place || extractQueryString(params)).trim();
   loc = loc
-    .replace(/^(?:what(?:'s|\s+is)?\s+the\s+|current\s+|is\s+it\s+(?:raining|snowing|sunny|cloudy)\s+in\s+)/i, '')
-    .replace(/^(?:weather\s+(?:like\s+)?(?:in|at|for)\s+|temperature\s+(?:in|at|for)\s+)/i, '')
-    .replace(/\s+in\s+(?:degrees\s+)?(?:celsius|fahrenheit)\b/gi, '')
+    .replace(/^(?:what(?:'s|\s+is)?\s+(?:the\s+)?|how\s+(?:hot|cold|warm|cool|chilly)\s+is\s+it\s+(?:in|at)\s+|check\s+(?:the\s+)?|get\s+(?:the\s+)?|current\s+|is\s+it\s+(?:raining|snowing|sunny|cloudy|freezing)\s+in\s+)/i, '')
+    .replace(/^(?:weather\s+(?:like\s+)?(?:in|at|for|of)\s+|temperature\s+(?:like\s+)?(?:in|at|for|of)\s+|temp\s+(?:in|at|for|of)\s+)/i, '')
+    .replace(/\s+in\s+(?:degrees\s+)?(?:celsius|fahrenheit|centigrade)\b/gi, '')
     .replace(/\b(?:right\s+now|at\s+the\s+moment|today|currently)\b/gi, '')
     .replace(/[?!.]+$/g, '')
     .trim();
@@ -798,15 +798,27 @@ export async function checkWeatherTemperature(params = {}) {
     };
   }
 
+  const parts = loc.split(',').map(s => s.trim()).filter(Boolean);
+  const cityQuery = parts[0] || loc;
+  const qualifier = parts.slice(1).join(' ').toLowerCase();
+
   const cacheKey = `weather:${loc.toLowerCase()}`;
   return await marketSwrCache.swrFetch(cacheKey, async () => {
-    const geoRes = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(loc)}&count=5&language=en&format=json`, {
+    const geoRes = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(cityQuery)}&count=10&language=en&format=json`, {
       headers: UA,
       signal: AbortSignal.timeout(3500)
     });
     if (!geoRes.ok) throw new Error(`Geocoding error ${geoRes.status}`);
     const geo = await geoRes.json();
-    const candidates = geo?.results || [];
+    let candidates = geo?.results || [];
+    if (qualifier && candidates.length) {
+      const qTokens = qualifier.split(/[\s,]+/).filter(Boolean);
+      const matched = candidates.filter(c => {
+        const hay = `${c.country || ''} ${c.country_code || ''} ${c.admin1 || ''} ${c.admin2 || ''}`.toLowerCase();
+        return qTokens.some(t => (t === 'uk' ? /\b(?:gb|united kingdom)\b/.test(hay) : t === 'us' || t === 'usa' ? /\b(?:us|united states)\b/.test(hay) : hay.includes(t)));
+      });
+      if (matched.length) candidates = matched;
+    }
     if (!candidates.length) {
       return {
         ok: false,
@@ -816,6 +828,7 @@ export async function checkWeatherTemperature(params = {}) {
         summary: `Location "${loc}" could not be resolved.`
       };
     }
+    candidates.sort((a, b) => Number(b.population || 0) - Number(a.population || 0));
 
     const top = candidates[0];
     const distinctCountries = [...new Set(candidates.map(c => `${c.admin1 || ''}, ${c.country || ''}`.trim()))];
