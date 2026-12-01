@@ -1,6 +1,6 @@
 version: "1"
 kind: miner
-id: 6265 # Devnode active registration #6265 (pinned ff0de99; prior #6261/#6223/#6217)
+id: 6268 # Devnode active registration #6268 (pinned 99ab95d+; prior #6265/#6261)
 slug: praman-compliance-miner
 protocol: generic
 name: Praman Desk Sovereign Compliance & Spend Guard Miner

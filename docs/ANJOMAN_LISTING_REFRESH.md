@@ -4,7 +4,7 @@
 
 ## Description (≤ 500 chars)
 
-Praman Desk: institutional clearing & autonomous verification for agents. Sepolia escrow, 651B WASM comparator, 20k+ OFAC SDN, GLEIF, MCP (29 tools). Devnode miner #6265 (35 bonded / 66 HTTP intents). Commercial Suites cover Telegraph use cases #01–#58 with live `/api/mission/*` endpoints.
+Praman Desk: institutional clearing & autonomous verification for agents. Sepolia escrow, 651B WASM comparator, 20k+ OFAC SDN, GLEIF, MCP (29 tools). Devnode miner #6268 (35 bonded / 66 HTTP intents). Commercial Suites cover Telegraph use cases #01–#58 with live `/api/mission/*` endpoints.
 
 ## Tags
 

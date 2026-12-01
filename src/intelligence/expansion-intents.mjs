@@ -1052,6 +1052,11 @@ export async function detectWashTrading(params = {}) {
     const slashPair = subject.match(/\b([A-Za-z0-9]{2,12})\s*\/\s*([A-Za-z0-9]{2,12})\b/);
     if (slashPair) {
       cleanQuery = `${slashPair[1]}/${slashPair[2]}`;
+      const b = slashPair[1].toUpperCase();
+      const q = slashPair[2].toUpperCase();
+      if (!preferredChain && ['WETH', 'ETH'].includes(b) && ['USDC', 'USDT', 'DAI'].includes(q)) {
+        preferredChain = 'ethereum';
+      }
     } else if (dollarTicker) {
       cleanQuery = dollarTicker[1].toUpperCase();
     } else {

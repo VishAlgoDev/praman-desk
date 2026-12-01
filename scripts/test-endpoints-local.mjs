@@ -201,7 +201,7 @@ async function run() {
     // 1. /api/health & /api/status
     const health = await check('/api/health');
     const appStatus = await check('/api/status');
-    if (health.status !== 200 || !health.json.ok || (health.json.sdnEntriesLoaded || 0) < 19000 || health.json.minerId !== 6265 || health.json.diamondRegistration !== 6265) {
+    if (health.status !== 200 || !health.json.ok || (health.json.sdnEntriesLoaded || 0) < 19000 || health.json.minerId !== 6268 || health.json.diamondRegistration !== 6268) {
       throw new Error(`Health check failed: ${JSON.stringify(health.json)}`);
     }
     if (appStatus.status !== 200 || !appStatus.json.ok || (appStatus.json.sdnEntriesLoaded || 0) < 19000) {
@@ -989,7 +989,7 @@ async function run() {
     if (
       bizRes.status !== 200 ||
       bizRes.json.ok !== true ||
-      bizRes.json.minerId !== 6265 ||
+      bizRes.json.minerId !== 6268 ||
       !(bizRes.json.liveMetrics?.sepoliaPaidSignals >= 30) ||
       !bizRes.json.honestRailNotice
     ) {
@@ -1123,8 +1123,8 @@ async function run() {
     if (vUs.status !== 200 || vUs.json.valid !== true || vUs.json.tax_id_valid !== true) {
       throw new Error(`VENDOR_VERIFY US EIN prefix check failed: ${JSON.stringify(vUs.json)}`);
     }
-    const cveNested = await check('/api/miner/cve-lookup', 'POST', { input: { cve_id: 'CVE-2023-4911' } });
-    if (cveNested.status !== 200 || cveNested.json.ok !== true || cveNested.json.cve_id !== 'CVE-2023-4911' || cveNested.json.cvss_score !== 7.8) {
+    const cveNested = await check('/api/miner/cve-lookup', 'POST', { input: { cve_id: 'CVE-2024-3094' } });
+    if (cveNested.status !== 200 || cveNested.json.ok !== true || cveNested.json.cve_id !== 'CVE-2024-3094' || Number(cveNested.json.cvss_score) < 9) {
       throw new Error(`CVE_LOOKUP nested input check failed: ${JSON.stringify(cveNested.json)}`);
     }
     const washPool = await check('/api/miner/wash-trading', 'POST', { question: 'Is Uniswap pool 0x88e6A0c2dDD26FEEb64F039a2c41296FcB3f5640 on Ethereum showing wash trading?' });
