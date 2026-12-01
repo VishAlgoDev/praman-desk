@@ -37,6 +37,7 @@ import {
 } from './intelligence/expansion-intents.mjs';
 import { auditContractObligations } from './intelligence/contract-obligations.mjs';
 import { evaluateVendorPillars } from './intelligence/vendor-pillars.mjs';
+import { evaluateDocumentEvidence } from './intelligence/document-evidence.mjs';
 import { resolveCaps, evaluateDelegation, normalizeAuthorizationInput, SERVER_POLICY } from './lib/policy-engine.mjs';
 import { DEMO_AUTHORIZATIONS } from './lib/demo-authorizations.mjs';
 import {
@@ -10133,7 +10134,14 @@ export async function handleApiRequest(req, res) {
       }
 
       if (pathname === '/api/miner/doc-authenticity') {
-        const payload = await evaluateDocumentEndpoint(merged);
+        let payload = await evaluateDocumentEndpoint(merged);
+        // Evidence stated in the question (hash pairs, certificate/OCSP status, notary,
+        // timestamp, signed-vs-visible values) decides unless a fetched document already did.
+        const docQuestion = String(merged.question || merged.prompt || merged.query || merged.text || merged.document || '');
+        const stated = evaluateDocumentEvidence(docQuestion);
+        if (stated && (!/https?:\/\//i.test(docQuestion) || /inconclusive/i.test(String(payload.verdict)))) {
+          payload = { ...payload, ...stated, results: [stated.summary], reason: stated.summary };
+        }
         const summary = payload.summary || payload.explanation || (Array.isArray(payload.evidence) ? payload.evidence[0] : '') || '';
         return sendJson(res, 200, {
           ...payload,

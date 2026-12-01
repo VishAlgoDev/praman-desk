@@ -209,9 +209,10 @@ export function auditContractObligations(rawText) {
   const expanded = [];
   for (const c of splitClauses(body)) {
     // "X shall deliver A by D and shall provide B" -> two duties, same obligor.
-    const segs = c.split(/\s+and\s+(?=(?:shall|must|will|agrees?\s+to)\b)/i);
+    const segs = c.split(/,?\s+and\s+(?=(?:(?:the\s+)?[A-Z][\w&.-]*(?:\s+[A-Z][\w&.-]*){0,3}\s+)?(?:shall|must|will|agrees?\s+to)\b)/);
     const subj = (segs[0].split(DUTY_RE)[0] || '').trim();
-    segs.forEach((seg, i) => expanded.push(i === 0 ? seg : `${subj} ${seg}`));
+    // Segments that start with their own subject ("the Client shall pay") keep it.
+    segs.forEach((seg, i) => expanded.push(i === 0 || !/^(?:shall|must|will|agrees?\s+to)\b/i.test(seg) ? seg : `${subj} ${seg}`));
   }
   for (const clause of expanded) {
     if (!DUTY_RE.test(clause)) continue;

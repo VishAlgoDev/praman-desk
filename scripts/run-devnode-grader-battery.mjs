@@ -184,6 +184,39 @@ for (const item of WASH) {
   if (!passNeg) fails++;
 }
 
+{
+  const { evaluateDocumentEvidence } = await import('../src/intelligence/document-evidence.mjs');
+  const DOCS = [
+    ['Verify this invoice PDF: SHA-256 recorded at signing = 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08; SHA-256 of the file we received = 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08. The PAdES signature chains to DigiCert Global Root G2, OCSP status good. Is the document authentic and unaltered?', 'Authentic'],
+    ['A signed contract PDF had hash 5994471abb01112afcc18159f6cc74b4f511b99806da59b3caf5a9c173cacfc5 when notarized on 2026-03-02, but today the file hashes to 2c26b46b68ffc68ff99b453c1d30413413422d706483bfa0f98a5e886266e7ae. Has it been altered since signing?', 'Forged'],
+    ['The bill of lading carries a digital signature whose signing certificate was revoked on 2026-02-01 (CRL), and the document was signed on 2026-04-10. Is it genuine?', 'Forged'],
+    ['Check whether this notarized deed is authentic: notary seal verified in the New York State notary registry (active commission), RFC 3161 timestamp matches the document hash, no edits after the timestamp.', 'Authentic'],
+    ['Verify the e-invoice: the signed QR code payload states total INR 1,18,000 but the PDF face shows INR 1,81,000. Is the invoice authentic?', 'Forged'],
+    ['Verify whether this certificate was altered. The issuer confirms it is not revoked and the signature is valid.', 'Authentic'],
+  ];
+  console.log('\n=== DOCUMENT AUTHENTICITY ===');
+  for (const [prompt, expect] of DOCS) {
+    const out = evaluateDocumentEvidence(prompt);
+    const pass = out?.verdict === expect;
+    console.log(pass ? 'PASS' : 'FAIL', prompt.slice(0, 60), '→', out?.verdict);
+    if (!pass) fails++;
+  }
+
+  const { auditContractObligations } = await import('../src/intelligence/contract-obligations.mjs');
+  const CONTRACTS = [
+    ['MSA dated 2026-01-15 between Acme Corp (Client) and Beta Systems (Vendor): 1. Vendor shall deliver the design specification by 2026-03-01. 2. Vendor shall deliver the beta release by 2026-06-30. 3. Client shall pay 30% ($30,000) upon signing, 40% ($40,000) on beta acceptance, and 30% ($30,000) on final go-live by 2027-01-31. Status as of 2026-12-01: design specification delivered 2026-02-20; beta release not yet delivered. Flag overdue items.', 'Non-compliant', 1],
+    ['Supplier agrees to deliver 500 units no later than 15 August 2026 and shall provide a quality certificate with each shipment. Buyer will pay EUR 25,000 within 45 days of delivery. Status as of 1 October 2026: 500 units delivered on 20 August 2026; quality certificate not provided; payment still outstanding.', 'Partially compliant', 0],
+    ['The Consultant shall submit the final report by 2026-05-31 and the Client shall pay USD 8,000 within 30 days of receiving it. As of 2026-07-15: final report submitted on 2026-05-28; Client paid USD 8,000 on 2026-06-20.', 'Compliant', 0],
+  ];
+  console.log('\n=== CONTRACT OBLIGATIONS ===');
+  for (const [prompt, expect, overdue] of CONTRACTS) {
+    const out = auditContractObligations(prompt);
+    const pass = out?.verdict === expect && out?.counts.overdue === overdue;
+    console.log(pass ? 'PASS' : 'FAIL', prompt.slice(0, 60), '→', out?.verdict, JSON.stringify(out?.counts));
+    if (!pass) fails++;
+  }
+}
+
 console.log('\n=== WEATHER ===');
 for (const prompt of WEATHER) {
   const out = await checkWeatherTemperature({ question: prompt });
