@@ -1043,7 +1043,7 @@ export async function detectWashTrading(params = {}) {
   const chainMatch = subject.match(/\b(?:on|chain|network)\s+(ethereum|eth|solana|sol|base|bsc|bnb|arbitrum|arb|polygon|matic|optimism|avalanche|avax)\b/i);
   const CHAIN_ALIAS = { eth: 'ethereum', sol: 'solana', bnb: 'bsc', arb: 'arbitrum', matic: 'polygon', avax: 'avalanche' };
   const rawChain = (explicitChainRaw || chainMatch?.[1] || '').toLowerCase();
-  const preferredChain = rawChain ? (CHAIN_ALIAS[rawChain] || rawChain) : null;
+  let preferredChain = rawChain ? (CHAIN_ALIAS[rawChain] || rawChain) : null;
 
   let cleanQuery = subject;
   const dollarTicker = subject.match(/\$([A-Za-z0-9]{2,12})\b/);
