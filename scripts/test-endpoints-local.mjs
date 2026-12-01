@@ -201,7 +201,7 @@ async function run() {
     // 1. /api/health & /api/status
     const health = await check('/api/health');
     const appStatus = await check('/api/status');
-    if (health.status !== 200 || !health.json.ok || (health.json.sdnEntriesLoaded || 0) < 19000 || health.json.minerId !== 6276 || health.json.diamondRegistration !== 6276) {
+    if (health.status !== 200 || !health.json.ok || (health.json.sdnEntriesLoaded || 0) < 19000 || health.json.minerId !== 6296 || health.json.diamondRegistration !== 6296) {
       throw new Error(`Health check failed: ${JSON.stringify(health.json)}`);
     }
     if (appStatus.status !== 200 || !appStatus.json.ok || (appStatus.json.sdnEntriesLoaded || 0) < 19000) {
@@ -989,7 +989,7 @@ async function run() {
     if (
       bizRes.status !== 200 ||
       bizRes.json.ok !== true ||
-      bizRes.json.minerId !== 6276 ||
+      bizRes.json.minerId !== 6296 ||
       !(bizRes.json.liveMetrics?.sepoliaPaidSignals >= 30) ||
       !bizRes.json.honestRailNotice
     ) {

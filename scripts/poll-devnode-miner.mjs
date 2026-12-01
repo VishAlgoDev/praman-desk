@@ -3,7 +3,7 @@
  * Poll Devnode miner validation states (stdout table).
  * Usage: node scripts/poll-devnode-miner.mjs [registrationId]
  */
-const id = process.argv[2] || process.env.MINER_REGISTRATION_ID || '6276';
+const id = process.argv[2] || process.env.MINER_REGISTRATION_ID || '6296';
 const url = `https://devnode.telegraphprotocol.com/api/miners/${id}`;
 const res = await fetch(url, { headers: { Accept: 'application/json' } });
 if (!res.ok) {

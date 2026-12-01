@@ -4,7 +4,7 @@
 
 ## Comment (paste on #243 or #showcase)
 
-Praman Desk serves **`gas_price_gwei`** via **HTTP expansion** route `GET /api/miner/gas-price?chain=ethereum|base|sepolia` (not in the **35** bonded Diamond allowlist for Devnode **#6276**). Returns numeric gas from Blockscout JSON stats, not HTML gateways. Fail-closed when no numeric field is present.
+Praman Desk serves **`gas_price_gwei`** via **HTTP expansion** route `GET /api/miner/gas-price?chain=ethereum|base|sepolia` (not in the **35** bonded Diamond allowlist for Devnode **#6296**). Returns numeric gas from Blockscout JSON stats, not HTML gateways. Fail-closed when no numeric field is present.
 
 ```bash
 curl -s "https://praman-desk.vercel.app/api/miner/gas-price?chain=ethereum"

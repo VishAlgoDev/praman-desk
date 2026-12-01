@@ -15,7 +15,7 @@ const UA = { 'User-Agent': 'PramanDesk/1.0 (+https://praman-desk.vercel.app)' };
 async function fetchDevnodeFrontierBaseline() {
   try {
     const [minerRes, epochsRes] = await Promise.all([
-      fetch(`${TELEGRAPH_DEVNODE}/api/miners/6276`, { headers: { Accept: 'application/json', ...UA }, signal: AbortSignal.timeout(6500) }),
+      fetch(`${TELEGRAPH_DEVNODE}/api/miners/6296`, { headers: { Accept: 'application/json', ...UA }, signal: AbortSignal.timeout(6500) }),
       fetch(`${TELEGRAPH_DEVNODE}/api/epochs`, { headers: { Accept: 'application/json', ...UA }, signal: AbortSignal.timeout(6500) })
     ]);
     if (!minerRes.ok || !epochsRes.ok) throw new Error('Devnode HTTP error');

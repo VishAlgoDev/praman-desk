@@ -3,21 +3,21 @@
 ## Devnode honesty (poll before paste)
 
 ```bash
-node scripts/poll-devnode-miner.mjs 6276
+node scripts/poll-devnode-miner.mjs 6296
 ```
 
-**Do not paste a static snapshot.** Use live approved / queued / rejected counts from the poll output.
+**Do not paste a static snapshot.** Use live approved / queued / rejected counts from the poll output (`#6296`, pin `69dadc8`, tx `0x75b12c7cee042d3d...`, block `12248889`).
 
 ## Anjoman form
 
-1. Open **HACKATHON > Submit** (Season 2) on Anjoman.
-2. Paste from [`HACKATHON_SUBMISSION_BLURB.md`](./HACKATHON_SUBMISSION_BLURB.md) — poll **#6276** first; do **not** claim 35/35 approved.
+1. Open **HACKATHON > Submit** (`https://anjoman.ai/dashboard/submit`, Season 2) on Anjoman.
+2. Paste from [`HACKATHON_SUBMISSION_BLURB.md`](./HACKATHON_SUBMISSION_BLURB.md) — poll **#6296** first; do **not** claim 35/35 approved unless Devnode confirms it. Track 3 Apps requires a **2–5 min Demo video link**.
 3. Wallets: `0x98021b20Efdb7ae2C57366010a6E0fDE207b4466` (+ secondary if form asks).
 4. Live URLs: `https://praman-desk.vercel.app` · MCP `/api/mcp` · Judge [`JUDGE.md`](../JUDGE.md) · Demo **`DEMO-PO-011W`**.
 
 ## Anjoman app listings (manual)
 
-[`ANJOMAN_LISTING_REFRESH.md`](./ANJOMAN_LISTING_REFRESH.md) — Devnode **#6276**, re-pin tx `0xc9fb68e75f007115…`
+[`ANJOMAN_LISTING_REFRESH.md`](./ANJOMAN_LISTING_REFRESH.md) — Devnode **#6296**, pin `69dadc8`, tx `0x75b12c7cee042d3d...`
 
 ## Discord #showcase (one message)
 
