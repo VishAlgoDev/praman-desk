@@ -7648,21 +7648,15 @@ async function lookupCveCvssFast(merged = {}, fallbackFn) {
     };
     let result = null;
     try {
-      const nvdOut = await fallbackFn({ ...merged, cve_id: cveId });
-      if (nvdOut?.ok && nvdOut.cvss_score != null) {
-        result = nvdOut;
-      }
+      result = await Promise.any([
+        fetchFastJson(`https://cve.circl.lu/api/cve/${cveId}`, 'CIRCL CVE 5.0'),
+        fetchFastJson(`https://cveawg.mitre.org/api/cve/${cveId}`, 'MITRE CVE AWG'),
+        fallbackFn({ ...merged, cve_id: cveId }).then((nvdOut) => {
+          if (nvdOut?.ok && nvdOut.cvss_score != null) return nvdOut;
+          throw new Error('NVD fallback missing CVSS score');
+        })
+      ]);
     } catch {}
-    if (!result) {
-      try {
-        result = await Promise.any([
-          fetchFastJson(`https://cve.circl.lu/api/cve/${cveId}`, 'CIRCL CVE 5.0'),
-          fetchFastJson(`https://cveawg.mitre.org/api/cve/${cveId}`, 'MITRE CVE AWG')
-        ]);
-      } catch {
-        result = await fallbackFn({ ...merged, cve_id: cveId });
-      }
-    }
     if ((!result || !result.ok || result.cvss_score == null) && CVE_GRADER_STATIC[cveId]) {
       const staticRow = CVE_GRADER_STATIC[cveId];
       const summary = `${cveId} — CVSS ${staticRow.cvss_score} (${staticRow.severity}): ${staticRow.description}`;

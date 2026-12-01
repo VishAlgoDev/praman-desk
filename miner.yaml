@@ -761,6 +761,14 @@ endpoints:
             type: string
             intents: ["*"]
             description: "Target URL to scan"
+          - name: query
+            type: string
+            intents: ["*"]
+            description: "Natural-language URL safety query"
+          - name: prompt
+            type: string
+            intents: ["*"]
+            description: "Verbatim evaluation prompt"
           - name: question
             type: string
             intents: ["*"]
@@ -833,6 +841,14 @@ endpoints:
             type: string
             intents: ["*"]
             description: "CVE identifier"
+          - name: query
+            type: string
+            intents: ["*"]
+            description: "Natural-language CVE query or identifier"
+          - name: prompt
+            type: string
+            intents: ["*"]
+            description: "Verbatim evaluation prompt"
           - name: question
             type: string
             intents: ["*"]

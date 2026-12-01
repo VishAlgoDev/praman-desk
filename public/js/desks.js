@@ -984,8 +984,10 @@
     "/api/mission/ethereum-suite": { method: "POST", body: { mode: "treasury", amountUsdc: 100, beneficiary: "Siemens AG" } },
     "/api/mission/alibaba-landed-cost": { method: "POST", body: { fobUsd: 10000, supplier: "Siemens AG", originCountry: "CN" } },
     "/api/mission/tencent-suite": { method: "POST", body: { mode: "monitor" } },
+    "/api/mission/tencent-marketplace": { method: "POST", body: { vendor: "Siemens Aktiengesellschaft", country: "DE", budgetCapUsd: 0.1 } },
     "/api/mission/bytedance-suite": { method: "POST", body: { mode: "monitor" } },
-    "/api/mission/nvidia-industrial": { method: "POST", body: { mode: "default" } }
+    "/api/mission/nvidia-industrial": { method: "POST", body: { mode: "default" } },
+    "/api/miner/arbitrate": { method: "POST", body: { intent: "CORPORATE_REGISTRY_LOOKUP_GENERAL", query: "Siemens AG" } }
   };
 
   function csRender() {

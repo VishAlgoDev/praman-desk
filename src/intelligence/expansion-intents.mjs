@@ -1036,12 +1036,21 @@ export async function detectWashTrading(params = {}) {
       .filter(Boolean)
       .join(' ')
   );
+  const parseCompactUsd = (numStr, unitStr) => {
+    const base = Number(String(numStr || '').replace(/,/g, ''));
+    if (!Number.isFinite(base)) return NaN;
+    const u = String(unitStr || '').toLowerCase();
+    if (u === 'k') return base * 1e3;
+    if (u === 'm') return base * 1e6;
+    if (u === 'b') return base * 1e9;
+    return base;
+  };
   const synthLiquidityVol = subject.match(
-    /\$?\s*([\d,]+(?:\.\d+)?)\s*liquidity[\s\S]{0,120}?\$?\s*([\d,]+(?:\.\d+)?)\s*(?:24h\s*)?vol/i
+    /\$?\s*([\d,]+(?:\.\d+)?)\s*([kmb])?\s*(?:liquidity|tvl|reserves)[\s\S]{0,120}?\$?\s*([\d,]+(?:\.\d+)?)\s*([kmb])?\s*(?:24h\s*)?(?:vol(?:ume)?|turnover)/i
   );
   if (synthLiquidityVol) {
-    const liq = Number(String(synthLiquidityVol[1]).replace(/,/g, ''));
-    const vol = Number(String(synthLiquidityVol[2]).replace(/,/g, ''));
+    const liq = parseCompactUsd(synthLiquidityVol[1], synthLiquidityVol[2]);
+    const vol = parseCompactUsd(synthLiquidityVol[3], synthLiquidityVol[4]);
     const turnover = liq > 0 ? vol / liq : 0;
     if (liq > 0 && vol > 0 && turnover >= 20) {
       const washVolumePct = Math.min(98, Math.round((turnover / 5) * 12));
