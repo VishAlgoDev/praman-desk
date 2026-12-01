@@ -210,7 +210,7 @@ async function resolvePools(subject) {
 
   if (!base) return { pools: [], mode, token };
   const terms = [quote ? `${base}/${quote}` : base];
-  if (chain) terms.unshift(`${base} ${chain}`);
+  if (chain) terms.unshift(quote ? `${base}/${quote} ${chain}` : `${base} ${chain}`, `${base} ${chain}`);
   const found = (await Promise.all(terms.map(t => getJson(`https://api.dexscreener.com/latest/dex/search?q=${encodeURIComponent(t)}`)))).flatMap(pairsOf);
   const dedup = [...new Map(found.map(p => [`${p.chainId}:${String(p.pairAddress).toLowerCase()}`, p])).values()];
   let matches = dedup.filter(p => sym(p.baseToken) === base
@@ -220,8 +220,11 @@ async function resolvePools(subject) {
   }
   if (!matches.length) matches = dedup.filter(p => sym(p.quoteToken) === base);
   if (chain) {
-    const onChain = matches.filter(p => p.chainId === chain);
-    if (onChain.length) matches = onChain;
+    // The caller named a chain: never answer about a same-ticker token elsewhere.
+    matches = matches.filter(p => p.chainId === chain);
+  } else if (['WETH', 'WBTC', 'ETH', 'CBBTC'].includes(base)) {
+    const evm = matches.filter(p => EVM_CHAINS.has(p.chainId));
+    if (evm.length) matches = evm;
   }
   if (!matches.length) return { pools: [], mode, token };
   // Copycat tokens share tickers. Pick the contract with the most total volume + liquidity.
@@ -391,15 +394,24 @@ export async function detectWashTrading(params = {}) {
 
   // A live market with organic telemetry and a clean transfer graph outweighs weak heuristics.
   const riskScore = Math.max(0, Math.min(98, Math.round(score)));
-  const verdict = verdictFor(riskScore);
-  const detected = verdict !== 'organic';
+  let verdict = verdictFor(riskScore);
+  // Too little live activity to call it either way, and nothing in the prompt to go on.
+  const thinMarket = telemetry && telemetry.metrics.volume_24h_usd < 1000 && (telemetry.metrics.buys_24h + telemetry.metrics.sells_24h) < 20;
+  const thinGraph = !graph?.ok || graph.stats.transfers_analyzed < 10;
+  if (verdict === 'organic' && thinMarket && thinGraph && !layers.some(l => l.startsWith('prompt_'))) {
+    verdict = 'inconclusive';
+    signals.push('INSUFFICIENT_ACTIVITY');
+  }
+  const detected = verdict === 'wash_trading' || verdict === 'likely_wash_trading';
   const onlyPool = layers.length === 1 && layers[0] === 'live_dex_pools';
-  const confidence = Number((layers.includes('live_onchain_transfer_graph') ? 0.85 : layers.includes('prompt_transfer_graph') ? 0.85 : onlyPool ? 0.65 : 0.75).toFixed(2));
+  const confidence = verdict === 'inconclusive' ? 0.35 : Number((layers.includes('live_onchain_transfer_graph') ? 0.85 : layers.includes('prompt_transfer_graph') ? 0.85 : onlyPool ? 0.65 : 0.75).toFixed(2));
 
   const tok = pools.token;
   const label = tok?.symbol ? `${tok.symbol}${tok.address ? ` (${short(tok.address)}${tok.chain ? `, ${tok.chain}` : ''})` : ''}` : hypothetical ? (described.cycle ? 'the described wallet loop' : 'the described pool') : (subject.address ? short(subject.address) : subject.base || 'the described activity');
   const parts = [];
-  parts.push(detected
+  parts.push(verdict === 'inconclusive'
+    ? `INCONCLUSIVE for ${label}: too little live trading and transfer activity to judge (risk ${riskScore}/100 on available data).`
+    : detected
     ? `YES, ${verdict === 'wash_trading' ? 'wash trading detected' : 'likely wash trading'} for ${label} (risk ${riskScore}/100).`
     : `NO, volume on ${label} does not look wash traded (risk ${riskScore}/100).`);
   if (described.cycle) parts.push(`The described transfers form a closed loop ${described.cycle.map(x => x.toUpperCase()).join(' → ')}${described.repetitions ? `, repeated ${described.repetitions} times` : ''}: value returns to its origin with no change in beneficial ownership, which is the defining pattern of wash trading.`);
