@@ -107,6 +107,32 @@ const CONS_PRIM_URL = 'https://www.treasury.gov/ofac/downloads/consolidated/cons
 const CONS_ALT_URL = 'https://www.treasury.gov/ofac/downloads/consolidated/cons_alt.csv';
 const CONS_COMMENTS_URL = 'https://www.treasury.gov/ofac/downloads/consolidated/cons_comments.csv';
 const SNAPSHOT_PATH = path.join(rootDir, 'data', 'sdn-snapshot.json');
+// EU Consolidated + UN Security Council lists (scripts/build-intl-sanctions-snapshot.mjs).
+// Kept separate from the OFAC maps so a live OFAC refresh never drops them.
+const INTL_SNAPSHOT_PATH = path.join(rootDir, 'data', 'intl-sanctions-snapshot.json');
+let intlEntries = null;
+let intlAliases = new Map();
+let intlGeneratedAt = null;
+function initIntlSanctions() {
+  if (intlEntries) return;
+  intlEntries = new Map();
+  try {
+    if (!fs.existsSync(INTL_SNAPSHOT_PATH)) return;
+    const data = JSON.parse(fs.readFileSync(INTL_SNAPSHOT_PATH, 'utf8'));
+    intlGeneratedAt = data.generated_at || null;
+    for (const [uid, name, type, programs, aliasList, list, dob, country] of data.entries) {
+      intlEntries.set(uid, { name, type, programs, list, dob: dob || null, country: country || null, prep: prepareSanctionsTarget(name) });
+      if (aliasList?.length) intlAliases.set(uid, aliasList.map(a => ({ name: a, prep: prepareSanctionsTarget(a) })));
+    }
+  } catch (err) {
+    console.warn('[SANCTIONS] Failed to load EU/UN snapshot:', err.message);
+  }
+}
+function* iterSanctionsEntries() {
+  if (sdnEntries) yield* sdnEntries;
+  initIntlSanctions();
+  if (intlEntries) yield* intlEntries;
+}
 
 function initSdnFromSnapshot() {
   if (sdnEntries) return;
@@ -313,6 +339,25 @@ async function loadSdnData(forceRefresh = false) {
     sdnAliases = new Map();
   }
 }
+
+let COUNTRY_NAME_INDEX = null;
+function countryNameToIso2(name) {
+  if (!COUNTRY_NAME_INDEX) {
+    COUNTRY_NAME_INDEX = new Map();
+    try {
+      const dn = new Intl.DisplayNames(['en'], { type: 'region' });
+      for (let a = 65; a <= 90; a++) for (let b = 65; b <= 90; b++) {
+        const code = String.fromCharCode(a, b);
+        const label = dn.of(code);
+        if (label && label !== code) COUNTRY_NAME_INDEX.set(label.toLowerCase(), code);
+      }
+    } catch { /* Intl without region data */ }
+    for (const [k, v] of [['usa', 'US'], ['uk', 'GB'], ['russia', 'RU'], ['iran', 'IR'], ['syria', 'SY'], ['north korea', 'KP'], ['uae', 'AE']]) COUNTRY_NAME_INDEX.set(k, v);
+  }
+  return COUNTRY_NAME_INDEX.get(String(name || '').trim().toLowerCase()) || null;
+}
+
+const SANCTIONS_LIST_LABEL = { 'SDN+NON_SDN_CONSOLIDATED': 'OFAC SDN + Consolidated Non-SDN', SDN: 'OFAC SDN', NON_SDN_CONSOLIDATED: 'OFAC Consolidated Non-SDN', EU_CONSOLIDATED: 'EU Consolidated List', UN_CONSOLIDATED: 'UN Security Council Consolidated List' };
 
 function getSdnFreshnessMeta() {
   const loadedMs = sdnLoadedAt || Date.now();
@@ -3911,8 +3956,16 @@ export async function screenSanctions({ name = '', threshold = 0.70, refresh = f
   }
 
   const parsedQuery = cleanSanctionsQuery(rawNameTrim);
-  const nameTrim = parsedQuery.primary || rawNameTrim;
-  const queryCandidates = parsedQuery.candidates.length ? parsedQuery.candidates : [nameTrim];
+  let nameTrim = parsedQuery.primary || rawNameTrim;
+  // "Ivan Petrov, Cyprus": a trailing country is context, not part of the name.
+  let countryHint = null;
+  const tail = nameTrim.match(/^(.+?),\s*([A-Za-z .'-]{2,40})$/);
+  if (tail && countryNameToIso2(tail[2])) {
+    countryHint = countryNameToIso2(tail[2]);
+    nameTrim = tail[1].trim();
+  }
+  const queryCandidates = (parsedQuery.candidates.length ? parsedQuery.candidates : [nameTrim])
+    .map(c => (countryHint ? c.replace(/,\s*[A-Za-z .'-]{2,40}$/, '').trim() : c)).filter(Boolean);
 
   const parsedThresh = parseStrictNumber(threshold);
   const THRESHOLD = Number.isFinite(parsedThresh) && parsedThresh >= 0.5 && parsedThresh <= 0.99 ? parsedThresh : 0.70;
@@ -3968,8 +4021,11 @@ export async function screenSanctions({ name = '', threshold = 0.70, refresh = f
   const preparedQueries = queryCandidates.map(q => prepareSanctionsTarget(q));
   const matches = [];
   const nearMisses = [];
+  const belowThreshold = [];
 
-  for (const [uid, entry] of sdnEntries) {
+  // Date-of-birth hint ("DOB 1974", "born 12 May 1974") is used to disambiguate person hits.
+  const dobYearHint = (rawNameTrim.match(/\b(?:dob|d\.o\.b\.?|born|date\s+of\s+birth)[:\s]*(?:[^,;]*?)((?:19|20)\d{2})\b/i) || [])[1] || null;
+  for (const [uid, entry] of iterSanctionsEntries()) {
     const entryPrep = entry.prep || prepareSanctionsTarget(entry.name);
     let bestPrimaryScore = 0;
     let bestPrimaryPhonetic = false;
@@ -3981,7 +4037,7 @@ export async function screenSanctions({ name = '', threshold = 0.70, refresh = f
       }
     }
 
-    const entryAliases = sdnAliases.get(uid) || [];
+    const entryAliases = sdnAliases.get(uid) || intlAliases.get(uid) || [];
     let bestAlias = 0;
     let bestAliasName = null;
     let bestAliasPhonetic = false;
@@ -4002,6 +4058,10 @@ export async function screenSanctions({ name = '', threshold = 0.70, refresh = f
     const score = primaryWins ? bestPrimaryScore : bestAlias;
     const isPhoneticNearMiss = primaryWins ? bestPrimaryPhonetic : bestAliasPhonetic;
 
+    if (score >= 0.6 && score < THRESHOLD) {
+      belowThreshold.push({ matched_name: entry.name, list: entry.list || 'SDN', id: uid, similarity_score: Math.round(score * 100) / 100 });
+      if (belowThreshold.length > 40) { belowThreshold.sort((a, b) => b.similarity_score - a.similarity_score); belowThreshold.length = 10; }
+    }
     if (score >= THRESHOLD) {
       const hit = {
         sdn_uid: uid,
@@ -4012,9 +4072,16 @@ export async function screenSanctions({ name = '', threshold = 0.70, refresh = f
         similarity_score: Math.round(score * 10000) / 10000,
         matched_via: primaryWins ? 'primary_name' : 'alias',
         matched_alias: primaryWins ? null : bestAliasName,
+        ...(entry.dob ? { listed_dob: entry.dob } : {}),
+        ...(entry.country ? { listed_country: entry.country } : {}),
         ...(isPhoneticNearMiss ? { match_reason: 'phonetic_transliteration_near_miss' } : {})
       };
-      if (isPhoneticNearMiss) {
+      const dobConflict = Boolean(dobYearHint && entry.dob && /\d{4}/.test(entry.dob) && !String(entry.dob).includes(dobYearHint));
+      if (dobConflict) {
+        hit.match_reason = 'name_match_dob_conflict';
+        hit.dob_conflict = { supplied_year: dobYearHint, listed_dob: entry.dob };
+      }
+      if (isPhoneticNearMiss || dobConflict) {
         nearMisses.push(hit);
       } else {
         matches.push(hit);
@@ -4041,21 +4108,29 @@ export async function screenSanctions({ name = '', threshold = 0.70, refresh = f
     confidence: isNearMiss ? topScore : 1.0,
     matches: matches.slice(0, 10),
     potential_matches: nearMisses.slice(0, 10),
-    lists: ['US Treasury OFAC SDN', 'US Treasury Consolidated Non-SDN (incl. CMIC-EO13959)'],
+    lists: ['US Treasury OFAC SDN', 'US Treasury Consolidated Non-SDN (incl. CMIC-EO13959)', ...(intlEntries?.size ? ['EU Consolidated Financial Sanctions List', 'UN Security Council Consolidated List'] : [])],
+    lists_matched: [...new Set(matches.map(m => m.list))],
+    country_hint: countryHint,
+    closest_below_threshold: belowThreshold.sort((a, b) => b.similarity_score - a.similarity_score).slice(0, 3),
+    intl_snapshot_generated_at: intlGeneratedAt,
+    dob_hint: dobYearHint,
     match_score: topScore,
     query_name: nameTrim,
     match_found: isMatched,
     match_count: matches.length,
     near_miss_count: nearMisses.length,
     sdn_list_size: sdnEntries.size,
+    intl_list_size: intlEntries?.size || 0,
     ...getSdnFreshnessMeta(),
-    source: 'US Treasury OFAC SDN & Consolidated Non-SDN Lists (treasury.gov/ofac)',
+    source: intlEntries?.size ? 'US Treasury OFAC SDN & Consolidated Non-SDN, EU Consolidated (FSF) and UN Security Council Consolidated lists' : 'US Treasury OFAC SDN & Consolidated Non-SDN Lists (treasury.gov/ofac)',
     source_url: 'https://sanctionssearch.ofac.treas.gov/',
     summary: isMatched
-      ? `VERDICT: SANCTIONS MATCH (${topScore === 1.0 ? 'PROHIBITED COUNTERPARTY' : 'FUZZY MATCH ' + Math.round(topScore * 100) + '%'}). ${matches.length} potential US Treasury ${matches[0].list || 'OFAC SDN'} match(es) for "${nameTrim}". Top: ${matches[0].matched_name} (UID ${matches[0].sdn_uid}, Program: ${matches[0].programs}, Score: ${matches[0].similarity_score}). Commercial or securities transactions restricted/prohibited under US federal sanctions.`
+      ? `VERDICT: SANCTIONS MATCH (${topScore === 1.0 ? 'PROHIBITED COUNTERPARTY' : 'FUZZY MATCH ' + Math.round(topScore * 100) + '%'}). ${matches.length} match(es) for "${nameTrim}" on ${[...new Set(matches.map(m => SANCTIONS_LIST_LABEL[m.list] || m.list))].join(', ')}. Top: ${matches[0].matched_name} (${SANCTIONS_LIST_LABEL[matches[0].list] || matches[0].list} ID ${matches[0].sdn_uid}, Program: ${matches[0].programs}, Score: ${matches[0].similarity_score}${matches[0].listed_dob ? `, listed DOB ${matches[0].listed_dob}` : ''}). Transactions are restricted or prohibited under the matching sanctions regime(s).`
       : isNearMiss
-      ? `VERDICT: NEAR-MISS REVIEW REQUIRED (${Math.round(topScore * 100)}% PHONETIC/TRANSLITERATION SIMILARITY). "${nameTrim}" closely aligns with US Treasury entry ${nearMisses[0].matched_name} (UID ${nearMisses[0].sdn_uid}, Program: ${nearMisses[0].programs}). Escalate to manual compliance review before releasing funds.`
-      : `VERDICT: NO SANCTIONS MATCH (CLEAN COUNTERPARTY). Screening of "${nameTrim}" against the US Treasury OFAC SDN list and Consolidated Non-SDN Sanctions List (${sdnEntries.size} indexed records) returned zero sanctions matches. Counterparty is clear for standard commercial transaction processing as of ${new Date().toISOString()}.`
+      ? (nearMisses[0].dob_conflict
+        ? `VERDICT: NEAR-MISS REVIEW REQUIRED (NAME ${Math.round(topScore * 100)}% SIMILAR, DOB DOES NOT MATCH). "${nameTrim}" resembles ${SANCTIONS_LIST_LABEL[nearMisses[0].list] || nearMisses[0].list} entry ${nearMisses[0].matched_name} (ID ${nearMisses[0].sdn_uid}, listed DOB ${nearMisses[0].dob_conflict.listed_dob}) but the supplied birth year ${nearMisses[0].dob_conflict.supplied_year} differs; likely a different person. Confirm with a second identifier before clearing.`
+        : `VERDICT: NEAR-MISS REVIEW REQUIRED (${Math.round(topScore * 100)}% PHONETIC/TRANSLITERATION SIMILARITY). "${nameTrim}" closely aligns with ${SANCTIONS_LIST_LABEL[nearMisses[0].list] || nearMisses[0].list} entry ${nearMisses[0].matched_name} (ID ${nearMisses[0].sdn_uid}, Program: ${nearMisses[0].programs}). Escalate to manual compliance review before releasing funds.`)
+      : `VERDICT: NO SANCTIONS MATCH (CLEAN COUNTERPARTY). Screening of "${nameTrim}" against the OFAC SDN and Consolidated Non-SDN lists (${sdnEntries.size} records)${intlEntries?.size ? `, the EU Consolidated list and the UN Security Council Consolidated list (${intlEntries.size} records)` : ''} returned zero matches at or above ${Math.round(THRESHOLD * 100)}% name similarity${belowThreshold.length ? ` (closest entries, not matches: ${belowThreshold.sort((a, b) => b.similarity_score - a.similarity_score).slice(0, 3).map(b => `${b.matched_name} [${SANCTIONS_LIST_LABEL[b.list] || b.list}, ${Math.round(b.similarity_score * 100)}%]`).join('; ')})` : ''}. Counterparty is clear for standard processing as of ${new Date().toISOString()}.`
   };
   setCachedSanctions(cacheKey, result);
   return result;
