@@ -16,7 +16,8 @@
 import { encodeFunctionData, decodeFunctionResult, parseAbi } from 'viem';
 
 const INTENT = 'LIQUIDITY_DEPTH_VERIFY_GENERAL';
-const RPC_URLS = ['https://ethereum-rpc.publicnode.com', 'https://1rpc.io/eth'];
+// Archive-capable public endpoints first; publicnode/1rpc only serve recent state.
+const RPC_URLS = ['https://eth.drpc.org', 'https://mainnet.gateway.tenderly.co', 'https://eth-mainnet.public.blastapi.io', 'https://rpc.mevblocker.io', 'https://ethereum-rpc.publicnode.com'];
 const V2_FACTORY = '0x5C69bEe701ef814a2B6a3EDD4B1652CB9cc5aA6f';
 const ZERO_ADDRESS = '0x0000000000000000000000000000000000000000';
 const V2_TOKENS = {

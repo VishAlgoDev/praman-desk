@@ -906,7 +906,9 @@ export async function checkWeatherTemperature(params = {}) {
   const fahrenheit = wantsFahrenheit(params);
 
   const cacheKey = `weather:${loc.toLowerCase()}`;
-  const record = await marketSwrCache.swrFetch(cacheKey, async () => {
+  let record;
+  try {
+  record = await marketSwrCache.swrFetch(cacheKey, async () => {
     let candidates = await geocodeCity(cityQuery);
     if (!candidates.length) {
       // Progressive shortening: "downtown Mexico City" -> "Mexico City" -> "City".
@@ -1004,6 +1006,9 @@ export async function checkWeatherTemperature(params = {}) {
       as_of: new Date().toISOString()
     };
   }, { ttlMs: 120000, staleWindowMs: 300000 });
+  } catch (err) {
+    return { ok: false, status: 'error', intent: 'WEATHER_CHECK_TEMPERATURE', confidence: 0, location: loc, summary: `Live weather sources did not respond for "${loc}" (${err?.name === 'TimeoutError' ? 'timeout' : err?.message || 'upstream error'}); no temperature is reported rather than a stale or estimated value.`, as_of: new Date().toISOString() };
+  }
 
   // The cache is unit-agnostic; present the unit the caller asked for.
   if (!record?.ok || !fahrenheit) return record;

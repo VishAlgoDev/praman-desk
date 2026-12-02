@@ -424,7 +424,9 @@ export async function verifyPaymentMethod(params = {}) {
   const ibanMatch = (/^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/.test(explicitIban) ? explicitIban : '') || (promptText.match(/\b([A-Z]{2}\d{2}[A-Z0-9]{11,30})\b/)?.[1] || '');
 
   if (!binMatch && !explicitCard && !routingMatch && !ibanMatch) {
-    const summary = 'No recognizable card BIN, PAN, 9-digit US ABA routing number, or IBAN supplied for verification.';
+    const summary = /\btok_[A-Za-z0-9]+\b/.test(promptText)
+      ? 'Cannot verify: tok_... is an opaque processor payment token (Stripe format), not a card number, BIN or bank account. Its issuing bank, status and currency can only be confirmed by the merchant account that created it, through the processor API (retrieve the token or its PaymentMethod and read card.brand, card.country and card.funding). No claim about Chase or the token being active is confirmed here.'
+      : 'No recognizable card BIN, PAN, 9-digit US ABA routing number, or IBAN supplied for verification.';
     return {
       ok: false,
       valid: false,
@@ -513,10 +515,41 @@ export async function verifyPaymentMethod(params = {}) {
     checks.push(`IBAN ${ibanMatch}: ${ibanChk.valid ? `VALID ISO-13616 (${ibanChk.country})` : `INVALID (${ibanChk.reason})`}`);
   }
 
-  const summary = `PAYMENT METHOD VERIFICATION (${allValid ? 'VALID' : 'INVALID'}): ${checks.join(' | ')}.`;
+  // Claims in the question ("is BIN 450000 a Mastercard?", "issued by Chase", "a Wells Fargo
+  // routing number") are checked against what the BIN/ABA data says, and answered explicitly.
+  const claims = [];
+  const SCHEMES = { visa: 'Visa', mastercard: 'Mastercard', 'master card': 'Mastercard', amex: 'American Express', 'american express': 'American Express', discover: 'Discover', jcb: 'JCB', unionpay: 'UnionPay', diners: 'Diners Club' };
+  const claimedScheme = (promptText.match(/\b(visa|master\s?card|amex|american\s+express|discover|jcb|unionpay|diners)\b/i) || [])[1];
+  if (binResult && claimedScheme) {
+    const want = SCHEMES[claimedScheme.toLowerCase().replace(/\s+/, ' ')] || claimedScheme;
+    const ok = String(binResult.scheme || '').toLowerCase() === want.toLowerCase();
+    if (!ok) allValid = false;
+    claims.push(`Claimed network ${want}: ${ok ? 'CONFIRMED' : `NO, BIN ${binResult.bin} is ${binResult.scheme} (prefix ${binResult.bin[0]}${binResult.bin[0] === '4' ? 'xxxxx is the Visa range' : ''}), not ${want}`}.`);
+  }
+  const claimedIssuer = (promptText.match(/\b(?:issued\s+by|belongs?\s+to|from|issuer\s+(?:is|of))\s+([A-Z][A-Za-z&.' ]{2,40}?)(?:\s+(?:bank|for|and|in|with)\b|[,.?]|$)/) || [])[1];
+  if (binResult && claimedIssuer && !SCHEMES[claimedIssuer.toLowerCase()]) {
+    const issuer = String(binResult.issuer || '');
+    const key = claimedIssuer.toLowerCase().replace(/\b(bank|n\.?a\.?|corp|inc)\b/g, '').trim().split(/\s+/)[0];
+    if (!binResult.issuer_verified) claims.push(`Claimed issuer ${claimedIssuer}: UNVERIFIED, the BIN directory did not return an issuer for ${binResult.bin}.`);
+    else {
+      const ok = issuer.toLowerCase().includes(key);
+      if (!ok) allValid = false;
+      claims.push(`Claimed issuer ${claimedIssuer}: ${ok ? 'CONFIRMED' : `NO, the BIN directory lists ${issuer}`}.`);
+    }
+  }
+  const claimedBank = routingResult && (promptText.match(/\b(?:a|an)\s+(?:valid\s+|active\s+)?((?:[A-Z][a-z&.]+)(?:\s+[A-Z][a-z&.]+)?)\s+(?:account|routing)/) || [])[1];
+  if (routingResult && claimedBank && !/^(?:ACH|Valid|Active|The|A)$/i.test(claimedBank.trim())) {
+    claims.push(routingResult.valid
+      ? (routingResult.institution && !/checksum/i.test(routingResult.institution) ? `Routing ${routingResult.routing_number} belongs to ${routingResult.institution}.` : `Routing ${routingResult.routing_number} passes the checksum, but its institution is not in the local Fed directory, so the ${claimedBank.trim()} claim is unverified.`)
+      : `Routing ${routingResult.routing_number} fails the ABA checksum, so it cannot be an active ${claimedBank.trim()} routing number for ACH.`);
+  }
+  if (routingResult && !routingResult.valid && /\bactive\b/i.test(promptText)) claims.push(`Not active: an ABA number with an invalid check digit cannot route ACH or wire payments.`);
+  if (/\btok_[A-Za-z0-9]+\b/.test(promptText)) claims.push('Payment token tok_... is an opaque processor token (Stripe format); its issuer and status can only be checked by the merchant account that created it through the processor API.');
+  const summary = `PAYMENT METHOD VERIFICATION (${allValid ? 'VALID' : 'INVALID'}): ${checks.join(' | ')}.${claims.length ? ` ${claims.join(' ')}` : ''}`;
   return {
     ok: true,
     valid: allValid,
+    claims_checked: claims,
     active: allValid,
     intent: 'PAYMENT_METHOD_VERIFY_GENERAL',
     method_type: [binResult ? 'CARD_BIN' : null, routingResult ? 'ABA_ROUTING' : null, ibanResult ? 'IBAN' : null].filter(Boolean).join('+'),

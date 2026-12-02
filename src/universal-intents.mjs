@@ -17,6 +17,7 @@ import { formatUnits } from 'viem';
 const RPC_ENDPOINTS = {
   ethereum: [
     'https://ethereum-rpc.publicnode.com',
+    'https://eth.drpc.org',
     'https://1rpc.io/eth',
     'https://mainnet.gateway.tenderly.co',
     'https://rpc.mevblocker.io'

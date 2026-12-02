@@ -100,6 +100,31 @@ function parseCaisoCsvLmp(csvText, preferredStartMs = null) {
   return validBuckets[validBuckets.length - 1];
 }
 
+// CAISO answers bursts with an "Acceptable Use Policy Violation, retry after 5 seconds" text body.
+async function fetchOasis(url) {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    let resp = null;
+    try { resp = await fetch(url, { signal: AbortSignal.timeout(9500) }); } catch (e) { if (attempt === 2) throw e; }
+    if (resp && resp.ok) {
+      const buf = Buffer.from(await resp.arrayBuffer());
+      if (buf[0] === 0x50 && buf[1] === 0x4b) return { ok: true, arrayBuffer: async () => buf };
+      if (!/Acceptable Use/i.test(buf.toString('utf8', 0, 300))) return { ok: true, arrayBuffer: async () => buf };
+    }
+    await new Promise(r => setTimeout(r, attempt === 0 ? 5200 : 6000));
+  }
+  return null;
+}
+
+function allBuckets(csvText) {
+  const lines = String(csvText || '').trim().split(/\r?\n/);
+  const h = lines[0].split(',').map(x => x.trim());
+  const iT = h.indexOf('LMP_TYPE'); let iV = h.indexOf('MW'); if (iV < 0) iV = h.indexOf('VALUE');
+  const iS = h.indexOf('INTERVALSTARTTIME_GMT');
+  const out = [];
+  for (const line of lines.slice(1)) { const c = line.split(','); if ((c[iT] || '').trim() === 'LMP') { const v = Number(c[iV]); if (Number.isFinite(v)) out.push({ start: c[iS], lmp: v }); } }
+  return out.sort((a, b) => Date.parse(a.start) - Date.parse(b.start));
+}
+
 export async function getLiveGridPowerPrice({
   node_or_zone = '',
   interval_start = '',
@@ -114,9 +139,10 @@ export async function getLiveGridPowerPrice({
   const nodeOrZone = String(node_or_zone || hub || iso || '').trim();
   const raw = [nodeOrZone, market, query, question, text, prompt, interval_start].filter(Boolean).join(' ');
 
-  if (/ERCOT|PJM|MISO|NYISO|SPP|houston|pecos|texas/i.test(raw) && !/CAISO|NP15|SP15|ZP26|PGAE|SCE|SDGE|DLAP/i.test(raw)) {
-    const requested = nodeOrZone || (raw.match(/\b(ERCOT|PJM|MISO|NYISO|SPP)\b[^,.?]*/i)?.[0] || 'ERCOT/Other ISO').trim();
-    const summary = `GRID POWER LIVE FEED UNAVAILABLE: Public keyless JSON endpoint for "${requested}" is not reachable without credentials (ERCOT public price pages and API return HTTP 403 to unauthenticated clients). No price is reported rather than a guessed or substituted one; this miner serves live CAISO OASIS hubs (NP15, SP15, ZP26, PG&E, SCE, SDG&E DLAPs).`;
+  const OTHER_MARKET = /ERCOT|PJM|MISO|NYISO|ISO[-\s]?NE|SPP|IESO|AESO|houston|pecos|texas|eskom|south\s+africa|aemo|\bNEM\b|australia|nord\s*pool|epex|omie|elexon|\bN2EX\b|germany|france|spain|united\s+kingdom|\bUK\b|great\s+britain|iex\b|india|jepx|japan|ontario|alberta|brazil|ccee|mexico|cenace|china|korea|kepco/i;
+  if (OTHER_MARKET.test(raw) && !/CAISO|NP15|SP15|ZP26|PGAE|SCE|SDGE|DLAP|california/i.test(raw)) {
+    const requested = nodeOrZone || (raw.match(OTHER_MARKET)?.[0] || 'Other market').trim();
+    const summary = `GRID POWER LIVE FEED UNAVAILABLE: Public keyless JSON endpoint for "${requested}" is not served: this miner reads live and historical prices only from CAISO OASIS (NP15, SP15, ZP26, PG&E, SCE, SDG&E DLAPs). ERCOT public price pages return HTTP 403 to unauthenticated clients, and other operators (Eskom, AEMO, Nord Pool, EPEX, IEX, etc.) are not integrated. No price is reported rather than a CAISO price or a guess.`;
     return {
       ok: false,
       status: 'live_feed_unavailable',
@@ -149,11 +175,45 @@ export async function getLiveGridPowerPrice({
   const resolvedNode = /^(?:TH_|DLAP_)/i.test(nodeOrZone) ? nodeOrZone.toUpperCase() : mapped.node;
   const marketRun = /\brtm\b|real[-\s]?time/i.test(raw) ? 'RTM' : 'DAM';
 
+  const MONTHS = { january: 0, february: 1, march: 2, april: 3, may: 4, june: 5, july: 6, august: 7, september: 8, october: 9, november: 10, december: 11, jan: 0, feb: 1, mar: 2, apr: 3, jun: 5, jul: 6, aug: 7, sep: 8, sept: 8, oct: 9, nov: 10, dec: 11 };
+  let dayMode = null;
+  if (!interval_start && !/\b20\d{2}-\d{2}-\d{2}[T\s]\d{2}:\d{2}/.test(raw)) {
+    const nd = raw.match(/\b(january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sept?|oct|nov|dec)\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(20\d{2})\b/i) ;
+    const iso = raw.match(/\b(20\d{2})-(\d{2})-(\d{2})\b/);
+    if (nd) dayMode = { y: +nd[3], m: MONTHS[nd[1].toLowerCase()], d: +nd[2] };
+    else if (iso) dayMode = { y: +iso[1], m: +iso[2] - 1, d: +iso[3] };
+  }
   const explicitIntervalMatch = String(interval_start || raw.match(/\b(20\d{2}-\d{2}-\d{2}[T\s]\d{2}:\d{2}(?::\d{2})?(?:Z|[+-]\d{2}:?\d{2})?)\b/)?.[1] || '').trim();
   const parsedExplicitMs = explicitIntervalMatch ? Date.parse(explicitIntervalMatch) : NaN;
   const hasExplicitInterval = Number.isFinite(parsedExplicitMs);
   const baseDate = hasExplicitInterval ? new Date(parsedExplicitMs) : new Date(Date.now() - 2 * 3600 * 1000);
   const pad = n => String(n).padStart(2, '0');
+
+  if (dayMode && Number.isInteger(dayMode.m)) {
+    // Pacific operating day = 08:00 UTC to 08:00 UTC next day (PST; 07:00 in PDT months).
+    const dst = dayMode.m >= 2 && dayMode.m <= 10;
+    const startH = dst ? 7 : 8;
+    const st = new Date(Date.UTC(dayMode.y, dayMode.m, dayMode.d, startH));
+    const en = new Date(st.getTime() + 24 * 3600 * 1000);
+    const f = (d) => `${d.getUTCFullYear()}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}T${pad(d.getUTCHours())}:00-0000`;
+    const qn = marketRun === 'RTM' ? 'PRC_INTVL_LMP' : 'PRC_LMP';
+    const ver = marketRun === 'RTM' ? '3' : '12';
+    const url = `https://oasis.caiso.com/oasisapi/SingleZip?resultformat=6&queryname=${qn}&version=${ver}&startdatetime=${f(st)}&enddatetime=${f(en)}&market_run_id=${marketRun}&node=${encodeURIComponent(resolvedNode)}`;
+    try {
+      const resp = await fetchOasis(url);
+      if (resp) {
+        const rows = allBuckets(await inflateZipSingleCsv(Buffer.from(await resp.arrayBuffer())));
+        if (rows.length) {
+          const vals = rows.map(r => r.lmp);
+          const avg = vals.reduce((a, b) => a + b, 0) / vals.length;
+          const mn = Math.min(...vals); const mx = Math.max(...vals);
+          const dateStr = `${dayMode.y}-${pad(dayMode.m + 1)}-${pad(dayMode.d)}`;
+          const summary = `GRID POWER PRICE (CAISO OASIS, historical): ${mapped.hub} ${marketRun} LMP on ${dateStr} (Pacific operating day, ${rows.length} ${marketRun === 'RTM' ? '5-minute' : 'hourly'} intervals): average $${avg.toFixed(2)}/MWh ($${(avg / 1000).toFixed(4)}/kWh), min $${mn.toFixed(2)}, max $${mx.toFixed(2)}. Node: ${resolvedNode}. No time of day was given, so the daily average is reported.`;
+          return { ok: true, status: 'confirmed', lmp_usd_per_mwh: Math.round(avg * 100) / 100, daily_min_usd_per_mwh: mn, daily_max_usd_per_mwh: mx, intervals: rows.length, node_or_zone: resolvedNode, market: marketRun, trade_date: dateStr, currency: 'USD', hub: mapped.hub, iso: 'CAISO', verdict: 'SETTLEMENT_PRICE_VERIFIED', summary, explanation: summary, reason: summary, answer: summary, results: [summary], confidence: 0.95, intent: 'GRID_POWER_PRICE_GENERAL', provenance: { source_kind: 'iso_rto_market_operator', source_url: url, authority: 'California Independent System Operator (CAISO) OASIS' }, as_of: new Date().toISOString() };
+        }
+      }
+    } catch { /* fall through to the hourly path */ }
+  }
 
   // If explicit interval_start was provided, query strictly that hour; otherwise allow -1h fallback if current operating hour is not yet posted
   const candidateOffsets = hasExplicitInterval ? [0] : [0, -3600 * 1000];
@@ -178,16 +238,7 @@ export async function getLiveGridPowerPrice({
     }
 
     try {
-      let resp = null;
-      for (let attempt = 0; attempt < 3; attempt++) {
-        try {
-          resp = await fetch(oasisUrl, { signal: AbortSignal.timeout(9500) });
-          if (resp.ok) break;
-        } catch (retryErr) {
-          if (attempt === 2) throw retryErr;
-        }
-        await new Promise(r => setTimeout(r, 300 * (attempt + 1)));
-      }
+      const resp = await fetchOasis(oasisUrl);
       if (resp && resp.ok) {
         const buf = Buffer.from(await resp.arrayBuffer());
         const csv = await inflateZipSingleCsv(buf);
