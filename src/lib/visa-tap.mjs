@@ -73,6 +73,127 @@ function summarizeSpend(receiptLedger, wantLive, plannedSpendUsd) {
   };
 }
 
+const COUNTERSIGN_HOST = 'countersign.ink';
+const COUNTERSIGN_FETCH_TIMEOUT_MS = 5000;
+const COUNTERSIGN_MAX_MEMO_BYTES = 1_000_000;
+const COUNTERSIGN_MEMO_ID_PATTERN = /^[A-Za-z0-9._-]{1,128}$/;
+
+/**
+ * Resolve the Countersign memo id from `memoId` and/or `memoUrl`.
+ * A memoUrl is accepted only as https://countersign.ink/api/memos/<memoId>. Returns { id, error }.
+ */
+function resolveCountersignMemoRef({ memoId, memoUrl }) {
+  const fromField = String(memoId ?? '').trim();
+  const rawUrl = String(memoUrl ?? '').trim();
+  let fromUrl = '';
+  if (rawUrl) {
+    let parsed;
+    try {
+      parsed = new URL(rawUrl);
+    } catch {
+      return { id: null, error: 'memoUrl is not a valid URL' };
+    }
+    const match = parsed.pathname.match(/^\/api\/memos\/([A-Za-z0-9._-]{1,128})$/);
+    if (
+      parsed.protocol !== 'https:' ||
+      parsed.hostname !== COUNTERSIGN_HOST ||
+      parsed.port || parsed.username || parsed.password || parsed.search || parsed.hash || !match
+    ) {
+      return { id: null, error: `memoUrl must be https://${COUNTERSIGN_HOST}/api/memos/<memoId>` };
+    }
+    fromUrl = match[1];
+  }
+  if (fromField && fromUrl && fromField !== fromUrl) {
+    return { id: null, error: 'memoId and memoUrl refer to different memos' };
+  }
+  const id = fromField || fromUrl;
+  if (!id) return { id: null, error: null };
+  if (!COUNTERSIGN_MEMO_ID_PATTERN.test(id)) return { id: null, error: 'memoId has invalid characters' };
+  return { id, error: null };
+}
+
+/**
+ * Fetch one memo from countersign.ink. Redirects are refused, so the request never leaves the pinned host.
+ */
+async function fetchCountersignMemo(memoId) {
+  const res = await fetch(`https://${COUNTERSIGN_HOST}/api/memos/${encodeURIComponent(memoId)}`, {
+    headers: { accept: 'application/json' },
+    redirect: 'error',
+    signal: AbortSignal.timeout(COUNTERSIGN_FETCH_TIMEOUT_MS)
+  });
+  if (!res.ok) throw new Error(`countersign.ink responded HTTP ${res.status}`);
+  const text = await res.text();
+  if (text.length > COUNTERSIGN_MAX_MEMO_BYTES) throw new Error('Countersign memo exceeds size limit');
+  const memo = JSON.parse(text);
+  if (!memo || typeof memo !== 'object' || memo.id !== memoId) {
+    throw new Error('Countersign memo id does not match the requested memo');
+  }
+  return memo;
+}
+
+/**
+ * Load the authoritative Countersign memo. Returns { memo, error } and never throws.
+ */
+async function loadCountersignMemo({ memoId, memoUrl }) {
+  const ref = resolveCountersignMemoRef({ memoId, memoUrl });
+  if (ref.error) return { memo: null, error: ref.error };
+  if (!ref.id) return { memo: null, error: 'No memoId or memoUrl supplied' };
+  try {
+    return { memo: await fetchCountersignMemo(ref.id), error: null };
+  } catch (err) {
+    return {
+      memo: null,
+      error: err.name === 'TimeoutError' ? 'countersign.ink fetch timed out' : err.message || 'countersign.ink fetch failed'
+    };
+  }
+}
+
+/**
+ * Map a fetched Countersign memo document to the fields this verifier binds to.
+ * The memo JSON has no top-level poId or supplier. The PO id is read from subject.fields['order-packet']
+ * (a JSON string, purchaseOrder.id), and the supplier from subject.fields.seller. A top-level poId or
+ * supplier is used if Countersign adds one. When neither source exists, the caller cannot be checked (COUNTERSIGN_MEMO_UNBOUND).
+ */
+function extractCountersignMemo(memo) {
+  let poId = memo.poId ?? null;
+  const packetRaw = memo.subject?.fields?.['order-packet'];
+  if (!poId && packetRaw) {
+    try {
+      const packet = typeof packetRaw === 'string' ? JSON.parse(packetRaw) : packetRaw;
+      poId = packet?.purchaseOrder?.id ?? null;
+    } catch {
+      poId = null;
+    }
+  }
+  return {
+    id: memo.id ?? null,
+    digest: memo.digest ?? null,
+    signature: memo.signature ?? null,
+    agent: memo.agent ?? null,
+    poId: poId ? String(poId) : null,
+    supplier: memo.supplier ?? memo.subject?.fields?.seller ?? null,
+    decision: memo.decision ?? null,
+    reasons: memo.reasons ?? [],
+    payment_conditions: memo.payment_conditions ?? null
+  };
+}
+
+/**
+ * Compare the caller-supplied memo fields with the fetched memo. Only fields the caller sent are compared.
+ */
+function countersignFieldMismatches(requested, authoritative) {
+  const hex = (value) => String(value ?? '').trim().toLowerCase();
+  const plainId = (value) => String(value ?? '').trim().toLowerCase();
+  const differs = (given, actual, normalize) =>
+    String(given ?? '').trim() !== '' && normalize(given) !== normalize(actual);
+  const mismatched = [];
+  if (differs(requested.digest, authoritative.digest, hex)) mismatched.push('digest');
+  if (differs(requested.signature, authoritative.signature, hex)) mismatched.push('signature');
+  if (differs(requested.poId, authoritative.poId, plainId)) mismatched.push('poId');
+  if (differs(requested.supplier, authoritative.supplier, normalizeLegalName)) mismatched.push('supplier');
+  return mismatched;
+}
+
 // Ephemeral process-level Ed25519 TAP signing keypair (used when no VISA_TAP_PRIVATE_KEY_PEM is provided)
 let cachedTapKeyPair = null;
 function getDefaultTapKeyPair() {
@@ -234,10 +355,31 @@ export async function executeVerifiedAutonomousProcurement(job = {}) {
   const receiptLedger = [];
   const blockingReasons = [];
 
-  // Countersign procurement memo: recover the EIP-191 signer before any spend.
+  // Countersign procurement memo: bind the memo to countersign.ink, then recover the EIP-191 signer before any spend.
+  // When the memo can be fetched, its digest, signature, PO id and supplier are authoritative and the caller's copies must match.
   // Memo PO and supplier matching runs after the vendor lookups below.
-  const csMemo = job.countersignMemo && typeof job.countersignMemo === 'object' ? job.countersignMemo : null;
-  const trustedCountersignSigners = csMemo ? resolveTrustedCountersignSigners(job) : [];
+  const countersignFlags = [];
+  const csRequest = job.countersignMemo && typeof job.countersignMemo === 'object' ? job.countersignMemo : null;
+  const trustedCountersignSigners = csRequest ? resolveTrustedCountersignSigners(job) : [];
+  let csMemo = csRequest;
+  let csMemoSource = null;
+  let csMemoFetchError = null;
+  let csMismatchedFields = [];
+  if (csRequest) {
+    const loaded = await loadCountersignMemo(csRequest);
+    if (loaded.memo) {
+      csMemo = extractCountersignMemo(loaded.memo);
+      csMemoSource = 'countersign.ink';
+      csMismatchedFields = countersignFieldMismatches(csRequest, csMemo);
+      if (csMismatchedFields.length > 0) countersignFlags.push('COUNTERSIGN_MEMO_FIELDS_MISMATCH');
+      // Without a PO id or supplier in the source, the caller's PO and supplier cannot be checked.
+      if (!csMemo.poId || !csMemo.supplier) countersignFlags.push('COUNTERSIGN_MEMO_UNBOUND');
+    } else {
+      csMemoSource = 'caller_supplied';
+      csMemoFetchError = loaded.error;
+      countersignFlags.push('COUNTERSIGN_MEMO_UNBOUND');
+    }
+  }
   let csRecoveredSigner = null;
   let csSigError = null;
   if (csMemo) {
@@ -251,7 +393,6 @@ export async function executeVerifiedAutonomousProcurement(job = {}) {
       csSigError = 'Countersign memo is missing digest or signature';
     }
   }
-  const countersignFlags = [];
   let countersignVerification = null;
   let supplierLegalName = null;
 
@@ -350,6 +491,9 @@ export async function executeVerifiedAutonomousProcurement(job = {}) {
     const docDecision = String(csMemo.payment_conditions?.document_decision || '').toUpperCase();
     const memoDecision = String(csMemo.decision || '').toUpperCase();
     countersignVerification = {
+      memoSource: csMemoSource,
+      ...(csMemoFetchError ? { memoFetchError: csMemoFetchError } : {}),
+      ...(csMismatchedFields.length > 0 ? { mismatchedFields: csMismatchedFields } : {}),
       memoId: csMemo.id || null,
       digest: csMemo.digest || null,
       expectedAgent: csMemo.agent || null,

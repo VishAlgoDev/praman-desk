@@ -1330,6 +1330,49 @@ async function run() {
       throw new Error(`Dry-run must report actualSpentUsdc 0 with an estimate: ${JSON.stringify({ actual: dryRun.json.actualSpentUsdc, estimate: dryRun.json.estimatedDryRunCostUsd })}`);
     }
 
+    // 38. Countersign memo binding: a fetched memoId is authoritative, and a caller-edited poId must HOLD
+    const csLiveMemoId = 'commodities-2026-11-23-3435f1fa';
+    const csLiveReachable = await fetch(`https://countersign.ink/api/memos/${csLiveMemoId}`, { signal: AbortSignal.timeout(5000) })
+      .then((r) => r.ok)
+      .catch(() => false);
+    if (csLiveReachable) {
+      const editedPo = await withCountersignEnv({}, () => check('/api/mission/visa-procurement', 'POST', {
+        ...csMissionBase,
+        poId: 'DEMO-PO-011W',
+        countersignMemo: { memoId: csLiveMemoId, poId: 'DEMO-PO-011W-EDITED', supplier: 'Scientex Berhad' }
+      }));
+      const editedCv = editedPo.json.countersignVerification || {};
+      if (
+        editedPo.status !== 200 ||
+        editedCv.memoSource !== 'countersign.ink' ||
+        editedPo.json.paymentAuthorized !== false ||
+        editedPo.json.verdict !== 'HOLD_FOR_MANUAL_REVIEW' ||
+        !editedPo.json.flags?.includes('COUNTERSIGN_MEMO_FIELDS_MISMATCH')
+      ) {
+        throw new Error(`Edited poId on a fetched Countersign memo must HOLD: ${JSON.stringify(editedPo.json)}`);
+      }
+    } else {
+      console.log('  (skipped: countersign.ink unreachable, fetched memo binding test not run)');
+    }
+
+    // 39. Countersign memo without memoId/memoUrl is caller-supplied and unbound, so it always HOLDs even with a trusted signature
+    const unboundMemo = await withCountersignEnv({ COUNTERSIGN_ALLOW_CUSTOM_SIGNER: '1' }, () => check('/api/mission/visa-procurement', 'POST', {
+      ...csMissionBase,
+      expectedCountersignSigner: csCustomAccount.address,
+      countersignMemo: { id: 'CS-TEST-NO-MEMO-REF', digest: csDigest, signature: csCustomSig, agent: csCustomAccount.address, decision: 'GO', poId: 'PO-SIEMENS-2026-011W', supplier: 'Siemens Aktiengesellschaft' }
+    }));
+    const unboundCv = unboundMemo.json.countersignVerification || {};
+    if (
+      unboundMemo.status !== 200 ||
+      unboundCv.memoSource !== 'caller_supplied' ||
+      unboundCv.signerTrusted !== true ||
+      unboundMemo.json.paymentAuthorized !== false ||
+      unboundMemo.json.verdict !== 'HOLD_FOR_MANUAL_REVIEW' ||
+      !unboundMemo.json.flags?.includes('COUNTERSIGN_MEMO_UNBOUND')
+    ) {
+      throw new Error(`Unbound caller-supplied Countersign memo must HOLD: ${JSON.stringify(unboundMemo.json)}`);
+    }
+
     console.log('\nALL SEASON II ADVERSARIAL REGRESSION GUARDS, SIGNED MEMO VERIFIER, PILOT INTAKE & LIVE VERIFICATION TESTS PASSED!');
   } finally {
     server.close();
