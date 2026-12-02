@@ -63,10 +63,10 @@ npm run mcp:test          # 27 integration tests across 29 keyless MCP tools
   - **Deal #1 (`PO-ALI-9021-HALT` `haltAndRefund`, `0.50 TEST_USDC` full buyer refund):** Block `12227285` — [`0xc69358c2...7d428e0`](https://sepolia.etherscan.io/tx/0xc69358c2763421436fb75e582e11220ccf0fad5662a1f5c7192bd935c7d428e0)
 - **Telegraph Diamond Miner Node (canonical Devnode `#6312`):** On [`0x72a70e949362670Bf8bceAd24eFC5b8f950aa08b`](https://sepolia.etherscan.io/address/0x72a70e949362670Bf8bceAd24eFC5b8f950aa08b) · live status [`/api/miners/6312`](https://devnode.telegraphprotocol.com/api/miners/6312) (`35` bonded + `66` HTTP on `miner.yaml`)
 - **Track 03 Evaluators (`364` signed EvalPool pairs + `651B` local WASM circuit breaker):** Plus MiniCheck LoRA-v2 submissions (`RegIDs #295-#299, #302` in `evidence/adapter-registrations-v8.json`).
-- **Solana Devnet Spend-Guarded Settlement (`0.001 SOL`):** [`4ZBB3wax...`](https://solscan.io/tx/4ZBB3waxEuQ5QqQrbfE1HCvNgANepswfHEXXyhGQKZ9QT8gstpKe8AgsFEusgLJ7sbYM7xGagHcTnPBCszfjx1yg?cluster=devnet)
+- **Solana Devnet Spend-Guarded Settlement (`0.001 SOL`):** [`B4GkJP8Y...`](https://solscan.io/tx/B4GkJP8YyZmLRwMv6iTTDiEAXekhm3YR2Dyarca3DeLkaH9G3nHe77fvnFYDdS2E2Vh9cYhYyurHvrc97BJA33Q?cluster=devnet)
 - **In-Browser EIP-191 + WebCrypto SHA-256 Tamper Test:** [`https://praman-desk.vercel.app/verify?case=po-ali-9021`](https://praman-desk.vercel.app/verify?case=po-ali-9021) (edit any character in the memo box and click *Recompute SHA-256 & Verify Signer* to confirm deterministic failure).
 
 ---
 
 ## Honest Scope Notice
-On-chain contract settlements run on **Ethereum Sepolia (`TEST_USDC`)** and **Solana Devnet**. Commercial `$100,000` PO examples (`PO-ALI-9021`) model enterprise arithmetic at `1.00 TEST_USDC` testnet settlement scale; real entity screening (`20,022` US Treasury OFAC SDN & Consolidated Non-SDN/CMIC records, GLEIF, SEC EDGAR, ECB, public RPCs) runs live against production registries.
+On-chain contract settlements run on **Ethereum Sepolia (`TEST_USDC`)** and **Solana Devnet**. Commercial `$100,000` PO examples (`PO-ALI-9021`) model enterprise arithmetic at `1.00 TEST_USDC` testnet settlement scale; real entity screening (`20,022` US Treasury OFAC SDN & Consolidated Non-SDN/CMIC records, `7,311` EU Consolidated and UN Security Council records, GLEIF, SEC EDGAR, ECB, public RPCs) runs live against production registries.

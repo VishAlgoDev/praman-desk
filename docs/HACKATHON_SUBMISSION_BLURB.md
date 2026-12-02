@@ -1,7 +1,7 @@
 # Telegraph Season II — Official Hackathon Submission Blurb (copy/paste)
 
-**Last synced:** miner **#6312** on Devnode (`node scripts/poll-devnode-miner.mjs 6296`) after pin `69dadc8` tx `0x75b12c7cee042d3d...` (block `12248889`).  
-**Prior #6269 / #6276:** #6269 (28/35 approved) and #6276 (pinned pre-fix `7275880`) superseded by **#6296** with live parallel CVE, wash `K/M/B+TVL`, weather units, and `miner.yaml` alias fixes deployed.  
+**Last synced:** miner **#6312** on Devnode (`node scripts/poll-devnode-miner.mjs 6312`) after pin `9a20a39` tx `0x0cfacb49f43db1aadb368f6b9cef13dd3295394e2215ea5e7447fe214f256b59` (block `12253927`).  
+**Historical ids (not active):** #6164, #6217, #6223, #6269, #6276 and #6296 are superseded by **#6312**.
 **Production:** https://praman-desk.vercel.app · **Repo:** https://github.com/VishAlgoDev/praman-desk · **Judge runbook:** [JUDGE.md](../JUDGE.md)
 
 ---
@@ -28,16 +28,16 @@ Praman Desk is a fail-closed pre-payment verification layer for autonomous agent
 
 ---
 
-## Track 02 — Miner (#6296) (bullets for form)
+## Track 02 — Miner (#6312) (bullets for form)
 
 | Field | Value |
 |--------|--------|
-| **Devnode miner** | **#6296** `praman-compliance-miner` — https://devnode.telegraphprotocol.com/api/miners/6312 |
-| **On-chain registration** | Sepolia Diamond `0x72a70e949362670Bf8bceAd24eFC5b8f950aa08b` · tx `0x75b12c7cee042d3d08e87b467c2e28d4db029c195ceedb0dc2552c4a7f3cb5fa` (block `12248889`) |
-| **YAML pin** | `69dadc8` → https://raw.githubusercontent.com/VishAlgoDev/praman-desk/69dadc8/miner.yaml |
+| **Devnode miner** | **#6312** `praman-compliance-miner` — https://devnode.telegraphprotocol.com/api/miners/6312 |
+| **On-chain registration** | Sepolia Diamond `0x72a70e949362670Bf8bceAd24eFC5b8f950aa08b` · tx `0x0cfacb49f43db1aadb368f6b9cef13dd3295394e2215ea5e7447fe214f256b59` (block `12253927`) |
+| **YAML pin** | `9a20a39` → https://raw.githubusercontent.com/VishAlgoDev/praman-desk/9a20a39/miner.yaml |
 | **Bonded intents (on-chain)** | **35** (Diamond facet allowlist cap; full **66** served over HTTP on Vercel — e.g. `GAS_PRICE_GENERAL` is HTTP-only, not bonded) |
 | **Schema warnings** | **0** |
-| **Grading snapshot (poll for live)** | `node scripts/poll-devnode-miner.mjs 6296` — cite live counts directly from Devnode |
+| **Grading snapshot (poll for live)** | `node scripts/poll-devnode-miner.mjs 6312` — cite live counts directly from Devnode |
 
 **Spot-check curls (no wallet):**
 
@@ -75,7 +75,7 @@ Use verbatim from [DISCORD_SHOWCASE_SINGLE_POST.md](./DISCORD_SHOWCASE_SINGLE_PO
 
 ## Anjoman dashboard apps
 
-Refresh listings per [ANJOMAN_LISTING_REFRESH.md](./ANJOMAN_LISTING_REFRESH.md) — pin **#6296**, **35/66**, Commercial Suites, and `JUDGE.md` quickstart.
+Refresh listings per [ANJOMAN_LISTING_REFRESH.md](./ANJOMAN_LISTING_REFRESH.md) — pin **#6312**, **35/66**, Commercial Suites, and `JUDGE.md` quickstart.
 
 ---
 

@@ -4,7 +4,7 @@
 
 ## Description (≤ 500 chars)
 
-Praman Desk: institutional clearing & autonomous verification for agents. Sepolia escrow, 651B WASM comparator, 20k+ OFAC SDN, GLEIF, MCP (29 tools). Devnode miner #6312 (35 bonded / 66 HTTP intents; pin 69dadc8 Dec 1). Commercial Suites cover Telegraph use cases #01–#58 with live `/api/mission/*` endpoints.
+Praman Desk: institutional clearing & autonomous verification for agents. Sepolia escrow, 651B WASM comparator, 20k+ OFAC SDN, GLEIF, MCP (29 tools). Devnode miner #6312 (35 bonded / 66 HTTP intents; pin 9a20a39). Commercial Suites cover Telegraph use cases #01–#58 with live `/api/mission/*` endpoints.
 
 ## Tags
 
@@ -21,5 +21,5 @@ Praman Desk: institutional clearing & autonomous verification for agents. Sepoli
 ## Proof
 
 - Sepolia Diamond: https://sepolia.etherscan.io/address/0x72a70e949362670Bf8bceAd24eFC5b8f950aa08b
-- Miner pin tx (#6296): https://sepolia.etherscan.io/tx/0x75b12c7cee042d3d08e87b467c2e28d4db029c195ceedb0dc2552c4a7f3cb5fa
+- Miner pin tx (#6312): https://sepolia.etherscan.io/tx/0x0cfacb49f43db1aadb368f6b9cef13dd3295394e2215ea5e7447fe214f256b59
 - Coze plugin schema: `examples/coze-plugin/openapi.json`

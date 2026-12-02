@@ -1,6 +1,6 @@
 # Telegraph Hackathon Season II — Official Submission Dossier (Historical Archive)
 
-> **NOTE FOR JUDGES (Nov 30, 2026):** This early dossier was superseded by [`README.md`](README.md) and [`JUDGE.md`](JUDGE.md). Current canonical numbers as of Nov 30: Miner **`#6217`** (scored directory) / **`#6223`** (`35` intents), **`20,022`** OFAC SDN + Non-SDN/CMIC entries, **`29`**-tool Streamable HTTP MCP (`/api/mcp`), **`364`** signed EvalPool pairs, **`32`** `calls[]` ledger rows, and **`11/11` JS + `30/30` Solana + `9/9` Python** SDK tests.
+> **NOTE FOR JUDGES (Nov 30, 2026):** This early dossier was superseded by [`README.md`](README.md) and [`JUDGE.md`](JUDGE.md). Current miner: Devnode **`#6312`** (`35` bonded intents; live status at `/api/miners/6312`), **`20,022`** OFAC SDN + Non-SDN/CMIC entries, **`29`**-tool Streamable HTTP MCP (`/api/mcp`), **`364`** signed EvalPool pairs, **`32`** `calls[]` ledger rows, and **`11/11` JS + `30/30` Solana + `9/9` Python** SDK tests.
 
 **Project Name**: Praman Desk  
 **Subtitle**: Pre-Transaction Policy Engine & Spend Gate for Autonomous Agentic Wallets  
@@ -24,13 +24,13 @@
   - **Mission 11**: Autonomous Systems (Spend Delegation Approval Caps & Circuit Breakers — #199 — In Review)
   - **Mission 12**: Mining & Power (Sovereign Mining Reserves, Wholesale Grid Power LMP & Cross-Miner Scope Arbitration — #200 — In Review)
   - **Mission 13**: Asset Management (Open Research with Receipts & Defensible Private Asset Marks — #201 — In Review)
-- **Secondary Track**: Track 02 — Miners / Providers (Devnode miner #6164 / Route #5281 / Diamond registration #6164, 15 bonded capabilities)
+- **Secondary Track**: Track 02 — Miners / Providers (Devnode miner #6312, 35 bonded intents)
   - 🏆 **Rank #1 Globally**: CONTRACT_OBLIGATION_AUDIT_GENERAL (Score: 0.5000)
   - 🏆 **Rank #1 Globally**: PURCHASE_ORDER_VERIFY_GENERAL (Score: 0.0000, top seed)
   - 🥈 **Rank #2 Globally**: SANCTIONS_SCREENING_MATCH_GENERAL (Score: 1.0000, 19,599 OFAC records + 127 EVM digital currency addresses)
   - 💎 **Rank #6 Globally**: CORPORATE_REGISTRY_LOOKUP_GENERAL (Score: 1.0000, 200+ jurisdictions GLEIF)
   - **Gold Rush Autonomous Multi-Miner Aggregator & Scope Resolution Engine**: Ingesting and arbitrating live competitor dossiers (Takar, OathCast miner 64176, NFT KING miner 7310050) with automated hierarchical scope resolution (shaft vs reef vs field) and on-chain EAS Sepolia attestations ([UID 0x33d85bed...](https://sepolia.easscan.org/attestation/view/0x33d85bed90eb3164c5124a7c26ca79be386003205265044d1425cea9b714e115))
-  - 275+ live network requests served on Devnode Miner #6164 (100% HTTP 200)
+  - 275+ live network requests served on Devnode Miner #6312 (100% HTTP 200)
 - **Supporting Track**: Track 03 — Evaluators & Truth Sources:
   - 68 Attested Rows in EvalPool (100% Eligible across 9 Intents)
   - **Upstream PR #217**: `CONTRACT_OBLIGATION` adapter (Mission 04 / #192)
@@ -41,7 +41,7 @@
   - **Upstream PR #222**: `GRID_POWER_PRICE` adapter (Mission 11 / #199, Mission 12 / #200)
   *(Historical PRs #217–#222 were superseded/closed post-PR #229; active Track 3 contributions are our batch sanctions evaluator, 651-byte `comparator.wasm`, EvalPool ground-truth submissions, and Track 3 MiniCheck LoRA-v2 modules)*  
 - **Benchmark & Policy Evaluation**: "With vs Without Telegraph" ($79,373 Capital Loss Averted across 5 Adversarial Scenarios, 100% Catch Rate vs 0% Ungrounded Baseline)  
-- **Main Competition Deadline**: December 1, 2026, 23:59 UTC  
+- **Main Competition Deadline**: 2026-12-03T23:59:59 UTC  
 - **GitHub Repository**: [https://github.com/VishAlgoDev/praman-desk](https://github.com/VishAlgoDev/praman-desk)  
 - **Live Application**: [https://praman-desk.vercel.app](https://praman-desk.vercel.app)  
 - **Settlement Ledger & Desks**: [https://praman-desk.vercel.app/desks](https://praman-desk.vercel.app/desks)  
@@ -57,7 +57,7 @@
 - **GitHub Account**: [`https://github.com/VishAlgoDev`](https://github.com/VishAlgoDev)
 - **Primary Contributor & Fee Address**: `0x98021b20Efdb7ae2C57366010a6E0fDE207b4466`
 - **Network**: Ethereum Sepolia Testnet + Solana Devnet + Telegraph Protocol Devnode (`https://devnode.telegraphprotocol.com`)
-- **Sepolia Diamond Contract (`praman-compliance-miner`, Devnode directory #6164 / RegID #6217)**: [`0x72a70e949362670Bf8bceAd24eFC5b8f950aa08b`](https://sepolia.etherscan.io/address/0x72a70e949362670Bf8bceAd24eFC5b8f950aa08b)
+- **Sepolia Diamond Contract (`praman-compliance-miner`, Devnode #6312)**: [`0x72a70e949362670Bf8bceAd24eFC5b8f950aa08b`](https://sepolia.etherscan.io/address/0x72a70e949362670Bf8bceAd24eFC5b8f950aa08b)
 - **Test USDC Contract**: [`0xcc194e1a843B658526D0D5C431f670028582Ae17`](https://sepolia.etherscan.io/address/0xcc194e1a843B658526D0D5C431f670028582Ae17)
 - **Anjoman App Registry**: Primary `praman-desk` (`9ae7025e-65be-490b-8e59-2aa598f16992`)
 
@@ -121,28 +121,28 @@ npm run mcp:test
 
 ## SECTION 04: Evidence & Verifiable Artifacts
 
-### 1. Active Miner on Sepolia Diamond (Devnode #6164 / Route #5281 / Diamond Registration #6164)
-- **Devnode Miner ID**: `6164` (`praman-compliance-miner`)
+### 1. Active Miner on Sepolia Diamond (Devnode #6312)
+- **Devnode Miner ID**: `#6312` (`praman-compliance-miner`)
 - **Devnode Route ID**: `5281`
-- **Sepolia Diamond Registration ID**: `#6164` (active on Devnode with 0 warnings; updated on Sepolia Diamond `0x72a70e949362670Bf8bceAd24eFC5b8f950aa08b`)
+- **Sepolia Diamond**: `0x72a70e949362670Bf8bceAd24eFC5b8f950aa08b` (live status: https://devnode.telegraphprotocol.com/api/miners/6312)
 - **Diamond Registration Tx**: Verified on Sepolia Etherscan at Diamond contract `0x72a70e949362670Bf8bceAd24eFC5b8f950aa08b`
 - **Active Devnode Engine Endpoint**: Live HTTP 402/200 ask endpoint at `https://devnode.telegraphprotocol.com/engine/v1/ask/5281`
-- **Supported Capabilities (15 Bonded Intents on Diamond + Universal Deep Intelligence)**:
-  1. `PURCHASE_ORDER_VERIFY_GENERAL` (Devnode 6164 + Sepolia Diamond — Rank 1)
-  2. `INVOICE_LEDGER_RECONCILE_GENERAL` (Devnode 6164 + Sepolia Diamond)
-  3. `VENDOR_VERIFY_GENERAL` (Devnode 6164 + Sepolia Diamond — 6/6 Eval Match)
-  4. `DOCUMENT_AUTHENTICITY_GENERAL` (Devnode 6164 + Sepolia Diamond)
-  5. `CORPORATE_REGISTRY_LOOKUP_GENERAL` (Devnode 6164 + Sepolia Diamond — Rank 1)
-  6. `SANCTIONS_SCREENING_MATCH_GENERAL` (Devnode 6164 + Sepolia Diamond — Rank 4)
-  7. `REGULATORY_FILING_MONITOR_GENERAL` (Devnode 6164 + Sepolia Diamond — Rank 1)
-  8. `CONTRACT_OBLIGATION_AUDIT_GENERAL` (Devnode 6164 + Sepolia Diamond — Rank 1)
-  9. `GRID_POWER_PRICE_GENERAL` (Devnode 6164 + Sepolia Diamond — Rank 1)
-  10. `WEB_SEARCH_GENERAL` (Devnode 6164 + Sepolia Diamond — Coinbase Ticker Fallback)
-  11. `ONCHAIN_TX_LOOKUP_GENERAL` (Devnode 6164 + Sepolia Diamond — Multi-Chain RPC)
-  12. `TOKEN_TOTAL_SUPPLY_VERIFY_GENERAL` (Devnode 6164 + Sepolia Diamond — ERC-20 totalSupply)
-  13. `WALLET_BALANCE_CHECK_GENERAL` (Devnode 6164 + Sepolia Diamond — Native & ERC-20)
-  14. `RESEARCH_QUERY_GENERAL` (Devnode 6164 + Sepolia Diamond — 280-char Primary Answer)
-  15. `LIQUIDITY_DEPTH_VERIFY_GENERAL` (Devnode 6164 + Sepolia Diamond — Uniswap v3 Pool Depth)
+- **Supported Capabilities (15 of the 35 bonded intents shown; ranks are from earlier grading runs, live state at /api/miners/6312)**:
+  1. `PURCHASE_ORDER_VERIFY_GENERAL` (Devnode #6312 + Sepolia Diamond — Rank 1)
+  2. `INVOICE_LEDGER_RECONCILE_GENERAL` (Devnode #6312 + Sepolia Diamond)
+  3. `VENDOR_VERIFY_GENERAL` (Devnode #6312 + Sepolia Diamond — 6/6 Eval Match)
+  4. `DOCUMENT_AUTHENTICITY_GENERAL` (Devnode #6312 + Sepolia Diamond)
+  5. `CORPORATE_REGISTRY_LOOKUP_GENERAL` (Devnode #6312 + Sepolia Diamond — Rank 1)
+  6. `SANCTIONS_SCREENING_MATCH_GENERAL` (Devnode #6312 + Sepolia Diamond — Rank 4)
+  7. `REGULATORY_FILING_MONITOR_GENERAL` (Devnode #6312 + Sepolia Diamond — Rank 1)
+  8. `CONTRACT_OBLIGATION_AUDIT_GENERAL` (Devnode #6312 + Sepolia Diamond — Rank 1)
+  9. `GRID_POWER_PRICE_GENERAL` (Devnode #6312 + Sepolia Diamond — Rank 1)
+  10. `WEB_SEARCH_GENERAL` (Devnode #6312 + Sepolia Diamond — Coinbase Ticker Fallback)
+  11. `ONCHAIN_TX_LOOKUP_GENERAL` (Devnode #6312 + Sepolia Diamond — Multi-Chain RPC)
+  12. `TOKEN_TOTAL_SUPPLY_VERIFY_GENERAL` (Devnode #6312 + Sepolia Diamond — ERC-20 totalSupply)
+  13. `WALLET_BALANCE_CHECK_GENERAL` (Devnode #6312 + Sepolia Diamond — Native & ERC-20)
+  14. `RESEARCH_QUERY_GENERAL` (Devnode #6312 + Sepolia Diamond — 280-char Primary Answer)
+  15. `LIQUIDITY_DEPTH_VERIFY_GENERAL` (Devnode #6312 + Sepolia Diamond — Uniswap v3 Pool Depth)
   10. `MINING_INTELLIGENCE_GENERAL` (Served via `/api/miner/mining-intelligence`, `/api/gold-rush/aggregate`, and MCP tool `query_mining_intelligence`)
 
 ### 2. Standalone WASM Arithmetic Comparator
