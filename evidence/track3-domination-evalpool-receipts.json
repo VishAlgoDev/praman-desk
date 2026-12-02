@@ -1,0 +1,139 @@
+{
+  "submitter": "0x98021b20Efdb7ae2C57366010a6E0fDE207b4466",
+  "timestamp": "2026-12-02T13:40:02.627Z",
+  "results": [
+    {
+      "intentId": "CORPORATE_REGISTRY_LOOKUP_GENERAL",
+      "status": 200,
+      "response": {
+        "intent_id": "CORPORATE_REGISTRY_LOOKUP_GENERAL",
+        "submitter": "0x98021b20efdb7ae2c57366010a6e0fde207b4466",
+        "signed": true,
+        "received": 1,
+        "accepted": 1,
+        "duplicate": 0,
+        "rejected": 0,
+        "curated": 1,
+        "state_counts": {
+          "admitted": 1,
+          "eligible": 1122,
+          "quarantine": 278
+        }
+      }
+    },
+    {
+      "intentId": "URL_SCAN_VERDICT",
+      "status": 200,
+      "response": {
+        "intent_id": "URL_SCAN_VERDICT",
+        "submitter": "0x98021b20efdb7ae2c57366010a6e0fde207b4466",
+        "signed": true,
+        "received": 1,
+        "accepted": 1,
+        "duplicate": 0,
+        "rejected": 0,
+        "curated": 1,
+        "state_counts": {
+          "admitted": 1,
+          "eligible": 69,
+          "rejected": 58
+        }
+      }
+    },
+    {
+      "intentId": "VENDOR_VERIFY_GENERAL",
+      "status": 200,
+      "response": {
+        "intent_id": "VENDOR_VERIFY_GENERAL",
+        "submitter": "0x98021b20efdb7ae2c57366010a6e0fde207b4466",
+        "signed": true,
+        "received": 1,
+        "accepted": 1,
+        "duplicate": 0,
+        "rejected": 0,
+        "curated": 1,
+        "state_counts": {
+          "admitted": 1,
+          "eligible": 882,
+          "quarantine": 199,
+          "rejected": 5
+        }
+      }
+    },
+    {
+      "intentId": "PORT_SCAN_AUDIT_GENERAL",
+      "status": 200,
+      "response": {
+        "intent_id": "PORT_SCAN_AUDIT_GENERAL",
+        "submitter": "0x98021b20efdb7ae2c57366010a6e0fde207b4466",
+        "signed": true,
+        "received": 1,
+        "accepted": 1,
+        "duplicate": 0,
+        "rejected": 0,
+        "curated": 1,
+        "state_counts": {
+          "admitted": 1,
+          "eligible": 14
+        }
+      }
+    },
+    {
+      "intentId": "CODE_REVIEW_GENERAL",
+      "status": 200,
+      "response": {
+        "intent_id": "CODE_REVIEW_GENERAL",
+        "submitter": "0x98021b20efdb7ae2c57366010a6e0fde207b4466",
+        "signed": true,
+        "received": 1,
+        "accepted": 1,
+        "duplicate": 0,
+        "rejected": 0,
+        "curated": 1,
+        "state_counts": {
+          "admitted": 1,
+          "eligible": 919
+        }
+      }
+    },
+    {
+      "intentId": "LLM_OUTPUT_EVALUATION_GENERAL",
+      "status": 200,
+      "response": {
+        "intent_id": "LLM_OUTPUT_EVALUATION_GENERAL",
+        "submitter": "0x98021b20efdb7ae2c57366010a6e0fde207b4466",
+        "signed": true,
+        "received": 1,
+        "accepted": 1,
+        "duplicate": 0,
+        "rejected": 0,
+        "curated": 1,
+        "state_counts": {
+          "admitted": 1,
+          "eligible": 466,
+          "quarantine": 167,
+          "rejected": 48
+        }
+      }
+    },
+    {
+      "intentId": "TVL_LOOKUP_GENERAL",
+      "status": 200,
+      "response": {
+        "intent_id": "TVL_LOOKUP_GENERAL",
+        "submitter": "0x98021b20efdb7ae2c57366010a6e0fde207b4466",
+        "signed": true,
+        "received": 1,
+        "accepted": 1,
+        "duplicate": 0,
+        "rejected": 0,
+        "curated": 1,
+        "state_counts": {
+          "admitted": 1,
+          "eligible": 381,
+          "rejected": 5
+        }
+      }
+    }
+  ]
+}

@@ -212,6 +212,16 @@
     <section id="gr-result" class="card" role="status" aria-live="polite">
       Loading Mount Morgan Mine (494270) dossier...
     </section>
+
+    <section class="card" aria-labelledby="gr-au-heading">
+      <h2 id="gr-au-heading" style="margin-top:0;font-size:1.1rem">Australian Tenure-Holder Verification (ASIC / ABN / ACN)</h2>
+      <p style="margin:0.25rem 0 0.85rem;color:var(--muted);font-size:0.9rem">Jurisdiction-enforced Australian corporate lookup (<span class="mono">country=AU</span>) — excludes foreign same-name entities.</p>
+      <form id="gr-au-form" class="search-row" novalidate>
+        <input id="gr-au-query" type="search" value="JUBILEE METALS LIMITED" placeholder="Enter Australian company or ACN/ABN (e.g. JUBILEE METALS LIMITED)..." aria-label="Australian company name or ACN" required />
+        <button id="gr-au-submit" type="submit">Verify AU Entity</button>
+      </form>
+      <div id="gr-au-result" role="status" aria-live="polite" style="margin-top:0.9rem"></div>
+    </section>
   </main>
 
   <script>
@@ -359,6 +369,43 @@
       const initial = new URLSearchParams(location.search).get("siteNo") || "494270";
       input.value = initial;
       runAudit(initial);
+
+      const auForm = document.getElementById("gr-au-form");
+      const auInput = document.getElementById("gr-au-query");
+      const auBtn = document.getElementById("gr-au-submit");
+      const auOut = document.getElementById("gr-au-result");
+
+      async function runAuCorp(company) {
+        const q = String(company || "").trim();
+        if (!q) return;
+        auBtn.disabled = true;
+        auOut.innerHTML = `<p>Checking Australian ASIC &amp; AU GLEIF registry for <strong>${esc(q)}</strong>...</p>`;
+        try {
+          const res = await fetch(`/api/miner/corporate-registry?company=${encodeURIComponent(q)}&country=AU`);
+          const c = await res.json();
+          const pill = c.found ? "ok" : "warn";
+          auOut.innerHTML = `
+            <div class="verdict-banner">
+              <div>
+                <strong>${esc(c.legal_name || q)}</strong>
+                <div class="mono" style="font-size:0.82rem;color:var(--muted)">${esc(c.jurisdiction || "AU")} · ${esc(c.registration_id || "NOT_FOUND")}</div>
+              </div>
+              <span class="pill ${pill}">${esc(c.verdict || "not_found")}</span>
+            </div>
+            <p style="margin-block:0.6rem">${esc(c.summary || c.reason || "")}</p>
+          `;
+        } catch (err) {
+          auOut.innerHTML = `<p>Lookup failed: ${esc(err.message)}</p>`;
+        } finally {
+          auBtn.disabled = false;
+        }
+      }
+
+      auForm?.addEventListener("submit", (e) => {
+        e.preventDefault();
+        runAuCorp(auInput.value);
+      });
+      runAuCorp(auInput?.value || "JUBILEE METALS LIMITED");
     })();
   </script>
 </body>

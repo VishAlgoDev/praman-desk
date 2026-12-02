@@ -1,0 +1,130 @@
+{
+  "poId": "PO-SIEMENS-2026-011W",
+  "vendor": "Siemens Aktiengesellschaft",
+  "lei": "W38RGI023J3WT1HWRP32",
+  "domain": "https://siemens.com",
+  "currency": "USD",
+  "poAmount": 1000,
+  "deliveredAmount": 1000,
+  "live": false,
+  "countersignMemo": {
+    "memo_version": 1,
+    "id": "commodities-2026-12-01-218682e2",
+    "created_at": "2026-12-01T15:34:59.217Z",
+    "pack": "commodities",
+    "mission": "Praman #12 synthetic procurement document reconciliation",
+    "subject": {
+      "name": "Siemens Aktiengesellschaft / PO-SIEMENS-2026-011W",
+      "fields": {
+        "seller": "Siemens Aktiengesellschaft",
+        "jurisdiction": "DE",
+        "po-id": "PO-SIEMENS-2026-011W",
+        "lei": "W38RGI023J3WT1HWRP32",
+        "domain": "siemens.com",
+        "order-packet": "{\"mode\":\"illustrative\",\"source\":\"Praman-supplied synthetic test records\",\"label\":\"SYNTHETIC_DEMO_RECORD\",\"purchaseOrder\":{\"id\":\"PO-SIEMENS-2026-011W\",\"poId\":\"PO-SIEMENS-2026-011W\",\"date\":\"2026-11-28\",\"supplier\":\"Siemens Aktiengesellschaft\",\"lei\":\"W38RGI023J3WT1HWRP32\",\"jurisdiction\":\"DE\",\"domain\":\"siemens.com\",\"item\":\"Industrial Edge Gateway SEG-400\",\"qty\":10,\"unitUsd\":100,\"totalUsd\":1000,\"currency\":\"USD\"},\"invoice\":{\"invoiceId\":\"INV-SIE-2026-011W\",\"poId\":\"PO-SIEMENS-2026-011W\",\"date\":\"2026-11-30\",\"supplier\":\"Siemens Aktiengesellschaft\",\"lei\":\"W38RGI023J3WT1HWRP32\",\"qtyBilled\":10,\"unitUsd\":100,\"totalUsd\":1000,\"currency\":\"USD\",\"bol\":\"BOL-LA-2026-011W\"},\"goodsReceived\":{\"grnId\":\"GRN-LAX-2026-011W\",\"poId\":\"PO-SIEMENS-2026-011W\",\"invoiceId\":\"INV-SIE-2026-011W\",\"bol\":\"BOL-LA-2026-011W\",\"container\":\"MSKU9011224\",\"receivedDate\":\"2026-12-01\",\"facility\":\"Port of LA PierPass Demo Terminal\",\"unitsAccepted\":10,\"unitsDamaged\":0,\"acceptedUsd\":1000,\"status\":\"FULL_DELIVERY_CONFIRMED\"}}"
+      }
+    },
+    "decision": "GO",
+    "decision_label": "PROCEED",
+    "reasons": [
+      "All 4 checks came back clean."
+    ],
+    "payment_conditions": {
+      "basis": "illustrative",
+      "document_decision": "PROCEED"
+    },
+    "findings": [
+      {
+        "checkId": "order:praman-references",
+        "title": "Order, invoice and goods receipt reference match",
+        "why": "Reconcile the synthetic source records supplied by Praman for this dry run.",
+        "verdict": "clear",
+        "summary": "Synthetic PO, invoice and goods receipt refer to the same order. The invoice and GRN cite the same bill of lading.",
+        "critical": true,
+        "corroboration": "not_needed",
+        "evidence": [],
+        "facts": {
+          "fixture": "SYNTHETIC_DEMO_RECORD",
+          "poId": "PO-SIEMENS-2026-011W",
+          "invoiceId": "INV-SIE-2026-011W",
+          "grnId": "GRN-LAX-2026-011W",
+          "billOfLadingRef": "BOL-LA-2026-011W",
+          "containerRef": "MSKU9011224",
+          "supplier": "Siemens Aktiengesellschaft",
+          "lei": "W38RGI023J3WT1HWRP32"
+        }
+      },
+      {
+        "checkId": "order:praman-quantity",
+        "title": "Billed and received quantities match",
+        "why": "Reconcile the synthetic source records supplied by Praman for this dry run.",
+        "verdict": "clear",
+        "summary": "The synthetic GRN shows all 10 billed units accepted and zero damaged.",
+        "critical": true,
+        "corroboration": "not_needed",
+        "evidence": [],
+        "facts": {
+          "fixture": "SYNTHETIC_DEMO_RECORD",
+          "ordered": 10,
+          "billed": 10,
+          "accepted": 10,
+          "damaged": 0
+        }
+      },
+      {
+        "checkId": "order:praman-reconciliation",
+        "title": "Accepted value matches the invoice and order",
+        "why": "Reconcile the synthetic source records supplied by Praman for this dry run.",
+        "verdict": "clear",
+        "summary": "The order, invoice and GRN reconcile to USD 1,000 for ten units at USD 100 each.",
+        "critical": true,
+        "corroboration": "not_needed",
+        "evidence": [],
+        "facts": {
+          "fixture": "SYNTHETIC_DEMO_RECORD",
+          "currency": "USD",
+          "orderAmount": 1000,
+          "invoiceAmount": 1000,
+          "acceptedAmount": 1000
+        }
+      },
+      {
+        "checkId": "order:praman-date-ordering",
+        "title": "Document dates are in chronological order",
+        "why": "Reconcile the synthetic source records supplied by Praman for this dry run.",
+        "verdict": "clear",
+        "summary": "The synthetic goods receipt follows the order and invoice dates.",
+        "critical": true,
+        "corroboration": "not_needed",
+        "evidence": [],
+        "facts": {
+          "fixture": "SYNTHETIC_DEMO_RECORD",
+          "poDate": "2026-11-28",
+          "invoiceDate": "2026-11-30",
+          "receivedDate": "2026-12-01"
+        }
+      }
+    ],
+    "evidence": [],
+    "coverage": {
+      "total": 4,
+      "answered": 4,
+      "unknown": 0,
+      "skipped": 0
+    },
+    "cost": {
+      "total_usd": 0,
+      "paid_calls": 0,
+      "budget_usd": 0,
+      "per_finding_usd": 0
+    },
+    "network": {
+      "node": "https://devnode.telegraphprotocol.com",
+      "chain": "eip155:11155111",
+      "asset": "0xcc194e1a843B658526D0D5C431f670028582Ae17"
+    },
+    "agent": "0x77301A935d97F9c08d1F50829060B0Eb31346d5E",
+    "digest": "0x27b151a90f0522f9411daf6e39adf97fdf3ba9fef1ebcd6b0e7d33d97879aec5",
+    "signature": "0xab51fca47cb51a80fd5bbc4fa3ce442073efddc54ec33e3d2528773887eb444e06d5279ebe635fbe7867ee88c2cacfdc928fcbdb939e4173015f25de440b9ae81c"
+  }
+}
