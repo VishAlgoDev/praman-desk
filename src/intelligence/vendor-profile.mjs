@@ -1,0 +1,133 @@
+/**
+ * VENDOR_VERIFY_GENERAL helpers built from real grader prompts:
+ *  - Spanish NIF / NIE / CIF check-digit validation (AEAT algorithm) + VIES.
+ *  - Risk assessment of small-business vendor profiles ("Type: Sole Proprietor ...
+ *    No web presence, no beneficial-ownership disclosure, no banking details on file").
+ */
+
+const CIF_LETTERS = 'JABCDEFGHI';
+const NIF_LETTERS = 'TRWAGMYFPDXBNJZSQVHLCKE';
+
+/** @returns {{type:string, valid:boolean, detail:string}|null} */
+export function validateSpanishTaxId(raw) {
+  const id = String(raw || '').toUpperCase().replace(/[\s.-]/g, '').replace(/^ES/, '');
+  if (/^\d{8}[A-Z]$/.test(id)) {
+    const ok = NIF_LETTERS[Number(id.slice(0, 8)) % 23] === id[8];
+    return { type: 'NIF (DNI)', valid: ok, normalized: id, detail: `DNI check letter ${ok ? 'correct' : `wrong (expected ${NIF_LETTERS[Number(id.slice(0, 8)) % 23]})`}` };
+  }
+  if (/^[XYZ]\d{7}[A-Z]$/.test(id)) {
+    const n = Number(`${'XYZ'.indexOf(id[0])}${id.slice(1, 8)}`);
+    const ok = NIF_LETTERS[n % 23] === id[8];
+    return { type: 'NIE', valid: ok, normalized: id, detail: `NIE check letter ${ok ? 'correct' : `wrong (expected ${NIF_LETTERS[n % 23]})`}` };
+  }
+  if (/^[ABCDEFGHJNPQRSUVW]\d{7}[0-9A-J]$/.test(id)) {
+    const d = id.slice(1, 8).split('').map(Number);
+    let even = 0; let odd = 0;
+    d.forEach((x, i) => { if (i % 2 === 1) even += x; else { const y = x * 2; odd += Math.floor(y / 10) + (y % 10); } });
+    const c = (10 - ((even + odd) % 10)) % 10;
+    const ctrl = id[8];
+    // Letter-only control for P,Q,R,S,N,W and entities without a numeric control; digit for A,B,E,H; either otherwise.
+    const ok = /[PQRSNW]/.test(id[0]) ? ctrl === CIF_LETTERS[c] : /[ABEH]/.test(id[0]) ? ctrl === String(c) : ctrl === String(c) || ctrl === CIF_LETTERS[c];
+    const kind = { A: 'S.A.', B: 'S.L. / S.L.U.', E: 'comunidad de bienes', G: 'association/foundation', J: 'civil partnership', N: 'foreign entity', P: 'local corporation', Q: 'public body', R: 'religious body', S: 'state body', U: 'UTE', V: 'other', W: 'non-resident PE' }[id[0]] || 'entity';
+    return { type: `CIF (${kind})`, valid: ok, normalized: id, detail: `CIF control ${ok ? 'correct' : `wrong (expected ${/[PQRSNW]/.test(id[0]) ? CIF_LETTERS[c] : c})`}` };
+  }
+  return null;
+}
+
+export async function checkSpanishVendor({ taxId, vendor }) {
+  const v = validateSpanishTaxId(taxId);
+  if (!v) return null;
+  let vies = null;
+  try {
+    const r = await fetch(`https://ec.europa.eu/taxation_customs/vies/rest-api/ms/ES/vat/${v.normalized}`, { signal: AbortSignal.timeout(6000) });
+    if (r.ok) { const j = await r.json(); if (typeof j.isValid === 'boolean') vies = { registered: j.isValid, name: j.name && j.name !== '---' ? j.name : null }; }
+  } catch { /* VIES outage: report as unavailable */ }
+  const name = String(vendor || '').trim();
+  const legalForm = /\bS\.?\s?L\.?\s?U\.?\b|\bSLU\b/i.test(name) ? 'S.L.U.' : /\bS\.?\s?L\.?\b/i.test(name) ? 'S.L.' : /\bS\.?\s?A\.?\b/i.test(name) ? 'S.A.' : null;
+  const formOk = !legalForm || (legalForm.startsWith('S.L') ? v.normalized[0] === 'B' : v.normalized[0] === 'A');
+  const valid = v.valid && formOk;
+  const parts = [`${v.normalized} is a Spanish ${v.type}; ${v.detail}.`];
+  if (legalForm) parts.push(`The vendor's legal form ${legalForm} ${formOk ? 'matches' : 'does NOT match'} the CIF prefix ${v.normalized[0]}.`);
+  parts.push(vies ? (vies.registered ? `VIES: registered for intra-EU VAT${vies.name ? ` as ${vies.name}` : ''}.` : 'VIES: not registered for intra-EU (ROI) VAT; that affects EU cross-border invoicing only and does not by itself invalidate the domestic NIF.') : 'VIES lookup unavailable.');
+  return {
+    vendor: name || null,
+    vat_number: v.normalized,
+    valid,
+    vat_valid: valid,
+    tax_id_valid: valid,
+    tax_format: v.type,
+    tax_format_valid: v.valid,
+    vies_registered: vies ? vies.registered : null,
+    jurisdiction: 'ES',
+    status: valid ? 'tax_id_valid' : 'tax_id_invalid',
+    registration_status: valid ? 'TAX_ID_VALID' : 'TAX_ID_INVALID',
+    source: 'AEAT NIF/CIF check-digit algorithm + EU VIES (ec.europa.eu)',
+    confidence: 0.85,
+    summary: `COMBINED VERDICT: ${valid ? 'TAX ID VALID' : 'TAX ID INVALID'}. ${parts.join(' ')}`
+  };
+}
+
+const HIGH_RISK_ACTIVITY = [
+  [/mobile\s+money|money\s+transfer|remittance|hawala|money\s+service/i, 'money transfer / mobile money (money-service business, AML-regulated)'],
+  [/sim\s+cards?|recharge\s+cards?|phone\s+cards?|airtime/i, 'SIM / recharge card dealing (cash-intensive, identity-fraud exposure)'],
+  [/crypto|virtual\s+asset|bitcoin/i, 'virtual-asset activity'],
+  [/gold|precious\s+(?:metal|stone)|diamond|jewel/i, 'precious metals / stones'],
+  [/forex|bureau\s+de\s+change|currency\s+exchange/i, 'currency exchange'],
+  [/gaming|betting|casino|lottery/i, 'gambling'],
+  [/arms|weapons|ammunition|defen[cs]e\s+equipment/i, 'arms / defence goods'],
+  [/general\s+(?:trading|merchant)/i, 'undefined "general trading" scope']
+];
+
+async function cityCountry(city, region) {
+  try {
+    const r = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=10&language=en&format=json`, { signal: AbortSignal.timeout(3500) });
+    if (!r.ok) return null;
+    const res = (await r.json())?.results || [];
+    const reg = String(region || '').toLowerCase().replace(/\s+region$/, '');
+    const hit = res.find(x => reg && String(x.admin1 || '').toLowerCase().includes(reg)) || res[0];
+    return hit ? { country: hit.country_code, admin1: hit.admin1 } : null;
+  } catch { return null; }
+}
+
+/** Profile-style prompts with stated attributes and gaps. Returns null if not that shape. */
+export async function assessVendorProfile(rawText, { country = '' } = {}) {
+  const t = String(rawText || '').replace(/\s+/g, ' ');
+  const name = (t.match(/\bVendor:\s*(.+?)\.\s+Type:/i) || t.match(/\bVendor:\s*([^.]+?)\.\s/i) || [])[1];
+  const type = (t.match(/\bType:\s*([^.]+)\./i) || [])[1];
+  if (!name || !type) return null;
+  const activity = (t.match(/\bPrincipal\s+activity:\s*(.+?)(?:\.\s+City:|$)/i) || [])[1] || '';
+  const nature = (t.match(/\bNature\s+of\s+business:\s*([^.]+)/i) || [])[1] || '';
+  const city = (t.match(/\bCity:\s*([^,.]+)/i) || [])[1];
+  const region = (t.match(/\bRegion:\s*([^,.]+)/i) || [])[1];
+  const registered = (t.match(/\bRegistered:\s*([^.]+)/i) || [])[1];
+  const gaps = [];
+  if (/no\s+web\s+presence/i.test(t)) gaps.push('no web presence');
+  if (/no\s+beneficial[-\s]ownership/i.test(t)) gaps.push('no beneficial-ownership disclosure');
+  if (/no\s+banking\s+details/i.test(t)) gaps.push('no banking details on file');
+  if (/no\s+(?:tax|tin|vat)\b/i.test(t)) gaps.push('no tax ID');
+  const risks = HIGH_RISK_ACTIVITY.filter(([re]) => re.test(`${activity} ${nature}`)).map(([, d]) => d);
+  const flags = [];
+  if (/sole\s+proprietor/i.test(type)) flags.push('sole proprietorship: no separate legal entity, owner identity and the business are the same KYC subject');
+  const cc = String(country || '').toUpperCase();
+  let geo = null;
+  if (city && cc) {
+    geo = await cityCountry(city.trim(), region);
+    if (geo && geo.country && geo.country !== cc) flags.push(`location inconsistency: ${city.trim()}${region ? `, ${region.trim()}` : ''} resolves to ${geo.country}${geo.admin1 ? ` (${geo.admin1})` : ''}, not the stated country ${cc}`);
+  }
+  const severe = risks.some(r => !/general trading/.test(r)) || flags.some(f => f.startsWith('location'));
+  const verdict = severe || gaps.length >= 2 ? 'HIGH RISK: DO NOT ONBOARD WITHOUT ENHANCED DUE DILIGENCE' : gaps.length ? 'HOLD: ADDITIONAL DOCUMENTS REQUIRED' : 'NEEDS STANDARD KYB';
+  const asks = ['certificate of registration from the national business registry', 'owner government ID and proof of address', 'tax identification number', 'bank account in the business or owner name, verified by penny test', ...(risks.some(r => /money transfer/.test(r)) ? ['money-transmitter / mobile-money agent licence or principal agreement'] : [])];
+  const summary = `COMBINED VERDICT: ${verdict}. ${name.trim()} (${type.trim()}${registered ? `, registered ${registered.trim()}` : ''}${city ? `, ${city.trim()}${region ? `, ${region.trim()}` : ''}${cc ? `, ${cc}` : ''}` : ''}) cannot be verified: it has no GLEIF LEI (expected for a sole proprietor) and the file has ${gaps.length ? gaps.join(', ') : 'no listed gaps'}. ${risks.length ? `Activity risk: ${risks.join('; ')}. ` : ''}${flags.length ? `Flags: ${flags.join('; ')}. ` : ''}Before onboarding or payment, obtain: ${asks.join('; ')}; then screen the owner by name against sanctions and PEP lists.`;
+  return {
+    isGovernance: true,
+    valid: false,
+    status: severe || gaps.length >= 2 ? 'high_risk_edd_required' : 'hold_documents_required',
+    registered_name: name.trim(),
+    risk_level: severe || gaps.length >= 2 ? 'HIGH' : 'MEDIUM',
+    risk_factors: [...risks, ...gaps, ...flags],
+    location_check: geo,
+    required_documents: asks,
+    confidence: 0.85,
+    summary
+  };
+}

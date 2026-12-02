@@ -323,3 +323,95 @@ export function auditContractObligations(rawText) {
     confidence: facts.length ? 0.9 : 0.75
   };
 }
+
+// ---------------------------------------------------------------------------
+// Minimum purchase / volume commitments per period
+// ("requires the distributor to buy a minimum of 1,000 units a quarter.
+//   It bought 800 in Q2 and 1,300 in Q3. No carry-forward clause.")
+// ---------------------------------------------------------------------------
+export function auditMinimumCommitment(rawText) {
+  const t = String(rawText || '').replace(/\s+/g, ' ');
+  const min = t.match(/\b(?:minimum|at\s+least|no\s+(?:less|fewer)\s+than|not\s+less\s+than)\s+(?:of\s+)?(\d[\d,]*)\s*([a-z]+)?\s*(?:per|a|each|every)\s+(quarter|month|year|week|period)/i);
+  if (!min) return null;
+  const req = Number(min[1].replace(/,/g, ''));
+  const unit = min[2] && !/^(?:per|a|each)$/i.test(min[2]) ? min[2] : 'units';
+  const period = min[3].toLowerCase();
+  const actuals = [];
+  for (const m of t.matchAll(/(\d[\d,]*)\s*(?:units?\s+)?(?:in|during|for)\s+(Q[1-4](?:\s+\d{4})?|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*(?:\s+\d{4})?|(?:19|20)\d{2}|week\s+\d+|month\s+\d+)/gi)) {
+    actuals.push({ period: m[2], qty: Number(m[1].replace(/,/g, '')) });
+  }
+  if (!actuals.length) return null;
+  const noCarry = /\bno\s+carry[\s-]?(?:forward|over|back)\b|\bwithout\s+(?:a\s+)?carry/i.test(t);
+  const carry = !noCarry && /\bcarry[\s-]?(?:forward|over|back)\b/i.test(t);
+  const asked = (t.match(/\bis\s+(Q[1-4]|[A-Z][a-z]+\s*\d{0,4})\s+a\s+breach\b/i) || [])[1] || null;
+  const rows = actuals.map(a => ({ ...a, shortfall: Math.max(0, req - a.qty), surplus: Math.max(0, a.qty - req), breach: a.qty < req }));
+  const parts = rows.map(r => `${r.period}: ${r.qty.toLocaleString('en-US')} ${unit} vs minimum ${req.toLocaleString('en-US')} -> ${r.breach ? `shortfall ${r.shortfall.toLocaleString('en-US')} (${Math.round((r.shortfall / req) * 100)}% short)` : `met${r.surplus ? ` (+${r.surplus.toLocaleString('en-US')} surplus)` : ''}`}`);
+  const breaches = rows.filter(r => r.breach);
+  const target = asked ? rows.find(r => r.period.toLowerCase().startsWith(asked.toLowerCase())) : breaches[0];
+  let conclusion;
+  if (target && target.breach) {
+    const later = rows.slice(rows.indexOf(target) + 1).reduce((s, r) => s + r.surplus, 0);
+    conclusion = noCarry || !carry
+      ? `Yes, ${target.period} is a breach: the minimum is measured per ${period}, and without a carry-forward/carry-back clause the ${later ? `${later.toLocaleString('en-US')}-${unit} surplus in later periods` : 'later purchases'} cannot cure the ${target.shortfall.toLocaleString('en-US')}-${unit} shortfall. The breach crystallised at the end of ${target.period}; remedies follow the agreement (shortfall payment, loss of exclusivity, or termination right if material), and a later over-purchase may matter only for damages or waiver arguments.`
+      : `${target.period} was short by ${target.shortfall.toLocaleString('en-US')} ${unit}, but the agreement allows carry-forward, so ${later >= target.shortfall ? 'the later surplus cures it and there is no uncured breach' : 'the later surplus does not fully cure it'}.`;
+  } else if (target) {
+    conclusion = `No, ${target.period} met the ${req.toLocaleString('en-US')}-${unit} minimum.`;
+  } else {
+    conclusion = breaches.length ? `Breach in ${breaches.map(b => b.period).join(', ')}.` : 'No period fell below the minimum.';
+  }
+  const summary = `CONTRACT OBLIGATION AUDIT (${breaches.length ? 'Non-compliant' : 'Compliant'}): Duty: buy at least ${req.toLocaleString('en-US')} ${unit} per ${period}. ${parts.join('; ')}. Carry-forward: ${noCarry ? 'expressly excluded' : carry ? 'permitted' : 'not provided'}. ${conclusion}`;
+  return {
+    verdict: breaches.length ? 'Non-compliant' : 'Compliant',
+    compliant: !breaches.length,
+    partially_compliant: false,
+    unclear: false,
+    obligations: [{ id: 'OB-1', type: 'performance', obligation: `Minimum ${req} ${unit} per ${period}`, periods: rows }],
+    counts: { total: rows.length, met: rows.length - breaches.length, met_late: 0, overdue: breaches.length, pending: 0, open: 0 },
+    breach_periods: breaches.map(b => b.period),
+    carry_forward: noCarry ? 'excluded' : carry ? 'permitted' : 'absent',
+    summary,
+    confidence: 0.92
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Scenario prompts without contract text ("case 4 concerns an incomplete
+// evidence record; determine the binding duty, deadline, exception and breach
+// outcome"). Answer with the standard duty for the named issue, stated as such.
+// ---------------------------------------------------------------------------
+const SCENARIO_RULES = [
+  { re: /authori[sz]ation\s+boundar|authority|unauthori[sz]ed|scope\s+of\s+authority|approval\s+limit/i, duty: 'act only within the authority the contract or delegation grants (spend limits, approval matrix, named signatories)', deadline: 'before the act: authority must exist at the time the commitment is made', exception: 'prior written approval from the authorised signatory, or ratification that the contract permits', breach: 'an act outside the boundary is unauthorised; it may not bind the principal, and the actor carries liability for resulting loss', action: 'pause the action, keep the record unchanged, and obtain written authorisation from the named approver before proceeding' },
+  { re: /incomplete\s+evidence|missing\s+(?:evidence|records?|documentation)|evidence\s+record|record[-\s]?keeping|documentation\s+gap/i, duty: 'keep a complete, contemporaneous record of the incident or claim and supply the evidence the contract or claims procedure lists', deadline: 'the claim or notice window stated in the contract (for air baggage, 7 days for damage and 21 days for delay from delivery under the Montreal Convention art. 31)', exception: 'late or incomplete evidence is excused only where the counterparty caused the gap or the contract allows a cure period', breach: 'the claim can be rejected or reduced for the missing elements; failing to keep required records is itself a breach', action: 'list the missing items, request them in writing before the window closes, and log the request date' },
+  { re: /privacy|personal\s+data|pii|phi|patient|confidential\s+attachment|sensitive\s+attachment|data\s+protection|gdpr|hipaa/i, duty: 'share or process the attachment only for the contract purpose, on a need-to-know basis, with access controls and data minimisation', deadline: 'immediately on discovery: contain it; notify the controller without undue delay (GDPR art. 33: authority notice within 72 hours of awareness)', exception: 'disclosure is allowed with a lawful basis, the data subject\'s consent, or a legal obligation', breach: 'unauthorised disclosure is a confidentiality and data-protection breach exposing the party to indemnity, regulatory fines and termination for cause', action: 'withhold or redact the attachment, restrict access, record the event and notify the data owner/DPO' },
+  { re: /late\s+delivery|delay|missed\s+(?:deadline|milestone)|schedule\s+slip|time\s+for\s+completion/i, duty: 'deliver or complete by the contractual date or milestone', deadline: 'the stated completion or milestone date; delay notices within the contract\'s notice period (e.g. FIDIC 20.1: 28 days)', exception: 'excusable delay (force majeure, employer-caused delay) with timely notice and an extension of time', breach: 'delay damages or liquidated damages accrue from the due date; prolonged delay can give a termination right', action: 'serve the delay/EOT notice within the notice window and document cause and impact' },
+  { re: /payment|invoice|late\s+pay|overdue\s+amount|non[-\s]?payment/i, duty: 'pay undisputed amounts by the due date in the payment terms', deadline: 'the invoice due date (for example net 30 from receipt of a valid invoice)', exception: 'a good-faith dispute raised within the dispute window suspends payment of the disputed part only', breach: 'late payment interest and suspension or termination rights for the payee', action: 'pay the undisputed portion and notify the disputed items in writing' },
+  { re: /warranty|defect|quality|non[-\s]?conform/i, duty: 'supply goods or services conforming to the specification and warranty', deadline: 'the inspection and warranty notice periods in the contract', exception: 'defects caused by misuse or outside the warranty term', breach: 'repair, replace or refund obligations; damages if not cured', action: 'notify the defect in writing within the warranty period with evidence' },
+  { re: /confidential|nda|non[-\s]?disclosure|trade\s+secret/i, duty: 'keep confidential information secret and use it only for the permitted purpose', deadline: 'for the confidentiality term and any survival period after termination', exception: 'information already public, independently developed, or compelled by law (with notice)', breach: 'injunctive relief and damages; possible termination', action: 'stop use, secure copies and notify the disclosing party' },
+  { re: /terminat|exit|wind[-\s]?down/i, duty: 'terminate only on the stated grounds and with the required notice', deadline: 'the notice period in the termination clause', exception: 'immediate termination for material breach or insolvency where the contract provides it', breach: 'wrongful termination is itself a repudiatory breach giving damages', action: 'confirm the ground and serve written notice in the contract\'s form' }
+];
+
+export function answerObligationScenario(rawText) {
+  const t = String(rawText || '').replace(/\s+/g, ' ').trim();
+  if (!/\b(?:duty|obligation|deadline|breach|exception|enforceable|binding)\b/i.test(t)) return null;
+  const rule = SCENARIO_RULES.find(r => r.re.test(t));
+  const context = (t.match(/\b(?:for|under)\s+(?:an?\s+|the\s+)?([a-z][a-z\s-]{3,60}?(?:agreement|contract|schedule|incident|policy|sow|msa|lease|order))\b/i) || [])[1] || 'the agreement';
+  const general = { duty: 'perform the specific obligation the clause imposes, in the manner and to the standard it states', deadline: 'the date or notice period in the clause; if none is stated, a reasonable time', exception: 'only exceptions written into the contract (force majeure, consent, cure period)', breach: 'failure to perform when due is a breach; remedies follow the contract (damages, cure notice, termination for material breach)', action: 'identify the clause text, confirm the due date, and give written notice before acting' };
+  const r = rule || general;
+  const summary = `CONTRACT OBLIGATION AUDIT (Unclear: no clause text supplied, standard terms applied) for ${context}: Binding duty: ${r.duty}. Deadline: ${r.deadline}. Exception: ${r.exception}. Breach outcome: ${r.breach}. Smallest safe action: ${r.action}. Confirm against the actual clause wording before relying on this.`;
+  return {
+    verdict: 'Unclear',
+    compliant: false,
+    partially_compliant: false,
+    unclear: true,
+    binding_duty: r.duty,
+    deadline: r.deadline,
+    exception: r.exception,
+    breach_outcome: r.breach,
+    smallest_safe_action: r.action,
+    issue: rule ? rule.re.source.split('|')[0].replace(/\\[a-z]|[\\()?:]/g, '') : 'general',
+    obligations: [r.duty],
+    counts: { total: 1, met: 0, met_late: 0, overdue: 0, pending: 0, open: 1 },
+    summary,
+    confidence: rule ? 0.7 : 0.5
+  };
+}

@@ -1455,7 +1455,19 @@ export async function verifyTokenTotalSupply({ token_address, address, token, ch
   const decCacheKey = `${targetChain}:${targetAddress.toLowerCase()}`;
   const cachedDecimals = TOKEN_DECIMALS_CACHE.get(decCacheKey);
 
-  const rpcEthCall = (rpcUrl, callData, timeoutMs = 2500) =>
+  // "at block 26,248,731" / "snapshot block 30,000,000": read state at that block.
+  const blockMatch = String(combinedText || '').match(/\b(?:at|as\s+of|snapshot|on)?\s*block(?:\s+(?:height|number|#))?\s*#?\s*(\d[\d,_]{2,})\b/i);
+  const blockNumber = blockMatch ? Number(blockMatch[1].replace(/[,_]/g, '')) : null;
+  const blockTag = blockNumber ? `0x${blockNumber.toString(16)}` : 'latest';
+  const decodeAbiString = (hex) => {
+    try {
+      const h = String(hex || '').replace(/^0x/, '');
+      if (h.length === 64) return Buffer.from(h, 'hex').toString('utf8').replace(/\0+$/g, '').trim() || null; // bytes32 symbols (MKR)
+      const len = parseInt(h.slice(64, 128), 16);
+      return Buffer.from(h.slice(128, 128 + len * 2), 'hex').toString('utf8').trim() || null;
+    } catch { return null; }
+  };
+  const rpcEthCall = (rpcUrl, callData, timeoutMs = 2500, tag = blockTag) =>
     fetch(rpcUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -1463,17 +1475,20 @@ export async function verifyTokenTotalSupply({ token_address, address, token, ch
         jsonrpc: '2.0',
         id: 1,
         method: 'eth_call',
-        params: [{ to: targetAddress, data: callData }, 'latest']
+        params: [{ to: targetAddress, data: callData }, tag]
       }),
       signal: AbortSignal.timeout(timeoutMs)
     }).then(r => (r.ok ? r.json() : null)).catch(() => null);
 
   for (const rpc of rpcs) {
     try {
-      const [data, decData] = await Promise.all([
-        rpcEthCall(rpc, '0x18160ddd', 2500),
-        cachedDecimals !== undefined ? Promise.resolve(null) : rpcEthCall(rpc, '0x313ce567', 2500)
+      const [data, decData, symData, nameData] = await Promise.all([
+        rpcEthCall(rpc, '0x18160ddd', blockNumber ? 4000 : 2500),
+        cachedDecimals !== undefined ? Promise.resolve(null) : rpcEthCall(rpc, '0x313ce567', 2500, 'latest'),
+        rpcEthCall(rpc, '0x95d89b41', 2500, 'latest'),
+        rpcEthCall(rpc, '0x06fdde03', 2500, 'latest')
       ]);
+      if (blockNumber && data?.error) continue; // non-archive node: try the next RPC
       if (data?.result && data.result !== '0x') {
         const rawSupplyBigInt = BigInt(data.result);
 
@@ -1490,9 +1505,16 @@ export async function verifyTokenTotalSupply({ token_address, address, token, ch
         const formattedSupplyStr = trimmedFrac ? `${groupedInt}.${trimmedFrac}` : groupedInt;
         const numericSupply = Number(exactDecimalStr);
 
+        const symbol = symData?.result && symData.result !== '0x' ? decodeAbiString(symData.result) : null;
+        const tokenName = nameData?.result && nameData.result !== '0x' ? decodeAbiString(nameData.result) : null;
+        const label = symbol ? `${tokenName && tokenName !== symbol ? `${tokenName} (${symbol})` : symbol} at ${targetAddress}` : `Token ${targetAddress}`;
         return {
           status: 'confirmed',
           token_address: targetAddress,
+          symbol,
+          name: tokenName,
+          block_number: blockNumber,
+          block_tag: blockTag,
           chain: targetChain,
           decimals,
           total_supply_raw: rawSupplyBigInt.toString(),
@@ -1500,12 +1522,24 @@ export async function verifyTokenTotalSupply({ token_address, address, token, ch
           total_supply: Number.isFinite(numericSupply) ? numericSupply : exactDecimalStr,
           total_supply_formatted: formattedSupplyStr,
           confidence: 1.0,
-          summary: `Token ${targetAddress} on ${targetChain} total supply is ${formattedSupplyStr} (decimals: ${decimals})`
+          summary: `${label} on ${targetChain} total supply is ${formattedSupplyStr}${symbol ? ` ${symbol}` : ''} (decimals: ${decimals}; raw ${rawSupplyBigInt.toString()}) ${blockNumber ? `at block ${blockNumber.toLocaleString('en-US')}` : 'at the latest block'}, read via totalSupply() eth_call.`
         };
       }
     } catch {}
   }
 
+  if (blockNumber) {
+    return {
+      status: 'historical_state_unavailable',
+      token_address: targetAddress,
+      chain: targetChain,
+      block_number: blockNumber,
+      total_supply: null,
+      total_supply_formatted: null,
+      confidence: 0.0,
+      summary: `Could not read totalSupply() for ${targetAddress} at block ${blockNumber.toLocaleString('en-US')} on ${targetChain}: the public RPCs tried do not serve archive state for that block. No current-block figure is substituted for a historical question.`
+    };
+  }
   return {
     status: 'not_found',
     token_address: targetAddress,

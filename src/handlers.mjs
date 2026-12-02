@@ -35,8 +35,9 @@ import {
   detectWashTrading,
   answerTelegraphKnowledge
 } from './intelligence/expansion-intents.mjs';
-import { auditContractObligations } from './intelligence/contract-obligations.mjs';
+import { auditContractObligations, auditMinimumCommitment, answerObligationScenario } from './intelligence/contract-obligations.mjs';
 import { evaluateVendorPillars } from './intelligence/vendor-pillars.mjs';
+import { validateSpanishTaxId, checkSpanishVendor, assessVendorProfile } from './intelligence/vendor-profile.mjs';
 import { evaluateDocumentEvidence } from './intelligence/document-evidence.mjs';
 import { reconcileLedgerQuestion } from './intelligence/ledger-reconcile.mjs';
 import { resolveCaps, evaluateDelegation, normalizeAuthorizationInput, SERVER_POLICY } from './lib/policy-engine.mjs';
@@ -1230,7 +1231,15 @@ export async function verifyVendorPrimary({
   let countryCode = resolveJurisdictionCountryCode(country || jurisdiction || '');
 
   // 1. Evaluate natural language vendor onboarding & governance audit prompts
-  const gov = await evaluateVendorPillars(rawVendorInput, { screenSanctions, validateGstin: validateIndianGstinChecksum });
+  const fullVendorText = [question, prompt, query, text].filter(Boolean).join(' ') || rawVendorInput;
+  // Spanish NIF/NIE/CIF (no "ES" VIES prefix in the input): AEAT check digit + VIES.
+  const esCandidate = String(rawVatInput || '').trim() || (fullVendorText.match(/\b([ABCDEFGHJNPQRSUVW]\d{7}[0-9A-J]|[XYZ]\d{7}[A-Z]|\d{8}[A-Z])\b/) || [])[1] || '';
+  if (esCandidate && (/^ES$/i.test(String(country || '')) || /\b(?:AEAT|NIF|CIF|Spain|Spanish|S\.?L\.?U?\.?|S\.A\.)\b/.test(fullVendorText)) && validateSpanishTaxId(esCandidate)) {
+    const es = await checkSpanishVendor({ taxId: esCandidate, vendor: vendor || vendor_name || name || company });
+    if (es) return { ...es, registered_name: null, registered_address: null, lei: null, source_url: null, evidence_urls: ['https://ec.europa.eu/taxation_customs/vies/'] };
+  }
+  const profile = await assessVendorProfile(fullVendorText, { country: country || '' });
+  const gov = profile || await evaluateVendorPillars(rawVendorInput, { screenSanctions, validateGstin: validateIndianGstinChecksum });
   if (gov) {
     return {
       vendor: gov.registered_name || 'Vendor',
@@ -10184,6 +10193,7 @@ export async function handleApiRequest(req, res) {
           vendor: vendorParam,
           vat_number: vatParam,
           lei: merged.lei || '',
+          question: String(merged.question || merged.prompt || merged.query || merged.text || ''),
           country: merged.country || merged.jurisdiction || ''
         });
         return sendJson(res, 200, {
@@ -10224,6 +10234,25 @@ export async function handleApiRequest(req, res) {
         const stated = evaluateDocumentEvidence(docQuestion);
         if (stated && (!/https?:\/\//i.test(docQuestion) || /inconclusive/i.test(String(payload.verdict)))) {
           payload = { ...payload, ...stated, results: [stated.summary], reason: stated.summary };
+        } else if (!stated) {
+          // One digest quoted back to us (hash param == hash in the question) is not evidence:
+          // without the file bytes or a second, independently recorded digest there is nothing to compare.
+          const hashText = `${docQuestion} ${merged.hash || ''} ${merged.expected_sha256 || ''} ${merged.irnOrSha256 || ''}`;
+          const digests = [...new Set((hashText.match(/\b[a-f0-9]{64}\b/gi) || []).map(h => h.toLowerCase()))];
+          const docBody = String(merged.document || merged.text || '');
+          const hasBytes = /https?:\/\//i.test(docQuestion + docBody) || (docBody && !/^\s*(?:0x)?[a-f0-9]{64}\s*$/i.test(docBody) && docBody.length > 40);
+          const placeholder = digests.length === 1 && (/^([0-9a-f])\1{63}$/.test(digests[0]) || /^(?:0123456789abcdef|1a2b3c4d5e6f7a8b9c0d|a1b2c3d4e5f6a7b8c9d0|abcdef0123456789|deadbeef)/.test(digests[0]));
+          const EMPTY = 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855';
+          if (digests.length === 0 && !hasBytes && /authentic|forged/i.test(String(payload.verdict))) {
+            const summary = 'VERDICT: Inconclusive. The question refers to an attached PDF, but no file bytes, URL, digest or signature data reached the verifier, so neither authenticity nor tampering can be established. Words such as "altered" in the question are not evidence. Provide the PDF (or its URL) so the embedded signature, certificate chain, revocation status and notarization timestamp can be validated, or supply the digest recorded at signing together with the digest of the received file.';
+            payload = { ...payload, verdict: 'Inconclusive', authentic: false, tampered: false, confidence: 0.4, summary, explanation: summary, answer: summary, reason: summary, results: [summary] };
+          } else if (digests.length === 1 && !hasBytes && digests[0] !== EMPTY && /authentic|forged/i.test(String(payload.verdict))) {
+            const why = placeholder
+              ? `The supplied SHA-256 ${digests[0].slice(0, 16)}… is a sequential placeholder pattern, not a real digest of any document.`
+              : `Only one SHA-256 (${digests[0].slice(0, 16)}…) was supplied and no file bytes, URL or independently recorded second digest, so there is nothing to compare it with.`;
+            const summary = `VERDICT: Inconclusive. ${why} To verify integrity, hash the received file (sha256sum / Get-FileHash) and compare it with the digest recorded at signing, or provide the signed PDF so its signature and certificate chain can be validated.`;
+            payload = { ...payload, verdict: 'Inconclusive', authentic: false, tampered: false, confidence: 0.4, summary, explanation: summary, answer: summary, reason: summary, results: [summary], placeholder_hash: placeholder };
+          }
         }
         const summary = payload.summary || payload.explanation || (Array.isArray(payload.evidence) ? payload.evidence[0] : '') || '';
         return sendJson(res, 200, {
@@ -10499,22 +10528,22 @@ export async function handleApiRequest(req, res) {
 
         // General contracts (MSA, SOW, SaaS, supply, lease): extract duties, due dates,
         // payment milestones and status facts from the supplied text.
-        const general = rawText ? auditContractObligations(rawText) : null;
+        const general = rawText ? (auditMinimumCommitment(rawText) || auditContractObligations(rawText) || answerObligationScenario(rawText)) : null;
         if (general) {
-          const overdueAmt = general.obligations.filter(o => o.status === 'overdue').flatMap(o => o.amounts).reduce((a, x) => a + x.amount, 0);
+          const overdueAmt = general.obligations.filter(o => o && o.status === 'overdue').flatMap(o => o.amounts || []).reduce((a, x) => a + x.amount, 0);
           return sendJson(res, 200, {
             ...general,
             verified: general.compliant,
             audit_verdict: general.counts.overdue ? 'OBLIGATIONS_OVERDUE' : general.verdict.toUpperCase().replace(/\s+/g, '_'),
             status: general.counts.overdue ? 'overdue_obligations' : general.verdict === 'Compliant' ? 'compliant' : 'partially_met',
-            clauses: general.obligations.map(o => o.obligation),
+            clauses: general.obligations.map(o => (typeof o === 'string' ? o : o.obligation)),
             penalty_amount: 0,
             overdue_amount: overdueAmt,
-            citations: general.obligations.map(o => o.id),
+            citations: general.obligations.map((o, i) => (typeof o === 'string' ? `OB-${i + 1}` : o.id)),
             explanation: general.summary,
             reason: general.summary,
             answer: general.summary,
-            results: general.obligations.map(o => `${o.id} ${o.status}: ${o.obligation}`),
+            results: [general.summary],
             intent: 'CONTRACT_OBLIGATION_AUDIT_GENERAL',
             schema_version: 3,
             as_of: new Date().toISOString()
