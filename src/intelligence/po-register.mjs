@@ -41,6 +41,7 @@ export function verifyAgainstSuppliedRegister(text, { poNumber = '', vendor = ''
 
 export function answerErpExistenceQuestion(text, { poNumber = '', vendor = '', amount = null } = {}) {
   const t = String(text || '').replace(/\s+/g, ' ');
+  vendor = String(vendor || '').split(/\s+(?:exists?|is|was|has|in\s+(?:our|the))\b/i)[0].trim();
   if (!/\b(?:exists?|recorded|in\s+(?:our|the)\s+(?:ERP|system)|approved|allocated|budget|SAP|Oracle|NetSuite|ERP)\b/i.test(t)) return null;
   const asks = [];
   if (/exist|recorded|in\s+(?:our|the)\s+(?:ERP|system)/i.test(t)) asks.push('that the PO exists in the ERP');
