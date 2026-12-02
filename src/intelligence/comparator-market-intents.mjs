@@ -796,6 +796,40 @@ const WEATHER_FILLER = new Set([
   'like', 'there', 'in', 'at', 'for', 'of', 'reading', 'report', 'observed', 'measured', 'exact', 'precise'
 ]);
 
+const toRad = (d) => (d * Math.PI) / 180;
+function haversineKm(a, b, c, d) {
+  const dLat = toRad(c - a);
+  const dLon = toRad(d - b);
+  const x = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(a)) * Math.cos(toRad(c)) * Math.sin(dLon / 2) ** 2;
+  return 6371 * 2 * Math.asin(Math.sqrt(x));
+}
+
+/** Nearest METAR station (<= 60 km, report <= 3 h old) to a coordinate. */
+export async function nearestMetarObservation(lat, lon) {
+  const d = 0.6;
+  const url = `https://aviationweather.gov/api/data/metar?bbox=${(lat - d).toFixed(3)},${(lon - d).toFixed(3)},${(lat + d).toFixed(3)},${(lon + d).toFixed(3)}&format=json`;
+  const res = await fetch(url, { headers: { 'User-Agent': 'PramanDesk/1.0 (+https://praman-desk.vercel.app)' }, signal: AbortSignal.timeout(3500) });
+  if (!res.ok) return null;
+  const rows = await res.json();
+  if (!Array.isArray(rows)) return null;
+  const now = Date.now() / 1000;
+  const best = rows
+    .filter(r => Number.isFinite(r?.temp) && Number.isFinite(r?.lat) && Number.isFinite(r?.lon) && (!r.obsTime || now - r.obsTime < 3 * 3600))
+    .map(r => ({ r, km: haversineKm(lat, lon, r.lat, r.lon) }))
+    .filter(x => x.km <= 60)
+    .sort((a, b) => a.km - b.km)[0];
+  if (!best) return null;
+  return {
+    icao: best.r.icaoId,
+    name: best.r.name || best.r.icaoId,
+    temp_c: best.r.temp,
+    distance_km: Math.round(best.km * 10) / 10,
+    observed_at: best.r.obsTime ? new Date(best.r.obsTime * 1000).toISOString() : best.r.reportTime || null,
+    raw: best.r.rawOb || null,
+    source_url: url
+  };
+}
+
 export function parseWeatherLocation(params = {}) {
   const explicit = String(params.location || params.city || params.place || '').trim();
   let text = explicit || String(extractQueryString(params) || '').trim();
@@ -914,18 +948,26 @@ export async function checkWeatherTemperature(params = {}) {
     const isAmbiguous = candidates.length > 1 && distinctCountries.length > 1 && !loc.includes(',');
 
     const fcUrl = `https://api.open-meteo.com/v1/forecast?latitude=${top.latitude}&longitude=${top.longitude}&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,rain,weather_code,cloud_cover,wind_speed_10m,wind_direction_10m&timezone=${encodeURIComponent(top.timezone || 'auto')}`;
-    const fcRes = await fetch(fcUrl, { headers: UA, signal: AbortSignal.timeout(3500) });
-    if (!fcRes.ok) throw new Error(`Forecast error ${fcRes.status}`);
-    const fc = await fcRes.json();
+    const [fcRes, metar] = await Promise.all([
+      fetch(fcUrl, { headers: UA, signal: AbortSignal.timeout(3500) }),
+      nearestMetarObservation(top.latitude, top.longitude).catch(() => null)
+    ]);
+    if (!fcRes.ok && !metar) throw new Error(`Forecast error ${fcRes.status}`);
+    const fc = fcRes.ok ? await fcRes.json() : {};
     const cur = fc?.current || {};
-
-    const tempC = roundNum(cur.temperature_2m, 1);
+    const modelC = roundNum(cur.temperature_2m, 1);
+    // Current air temperature = the nearest airport station observation (NOAA METAR);
+    // the Open-Meteo model value is kept for reference and used only if no station reports.
+    const tempC = metar ? roundNum(metar.temp_c, 1) : modelC;
     const tempF = tempC != null ? roundNum((tempC * 9) / 5 + 32, 1) : null;
     const feelsC = roundNum(cur.apparent_temperature, 1);
     const desc = WMO_WEATHER_DESC[Number(cur.weather_code)] || 'clear/mixed conditions';
     const placeLabel = [top.name, top.admin1, top.country].filter(Boolean).join(', ');
 
-    const summary = `${tempC}°C — Right now in ${placeLabel} it is ${tempC}°C (${tempF}°F) and ${desc}, feels like ${feelsC}°C. Humidity ${cur.relative_humidity_2m}%, wind ${cur.wind_speed_10m} km/h, precipitation ${cur.precipitation} mm, cloud cover ${cur.cloud_cover}%. Observed at ${cur.time} (${fc.timezone || top.timezone}).`;
+    const obsNote = metar
+      ? `Observed by station ${metar.icao} (${metar.name}, ${metar.distance_km} km away) at ${metar.observed_at} in its NOAA METAR report; Open-Meteo model reads ${modelC}°C.`
+      : `Open-Meteo model value at ${cur.time} (${fc.timezone || top.timezone}); no METAR station reported within 60 km.`;
+    const summary = `${tempC}°C — Right now in ${placeLabel} it is ${tempC}°C (${tempF}°F) and ${desc}, feels like ${feelsC}°C. Humidity ${cur.relative_humidity_2m}%, wind ${cur.wind_speed_10m} km/h. ${obsNote}`;
 
     return {
       ok: true,
@@ -951,7 +993,11 @@ export async function checkWeatherTemperature(params = {}) {
       ambiguous: isAmbiguous,
       ...(isAmbiguous ? { candidate_locations: candidates.slice(0, 5).map(c => [c.name, c.admin1, c.country].filter(Boolean).join(', ')) } : {}),
       canonical: `weather:${top.name}:${tempC}`,
-      source: 'Open-Meteo Live Weather & Geocoding',
+      measurement_kind: metar ? 'nearby_station_observation' : 'model_current',
+      station: metar ? { icao: metar.icao, name: metar.name, distance_km: metar.distance_km, observed_at: metar.observed_at, raw: metar.raw } : null,
+      observed_at: metar ? metar.observed_at : cur.time || null,
+      open_meteo_model_c: modelC,
+      source: metar ? 'NOAA Aviation Weather Center METAR (aviationweather.gov) + Open-Meteo' : 'Open-Meteo Live Weather & Geocoding',
       confidence: 1.0,
       answer: summary,
       summary,
