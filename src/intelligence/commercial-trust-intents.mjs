@@ -424,7 +424,10 @@ export async function verifyPaymentMethod(params = {}) {
   const ibanMatch = (/^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/.test(explicitIban) ? explicitIban : '') || (promptText.match(/\b([A-Z]{2}\d{2}[A-Z0-9]{11,30})\b/)?.[1] || '');
 
   if (!binMatch && !explicitCard && !routingMatch && !ibanMatch) {
-    const summary = /\btok_[A-Za-z0-9]+\b/.test(promptText)
+    const zeroAuth = /\$?0(?:\.00)?\s*(?:-dollar|dollar|\$)?\s*(?:card\s+)?(?:auth|authori[sz]ation|verification)|zero[-\s]dollar|setupintent|account\s+verification|card\s+verification/i.test(promptText);
+    const summary = zeroAuth
+      ? 'No. A $0 (zero-dollar) authorization or a succeeded SetupIntent only shows that the card number, expiry and CVV/AVS were accepted and the account was open at that moment. It places no hold and reserves no funds, so it says nothing about having $1,200 (or any amount) available days later; the later charge can still be declined for insufficient funds, limits or a closed card. To secure funds, place an authorization hold for the amount (manual capture, typically valid about 7 days for card-not-present) and capture it when the charge is due, or collect payment upfront.'
+      : /\btok_[A-Za-z0-9]+\b/.test(promptText)
       ? 'Cannot verify: tok_... is an opaque processor payment token (Stripe format), not a card number, BIN or bank account. Its issuing bank, status and currency can only be confirmed by the merchant account that created it, through the processor API (retrieve the token or its PaymentMethod and read card.brand, card.country and card.funding). No claim about Chase or the token being active is confirmed here.'
       : 'No recognizable card BIN, PAN, 9-digit US ABA routing number, or IBAN supplied for verification.';
     return {
@@ -544,8 +547,9 @@ export async function verifyPaymentMethod(params = {}) {
       : `Routing ${routingResult.routing_number} fails the ABA checksum, so it cannot be an active ${claimedBank.trim()} routing number for ACH.`);
   }
   if (routingResult && !routingResult.valid && /\bactive\b/i.test(promptText)) claims.push(`Not active: an ABA number with an invalid check digit cannot route ACH or wire payments.`);
+  if (binResult && /\bactive\b/i.test(promptText)) claims.push(`Card active: not determinable from a BIN; a BIN identifies the issuer range (${binResult.bin}), and whether a specific card is open can only be confirmed by the issuer through an authorization or account-status inquiry.`);
   if (/\btok_[A-Za-z0-9]+\b/.test(promptText)) claims.push('Payment token tok_... is an opaque processor token (Stripe format); its issuer and status can only be checked by the merchant account that created it through the processor API.');
-  const summary = `PAYMENT METHOD VERIFICATION (${allValid ? 'VALID' : 'INVALID'}): ${checks.join(' | ')}.${claims.length ? ` ${claims.join(' ')}` : ''}`;
+  const summary = `${claims.length ? `${claims.join(' ')} ` : ''}PAYMENT METHOD VERIFICATION (${allValid ? 'VALID' : 'INVALID'}): ${checks.join(' | ')}.`;
   return {
     ok: true,
     valid: allValid,

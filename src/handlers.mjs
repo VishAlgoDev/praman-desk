@@ -40,6 +40,7 @@ import { evaluateVendorPillars } from './intelligence/vendor-pillars.mjs';
 import { validateSpanishTaxId, checkSpanishVendor, assessVendorProfile } from './intelligence/vendor-profile.mjs';
 import { evaluateDocumentEvidence } from './intelligence/document-evidence.mjs';
 import { reconcileLedgerQuestion } from './intelligence/ledger-reconcile.mjs';
+import { verifyAgainstSuppliedRegister, answerErpExistenceQuestion } from './intelligence/po-register.mjs';
 import { reasonListEntryScenario, screenCryptoAddresses } from './intelligence/sanctions-scenario.mjs';
 import { assessTransactionScenario } from './intelligence/tx-scenario-risk.mjs';
 import { resolveCaps, evaluateDelegation, normalizeAuthorizationInput, SERVER_POLICY } from './lib/policy-engine.mjs';
@@ -9897,6 +9898,9 @@ export async function handleApiRequest(req, res) {
           vendor
         ].filter(Boolean).join(' ');
 
+        const registerCheck = verifyAgainstSuppliedRegister(String(merged.question || merged.prompt || merged.query || rawText), { poNumber, vendor });
+        if (registerCheck) return sendJson(res, 200, { ...registerCheck, schema_version: 4, as_of: new Date().toISOString() });
+
         if (!poNumber || poNumber.includes(' ') || poNumber.length > 32) {
           const poMatch = rawText.match(/\b((?:[EB]?PO|RO|ORDER)-[A-Za-z0-9_-]+|\bPO\s*#?\s*\d+)\b/i);
           if (poMatch) poNumber = poMatch[1].replace(/\s+/, '-');
@@ -10149,8 +10153,10 @@ export async function handleApiRequest(req, res) {
           });
         }
 
-        const amtPhrase = Number.isFinite(extractedAmt) ? ` for $${extractedAmt.toLocaleString('en-US')}` : '';
-        const msg = `Purchase order ${poNumber || 'record'}${vendor ? ` (${vendor})` : ''}${amtPhrase} could not be independently verified: not present in City of Chicago public procurement records, and private internal ERP existence, approval status, and budget-line balances are not accessible without the underlying PO payload, line-item math, or explicit budget cap.`;
+        const erp = answerErpExistenceQuestion(String(merged.question || merged.prompt || merged.query || rawText), { poNumber, vendor, amount: Number.isFinite(extractedAmt) ? extractedAmt : null });
+        if (erp) return sendJson(res, 200, { ...erp, order_id: poNumber || null, exists_in_registry: false, approval_cap: explicitBudgetCap, vendor_context: vendorContext, schema_version: 4, as_of: new Date().toISOString() });
+        const amtPhrase = Number.isFinite(extractedAmt) ? ` for ${extractedAmt.toLocaleString('en-US')}` : '';
+        const msg = `Purchase order ${poNumber || 'record'}${vendor ? ` (${vendor})` : ''}${amtPhrase} could not be independently verified: internal ERP existence, approval status, and budget-line balances are not accessible without the underlying PO payload, line-item math, or explicit budget cap.`;
         const brief = `Purchase order ${poNumber || 'record'} unverified in public registry; internal ERP record not supplied.`;
         return sendJson(res, 200, {
           order_id: poNumber || null,
