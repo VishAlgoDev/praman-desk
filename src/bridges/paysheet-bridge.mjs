@@ -47,9 +47,9 @@ export async function evaluatePaysheetConsensus({
 
   // 2. Quorum Synthesis (Live Telegraph peer calls when TELEGRAPH_LIVE_QUORUM=true, else explicit single-miner mode)
   const votePraman = {
-    miner: 'Praman Desk (Devnode #6164 / Diamond #6217)',
-    minerId: 6164,
-    diamondRegId: 6217,
+    miner: 'Praman Desk (Devnode #6314)',
+    minerId: 6314,
+    diamondRegId: 6314,
     latencyMs: Number((performance.now() - tStart).toFixed(2)),
     status: pramanMatched ? 'SANCTIONED_HALT' : 'CLEARED',
     matched: pramanMatched,

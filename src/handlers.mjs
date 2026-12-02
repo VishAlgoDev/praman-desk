@@ -6432,8 +6432,8 @@ export async function evaluateExchangeIntegrity(params = {}) {
     },
     telegraphSettlement: {
       intent: 'CORPORATE_REGISTRY_LOOKUP',
-      minerId: 6164,
-      diamondRegistration: 6217,
+      minerId: PRAMAN_ACTIVE_MINER_REGISTRATION_ID,
+      diamondRegistration: PRAMAN_ACTIVE_MINER_REGISTRATION_ID,
       contractAddress: DIAMOND_PORT,
       status: 'VERIFIED_MICROSETTLEMENT'
     },
@@ -7153,7 +7153,7 @@ export async function evaluateAutonomousSpendPolicy(params = {}) {
           settled: false,
           status: 'SETTLEMENT_ERROR',
           error: err.message,
-          minerId: 6164,
+          minerId: PRAMAN_ACTIVE_MINER_REGISTRATION_ID,
           contractAddress: DIAMOND_PORT,
           amountSpentUsdc: '0.00',
           txHash: null
@@ -7165,7 +7165,7 @@ export async function evaluateAutonomousSpendPolicy(params = {}) {
         settled: false,
         status: 'SIGNER_KEY_NOT_CONFIGURED',
         note: 'Live on-chain signing requires CONTRIBUTOR_PRIVATE_KEY. Policy cleared in pre-flight mode.',
-        minerId: 6164,
+        minerId: PRAMAN_ACTIVE_MINER_REGISTRATION_ID,
         contractAddress: DIAMOND_PORT
       };
     }
@@ -9180,7 +9180,7 @@ export async function handleApiRequest(req, res) {
           const executionDurationMs = Math.round(performance.now() - tStart) || 32;
 
           const evalResult = evaluateMinerAgreement(intent, primaryObj, {
-            miner_id: refCall?.minerId || 6164,
+            miner_id: refCall?.minerId || PRAMAN_ACTIVE_MINER_REGISTRATION_ID,
             miner_name: refCall?.minerName || 'praman-compliance-miner',
             result: minerResponseData,
             field_status: { status: 'verified', provenance: 'deterministic_primary_miner' },
@@ -9198,7 +9198,7 @@ export async function handleApiRequest(req, res) {
             httpStatus: 200,
             request: askPayload,
             primary: primaryObj,
-            minerId: refCall?.minerId || 6164,
+            minerId: refCall?.minerId || PRAMAN_ACTIVE_MINER_REGISTRATION_ID,
             minerName: refCall?.minerName || 'praman-compliance-miner (Diamond 0x72a70e...)',
             endpoint: refCall?.endpoint || `/api/miner/${intent.toLowerCase().replace(/_/g, '-')}`,
             durationMs: executionDurationMs,
