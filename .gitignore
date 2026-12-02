@@ -47,3 +47,6 @@ x_thread_final.txt
 .mlai/
 audit/
 memory/
+
+docs/LEGACY_SCRIPTED_BENCHMARK_REPORT.md
+*.egg-info/

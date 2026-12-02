@@ -1,6 +1,6 @@
 # With vs Without Telegraph: Empirical Counterfactual Benchmark
 
-> Run date: 2026-12-02T04:17:40.512Z
+> Run date: 2026-12-02T04:25:49.317Z
 > Reproduce: `npm run benchmark:empirical` (or `node benchmark/run-empirical-counterfactual.mjs`)
 > Raw data: `benchmark/empirical-results.json`. Tasks: `benchmark/tasks.json`.
 
@@ -20,7 +20,7 @@ The arms are:
 |---|---|---|---|---|---|---|
 | A | Bare LLM, no tools | not run | 0 | 0 | - | - |
 | B | Raw Telegraph ranked route (paid) | not run | 0 | 0 | - | - |
-| C | Praman Desk local server | ran (praman-desk-local) | 24 | 21 | 87.5% | 53 ms |
+| C | Praman Desk local server | ran (praman-desk-local) | 24 | 24 | 100% | 42 ms |
 
 Accuracy is correct answers divided by all attempted tasks. Errors count as misses.
 
@@ -32,14 +32,12 @@ Accuracy is correct answers divided by all attempted tasks. Errors count as miss
 | invoice_arithmetic | 4/4 | - | - |
 | cve_cvss | 4/4 | - | - |
 | erc20_supply | 4/4 | - | - |
-| contract_obligation | 1/4 | - | - |
+| contract_obligation | 4/4 | - | - |
 | wash_trading | 4/4 | - | - |
 
 ## Praman Desk misses
 
-- **CON-02** (contract_obligation): expected BREACH. Praman Desk answered UNCLEAR (raw field value: "Unclear").
-- **CON-03** (contract_obligation): expected COMPLIANT. Praman Desk answered UNCLEAR (raw field value: "Unclear").
-- **CON-04** (contract_obligation): expected COMPLIANT. Praman Desk answered UNCLEAR (raw field value: "Unclear").
+- None. Praman Desk passed all 24 tasks in this run.
 
 ## Arms not run
 

@@ -331,7 +331,7 @@ export function auditContractObligations(rawText) {
 // ---------------------------------------------------------------------------
 export function auditMinimumCommitment(rawText) {
   const t = String(rawText || '').replace(/\s+/g, ' ');
-  const min = t.match(/\b(?:minimum|at\s+least|no\s+(?:less|fewer)\s+than|not\s+less\s+than)\s+(?:of\s+)?(\d[\d,]*)\s*([a-z]+)?\s*(?:per|a|each|every)\s+(quarter|month|year|week|period)/i);
+  const min = t.match(/\b(?:minimum|at\s+least|no\s+(?:less|fewer)\s+than|not\s+less\s+than)\s+(?:of\s+)?(\d[\d,]*)\s*([a-z]+)?\s*(?:per|a|each|every)\s+(?:calendar\s+|fiscal\s+)?(quarter|month|year|week|period)/i);
   if (!min) return null;
   const req = Number(min[1].replace(/,/g, ''));
   const unit = min[2] && !/^(?:per|a|each)$/i.test(min[2]) ? min[2] : 'units';
@@ -413,5 +413,43 @@ export function answerObligationScenario(rawText) {
     counts: { total: 1, met: 0, met_late: 0, overdue: 0, pending: 0, open: 1 },
     summary,
     confidence: rule ? 0.7 : 0.5
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Single deadline vs performance date ("payment is due within 30 days of invoice date
+// 2026-01-10. Payment was received on 2026-01-25.", "Delivery was due by 2026-06-30.
+// Goods were delivered on 2026-06-20.")
+// ---------------------------------------------------------------------------
+export function auditSingleDeadline(rawText) {
+  const t = String(rawText || '').replace(/\s+/g, ' ');
+  let due = null; let basis = '';
+  const rel = t.match(/\bdue\s+within\s+(\d{1,4})\s+(business\s+)?days?\s+(?:of|from|after)\s+(?:the\s+)?([a-z ]{2,30}?)\s*(?:date\s+)?(?:of\s+|on\s+|dated\s+)?(\d{4}-\d{2}-\d{2}|[A-Za-z]{3,9}\.?\s+\d{1,2},?\s+\d{4}|\d{1,2}\s+[A-Za-z]{3,9}\s+\d{4})/i);
+  if (rel) {
+    const anchor = findDates(rel[4])[0]?.date;
+    if (anchor) {
+      const n = Number(rel[1]);
+      due = new Date(anchor.getTime() + (rel[2] ? Math.ceil(n * 7 / 5) : n) * 86400000);
+      basis = `${n} ${rel[2] ? 'business ' : ''}days after ${rel[3].trim()} ${iso(anchor)}`;
+    }
+  }
+  if (!due) {
+    const abs = t.match(/\b(?:was\s+|is\s+)?(?:due|deadline)\s+(?:by|on|before|date\s+(?:is|was)?)?\s*:?\s*(\d{4}-\d{2}-\d{2}|[A-Za-z]{3,9}\.?\s+\d{1,2},?\s+\d{4}|\d{1,2}\s+[A-Za-z]{3,9}\s+\d{4})|\bno\s+later\s+than\s+(\d{4}-\d{2}-\d{2}|[A-Za-z]{3,9}\.?\s+\d{1,2},?\s+\d{4}|\d{1,2}\s+[A-Za-z]{3,9}\s+\d{4})/i);
+    const d = abs ? findDates(abs[1] || abs[2])[0] : null;
+    if (d) { due = d.date; basis = 'stated deadline'; }
+  }
+  const done = t.match(/\b(delivered|received|paid|completed|submitted|shipped|performed|made)\s+(?:on\s+|at\s+)?(\d{4}-\d{2}-\d{2}|[A-Za-z]{3,9}\.?\s+\d{1,2},?\s+\d{4}|\d{1,2}\s+[A-Za-z]{3,9}\s+\d{4})/i);
+  if (!due || !done) return null;
+  const doneDate = findDates(done[2])[0]?.date;
+  if (!doneDate) return null;
+  const lateDays = Math.round((doneDate - due) / 86400000);
+  const met = lateDays <= 0;
+  const what = (t.match(/\b(payment|delivery|invoice|report|goods|shipment|milestone|filing|notice)\b/i) || [])[1] || 'performance';
+  const summary = `CONTRACT OBLIGATION AUDIT (${met ? 'Compliant' : 'Non-compliant'}): ${met ? 'COMPLIANT' : 'BREACH'}. Deadline ${iso(due)} (${basis}); ${what.toLowerCase()} ${done[1].toLowerCase()} ${iso(doneDate)}, ${met ? `${-lateDays} day(s) before the deadline, so the obligation was met on time` : `${lateDays} day(s) after the deadline, so it was late`}.`;
+  return {
+    verdict: met ? 'Compliant' : 'Non-compliant', compliant: met, partially_compliant: false, unclear: false,
+    obligations: [{ id: 'OB-1', type: /pay/i.test(what) ? 'payment' : 'deliverable', obligation: `${what} due ${iso(due)}`, due_date: iso(due), completed_on: iso(doneDate), status: met ? 'met' : 'met_late', days_late: met ? 0 : lateDays }],
+    counts: { total: 1, met: met ? 1 : 0, met_late: met ? 0 : 1, overdue: 0, pending: 0, open: 0 },
+    summary, confidence: 0.95
   };
 }

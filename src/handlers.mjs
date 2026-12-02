@@ -35,7 +35,7 @@ import {
   detectWashTrading,
   answerTelegraphKnowledge
 } from './intelligence/expansion-intents.mjs';
-import { auditContractObligations, auditMinimumCommitment, answerObligationScenario } from './intelligence/contract-obligations.mjs';
+import { auditContractObligations, auditMinimumCommitment, auditSingleDeadline, answerObligationScenario } from './intelligence/contract-obligations.mjs';
 import { evaluateVendorPillars } from './intelligence/vendor-pillars.mjs';
 import { validateSpanishTaxId, checkSpanishVendor, assessVendorProfile } from './intelligence/vendor-profile.mjs';
 import { evaluateDocumentEvidence } from './intelligence/document-evidence.mjs';
@@ -10451,7 +10451,8 @@ export async function handleApiRequest(req, res) {
         }
 
         const evalResult = evaluateContractObligationPrompt(rawText);
-        if (evalResult) {
+        const evalUnclearOverride = evalResult && (evalResult.unclear === true || /unclear/i.test(String(evalResult.status || ''))) && (auditMinimumCommitment(rawText) || auditSingleDeadline(rawText));
+        if (evalResult && !evalUnclearOverride) {
           const summary = evalResult.summary || evalResult.explanation || evalResult.verdict;
           const penaltyAmount = Number(evalResult.penalty_amount ?? evalResult.accrued_liability ?? evalResult.liquidated_damages ?? evalResult.disallowed_escalation ?? evalResult.discrepancy ?? 0);
           const citations = Array.isArray(evalResult.citations) ? evalResult.citations : (
@@ -10541,7 +10542,7 @@ export async function handleApiRequest(req, res) {
 
         // General contracts (MSA, SOW, SaaS, supply, lease): extract duties, due dates,
         // payment milestones and status facts from the supplied text.
-        const general = rawText ? (auditMinimumCommitment(rawText) || auditContractObligations(rawText) || answerObligationScenario(rawText)) : null;
+        const general = rawText ? (auditMinimumCommitment(rawText) || auditSingleDeadline(rawText) || auditContractObligations(rawText) || answerObligationScenario(rawText)) : null;
         if (general) {
           const overdueAmt = general.obligations.filter(o => o && o.status === 'overdue').flatMap(o => o.amounts || []).reduce((a, x) => a + x.amount, 0);
           return sendJson(res, 200, {

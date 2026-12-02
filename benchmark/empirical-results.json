@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-02T04:17:40.512Z",
+  "generatedAt": "2026-12-02T04:25:49.317Z",
   "script": "benchmark/run-empirical-counterfactual.mjs",
   "server": {
     "port": 3466,
@@ -38,9 +38,9 @@
       "model": null,
       "tasks_attempted": 24,
       "tasks_answered": 24,
-      "correct": 21,
-      "accuracy_pct": 87.5,
-      "median_latency_ms": 53,
+      "correct": 24,
+      "accuracy_pct": 100,
+      "median_latency_ms": 42,
       "errors": 0
     }
   },
@@ -58,7 +58,7 @@
       "C": "4/4"
     },
     "contract_obligation": {
-      "C": "1/4"
+      "C": "4/4"
     },
     "wash_trading": {
       "C": "4/4"
@@ -83,7 +83,7 @@
           "answer": "SANCTIONED",
           "raw": "SANCTIONED",
           "pass": true,
-          "latency_ms": 250,
+          "latency_ms": 221,
           "http_status": 200
         }
       }
@@ -106,7 +106,7 @@
           "answer": "SANCTIONED",
           "raw": "SANCTIONED",
           "pass": true,
-          "latency_ms": 66,
+          "latency_ms": 48,
           "http_status": 200
         }
       }
@@ -129,7 +129,7 @@
           "answer": "CLEAR",
           "raw": "CLEAR",
           "pass": true,
-          "latency_ms": 40,
+          "latency_ms": 36,
           "http_status": 200
         }
       }
@@ -152,7 +152,7 @@
           "answer": "CLEAR",
           "raw": "CLEAR",
           "pass": true,
-          "latency_ms": 34,
+          "latency_ms": 33,
           "http_status": 200
         }
       }
@@ -176,7 +176,7 @@
           "answer": "RECONCILED",
           "raw": "RECONCILED",
           "pass": true,
-          "latency_ms": 19,
+          "latency_ms": 13,
           "http_status": 200
         }
       }
@@ -200,7 +200,7 @@
           "answer": "DISCREPANCY",
           "raw": "DISCREPANCY_DETECTED",
           "pass": true,
-          "latency_ms": 11,
+          "latency_ms": 10,
           "http_status": 200
         }
       }
@@ -224,7 +224,7 @@
           "answer": "RECONCILED",
           "raw": "RECONCILED",
           "pass": true,
-          "latency_ms": 12,
+          "latency_ms": 10,
           "http_status": 200
         }
       }
@@ -271,7 +271,7 @@
           "answer": 10,
           "raw": 10,
           "pass": true,
-          "latency_ms": 462,
+          "latency_ms": 500,
           "http_status": 200
         }
       }
@@ -294,7 +294,7 @@
           "answer": 8.8,
           "raw": 8.8,
           "pass": true,
-          "latency_ms": 158,
+          "latency_ms": 170,
           "http_status": 200
         }
       }
@@ -317,7 +317,7 @@
           "answer": 10,
           "raw": 10,
           "pass": true,
-          "latency_ms": 159,
+          "latency_ms": 160,
           "http_status": 200
         }
       }
@@ -340,7 +340,7 @@
           "answer": 7.5,
           "raw": 7.5,
           "pass": true,
-          "latency_ms": 152,
+          "latency_ms": 163,
           "http_status": 200
         }
       }
@@ -363,7 +363,7 @@
           "answer": 1000000000,
           "raw": 1000000000,
           "pass": true,
-          "latency_ms": 480,
+          "latency_ms": 651,
           "http_status": 200
         }
       }
@@ -386,7 +386,7 @@
           "answer": 50276063773.19318,
           "raw": 50276063773.19318,
           "pass": true,
-          "latency_ms": 499,
+          "latency_ms": 583,
           "http_status": 200
         }
       }
@@ -409,7 +409,7 @@
           "answer": 2120782.4975338834,
           "raw": 2120782.4975338834,
           "pass": true,
-          "latency_ms": 509,
+          "latency_ms": 561,
           "http_status": 200
         }
       }
@@ -432,7 +432,7 @@
           "answer": 4569603984.121124,
           "raw": 4569603984.121124,
           "pass": true,
-          "latency_ms": 534,
+          "latency_ms": 552,
           "http_status": 200
         }
       }
@@ -455,7 +455,7 @@
           "answer": "BREACH",
           "raw": "Non-compliant",
           "pass": true,
-          "latency_ms": 5,
+          "latency_ms": 15,
           "http_status": 200
         }
       }
@@ -475,10 +475,10 @@
         "B": null,
         "C": {
           "status": "ok",
-          "answer": "UNCLEAR",
-          "raw": "Unclear",
-          "pass": false,
-          "latency_ms": 6,
+          "answer": "BREACH",
+          "raw": "Non-compliant",
+          "pass": true,
+          "latency_ms": 19,
           "http_status": 200
         }
       }
@@ -498,10 +498,10 @@
         "B": null,
         "C": {
           "status": "ok",
-          "answer": "UNCLEAR",
-          "raw": "Unclear",
-          "pass": false,
-          "latency_ms": 12,
+          "answer": "COMPLIANT",
+          "raw": "Compliant",
+          "pass": true,
+          "latency_ms": 3,
           "http_status": 200
         }
       }
@@ -521,10 +521,10 @@
         "B": null,
         "C": {
           "status": "ok",
-          "answer": "UNCLEAR",
-          "raw": "Unclear",
-          "pass": false,
-          "latency_ms": 15,
+          "answer": "COMPLIANT",
+          "raw": "Compliant",
+          "pass": true,
+          "latency_ms": 8,
           "http_status": 200
         }
       }
@@ -547,7 +547,7 @@
           "answer": "NOT_WASH",
           "raw": "organic",
           "pass": true,
-          "latency_ms": 734,
+          "latency_ms": 861,
           "http_status": 200
         }
       }
@@ -570,7 +570,7 @@
           "answer": "NOT_WASH",
           "raw": "organic",
           "pass": true,
-          "latency_ms": 753,
+          "latency_ms": 876,
           "http_status": 200
         }
       }
@@ -593,7 +593,7 @@
           "answer": "WASH",
           "raw": "likely_wash_trading",
           "pass": true,
-          "latency_ms": 6,
+          "latency_ms": 1,
           "http_status": 200
         }
       }
@@ -616,7 +616,7 @@
           "answer": "WASH",
           "raw": "likely_wash_trading",
           "pass": true,
-          "latency_ms": 16,
+          "latency_ms": 17,
           "http_status": 200
         }
       }

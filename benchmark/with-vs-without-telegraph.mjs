@@ -24,7 +24,9 @@ import { reviewAndGateSpend } from '../examples/minds-spend-guard/reviewer-mind.
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.resolve(__dirname, '..');
-const reportPath = path.join(rootDir, 'docs', 'WITH_VS_WITHOUT_TELEGRAPH_REPORT.md');
+// Legacy scripted demo. The empirical report (docs/WITH_VS_WITHOUT_TELEGRAPH_REPORT.md) is owned by
+// benchmark/run-empirical-counterfactual.mjs, so this script writes its own file.
+const reportPath = path.join(rootDir, 'docs', 'LEGACY_SCRIPTED_BENCHMARK_REPORT.md');
 const resultsJsonPath = path.join(rootDir, 'benchmark', 'benchmark-results.json');
 
 // 5 Grounded Benchmark Scenarios
