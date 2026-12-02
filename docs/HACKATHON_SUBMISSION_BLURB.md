@@ -21,8 +21,9 @@ Praman Desk is a fail-closed pre-payment verification layer for autonomous agent
 ## Track 01 — Apps & Agents (bullets for form)
 
 - **Live app + MCP:** https://praman-desk.vercel.app · Streamable HTTP MCP https://praman-desk.vercel.app/api/mcp (**29 tools**, no API key).
-- **Alibaba & Cainiao Trade Assurance:** PO-ALI-9021 WASM halt vs $80k/$20k reconciled release on Sepolia `PramanEscrow` / TakarSettle (see `/api/audit/case?case=po-ali-9021`).
+- **Alibaba & Cainiao Trade Assurance:** PO-ALI-9021 WASM halt vs $80k/$20k reconciled release on Sepolia PramanEscrow v1 (single-signer, superseded) / TakarSettle (see `/api/audit/case?case=po-ali-9021`).
 - **Solana Spend Guard:** pre-signature middleware blocks hijacked `@solana/web3.js` 1.95.6/1.95.7, drainers, Token-2022 TLV abuse; live Devnet settlement in [JUDGE.md](../JUDGE.md).
+- **Three-party escrow (PramanEscrowV2):** `0x40959d8aaa644ea385d4fd4ab0da0258acce3564` on Ethereum Sepolia. Live deals cover an arbiter-signed reject and redo, a 0.80/0.20 split, and a timeout refund ([receipts](../evidence/praman-escrow-v2-receipts.json)).
 - **Commercial Suites workbench:** https://praman-desk.vercel.app/desks#commercial-suites · directory `GET /api/mission/ecosystem-directory` (Tencent, Visa, ByteDance, NVIDIA, StatSeeker, P2P staking, etc.).
 - **Minds / OpenClaw:** Bazaar skill `Praman_Spend_Guard` and Two-Mind spend guard patterns (see README).
 
@@ -54,6 +55,8 @@ curl -s "https://praman-desk.vercel.app/api/miner/wash-trading?subject=WETH%2FUS
 - **WASM comparator:** https://praman-desk.vercel.app/comparator.wasm — `npm run comparator:test` → **1,043/1,043** bit-exact.
 - **Stateful evaluator:** `POST /api/evaluator/sanctions-batch` (precision/recall/F1, zero-persistence mode).
 - **EvalPool:** contributor wallet attested rows on Sepolia Devnode (see `/api/ledger` and evidence bundles in repo).
+- **Empirical benchmark:** 24 fixed ground-truth tasks. Praman Desk arm 24/24. The bare LLM and raw Telegraph arms were not run. Report: [WITH_VS_WITHOUT_TELEGRAPH_REPORT.md](WITH_VS_WITHOUT_TELEGRAPH_REPORT.md), reproduce with `npm run benchmark:empirical`.
+- **praman-nat:** installable NVIDIA NeMo Agent Toolkit plugin with client-side spend caps and `praman_check` ([package](../packages/praman-nat/README.md)).
 - **Regression gate:** `npm test` (15 stages) + `node scripts/verify-production-smoke.mjs` (8/8 prod smoke).
 
 ---

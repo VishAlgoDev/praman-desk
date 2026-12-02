@@ -68,7 +68,7 @@
 - **Canonical Season II Walkthrough (1080p HD):**  
   [https://praman-desk.vercel.app/praman-s2.mp4](https://praman-desk.vercel.app/praman-s2.mp4)  
   *Coverage*:
-  1. Adversarial Policy Benchmark (`$79,373` baseline exposure halted at `100%` block rate) & Alibaba Trade Assurance (`PO-ALI-9021`, `PramanEscrow` Sepolia deals, EIP-191 memo verification).
+  1. Adversarial Policy Benchmark (`$79,373` baseline exposure halted at `100%` block rate) & Alibaba Trade Assurance (`PO-ALI-9021`, PramanEscrow v1 Sepolia deals (single-signer, superseded), EIP-191 memo verification).
   2. Solana Spend Guard Pre-Signature Firewall (`web3.js` supply-chain hook block, drainer interception, Token-2022 TLV-12/14 traps, Devnet confirmation).
   3. Public Settlement Ledger (`/desks#settlement-ledger`, `32` Sepolia calls across `15` miners) & GSQ Mining Registry (`Mount Morgan` reconciliation + fail-closed `20%` prospect gate).
   4. Procurement & WASM Interactive Labs, 29-tool Keyless MCP, and Animoca Minds `Praman_Spend_Guard` skill.
@@ -156,6 +156,11 @@ npm run mcp:test
 - **Transactions Settled**: 57 on-chain Sepolia Diamond testnet verification settlements generated across 15 miners during automated cross-miner validation on Ethereum Sepolia Diamond [`0x72a70e949362670Bf8bceAd24eFC5b8f950aa08b`](https://sepolia.etherscan.io/address/0x72a70e949362670Bf8bceAd24eFC5b8f950aa08b).
 - **Public Transparency Ledger**: Direct browser view at `https://praman-desk.vercel.app/#ledger` with Etherscan transaction hashes, timestamps, and intent verifications.
 - **Settlement Amount**: 0.01 test USDC per verification check, recording cryptographic attestation hash and block height.
+
+### 4. Escrow v2 and Empirical Benchmark
+- **PramanEscrowV2** (current, three-party): `0x40959d8aaa644ea385d4fd4ab0da0258acce3564` on Ethereum Sepolia. Live Deals A, B, C in test-USDC; receipts in `evidence/praman-escrow-v2-receipts.json`.
+- **Empirical benchmark**: 24 of 24 correct on the Praman Desk arm. The bare LLM and raw Telegraph arms did not run. See `docs/WITH_VS_WITHOUT_TELEGRAPH_REPORT.md`.
+- **praman-nat**: `packages/praman-nat`, installable with `pip install ./packages/praman-nat`.
 
 ---
 

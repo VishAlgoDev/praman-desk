@@ -512,7 +512,9 @@
             </div>
 
             <div class="proof-anchors" aria-label="Verified infrastructure anchors">
-              <a class="proof-chip" href="https://sepolia.etherscan.io/address/0x202f3a3ae0dfb60c11f81b6ca82a18a6bbc7342c" target="_blank" rel="noopener">Sepolia PramanEscrow</a>
+              <a class="proof-chip" href="https://sepolia.etherscan.io/address/0x40959d8aaa644ea385d4fd4ab0da0258acce3564" target="_blank" rel="noopener">Sepolia PramanEscrowV2</a>
+              <a class="proof-chip" href="https://github.com/VishAlgoDev/praman-desk/blob/main/docs/WITH_VS_WITHOUT_TELEGRAPH_REPORT.md" target="_blank" rel="noopener">Empirical Benchmark</a>
+              <a class="proof-chip" href="https://github.com/VishAlgoDev/praman-desk/tree/main/packages/praman-nat" target="_blank" rel="noopener">praman-nat Plugin</a>
               <a class="proof-chip" href="https://anjoman.ai/dashboard/explore/miners/6314" target="_blank" rel="noopener">Anjoman Miner #6314</a>
               <a class="proof-chip" href="https://solscan.io/tx/B4GkJP8YyZmLRwMv6iTTDiEAXekhm3YR2Dyarca3DeLkaH9G3nHe77fvnFYDdS2E2Vh9cYhYyurHvrc97BJA33Q?cluster=devnet" target="_blank" rel="noopener">Solana Devnet Settlement</a>
             </div>
@@ -549,7 +551,7 @@
                 </div>
                 <div>
                   <dt>Anchor Network</dt>
-                  <dd id="hm-net">Ethereum Sepolia (PramanEscrow)</dd>
+                  <dd id="hm-net">Ethereum Sepolia (PramanEscrow v1, superseded)</dd>
                 </div>
               </dl>
               <div class="memo-sig" id="hm-sig">
@@ -567,7 +569,7 @@
           <div class="kpi-box">
             <div class="kpi-label">Canonical Escrow Baseline</div>
             <div class="kpi-value tabular">$100,000.00</div>
-            <p class="kpi-meta"><span class="badge">WORKED EXAMPLE</span> PO-ALI-9021 PramanEscrow (1.00 TEST_USDC Sepolia)</p>
+            <p class="kpi-meta"><span class="badge">WORKED EXAMPLE</span> PO-ALI-9021 on PramanEscrow v1 (single-signer, superseded; 1.00 TEST_USDC Sepolia)</p>
           </div>
           <div class="kpi-box">
             <div class="kpi-label">Conforming Acceptance</div>
@@ -759,7 +761,7 @@
             <div>
               <span class="badge badge-ok">DESK 3 / RECORDED ON-CHAIN</span>
               <h3>32-Tx Sepolia Settlement Ledger</h3>
-              <p>Search, sort, and inspect 32 Sepolia payouts across 15 registered Telegraph miners, PramanEscrow deals, and Devnode signals.</p>
+              <p>Search, sort, and inspect 32 Sepolia payouts across 15 registered Telegraph miners, PramanEscrow v1 deals, and Devnode signals.</p>
             </div>
             <span class="mono" style="font-size:0.78rem;color:var(--brand)">Open Settlement Ledger -></span>
           </a>
@@ -866,9 +868,9 @@
         </div>
 
         <div class="flowing-list">
-          <a class="flowing-row" href="https://sepolia.etherscan.io/address/0x202f3a3ae0dfb60c11f81b6ca82a18a6bbc7342c" target="_blank" rel="noopener">
-            <span class="flowing-row-title">01 / PramanEscrow Sovereign Vault</span>
-            <span class="flowing-row-sub">0x202f3a3ae0dfb60c11f81b6ca82a18a6bbc7342c · Sepolia</span>
+          <a class="flowing-row" href="https://sepolia.etherscan.io/address/0x40959d8aaa644ea385d4fd4ab0da0258acce3564" target="_blank" rel="noopener">
+            <span class="flowing-row-title">01 / PramanEscrowV2 Escrow (current)</span>
+            <span class="flowing-row-sub">0x40959d8aaa644ea385d4fd4ab0da0258acce3564 · Sepolia</span>
           </a>
           <a class="flowing-row" href="/desks#settlement-ledger">
             <span class="flowing-row-title">02 / 32-Transaction Sepolia Settlement Ledger</span>
@@ -921,7 +923,7 @@
           <details class="praman-accordion">
             <summary>Honest Testnet &amp; Mainnet-Path Boundaries <span class="kbd-pill">Expand</span></summary>
             <p style="margin:0">
-              All smart contracts currently live on <strong>Ethereum Sepolia</strong> (<strong>PramanEscrow</strong> at <span class="mono">0x202f...342c</span> &amp; Telegraph Diamond Port) and <strong>Solana Devnet</strong>. No Ethereum Mainnet or Solana Mainnet-Beta real user funds move unless you deploy your own production signer keys and RPC endpoints.
+              All smart contracts currently live on <strong>Ethereum Sepolia</strong> (<strong>PramanEscrowV2</strong> at <span class="mono">0x4095...3564</span>, PramanEscrow v1 at <span class="mono">0x202f...342c</span> (superseded), &amp; Telegraph Diamond Port) and <strong>Solana Devnet</strong>. No Ethereum Mainnet or Solana Mainnet-Beta real user funds move unless you deploy your own production signer keys and RPC endpoints.
             </p>
           </details>
           <details class="praman-accordion">
@@ -1043,7 +1045,8 @@
         <nav class="footer-col" aria-label="Verified Contracts">
           <h3>Verified Roots</h3>
           <ul>
-            <li><a href="https://sepolia.etherscan.io/address/0x202f3a3ae0dfb60c11f81b6ca82a18a6bbc7342c" target="_blank" rel="noopener">PramanEscrow · Sepolia</a></li>
+            <li><a href="https://sepolia.etherscan.io/address/0x40959d8aaa644ea385d4fd4ab0da0258acce3564" target="_blank" rel="noopener">PramanEscrowV2 · Sepolia</a></li>
+            <li><a href="https://sepolia.etherscan.io/address/0x202f3a3ae0dfb60c11f81b6ca82a18a6bbc7342c" target="_blank" rel="noopener">PramanEscrow v1 · Sepolia (superseded)</a></li>
             <li><a href="https://sepolia.etherscan.io/address/0x72a70e949362670Bf8bceAd24eFC5b8f950aa08b" target="_blank" rel="noopener">Sepolia Diamond</a></li>
             <li><a href="https://sepolia.easscan.org/attestation/view/0x33d85bed90eb3164c5124a7c26ca79be386003205265044d1425cea9b714e115" target="_blank" rel="noopener">EAS Record #33d85bed</a></li>
             <li><a href="https://solscan.io/tx/B4GkJP8YyZmLRwMv6iTTDiEAXekhm3YR2Dyarca3DeLkaH9G3nHe77fvnFYDdS2E2Vh9cYhYyurHvrc97BJA33Q?cluster=devnet" target="_blank" rel="noopener">Solana Devnet · B4GkJP8Y</a></li>
