@@ -5359,6 +5359,24 @@ function sendJson(res, status, payload) {
   res.statusCode = status;
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
   res.setHeader('Cache-Control', 'no-store');
+  // Grader observability: log Devnode (Go client) miner calls with the question and the
+  // key answer fields, so rejected intents can be diagnosed from Vercel runtime logs.
+  try {
+    const rq = res.req;
+    if (rq && String(rq.url || '').startsWith('/api/miner/') && /Go-http-client/i.test(String(rq.headers?.['user-agent'] || ''))) {
+      const pick = (k) => (payload && payload[k] !== undefined ? payload[k] : undefined);
+      console.log(JSON.stringify({
+        grader_call: true,
+        url: String(rq.url).slice(0, 1500),
+        status,
+        verdict: pick('verdict'),
+        temperature_c: pick('temperature_c'),
+        location: pick('location'),
+        confidence: pick('confidence'),
+        summary: String(pick('summary') || pick('answer') || '').slice(0, 400)
+      }));
+    }
+  } catch { /* logging must never break a response */ }
   res.end(JSON.stringify(payload, null, 2));
 }
 
