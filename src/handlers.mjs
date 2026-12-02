@@ -38,6 +38,7 @@ import {
 import { auditContractObligations } from './intelligence/contract-obligations.mjs';
 import { evaluateVendorPillars } from './intelligence/vendor-pillars.mjs';
 import { evaluateDocumentEvidence } from './intelligence/document-evidence.mjs';
+import { reconcileLedgerQuestion } from './intelligence/ledger-reconcile.mjs';
 import { resolveCaps, evaluateDelegation, normalizeAuthorizationInput, SERVER_POLICY } from './lib/policy-engine.mjs';
 import { DEMO_AUTHORIZATIONS } from './lib/demo-authorizations.mjs';
 import {
@@ -9697,7 +9698,8 @@ export async function handleApiRequest(req, res) {
         const invoiceStr = String(merged.invoice || '');
         const ledgerStr = String(merged.ledger || '');
         const queryText = Array.from(new Set([merged.question, merged.query, merged.prompt, invoiceStr, ledgerStr].filter(Boolean).map(s => String(s).trim()))).join(' ');
-        const nlEval = evaluateInvoiceReconcilePrompt(queryText);
+        const fullQuestion = String(merged.question || merged.prompt || merged.query || queryText);
+        const nlEval = reconcileLedgerQuestion(fullQuestion) || evaluateInvoiceReconcilePrompt(queryText);
         if (nlEval) {
           return sendJson(res, 200, {
             reconciled: nlEval.reconciled,
@@ -9709,7 +9711,7 @@ export async function handleApiRequest(req, res) {
             reason: nlEval.explanation,
             answer: nlEval.explanation,
             results: [nlEval.explanation],
-            confidence: 1.0,
+            confidence: nlEval.confidence ?? 1.0,
             details: nlEval.details,
             intent: 'INVOICE_LEDGER_RECONCILE_GENERAL',
             schema_version: 4,

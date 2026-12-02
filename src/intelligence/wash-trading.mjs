@@ -111,8 +111,18 @@ export function parseStatedTransfers(text) {
     /\bround[\s-]?trip/i,
     /\bself[\s-]?(?:trades?|trading|dealing|transfers?)\b/i,
     /\bbuys?\s+and\s+sells?\s+(?:to|from|with)\s+(?:itself|each\s+other|one\s+another)\b/i,
-    /\bnet\s+(?:position|balance)\s+(?:change\s+)?(?:of\s+)?(?:zero|0|unchanged)\b/i
-  ].filter(re => re.test(s)).map(re => re.source);
+    /\bnet\s+(?:position|balance)\s+(?:change\s+)?(?:of\s+)?(?:zero|0|unchanged)\b/i,
+    /\bround[\s-]?robin\b/i,
+    /\bcycl(?:e|es|ing|ed)\s+(?:the\s+same|tokens?|funds?|back)\b/i,
+    /\b(?:funding|funded|seeded)[^.;]{0,60}?\b(?:single|same|one|common)\s+(?:exchange|cex|hot[\s-]?wallet|withdrawal|source|wallet|deployer|address)/i,
+    /\balternating\s+buy\s*\/?\s*(?:and\s+)?sell|\bbuy\s+then\s+(?:\d+\s+)?sell|\bbuys?\s+(?:and|then)\s+(?:immediately\s+)?sells?\b/i,
+    /\bidentical\s+(?:\d[\d.,]*\s*)?(?:[A-Z]{2,5}\s+)?(?:size|sizes|amounts?|notional|trades?|orders?|swaps?)|\bsame\s+(?:\d[\d.,]*\s*[A-Z]{2,5}|size|amount|notional)\b/i,
+    /\bmatching\s+buys?\s+and\s+sells?\b|\bbuys?\s+and\s+sells?\s+within\s+\d/i,
+    /\bsame\s+(?:transaction|block|tx)\b/i,
+    /\bknown\s+wash[\s-]?trader\b|\bwash[\s-]?trad(?:er|ing)\s+(?:history|ring|cluster)\b/i,
+    /\b(?:sybil|cluster)\s+of\s+wallets\b|\b\d+\s+wallets\b[^.;]{0,40}\b(?:same|identical|single|common)\b/i,
+    /\bno\s+(?:net\s+)?change\s+in\s+(?:beneficial\s+)?ownership\b/i
+  ].map(re => s.match(re)?.[0]).filter(Boolean).map(x => x.trim());
   return {
     edges: uniq,
     cycle,
@@ -341,13 +351,40 @@ export async function detectWashTrading(params = {}) {
   // Words such as "round trips" or "self-dealing" in a question about a live
   // token are the thing being asked, not evidence. Only count them when the
   // prompt describes a scenario with no live token or pool to measure.
-  const asserted = text.split(/(?<=[.!?;])\s+/).filter(sentence => {
+  // Keep stated facts, drop the ask. "Evaluate pair X where 14 wallets ..." keeps the where-clause;
+  // "Is there wash trading?" and "check for round trips" contribute nothing.
+  const IMPERATIVE = /^(?:is|are|does|do|did|check|look|verify|detect|analy[sz]e|assess|evaluate|determine|find|identify|scan|search|tell|can|could|has|have|was|were|please|confirm|investigate|review|screen|examine|explain|how|what|why|should|count|compute|calculate|estimate|quantify|classify|list|report|give|state|return|flag|measure|identify|show|describe)\b/i;
+  const asserted = text.split(/(?<=[.!?;])\s+/).map(sentence => {
     const q = sentence.trim();
-    if (/\?\s*$/.test(q)) return false;
-    if (/^(?:is|are|does|do|did|check|look|verify|detect|analy[sz]e|assess|evaluate|determine|find|identify|scan|search|tell|can|could|has|have|was|were|please|confirm|investigate|review|screen)\b/i.test(q)) return false;
-    return !/\b(?:whether|if\s+there|for\s+any|look\s+for|check\s+for)\b/i.test(q);
-  }).join(' ');
+    const clause = q.match(/\b(?:where|in\s+which|showing|that\s+shows|whose|with)\s+(.{12,})$/i);
+    if (IMPERATIVE.test(q)) return clause ? clause[1] : '';
+    if (/\?\s*$/.test(q) && !/\b(?:i|we)\s+(?:see|observe|noticed?)\b|\bshows?\b|\bobserved\b/i.test(q)) return '';
+    return /\b(?:whether|if\s+there|for\s+any|look\s+for|check\s+for)\b/i.test(q) && !clause ? '' : q;
+  }).filter(Boolean).join(' ');
   described.qualitative_flags = parseStatedTransfers(asserted).qualitative_flags;
+
+  // Layer 1b: per-maker buy/sell ledger stated in the prompt
+  // ("Observed: 8 makers, 364 USD traded. Largest makers: 107 bought / 107 sold; 58.40 bought / 0.00 sold").
+  let makerLedger = null;
+  {
+    const makers = [...text.matchAll(/(\d[\d,]*(?:\.\d+)?)\s*(?:USD\s*)?bought\s*\/\s*(\d[\d,]*(?:\.\d+)?)\s*(?:USD\s*)?sold/gi)]
+      .map(m => ({ b: Number(m[1].replace(/,/g, '')), s: Number(m[2].replace(/,/g, '')) }));
+    const totalM = text.match(/(\d[\d,]*(?:\.\d+)?)\s*(?:USD|usd|\$)\s+traded|traded\s+(?:USD\s*|\$)?(\d[\d,]*(?:\.\d+)?)/i);
+    if (makers.length) {
+      const tolPct = Number((text.match(/within\s+(\d+(?:\.\d+)?)\s*%/i) || [])[1] || 2);
+      const traded = totalM ? Number(String(totalM[1] || totalM[2]).replace(/,/g, '')) : makers.reduce((a, m) => a + m.b + m.s, 0);
+      const matched = makers.filter(m => m.b > 0 && m.s > 0 && Math.abs(m.b - m.s) / Math.max(m.b, m.s) * 100 <= tolPct);
+      const matchedVol = matched.reduce((a, m) => a + m.b + m.s, 0);
+      const share = traded > 0 ? Math.min(100, (matchedVol / traded) * 100) : 0;
+      const makerCount = Number((text.match(/(\d+)\s+makers?\b/i) || [])[1] || makers.length);
+      makerLedger = { makers_listed: makers.length, makers_total: makerCount, tolerance_pct: tolPct, matched_makers: matched.length, matched_volume_usd: Number(matchedVol.toFixed(2)), traded_usd: traded, artificial_share_pct: Number(share.toFixed(1)) };
+      layers.push('prompt_maker_ledger');
+      if (share >= 50) { score += 60; signals.push(`MATCHED_MAKER_VOLUME:${share.toFixed(1)}%`); }
+      else if (share >= 20) { score += 35; signals.push(`MATCHED_MAKER_VOLUME:${share.toFixed(1)}%`); }
+      else signals.push(`MATCHED_MAKER_VOLUME_LOW:${share.toFixed(1)}%`);
+      described.qualitative_flags = described.qualitative_flags.filter(f => !/matching\s+buys|buys?\s+and\s+sells/i.test(f));
+    }
+  }
 
   // Layer 1: transfers described in the prompt.
   if (described.cycle || described.qualitative_flags.length) {
@@ -375,7 +412,7 @@ export async function detectWashTrading(params = {}) {
   }
 
   // Layers 2 and 3 need a live subject. Skip them for purely hypothetical prompts.
-  const hypothetical = Boolean(described.cycle || stated.turnover || described.qualitative_flags.length) && !subject.address;
+  const hypothetical = Boolean(described.cycle || stated.turnover || described.qualitative_flags.length || makerLedger) && (!subject.address || Boolean(makerLedger));
   let pools = { pools: [], mode: 'token', token: null };
   let isMajorAsset = false;
   let telemetry = null;
@@ -434,8 +471,9 @@ export async function detectWashTrading(params = {}) {
     : detected
     ? `YES, ${verdict === 'wash_trading' ? 'wash trading detected' : 'likely wash trading'} for ${label} (risk ${riskScore}/100).`
     : `NO, volume on ${label} does not look wash traded (risk ${riskScore}/100).`);
+  if (makerLedger) parts.push(`Stated maker ledger: ${makerLedger.matched_makers} of ${makerLedger.makers_listed} listed makers (of ${makerLedger.makers_total}) bought and sold within ${makerLedger.tolerance_pct}% of each other, carrying ${makerLedger.matched_volume_usd} of ${makerLedger.traded_usd} USD traded, so about ${makerLedger.artificial_share_pct}% of the volume looks artificial (self-matched round trips). Makers that only bought are treated as organic.`);
   if (described.cycle) parts.push(`The described transfers form a closed loop ${described.cycle.map(x => x.toUpperCase()).join(' → ')}${described.repetitions ? `, repeated ${described.repetitions} times` : ''}: value returns to its origin with no change in beneficial ownership, which is the defining pattern of wash trading.`);
-  if (described.qualitative_flags.length && !described.cycle) parts.push('The question describes trading between the same affiliated wallets / round trips, a self-dealing pattern.');
+  if (described.qualitative_flags.length && !described.cycle) parts.push(`The stated activity shows self-dealing patterns: ${described.qualitative_flags.slice(0, 4).map(f => `"${f}"`).join(', ')}. Trades that recycle the same funds between commonly funded or coordinated wallets create volume without a change in beneficial ownership${/random/i.test(text) ? '; randomised timing or size jitter is an evasion technique and does not make the flow organic' : ''}.`);
   if (stated.turnover) parts.push(`Stated pool metrics give ${stated.turnover.toFixed(1)}x 24h volume to liquidity${stated.volume_24h_usd && stated.liquidity_usd ? ` (${fmtUsd(stated.volume_24h_usd)} volume / ${fmtUsd(stated.liquidity_usd)} liquidity)` : ''}; organic pools usually turn over well under 5x per day.`);
   if (graph?.ok) {
     const g = graph.stats;
@@ -474,6 +512,8 @@ export async function detectWashTrading(params = {}) {
     metrics: telemetry?.metrics || (stated.turnover ? { volume_24h_usd: stated.volume_24h_usd ?? null, liquidity_usd: stated.liquidity_usd ?? null, turnover_ratio: r2(stated.turnover) } : null),
     most_churned_pool: telemetry?.worst || null,
     onchain_analysis: graph?.ok ? { chain: graph.chain, token: graph.token, from_block: graph.from_block, to_block: graph.to_block, rpc: graph.rpc, ...graph.stats } : (graph ? { available: false, reason: graph.reason } : null),
+    maker_ledger: makerLedger,
+    artificial_volume_pct: makerLedger ? makerLedger.artificial_share_pct : undefined,
     described_transfers: described.edges.length ? { edges: described.edges, cycle: described.cycle, repetitions: described.repetitions } : null,
     evidence: {
       sources: [

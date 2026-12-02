@@ -217,6 +217,37 @@ for (const item of WASH) {
   }
 }
 
+// Real Devnode grader prompts captured from production logs (2026-12-02).
+{
+  const { reconcileLedgerQuestion } = await import('../src/intelligence/ledger-reconcile.mjs');
+  const LEDGER = [
+    ['Invoice INV-2024-01023: net AUD 22,797.21, tax 7%, total AUD 24,393.01. Terms are 2/10 net 30. The bank receipts journal shows one receipt of AUD 23,905.15, 7 days after the invoice date, and a 2% early-payment discount of AUD 487.86 posted to discounts allowed. Does it reconcile?', 'RECONCILED', /open balance AUD 0\.00/],
+    ['Invoice INV-2024-01003: net SGD 35,360.02, tax 20%, total SGD 42,432.02. The customer sub-ledger shows one receipt against INV-2024-01003 of SGD 25,459.21, marked "instalment 1 of 2". Does it reconcile?', 'PARTIAL_PAYMENT_RECONCILED', /SGD 16,972\.81/],
+    ['Reconcile dual-currency ERP booking: PO-ABB-2026-114 issued in CHF for CHF 60,000.00 (booked in ERP at corporate peg CHF/EUR 1.0500 = €57,142.86). Customs Import Bill of Entry records customs valuation at official ECB rate CHF/EUR 1.0420 = €57,581.57, assessing €10,940.50 import VAT paid at border. Commercial bank spot settlement rate on payment date is CHF/EUR 1.0380 = €57,803.47. Calculate realized FX gain/loss.', 'RECONCILED_WITH_FX_DIFFERENCE', /FX loss EUR 660\.61/],
+    ['Reconcile RA Bill #08: Certified Work Done = INR 85,00,000. Contract terms mandate: (1) 5% Retention Money deduction; (2) 10% Mobilization Advance recovery until fully amortized; (3) Statutory TDS under Section 194C @ 2%; (4) GST TDS under CGST/SGST @ 2%. Subcontractor Tax Invoice INV-LT-08 bills gross certified amount INR 85,00,000 + 18% GST (INR 15,30,000) = INR 1,00,30,000, without displaying contractual deductions. Calculate exact statutory net disbursement.', 'DISCREPANCY_DETECTED', /net disbursement = INR 10,030,000\.00 - INR 1,615,000\.00 = INR 8,415,000\.00/],
+    ['Review this July 15 cost transfer: the worksheet listed flooring $1,352, ceiling tile $457 and HVAC $2,000. The attached HVAC breakdown lists $2,049.80 plus a 1.44% bond, and the final ledger lists HVAC $2,079 and contingency -$3,888. How much changed between the worksheet and the final ledger, and does the contingency transfer balance?', 'RECONCILED', /net change USD 79\.00/],
+    ['PO includes (1) Hardware: 12x Catalyst 9300 switches @ $3,800.00 = $45,600.00; (2) Software: 12x 3-Year DNA Premier Subscriptions @ $1,800.00 = $21,600.00; Total PO = $67,200.00. ESD portal confirms DNA subscription licenses activated on Nov 1, 2026. Vendor Invoice bills $67,200.00 with software billing start date backdated to Oct 1, 2026. Reconcile the software amortization schedule.', 'DISCREPANCY_DETECTED', /USD 600\.00 per month/],
+  ];
+  console.log('\n=== LEDGER RECONCILE (grader replay) ===');
+  for (const [prompt, expect, re] of LEDGER) {
+    const out = reconcileLedgerQuestion(prompt);
+    const pass = out?.verdict === expect && re.test(out?.explanation || '');
+    console.log(pass ? 'PASS' : 'FAIL', prompt.slice(0, 60), '→', out?.verdict);
+    if (!pass) fails++;
+  }
+  const WASH_REPLAY = [
+    ["Evaluate wash-trading risk for pair 0x4200...0006/0xabc123 where 14 wallets funded by the same CEX hot-wallet withdrawal within 12 seconds execute alternating buy/sell swaps of identical 0.50 ETH notional.", true],
+    ["On the WIF/ETH pair on Solana, I see a handful of wallets cycling the same 10 SOL back and forth every few minutes. The funding for all of them traces to a single exchange withdrawal 20 blocks before the first trade.", true],
+    ["How much of the 2025-02-03 volume in czjdw3w8hnfasikrbsy2r8vj1c66fwiur3gaaukpump on Solana looks artificial? Count makers with matching buys and sells within 2%. Observed: 8 makers, 364 USD traded. Largest makers: 107 bought / 107 sold; 58.40 bought / 0.00 sold; 43.17 bought / 0.00 sold.", true],
+  ];
+  for (const [prompt, wash] of WASH_REPLAY) {
+    const out = await detectWashTrading({ question: prompt });
+    const pass = out.wash_trading_detected === wash;
+    console.log(pass ? 'PASS' : 'FAIL', prompt.slice(0, 60), '→', out.verdict, out.risk_score);
+    if (!pass) fails++;
+  }
+}
+
 console.log('\n=== WEATHER ===');
 for (const prompt of WEATHER) {
   const out = await checkWeatherTemperature({ question: prompt });
