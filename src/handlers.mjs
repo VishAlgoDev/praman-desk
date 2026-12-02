@@ -1239,7 +1239,7 @@ export async function verifyVendorPrimary({
   // Spanish NIF/NIE/CIF (no "ES" VIES prefix in the input): AEAT check digit + VIES.
   const esCandidate = String(rawVatInput || '').trim() || (fullVendorText.match(/\b([ABCDEFGHJNPQRSUVW]\d{7}[0-9A-J]|[XYZ]\d{7}[A-Z]|\d{8}[A-Z])\b/) || [])[1] || '';
   if (esCandidate && (/^ES$/i.test(String(country || '')) || /\b(?:AEAT|NIF|CIF|Spain|Spanish|S\.?L\.?U?\.?|S\.A\.)\b/.test(fullVendorText)) && validateSpanishTaxId(esCandidate)) {
-    const es = await checkSpanishVendor({ taxId: esCandidate, vendor: vendor || vendor_name || name || company });
+    const es = await checkSpanishVendor({ taxId: esCandidate, vendor: vendor || vendor_name || name || company, question: fullVendorText });
     if (es) return { ...es, registered_name: null, registered_address: null, lei: null, source_url: null, evidence_urls: ['https://ec.europa.eu/taxation_customs/vies/'] };
   }
   const profile = await assessVendorProfile(fullVendorText, { country: country || '' });

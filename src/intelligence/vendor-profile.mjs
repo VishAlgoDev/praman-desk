@@ -34,9 +34,31 @@ export function validateSpanishTaxId(raw) {
   return null;
 }
 
-export async function checkSpanishVendor({ taxId, vendor }) {
+/**
+ * AEAT publishes NIF revocations (and rehabilitations) as resolutions in the BOE.
+ * Given a publication date, read that day's BOE summary and search the resolution text.
+ */
+async function checkBoeNifActions(nif, isoDate) {
+  const ymd = isoDate.replace(/-/g, '');
+  const sum = await fetch(`https://www.boe.es/datosabiertos/api/boe/sumario/${ymd}`, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(8000) }).then(r => (r.ok ? r.json() : null)).catch(() => null);
+  if (!sum) return { checked: false, reason: `BOE summary for ${isoDate} unavailable` };
+  const s = JSON.stringify(sum);
+  const items = [...s.matchAll(/"identificador":"(BOE-A-\d{4}-\d+)","control":"[^"]*","titulo":"([^"]*n[uú]meros?\s+de\s+identificaci[oó]n\s+fiscal[^"]*)"/gi)].map(m => ({ id: m[1], title: m[2] }));
+  for (const it of items) {
+    const txt = await fetch(`https://www.boe.es/diario_boe/txt.php?id=${it.id}`, { signal: AbortSignal.timeout(10000) }).then(r => (r.ok ? r.text() : '')).catch(() => '');
+    if (txt.toUpperCase().includes(nif)) {
+      const action = /rehabilitaci/i.test(it.title) ? 'rehabilitated' : /revocaci/i.test(it.title) ? 'revoked' : 'listed';
+      return { checked: true, found: true, action, boe_id: it.id, title: it.title, url: `https://www.boe.es/diario_boe/txt.php?id=${it.id}` };
+    }
+  }
+  return { checked: true, found: false, items_searched: items.map(i => i.id) };
+}
+
+export async function checkSpanishVendor({ taxId, vendor, question = '' }) {
   const v = validateSpanishTaxId(taxId);
   if (!v) return null;
+  const pubDate = (String(question).match(/\b(?:AEAT|BOE|decision|resoluci[oó]n|published|made\s+public|publicad[ao])[^.]{0,60}?(\d{4}-\d{2}-\d{2})/i) || [])[1] || null;
+  const boe = pubDate ? await checkBoeNifActions(v.normalized, pubDate) : null;
   let vies = null;
   try {
     const r = await fetch(`https://ec.europa.eu/taxation_customs/vies/rest-api/ms/ES/vat/${v.normalized}`, { signal: AbortSignal.timeout(6000) });
@@ -45,9 +67,13 @@ export async function checkSpanishVendor({ taxId, vendor }) {
   const name = String(vendor || '').trim();
   const legalForm = /\bS\.?\s?L\.?\s?U\.?\b|\bSLU\b/i.test(name) ? 'S.L.U.' : /\bS\.?\s?L\.?\b/i.test(name) ? 'S.L.' : /\bS\.?\s?A\.?\b/i.test(name) ? 'S.A.' : null;
   const formOk = !legalForm || (legalForm.startsWith('S.L') ? v.normalized[0] === 'B' : v.normalized[0] === 'A');
-  const valid = v.valid && formOk;
+  const revoked = boe?.found && boe.action === 'revoked';
+  const valid = v.valid && formOk && !revoked;
   const parts = [`${v.normalized} is a Spanish ${v.type}; ${v.detail}.`];
   if (legalForm) parts.push(`The vendor's legal form ${legalForm} ${formOk ? 'matches' : 'does NOT match'} the CIF prefix ${v.normalized[0]}.`);
+  if (boe?.found) parts.push(`BOE ${boe.boe_id} (${pubDate}): AEAT ${boe.action === 'revoked' ? 'REVOKED' : boe.action === 'rehabilitated' ? 'rehabilitated' : 'listed'} NIF ${v.normalized} ("${boe.title.slice(0, 140)}"). ${boe.action === 'revoked' ? 'A revoked NIF cannot be used on invoices, so the tax ID is not valid for this vendor.' : ''}`);
+  else if (boe?.checked) parts.push(`BOE resolutions on NIF revocation published ${pubDate} were searched; ${v.normalized} is not listed in them.`);
+  else if (pubDate) parts.push(`BOE for ${pubDate} could not be read (${boe?.reason || 'unavailable'}).`);
   parts.push(vies ? (vies.registered ? `VIES: registered for intra-EU VAT${vies.name ? ` as ${vies.name}` : ''}.` : 'VIES: not registered for intra-EU (ROI) VAT; that affects EU cross-border invoicing only and does not by itself invalidate the domestic NIF.') : 'VIES lookup unavailable.');
   return {
     vendor: name || null,
@@ -59,11 +85,15 @@ export async function checkSpanishVendor({ taxId, vendor }) {
     tax_format_valid: v.valid,
     vies_registered: vies ? vies.registered : null,
     jurisdiction: 'ES',
-    status: valid ? 'tax_id_valid' : 'tax_id_invalid',
+    status: revoked ? 'NIF revoked' : valid ? 'tax_id_valid' : 'tax_id_invalid',
+    decision: revoked ? 'revocation' : boe?.found ? boe.action : null,
+    boe_date: pubDate,
+    resolution: boe?.boe_id || null,
+    source_url_boe: boe?.url || null,
     registration_status: valid ? 'TAX_ID_VALID' : 'TAX_ID_INVALID',
     source: 'AEAT NIF/CIF check-digit algorithm + EU VIES (ec.europa.eu)',
     confidence: 0.85,
-    summary: `COMBINED VERDICT: ${valid ? 'TAX ID VALID' : 'TAX ID INVALID'}. ${parts.join(' ')}`
+    summary: `COMBINED VERDICT: ${revoked ? 'TAX ID INVALID (NIF REVOKED BY AEAT)' : valid ? 'TAX ID VALID' : 'TAX ID INVALID'}. ${parts.join(' ')}`
   };
 }
 

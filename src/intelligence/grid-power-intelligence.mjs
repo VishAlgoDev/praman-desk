@@ -127,6 +127,8 @@ function allBuckets(csvText) {
 
 export async function getLiveGridPowerPrice({
   node_or_zone = '',
+  node = '',
+  zone = '',
   interval_start = '',
   hub = '',
   iso = '',
@@ -136,11 +138,12 @@ export async function getLiveGridPowerPrice({
   text = '',
   prompt = ''
 } = {}) {
-  const nodeOrZone = String(node_or_zone || hub || iso || '').trim();
+  const nodeOrZone = String(node_or_zone || node || zone || hub || iso || '').trim();
   const raw = [nodeOrZone, market, query, question, text, prompt, interval_start].filter(Boolean).join(' ');
 
   const OTHER_MARKET = /ERCOT|PJM|MISO|NYISO|ISO[-\s]?NE|SPP|IESO|AESO|houston|pecos|texas|eskom|south\s+africa|aemo|\bNEM\b|australia|nord\s*pool|epex|omie|elexon|\bN2EX\b|germany|france|spain|united\s+kingdom|\bUK\b|great\s+britain|iex\b|india|jepx|japan|ontario|alberta|brazil|ccee|mexico|cenace|china|korea|kepco/i;
-  if (OTHER_MARKET.test(raw) && !/CAISO|NP15|SP15|ZP26|PGAE|SCE|SDGE|DLAP|california/i.test(raw)) {
+  // Only CAISO is served: answer only when the request names a CAISO hub/node or California.
+  if (!/CAISO|NP15|SP15|ZP26|PGAE|PG&E|\bSCE\b|SDGE|SDG&E|DLAP|TH_[A-Z0-9]|\bVEA\b|california/i.test(raw)) {
     const requested = nodeOrZone || (raw.match(OTHER_MARKET)?.[0] || 'Other market').trim();
     const summary = `GRID POWER LIVE FEED UNAVAILABLE: Public keyless JSON endpoint for "${requested}" is not served: this miner reads live and historical prices only from CAISO OASIS (NP15, SP15, ZP26, PG&E, SCE, SDG&E DLAPs). ERCOT public price pages return HTTP 403 to unauthenticated clients, and other operators (Eskom, AEMO, Nord Pool, EPEX, IEX, etc.) are not integrated. No price is reported rather than a CAISO price or a guess.`;
     return {
