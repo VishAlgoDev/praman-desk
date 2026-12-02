@@ -506,6 +506,7 @@
 
             <div class="cta-row">
               <a class="btn btn-primary" href="/desks">Open Operator Desks</a>
+              <button type="button" class="btn" id="hero-walkthrough-btn" data-open-walkthrough>Watch 90s Walkthrough</button>
               <a class="btn" href="/desks#commercial-suites">Partner Ecosystem (#01–#58)</a>
               <a class="btn" href="/verify?case=po-ali-9021">Verify Signed Receipt</a>
               <a class="btn btn-ghost" href="/docs">Read Documentation</a>
@@ -643,59 +644,12 @@
       </div>
     </section>
 
-    <!-- 02 HOW A DOLLAR CLEARS (ARCHIFY SHOWCASE WORKFLOW) -->
-    <section id="how-it-clears" class="section-block">
-      <div class="container">
-        <div class="section-header">
-          <div>
-            <span class="eyebrow">02 / Architecture Workflow</span>
-            <h2>How a dollar clears, or halts before signing</h2>
-          </div>
-          <p class="section-lead">
-            Every request routes through repo-grounded solvers, 651-byte deterministic WASM comparison, OFAC sanctions screening, and EIP-191 cryptographic signing before settlement contracts move funds.
-          </p>
-        </div>
-
-        <iframe
-          id="archify-workflow-frame"
-          class="diagram-iframe"
-          data-theme-sync
-          data-reload-on-theme="true"
-          src="/diagrams/clearing-workflow.html?embed=1&theme=light"
-          title="Praman Autonomous Clearing and Halt Workflow Diagram"
-          style="min-height:460px"
-          loading="lazy"
-        ></iframe>
-
-        <div class="card card-pad" style="margin-top:1.35rem">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;flex-wrap:wrap;margin-bottom:0.75rem">
-            <div>
-              <span class="eyebrow">Narrated End-to-End Walkthrough</span>
-              <h3 style="margin:0.2rem 0 0;font-size:1.1rem">See PO-ALI-9021, Solana Spend Guard, Settlement Ledger &amp; Live Labs in action</h3>
-            </div>
-            <a class="btn" href="/praman-s2.mp4" target="_blank" rel="noopener">Open Direct MP4</a>
-          </div>
-          <video
-            controls
-            loading="lazy"
-            preload="metadata"
-            width="1920"
-            height="1080"
-            style="width:100%;height:auto;border-radius:var(--radius-md);border:1px solid var(--border);background:#0b1120;display:block"
-          >
-            <source src="/praman-s2.mp4" type="video/mp4">
-            <track kind="captions" src="/captions/walkthrough.en.vtt" srclang="en" label="English" default>
-          </video>
-        </div>
-      </div>
-    </section>
-
-    <!-- 03 LIVE VERIFICATION TELEMETRY (SEAMLESS BORDERLESS EMBED) -->
+    <!-- 02 LIVE VERIFICATION TELEMETRY (SEAMLESS BORDERLESS EMBED) -->
     <section id="blueprint" class="section-block">
       <div class="container">
         <div class="section-header" style="margin-bottom:1.25rem">
           <div>
-            <span class="eyebrow">03 / Live Protocol Telemetry</span>
+            <span class="eyebrow">02 / Live Protocol Telemetry</span>
             <h2>Observed settlement latency and verification coverage</h2>
           </div>
           <p class="section-lead">
@@ -712,6 +666,32 @@
           title="Praman Live Verification Telemetry"
           style="min-height:520px"
           loading="eager"
+        ></iframe>
+      </div>
+    </section>
+
+    <!-- 03 HOW A DOLLAR CLEARS (ARCHIFY SHOWCASE WORKFLOW) -->
+    <section id="how-it-clears" class="section-block">
+      <div class="container">
+        <div class="section-header">
+          <div>
+            <span class="eyebrow">03 / Architecture Workflow</span>
+            <h2>How a dollar clears, or halts before signing</h2>
+          </div>
+          <p class="section-lead">
+            Every request routes through repo-grounded solvers, 651-byte deterministic WASM comparison, OFAC sanctions screening, and EIP-191 cryptographic signing before settlement contracts move funds.
+          </p>
+        </div>
+
+        <iframe
+          id="archify-workflow-frame"
+          class="diagram-iframe"
+          data-theme-sync
+          data-reload-on-theme="true"
+          src="/diagrams/clearing-workflow.html?embed=1&theme=light"
+          title="Praman Autonomous Clearing and Halt Workflow Diagram"
+          style="min-height:460px"
+          loading="lazy"
         ></iframe>
       </div>
     </section>
@@ -1074,6 +1054,59 @@
     </div>
     <ul id="cmd-results-list" class="cmd-results" role="listbox" aria-label="Matching destinations"></ul>
   </dialog>
+
+  <!-- Floating Walkthrough Launcher (Non-intrusive, dismissible) -->
+  <div id="walkthrough-launcher" style="position:fixed;right:1.25rem;bottom:1.25rem;z-index:40;display:flex;align-items:center;gap:0.4rem;background:var(--surface, #fff);border:1px solid var(--border, #d9d4cb);border-radius:999px;padding:0.35rem 0.45rem 0.35rem 0.85rem;box-shadow:0 10px 30px rgba(15,23,42,0.12)">
+    <button type="button" data-open-walkthrough style="display:inline-flex;align-items:center;gap:0.5rem;border:0;background:transparent;color:inherit;font:inherit;font-size:0.84rem;font-weight:600;cursor:pointer;padding:0.2rem 0.35rem">
+      <span style="display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:999px;background:var(--brand, #2563eb);color:#fff;font-size:0.68rem">&#9654;</span>
+      <span>90s Walkthrough</span>
+    </button>
+    <button type="button" id="dismiss-walkthrough-launcher" aria-label="Dismiss walkthrough pill" style="border:0;background:transparent;color:var(--muted, #64748b);cursor:pointer;font-size:1rem;line-height:1;padding:0.2rem 0.45rem;border-radius:999px">&times;</button>
+  </div>
+
+  <!-- Native Theater Dialog for Walkthrough Video -->
+  <dialog id="walkthrough-dialog" closedby="any" aria-labelledby="walkthrough-dialog-title" style="width:min(960px,94vw);padding:1rem;border:1px solid var(--border, #d9d4cb);border-radius:var(--radius-lg, 14px);background:var(--surface, #fff);color:var(--ink, #0f172a);box-shadow:0 24px 64px rgba(15,23,42,0.28)">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;flex-wrap:wrap;margin-bottom:0.75rem">
+      <div>
+        <span class="eyebrow">Praman Studio Walkthrough</span>
+        <h3 id="walkthrough-dialog-title" style="margin:0.15rem 0 0;font-size:1.05rem">PO-ALI-9021, Solana Spend Guard, Gold Rush &amp; Anjoman Routing</h3>
+      </div>
+      <div style="display:flex;align-items:center;gap:0.5rem">
+        <a class="btn" href="/praman-s2.mp4" target="_blank" rel="noopener" style="min-block-size:1.9rem;padding:0.25rem 0.65rem">Open MP4</a>
+        <button type="button" class="btn" id="close-walkthrough-dialog" style="min-block-size:1.9rem;padding:0.25rem 0.65rem">Esc</button>
+      </div>
+    </div>
+    <video id="walkthrough-modal-video" controls preload="none" width="1920" height="1080" style="width:100%;height:auto;border-radius:var(--radius-md, 10px);border:1px solid var(--border, #d9d4cb);background:#0b1120;display:block">
+      <source src="/praman-s2.mp4" type="video/mp4">
+      <track kind="captions" src="/captions/walkthrough.en.vtt" srclang="en" label="English" default>
+    </video>
+  </dialog>
+
+  <script>
+    (() => {
+      const dlg = document.getElementById('walkthrough-dialog');
+      const vid = document.getElementById('walkthrough-modal-video');
+      const launcher = document.getElementById('walkthrough-launcher');
+      const dismissBtn = document.getElementById('dismiss-walkthrough-launcher');
+      const closeBtn = document.getElementById('close-walkthrough-dialog');
+      if (!dlg || !vid) return;
+      document.querySelectorAll('[data-open-walkthrough]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          dlg.showModal();
+          vid.play().catch(() => {});
+        });
+      });
+      const closeModal = () => {
+        vid.pause();
+        if (dlg.open) dlg.close();
+      };
+      if (closeBtn) closeBtn.addEventListener('click', closeModal);
+      dlg.addEventListener('close', () => vid.pause());
+      if (dismissBtn && launcher) {
+        dismissBtn.addEventListener('click', () => { launcher.style.display = 'none'; });
+      }
+    })();
+  </script>
 
   <script src="/js/praman-shell.js"></script>
   <script type="module" src="/js/overview.js"></script>
