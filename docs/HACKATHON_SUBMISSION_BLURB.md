@@ -1,20 +1,20 @@
 # Telegraph Season II — Official Hackathon Submission Blurb (copy/paste)
 
-**Last synced:** miner **#6312** on Devnode (`node scripts/poll-devnode-miner.mjs 6312`) after pin `9a20a39` tx `0x0cfacb49f43db1aadb368f6b9cef13dd3295394e2215ea5e7447fe214f256b59` (block `12253927`).  
-**Historical ids (not active):** #6164, #6217, #6223, #6269, #6276 and #6296 are superseded by **#6312**.
+**Last synced:** miner **#6314** on Devnode (`node scripts/poll-devnode-miner.mjs 6314`) after pin `67cb211` tx `0xad7f8783432f4815de078522fa23f6e44e4d3d07b67f0b36191bd19bf716c004` (block `12254499`).  
+**Historical ids (not active):** #6164, #6217, #6223, #6269, #6276, #6296 and #6312 are superseded by **#6314**.
 **Production:** https://praman-desk.vercel.app · **Repo:** https://github.com/VishAlgoDev/praman-desk · **Judge runbook:** [JUDGE.md](../JUDGE.md)
 
 ---
 
 ## Form — short title (≈80 chars)
 
-`Praman Desk: pre-payment spend firewall, Miner #6312, 66 HTTP intents, Sepolia escrow`
+`Praman Desk: pre-payment spend firewall, Miner #6314, 66 HTTP intents, Sepolia escrow`
 
 ---
 
 ## Form — one-paragraph pitch
 
-Praman Desk is a fail-closed pre-payment verification layer for autonomous agents, DAO treasuries, and cross-border procurement. Before funds move or escrows settle, it runs deterministic WASM invoice math (651-byte comparator, 1,043/1,043 vectors), OFAC/GLEIF/vendor checks, Solana pre-signature Token-2022 guards, and Telegraph miner intelligence. Live at **https://praman-desk.vercel.app** with **29 keyless MCP tools**, **Commercial Suites #01–#58**, Alibaba/Takar Sepolia escrow proofs, and **Devnode miner #6312** (`35` bonded on-chain intents, `66` HTTP routes, `0` miner.yaml schema warnings — poll grading live). Reproduce in ~90s: [JUDGE.md](../JUDGE.md). Shareable countersign demo: **`DEMO-PO-011W`**.
+Praman Desk is a fail-closed pre-payment verification layer for autonomous agents, DAO treasuries, and cross-border procurement. Before funds move or escrows settle, it runs deterministic WASM invoice math (651-byte comparator, 1,043/1,043 vectors), OFAC/GLEIF/vendor checks, Solana pre-signature Token-2022 guards, and Telegraph miner intelligence. Live at **https://praman-desk.vercel.app** with **29 keyless MCP tools**, **Commercial Suites #01–#58**, Alibaba/Takar Sepolia escrow proofs, and **Devnode miner #6314** (`35` bonded on-chain intents, `66` HTTP routes, `0` miner.yaml schema warnings — poll grading live). Reproduce in ~90s: [JUDGE.md](../JUDGE.md). Shareable countersign demo: **`DEMO-PO-011W`**.
 
 ---
 
@@ -28,16 +28,16 @@ Praman Desk is a fail-closed pre-payment verification layer for autonomous agent
 
 ---
 
-## Track 02 — Miner (#6312) (bullets for form)
+## Track 02 — Miner (#6314) (bullets for form)
 
 | Field | Value |
 |--------|--------|
-| **Devnode miner** | **#6312** `praman-compliance-miner` — https://devnode.telegraphprotocol.com/api/miners/6312 |
-| **On-chain registration** | Sepolia Diamond `0x72a70e949362670Bf8bceAd24eFC5b8f950aa08b` · tx `0x0cfacb49f43db1aadb368f6b9cef13dd3295394e2215ea5e7447fe214f256b59` (block `12253927`) |
-| **YAML pin** | `9a20a39` → https://raw.githubusercontent.com/VishAlgoDev/praman-desk/9a20a39/miner.yaml |
+| **Devnode miner** | **#6314** `praman-compliance-miner` — https://devnode.telegraphprotocol.com/api/miners/6314 |
+| **On-chain registration** | Sepolia Diamond `0x72a70e949362670Bf8bceAd24eFC5b8f950aa08b` · tx `0xad7f8783432f4815de078522fa23f6e44e4d3d07b67f0b36191bd19bf716c004` (block `12254499`) |
+| **YAML pin** | `67cb211` → https://raw.githubusercontent.com/VishAlgoDev/praman-desk/67cb211/miner.yaml |
 | **Bonded intents (on-chain)** | **35** (Diamond facet allowlist cap; full **66** served over HTTP on Vercel — e.g. `GAS_PRICE_GENERAL` is HTTP-only, not bonded) |
 | **Schema warnings** | **0** |
-| **Grading snapshot (poll for live)** | `node scripts/poll-devnode-miner.mjs 6312` — cite live counts directly from Devnode |
+| **Grading snapshot (poll for live)** | `node scripts/poll-devnode-miner.mjs 6314` — cite live counts directly from Devnode |
 
 **Spot-check curls (no wallet):**
 
@@ -75,7 +75,7 @@ Use verbatim from [DISCORD_SHOWCASE_SINGLE_POST.md](./DISCORD_SHOWCASE_SINGLE_PO
 
 ## Anjoman dashboard apps
 
-Refresh listings per [ANJOMAN_LISTING_REFRESH.md](./ANJOMAN_LISTING_REFRESH.md) — pin **#6312**, **35/66**, Commercial Suites, and `JUDGE.md` quickstart.
+Refresh listings per [ANJOMAN_LISTING_REFRESH.md](./ANJOMAN_LISTING_REFRESH.md) — pin **#6314**, **35/66**, Commercial Suites, and `JUDGE.md` quickstart.
 
 ---
 

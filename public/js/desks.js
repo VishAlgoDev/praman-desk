@@ -688,7 +688,7 @@
               ${escrow
                 .map(
                   (e) => `<tr>
-                    <th scope="row" data-label="Source" class="mono">${esc(e.source || "DEVNODE")} #${esc(e.minerId || "6312")}</th>
+                    <th scope="row" data-label="Source" class="mono">${esc(e.source || "DEVNODE")} #${esc(e.minerId || "6314")}</th>
                     <td data-label="Intent">${esc(e.intent || "-")}</td>
                     <td data-label="Receipt" class="mono">${formatMiddleHash(e.receiptHash || "-")}</td>
                     <td data-label="Amount" class="mono tabular">${e.amountUsdc != null ? "$" + Number(e.amountUsdc).toFixed(4) : "-"}</td>
