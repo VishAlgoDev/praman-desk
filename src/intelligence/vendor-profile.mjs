@@ -170,3 +170,47 @@ export async function assessVendorProfile(rawText, { country = '' } = {}) {
     summary
   };
 }
+
+/**
+ * Narrative KYB / AML red-flag scenario detector (e.g. minor as beneficial owner,
+ * nominee trusts, newly issued EIN contradicting claimed operating history).
+ */
+export function assessVendorRedFlags(rawText, vendorName = '') {
+  const t = String(rawText || '').replace(/\s+/g, ' ').trim();
+  if (!t || t.length < 30) return null;
+  const redFlags = [];
+  if (/\bminor\b[^.]{0,50}\b(?:owner|beneficial|shareholder|bo)\b|\b(?:owner|beneficial)\b[^.]{0,50}\bminor\b/i.test(t)) {
+    redFlags.push('beneficial ownership schedule names a minor (lacks legal capacity / straw-owner indicator)');
+  }
+  if (/\bnominee\s+trusts?\b|\bnominee\s+(?:shareholder|director)s?\b/i.test(t)) {
+    redFlags.push('layered nominee trust ownership obscuring ultimate beneficial owner (UBO)');
+  }
+  const einMonths = t.match(/\bEIN\b[^.]{0,40}\b(\d+)\s+months?\s+ago\b/i);
+  const claimYears = t.match(/\bclaim(?:s|ed)?\s+(\d+)\s+years?\s+of\s+(?:prior\s+)?business\b/i);
+  if (einMonths && claimYears) {
+    redFlags.push(`EIN issued only ${einMonths[1]} month(s) ago, contradicting claimed ${claimYears[1]}-year operating history`);
+  } else if (/\bnewly\s+(?:issued|formed)\s+EIN\b/i.test(t)) {
+    redFlags.push('newly issued EIN inconsistent with claimed operating track record');
+  }
+  if (!redFlags.length) return null;
+
+  const subject = vendorName || (t.match(/['"‘“]([^'"’”]+)['"’”]/) || [])[1] || 'Subject vendor';
+  const summary = `HIGH RISK: FLAG FOR ENHANCED DUE DILIGENCE (EDD). Even if a state incorporation filing exists, "${subject}" exhibits multiple AML/KYB red flags and must NOT be onboarded without manual compliance clearance: ${redFlags.join('; ')}. Hold onboarding/payments, verify true adult UBOs behind any nominee trust, and reconcile tax-ID issuance dates against corporate history.`;
+  return {
+    vendor: subject,
+    valid: false,
+    vat_valid: null,
+    tax_id_valid: false,
+    found: true,
+    verified: false,
+    verdict: 'HIGH RISK: FLAG FOR ENHANCED DUE DILIGENCE',
+    status: 'high_risk_edd_required',
+    risk_level: 'HIGH',
+    red_flags: redFlags,
+    registered_name: subject,
+    registration_status: 'FLAGGED_EDD',
+    source: 'KYB/AML Beneficial Ownership & Operating-History Consistency Check',
+    confidence: 0.94,
+    summary
+  };
+}

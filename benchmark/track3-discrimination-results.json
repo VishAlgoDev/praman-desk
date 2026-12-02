@@ -1,0 +1,98 @@
+{
+  "generatedAt": "2026-12-02T09:47:17.277Z",
+  "pairsEvaluated": 10,
+  "totalSamples": 20,
+  "pairSeparation": 10,
+  "metrics": {
+    "tp": 10,
+    "tn": 10,
+    "fp": 0,
+    "fn": 0,
+    "accuracy_pct": 100,
+    "precision": 1,
+    "recall": 1,
+    "f1": 1
+  },
+  "rows": [
+    {
+      "id": "WASM-01-EXACT",
+      "domain": "INVOICE_LEDGER_RECONCILE_GENERAL",
+      "ref": "PO-7781 exact tie-out ($12,400.00)",
+      "good_accepted": true,
+      "bad_rejected": true,
+      "separated": true
+    },
+    {
+      "id": "WASM-02-OVERBILL-20K",
+      "domain": "INVOICE_LEDGER_RECONCILE_GENERAL",
+      "ref": "PO-ALI-9021 ($80k delivered vs $100k billed)",
+      "good_accepted": true,
+      "bad_rejected": true,
+      "separated": true
+    },
+    {
+      "id": "BOUNTY-250-URL-SAFE",
+      "domain": "URL_SAFE_GENERAL (bounties #250)",
+      "ref": "WhatsApp lookalike phishing vs legitimate base.org",
+      "good_accepted": true,
+      "bad_rejected": true,
+      "separated": true
+    },
+    {
+      "id": "BOUNTY-226-URL-SCAN",
+      "domain": "URL_SCAN_VERDICT (bounties #226)",
+      "ref": "Phishing host coinbase.com.phishing-verify.io vs huggingface.co",
+      "good_accepted": true,
+      "bad_rejected": true,
+      "separated": true
+    },
+    {
+      "id": "BOUNTY-248-SLA",
+      "domain": "SLA_COMPLIANCE_GENERAL (bounties #248)",
+      "ref": "20 min downtime (compliant 99.95%) vs 47 min downtime (breach 99.89%) on 99.9% 30d SLA",
+      "good_accepted": true,
+      "bad_rejected": true,
+      "separated": true
+    },
+    {
+      "id": "BOUNTY-211-STORM",
+      "domain": "STORM_ALERT_GENERAL (bounties #211)",
+      "ref": "Location-exact geocoding (Denver CO -> US, never India cyclone)",
+      "good_accepted": true,
+      "bad_rejected": true,
+      "separated": true
+    },
+    {
+      "id": "SANCTIONS-ABBREV-COLLISION",
+      "domain": "SANCTIONS_SCREENING_MATCH_GENERAL",
+      "ref": "Banco Nacional de Cuba (SDN true hit) vs MSF Medical Ltd abbreviation collision (false positive)",
+      "good_accepted": true,
+      "bad_rejected": true,
+      "separated": true
+    },
+    {
+      "id": "VENDOR-AML-RED-FLAG",
+      "domain": "VENDOR_VERIFY_GENERAL",
+      "ref": "SteelCore Industries minor BO + nominee trust + 2-mo EIN (flagged) vs clean LEI entity SAP SE",
+      "good_accepted": true,
+      "bad_rejected": true,
+      "separated": true
+    },
+    {
+      "id": "GOLD-RUSH-UNFAMILIAR",
+      "domain": "MINING_INTELLIGENCE_GENERAL",
+      "ref": "Mount Morgan 494270 verified vs unknown 999999 fail-closed",
+      "good_accepted": true,
+      "bad_rejected": true,
+      "separated": true
+    },
+    {
+      "id": "SMART-CONTRACT-TXORIGIN",
+      "domain": "SMART_CONTRACT_AUDIT_GENERAL (bounties #224)",
+      "ref": "Safe view function vs tx.origin auth vulnerability",
+      "good_accepted": true,
+      "bad_rejected": true,
+      "separated": true
+    }
+  ]
+}

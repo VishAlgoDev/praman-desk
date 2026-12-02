@@ -9,14 +9,19 @@ const FETCH_MS = 6000;
 
 const SEPOLIA_RPCS = [
   'https://ethereum-sepolia-rpc.publicnode.com',
+  'https://sepolia.drpc.org',
+  'https://1rpc.io/sepolia',
   'https://sepolia.gateway.tenderly.co',
   'https://gateway.tenderly.co/public/sepolia',
-  'https://1rpc.io/sepolia'
+  'https://rpc2.sepolia.org'
 ];
 
 const ETHEREUM_RPCS = [
   'https://ethereum-rpc.publicnode.com',
+  'https://eth.drpc.org',
+  'https://1rpc.io/eth',
   'https://eth.llamarpc.com',
+  'https://rpc.ankr.com/eth',
   'https://cloudflare-eth.com'
 ];
 

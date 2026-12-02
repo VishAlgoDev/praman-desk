@@ -574,9 +574,8 @@ export async function executeWebSearch({ query, question, q, prompt, text } = {}
             answer = extract || cleanSnippets.join(' ') || `Factual verification for ${pageTitle}.`;
           }
 
-          if (!brief) {
-            brief = (cleanSnippets[0] || extract || pageTitle).slice(0, 80);
-          }
+          const firstExtractSentence = extract ? extract.split(/(?<=[.!?])\s+/)[0] : '';
+          brief = (firstExtractSentence || cleanSnippets[0] || pageTitle).slice(0, 80);
         }
       }
     } catch (e) {}

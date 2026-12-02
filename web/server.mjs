@@ -35,6 +35,7 @@ function resolveStaticPath(pathname) {
   if (clean === '/verify' || clean.startsWith('/case/')) return path.join(publicDir, 'verify', 'index.html');
   if (clean === '/docs' || clean.startsWith('/docs/')) return path.join(publicDir, 'docs', 'index.html');
   if (clean === '/roadmap') return path.join(publicDir, 'roadmap', 'index.html');
+  if (clean === '/gold-rush') return path.join(publicDir, 'gold-rush.html');
 
   const candidate = path.resolve(publicDir, '.' + pathname);
   if (!candidate.startsWith(publicDir)) return path.join(publicDir, 'index.html');

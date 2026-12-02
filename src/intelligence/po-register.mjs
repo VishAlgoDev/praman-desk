@@ -47,9 +47,12 @@ export function answerErpExistenceQuestion(text, { poNumber = '', vendor = '', a
   if (/exist|recorded|in\s+(?:our|the)\s+(?:ERP|system)/i.test(t)) asks.push('that the PO exists in the ERP');
   if (/approv/i.test(t)) asks.push('its approval status');
   if (/budget|allocat|cost\s+cent/i.test(t)) asks.push(`its budget allocation${(t.match(/['"‘“]([^'"’”]*budget[^'"’”]*|[^'"’”]*Q[1-4][^'"’”]*)['"’”]/i) || [])[1] ? ` (${(t.match(/['"‘“]([^'"’”]*budget[^'"’”]*|[^'"’”]*Q[1-4][^'"’”]*)['"’”]/i) || [])[1]})` : ''}`);
-  if (amount !== null && Number.isFinite(amount)) asks.push(`the amount of $${amount.toLocaleString('en-US', { minimumFractionDigits: 2 })}`);
-  const tp = /transfer\s+pric|arm'?s\s+length|intercompany|cost[\s-]plus/i.test(t);
-  const summary = `UNVERIFIED: purchase order ${poNumber || '(unnumbered)'}${vendor ? ` for ${vendor}` : ''} cannot be confirmed from what was supplied. This check reads the documents provided, not your ERP or the vendor's systems, and no PO record, approval log or budget report was included, so ${asks.join(', ') || 'the internal PO facts'} cannot be independently confirmed. To verify, supply the PO export (number, vendor, line items, total, status, approver, cost centre/budget line) or the approval history; I can then check line math, the total, approval against the delegation limit, and remaining budget.${tp ? ' For the intercompany transfer-pricing part: a cost-plus markup can only be tested against the cost base and a benchmarking study of comparable margins (OECD Guidelines ch. II-III); the PO value alone cannot show arm\'s-length compliance.' : ''}`;
+  if (amount !== null && Number.isFinite(amount)) {
+    const sym = /€|\bEUR\b/i.test(t) ? '€' : /£|\bGBP\b/i.test(t) ? '£' : /₹|\bINR\b/i.test(t) ? '₹' : '$';
+    asks.push(`the amount of ${sym}${amount.toLocaleString('en-US', { minimumFractionDigits: 2 })}`);
+  }
+  const tp = /transfer\s+pric|arm'?s\s+length|intercompany|cost[\s-]plus|MISA|ZT01/i.test(t);
+  const summary = `UNVERIFIED: purchase order ${poNumber || '(unnumbered)'}${vendor ? ` for ${vendor}` : ''} cannot be confirmed from what was supplied. This check reads the documents provided, not your ERP or the vendor's systems, and no PO record, approval log or budget report was included, so ${asks.join(', ') || 'the internal PO facts'} cannot be independently confirmed. To verify, supply the PO export (number, vendor, line items, total, status, approver, cost centre/budget line) or the approval history; I can then check line math, the total, approval against the delegation limit, and remaining budget.${tp ? ' For intercompany / transfer-pricing checks (MISA, OECD Arm\'s Length Principle, SAP condition ZT01): a Cost-Plus markup cannot be verified from a PO summary alone — you must inspect the executed Master Intercompany Services Agreement, active SAP condition table ZT01, underlying cost base, and OECD comparable-margin benchmarking study.' : ''}`;
   return {
     po_number: poNumber || null,
     vendor: vendor || null,

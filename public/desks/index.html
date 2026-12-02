@@ -703,18 +703,25 @@
         </div>
 
         <div class="card card-pad">
-          <div style="display:flex;gap:0.65rem;flex-wrap:wrap;align-items:flex-end">
-            <div class="field" style="min-inline-size:14rem">
-              <label for="mr-site-input">GSQ Site Number</label>
-              <input id="mr-site-input" class="input mono" value="494270">
-            </div>
-            <button type="button" class="btn btn-primary" id="mr-load">Verify Mine Dossier</button>
-            <button type="button" class="btn" data-mr-preset="494270">Mount Morgan (494270)</button>
-            <button type="button" class="btn" data-mr-preset="43836">Tyrconnel (43836)</button>
-            <button type="button" class="btn" data-mr-preset="999999">Unknown Site (999999)</button>
-            <a id="mr-raw-link" class="btn btn-ghost" href="/api/verify/mine-dossier?siteNo=494270" target="_blank" rel="noopener">Raw API JSON</a>
-          </div>
-          <div id="mr-out" style="margin-top:1.25rem" aria-live="polite"></div>
+          <search>
+            <form id="mr-form" style="display:flex;gap:0.65rem;flex-wrap:wrap;align-items:flex-end">
+              <div class="field" style="min-inline-size:16rem;flex:1">
+                <label for="mr-site-input">GSQ Site Number or Mine Name</label>
+                <input id="mr-site-input" name="siteNo" class="input mono" value="494270" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="search">
+              </div>
+              <button type="submit" class="btn btn-primary" id="mr-load">Verify Mine Dossier</button>
+              <button type="button" class="btn" data-mr-preset="494270">Mount Morgan (494270)</button>
+              <button type="button" class="btn" data-mr-preset="43836">Tyrconnel (43836)</button>
+              <button type="button" class="btn" data-mr-preset="Charters Towers">Charters Towers</button>
+              <button type="button" class="btn" data-mr-preset="999999">Unknown Site (999999)</button>
+              <button type="button" class="btn" id="mr-dl-json">Download JSON</button>
+              <button type="button" class="btn" id="mr-dl-md">Download Markdown</button>
+              <button type="button" class="btn" id="mr-print">Print / PDF</button>
+              <a id="mr-raw-link" class="btn btn-ghost" href="/api/verify/mine-dossier?siteNo=494270" target="_blank" rel="noopener">Raw API JSON</a>
+              <a class="btn btn-ghost" href="/gold-rush">Full Gold Rush Explorer</a>
+            </form>
+          </search>
+          <div id="mr-out" style="margin-top:1.25rem" role="status" aria-live="polite"></div>
         </div>
       </section>
 

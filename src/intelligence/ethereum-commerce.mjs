@@ -4,9 +4,9 @@
 import { verifyCrossChainState } from './catalog-expansion-intents.mjs';
 import { lookupOnchainTx, verifyTokenTotalSupply } from '../universal-intents.mjs';
 
-export const PRAMAN_ESCROW_SEPOLIA = '0x202f3a3ae0dfb60c11f81b6ca82a18a6bbc7342c';
+export const PRAMAN_ESCROW_SEPOLIA = '0x40959d8aaa644ea385d4fd4ab0da0258acce3564';
 export const TELEGRAPH_DIAMOND_SEPOLIA = '0x72a70e949362670Bf8bceAd24eFC5b8f950aa08b';
-export const TEST_USDC_SEPOLIA = '0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238';
+export const TEST_USDC_SEPOLIA = '0xcc194e1a843B658526D0D5C431f670028582Ae17';
 
 /** #51 — Stablecoin treasury posture (delegates to gate when provided) */
 export async function runStablecoinTreasury(params = {}, deps = {}) {

@@ -173,7 +173,8 @@ export async function answerTelegraphKnowledge(params = {}) {
   const parts = [];
   const sources = new Set();
   let live = null;
-  if (LIVE_RE.test(question) && !/\b(?:register|registration|become|join|onboard|earn|how\s+do\s+i|how\s+can\s+i)\b/i.test(question)) {
+  const isStaticProtocolQ = /\b(?:fees?|cost|bond(?:ing)?|mainnet|training\s+kit|configuration\s+override|wasm\s+miner\s+registration|register|registration|become|join|onboard|earn|how\s+do\s+i|how\s+can\s+i)\b/i.test(question);
+  if (LIVE_RE.test(question) && !isStaticProtocolQ) {
     live = await liveAnswer(question);
     if (live) { parts.push(live.answer); live.sources.forEach(s => sources.add(s)); }
   }

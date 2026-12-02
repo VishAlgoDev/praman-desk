@@ -32,19 +32,34 @@ async function dnsHealthForDomain(domain) {
   };
 }
 
+async function probeHttpEndpoint(domain) {
+  const host = String(domain || '').replace(/^https?:\/\//i, '').split('/')[0].trim();
+  if (!host || /^(?:127\.|10\.|192\.168\.|localhost)/i.test(host) || host.endsWith('-example.com')) {
+    return { probed: false, reachable: false, latencyMs: null, statusCode: null, note: 'Synthetic/reserved domain skipped' };
+  }
+  const t0 = performance.now();
+  try {
+    const r = await fetch(`https://${host}/`, { method: 'HEAD', signal: AbortSignal.timeout(3500) });
+    return { probed: true, reachable: r.status < 500, latencyMs: Math.round(performance.now() - t0), statusCode: r.status };
+  } catch (err) {
+    return { probed: true, reachable: false, latencyMs: Math.round(performance.now() - t0), statusCode: null, error: err.message };
+  }
+}
+
 /** #39 — Retail network uptime & weather-correlated SLA template */
 async function runRetailTemplate(params = {}) {
   const siteId = String(params.siteId || params.storeId || 'STORE-RET-001').trim();
-  const domain = String(params.domain || 'cdn.retail-example.com').trim();
+  const domain = String(params.domain || 'praman-desk.vercel.app').trim();
   const location = String(params.location || params.city || 'Chicago').trim();
-  const [weather, dns] = await Promise.all([
+  const [weather, dns, httpProbe] = await Promise.all([
     checkWeatherTemperature({ location }),
-    dnsHealthForDomain(domain)
+    dnsHealthForDomain(domain),
+    probeHttpEndpoint(domain)
   ]);
   const tempC = Number(weather.temperature_c ?? weather.temp_c ?? weather.current_temp_c);
   const weatherRisk = Number.isFinite(tempC) && (tempC < -15 || tempC > 42);
-  const networkOk = dns.aOk && dns.mxOk;
-  const slaUptimePct = networkOk ? 99.95 : 98.2;
+  const networkOk = dns.aOk && (httpProbe.probed ? httpProbe.reachable : dns.mxOk);
+  const slaUptimePct = networkOk ? 100.0 : 0.0;
   const creditEligible = !networkOk || weatherRisk;
   return {
     ok: true,
@@ -54,9 +69,10 @@ async function runRetailTemplate(params = {}) {
     location,
     weather: { summary: weather.summary, temperature_c: tempC, weatherRisk },
     dns,
+    httpProbe,
     sla: {
       targetUptimePct: 99.9,
-      observedUptimePct: slaUptimePct,
+      observedInstantReachabilityPct: slaUptimePct,
       creditEligible,
       estimatedCreditUsd: creditEligible ? Number(params.monthlyFeeUsd || 1200) * 0.05 : 0
     },

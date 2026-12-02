@@ -602,15 +602,15 @@ export async function assessUrlSafe(params = {}, deps = {}) {
 export async function detectMalwareHash(params = {}) {
   const hash = cleanStr(params.hash || params.md5 || params.sha256 || extractQuery(params)).toLowerCase();
   if (!/^[a-f0-9]{32}$/.test(hash) && !/^[a-f0-9]{64}$/.test(hash)) {
-    return fail('MALWARE_DETECTION_HASH_GENERAL', 'Supply MD5 or SHA-256 hash.');
+    return fail('MALWARE_DETECTION_HASH', 'Supply MD5 or SHA-256 hash.');
   }
   const uh = await checkUrlHausHash(hash);
-  if (!uh) return fail('MALWARE_DETECTION_HASH_GENERAL', 'URLhaus hash feed unreachable.');
+  if (!uh) return fail('MALWARE_DETECTION_HASH', 'URLhaus hash feed unreachable.');
   const malicious = uh.query_status === 'ok';
   const summary = `MALWARE HASH (${hash.slice(0, 12)}…): ${malicious ? 'LISTED' : 'NOT_LISTED'} on Abuse.ch URLhaus.`;
   return {
     ok: true,
-    intent: 'MALWARE_DETECTION_HASH_GENERAL',
+    intent: 'MALWARE_DETECTION_HASH',
     hash,
     malicious,
     signature: uh.signature || null,
@@ -1077,6 +1077,237 @@ export async function extractKeywords(params = {}) {
   };
 }
 
+// --- 30. STORM_ALERT_GENERAL (Location-exact NWS + Open-Meteo severe weather check) ---
+export async function checkStormAlert(params = {}) {
+  const loc = cleanStr(params.location || params.city || params.area || extractQuery(params));
+  if (!loc) return fail('STORM_ALERT_GENERAL', 'No location provided for storm alert check.');
+  const geo = await openMeteoCoords(loc);
+  if (!geo) return fail('STORM_ALERT_GENERAL', `Location "${loc}" could not be geocoded.`);
+  const lat = Number(geo.latitude);
+  const lon = Number(geo.longitude);
+  const label = [geo.name, geo.admin1, geo.country].filter(Boolean).join(', ');
+  let nwsAlerts = [];
+  if (geo.country_code === 'US') {
+    try {
+      const r = await fetch(`https://api.weather.gov/alerts/active?point=${lat.toFixed(4)},${lon.toFixed(4)}`, {
+        headers: { ...UA, Accept: 'application/geo+json' },
+        signal: AbortSignal.timeout(FETCH_MS)
+      });
+      if (r.ok) {
+        const j = await r.json();
+        nwsAlerts = (j.features || []).map(f => ({
+          event: f.properties?.event,
+          severity: f.properties?.severity,
+          headline: f.properties?.headline
+        }));
+      }
+    } catch {}
+  }
+  let windKmh = null;
+  let wmoCode = null;
+  try {
+    const wr = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=weather_code,wind_speed_10m,wind_gusts_10m`, {
+      signal: AbortSignal.timeout(FETCH_MS)
+    });
+    if (wr.ok) {
+      const wj = await wr.json();
+      windKmh = wj?.current?.wind_speed_10m ?? null;
+      wmoCode = wj?.current?.weather_code ?? null;
+    }
+  } catch {}
+  const severeWmo = wmoCode != null && wmoCode >= 95;
+  const activeAlert = nwsAlerts.length > 0 || severeWmo || (windKmh != null && windKmh >= 75);
+  const summary = nwsAlerts.length
+    ? `STORM ALERT ACTIVE for ${label}: ${nwsAlerts.map(a => `${a.event} (${a.severity})`).join('; ')}.`
+    : `STORM ALERT CHECK for ${label}: ${activeAlert ? 'SEVERE CONDITIONS DETECTED' : 'NO ACTIVE STORM ALERTS'} (WMO code: ${wmoCode ?? 'N/A'}, wind: ${windKmh ?? 'N/A'} km/h).`;
+  return {
+    ok: true,
+    intent: 'STORM_ALERT_GENERAL',
+    location: label,
+    country_code: geo.country_code || null,
+    active_alert: activeAlert,
+    alerts: nwsAlerts,
+    wind_kmh: windKmh,
+    wmo_code: wmoCode,
+    confidence: 0.94,
+    summary,
+    explanation: summary,
+    answer: summary,
+    as_of: new Date().toISOString()
+  };
+}
+
+// --- 31. SLA_COMPLIANCE_GENERAL ---
+export async function checkSlaCompliance(params = {}) {
+  const text = cleanStr(extractQuery(params));
+  const targetPct = Number(params.targetPct ?? (text.match(/(9\d(?:\.\d+)?)\s*%/) || [])[1] ?? 99.9);
+  const periodDays = Number(params.periodDays ?? 30);
+  const totalMinutes = periodDays * 24 * 60;
+  let downtimeMin = Number(params.downtimeMinutes ?? (text.match(/(\d+(?:\.\d+)?)\s*(?:min|minutes)\b/i) || [])[1]);
+  if (!Number.isFinite(downtimeMin)) {
+    const hrs = Number((text.match(/(\d+(?:\.\d+)?)\s*(?:hr|hrs|hours)\b/i) || [])[1]);
+    downtimeMin = Number.isFinite(hrs) ? hrs * 60 : NaN;
+  }
+  if (!Number.isFinite(downtimeMin)) {
+    const urlStr = cleanStr(params.url || (text.match(/https?:\/\/[^\s"'<>]+/i) || [])[0]);
+    if (urlStr && (await isSafePublicHttpUrl(urlStr))) {
+      const h = await checkApiHealth({ url: urlStr });
+      return {
+        ...h,
+        intent: 'SLA_COMPLIANCE_GENERAL',
+        sla_compliant: Boolean(h.ok),
+        summary: `SLA LIVE PROBE (${urlStr}): ${h.ok ? 'COMPLIANT / UP' : 'BREACH / DOWN'} (${h.summary}).`
+      };
+    }
+    return fail('SLA_COMPLIANCE_GENERAL', 'Supply downtimeMinutes/hours or a valid public HTTPS endpoint URL.');
+  }
+  const observedPct = Number((100 * (1 - downtimeMin / totalMinutes)).toFixed(4));
+  const allowedDowntimeMin = Number(((1 - targetPct / 100) * totalMinutes).toFixed(2));
+  const compliant = observedPct >= targetPct;
+  const summary = `SLA COMPLIANCE (${compliant ? 'COMPLIANT' : 'BREACH'}): Observed ${observedPct}% vs target ${targetPct}% over ${periodDays}d (${downtimeMin} min downtime vs ${allowedDowntimeMin} min budget).`;
+  return {
+    ok: true,
+    intent: 'SLA_COMPLIANCE_GENERAL',
+    sla_compliant: compliant,
+    target_pct: targetPct,
+    observed_pct: observedPct,
+    downtime_minutes: downtimeMin,
+    allowed_downtime_minutes: allowedDowntimeMin,
+    credit_eligible: !compliant,
+    confidence: 0.98,
+    summary,
+    explanation: summary,
+    answer: summary,
+    as_of: new Date().toISOString()
+  };
+}
+
+// --- 32. SMART_CONTRACT_AUDIT_GENERAL ---
+export async function auditSmartContract(params = {}) {
+  const raw = cleanStr(params.code || params.contract || params.address || extractQuery(params));
+  if (!raw) return fail('SMART_CONTRACT_AUDIT_GENERAL', 'No contract address or Solidity source supplied.');
+  const addrMatch = raw.match(/\b0x[a-fA-F0-9]{40}\b/);
+  const findings = [];
+  let codeText = raw;
+  let bytecodeSize = null;
+  if (addrMatch && raw.length < 180) {
+    try {
+      const r = await fetch('https://ethereum-rpc.publicnode.com', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'eth_getCode', params: [addrMatch[0], 'latest'] }),
+        signal: AbortSignal.timeout(FETCH_MS)
+      });
+      const j = await r.json();
+      const hex = String(j?.result || '0x');
+      bytecodeSize = Math.max(0, (hex.length - 2) / 2);
+      if (bytecodeSize === 0) findings.push('EOA_OR_SELFDESTRUCTED: zero bytecode deployed at address on Ethereum mainnet');
+    } catch {}
+    try {
+      const sr = await fetch(`https://sourcify.dev/server/files/any/1/${addrMatch[0]}`, { signal: AbortSignal.timeout(FETCH_MS) });
+      if (sr.ok) {
+        const sj = await sr.json();
+        const files = Array.isArray(sj?.files) ? sj.files : [];
+        codeText = files.map(f => f.content || '').join('\n').slice(0, 60000);
+      }
+    } catch {}
+  }
+  if (/\btx\.origin\b/.test(codeText)) findings.push('HIGH: tx.origin authentication vulnerability');
+  if (/\bselfdestruct\b|\bsuicide\b/.test(codeText)) findings.push('HIGH: selfdestruct / suicide opcode present');
+  if (/\.delegatecall\s*\(/.test(codeText)) findings.push('MEDIUM: arbitrary delegatecall surface requires storage-layout audit');
+  if (/\.call\s*\{[^}]*value\s*:/.test(codeText) && !/\bnonReentrant\b|\bReentrancyGuard\b/i.test(codeText)) {
+    findings.push('HIGH: external ETH call without explicit ReentrancyGuard / nonReentrant modifier');
+  }
+  const verdict = findings.some(f => f.startsWith('HIGH')) ? 'HIGH_RISK_FINDINGS' : findings.length ? 'REVIEW_RECOMMENDED' : 'NO_STATIC_RED_FLAGS';
+  const summary = `SMART CONTRACT AUDIT (${verdict}): ${findings.length ? findings.join('; ') : 'no static red flags detected'}${bytecodeSize != null ? ` (bytecode ${bytecodeSize} bytes)` : ''}.`;
+  return {
+    ok: true,
+    intent: 'SMART_CONTRACT_AUDIT_GENERAL',
+    address: addrMatch?.[0] || null,
+    bytecode_bytes: bytecodeSize,
+    verdict,
+    findings,
+    confidence: 0.9,
+    summary,
+    explanation: summary,
+    answer: summary,
+    as_of: new Date().toISOString()
+  };
+}
+
+// --- 33. SECURITY_REVIEW_GENERAL ---
+export async function reviewSecurity(params = {}) {
+  const code = cleanStr(params.code || params.diff || extractQuery(params));
+  if (!code) return fail('SECURITY_REVIEW_GENERAL', 'No code, diff, or configuration provided.');
+  const findings = [];
+  if (/(?:sk_live_|AIza[0-9A-Za-z_-]{20}|AKIA[0-9A-Z]{16}|-----BEGIN (?:RSA|EC|PRIVATE) KEY-----)/.test(code)) findings.push('CRITICAL: hardcoded secret or private key material');
+  if (/\beval\s*\(|new\s+Function\s*\(/.test(code)) findings.push('HIGH: dynamic code execution (eval/Function)');
+  if (/exec\s*\(\s*`[^`]*\$\{/.test(code)) findings.push('HIGH: command injection via interpolated shell string');
+  if (/SELECT\s+.+\$\{/i.test(code)) findings.push('HIGH: potential SQL injection via string interpolation');
+  if (/http:\/\/(?!localhost|127\.0\.0\.1)/i.test(code)) findings.push('LOW: unencrypted plain HTTP URL');
+  const verdict = findings.length ? 'VULNERABILITIES_FOUND' : 'PASS_STATIC_REVIEW';
+  const summary = `SECURITY REVIEW (${verdict}): ${findings.length ? findings.join('; ') : 'no hardcoded secrets, eval, or injection patterns matched.'}`;
+  return {
+    ok: true,
+    intent: 'SECURITY_REVIEW_GENERAL',
+    verdict,
+    findings,
+    confidence: 0.9,
+    summary,
+    explanation: summary,
+    answer: summary,
+    as_of: new Date().toISOString()
+  };
+}
+
+// --- 34. FRAUD_DETECTION_GENERAL ---
+export async function detectFraud(params = {}) {
+  const text = cleanStr(extractQuery(params));
+  if (!text) return fail('FRAUD_DETECTION_GENERAL', 'No transaction or account signal supplied.');
+  const signals = [];
+  if (/\b(?:gift\s*card|wire\s*now|urgent|bypass\s*(?:approval|kyc)|new\s*bank\s*account|changed\s*iban|different\s*beneficiary)\b/i.test(text)) signals.push('social-engineering / BEC bank-change urgency');
+  if (/\b(?:sanction|ofac|mixer|tornado|drainer|phish|lookalike|typosquat)\b/i.test(text)) signals.push('sanctions / phishing / illicit-infrastructure keyword');
+  if (/\b(?:velocity|10\s*failed|multiple\s*cards|chargeback|bin\s*mismatch)\b/i.test(text)) signals.push('payment velocity / chargeback anomaly');
+  const score = Math.min(95, signals.length * 32);
+  const verdict = score >= 60 ? 'HIGH_FRAUD_RISK' : score >= 30 ? 'ELEVATED_REVIEW' : 'LOW_FRAUD_RISK';
+  const summary = `FRAUD DETECTION (${verdict}, score ${score}/100): ${signals.length ? signals.join('; ') : 'no high-risk fraud indicators in supplied payload.'}`;
+  return {
+    ok: true,
+    intent: 'FRAUD_DETECTION_GENERAL',
+    verdict,
+    risk_score: score,
+    signals,
+    confidence: 0.9,
+    summary,
+    explanation: summary,
+    answer: summary,
+    as_of: new Date().toISOString()
+  };
+}
+
+// --- 35. TRAVEL_DISRUPTION_GENERAL ---
+export async function checkTravelDisruption(params = {}) {
+  const loc = cleanStr(params.airport || params.location || params.city || extractQuery(params));
+  if (!loc) return fail('TRAVEL_DISRUPTION_GENERAL', 'No airport or route city provided.');
+  const storm = await checkStormAlert({ location: loc });
+  if (!storm.ok) return { ...storm, intent: 'TRAVEL_DISRUPTION_GENERAL' };
+  const disrupted = Boolean(storm.active_alert || (storm.wind_kmh != null && storm.wind_kmh >= 55));
+  const summary = `TRAVEL DISRUPTION CHECK (${storm.location}): ${disrupted ? 'WEATHER DISRUPTION LIKELY' : 'NORMAL CONDITIONS'} — ${storm.summary}`;
+  return {
+    ok: true,
+    intent: 'TRAVEL_DISRUPTION_GENERAL',
+    location: storm.location,
+    disrupted,
+    weather_alert: storm.active_alert,
+    wind_kmh: storm.wind_kmh,
+    confidence: 0.9,
+    summary,
+    explanation: summary,
+    answer: summary,
+    as_of: new Date().toISOString()
+  };
+}
+
 export const CATALOG_EXPANSION_ROUTES = {
   '/api/miner/gas-price': 'GAS_PRICE_GENERAL',
   '/api/miner/tvl-lookup': 'TVL_LOOKUP_GENERAL',
@@ -1091,7 +1322,7 @@ export const CATALOG_EXPANSION_ROUTES = {
   '/api/miner/email-security': 'EMAIL_SECURITY_GENERAL',
   '/api/miner/threat-ip': 'THREAT_IP_REPUTATION_GENERAL',
   '/api/miner/url-safe': 'URL_SAFE_GENERAL',
-  '/api/miner/malware-hash': 'MALWARE_DETECTION_HASH_GENERAL',
+  '/api/miner/malware-hash': 'MALWARE_DETECTION_HASH',
   '/api/miner/vuln-triage': 'VULNERABILITY_TRIAGE_GENERAL',
   '/api/miner/api-health': 'API_HEALTH_CHECK_GENERAL',
   '/api/miner/server-uptime': 'SERVER_UPTIME_MONITOR_GENERAL',
@@ -1106,7 +1337,13 @@ export const CATALOG_EXPANSION_ROUTES = {
   '/api/miner/news-search': 'NEWS_SEARCH_GENERAL',
   '/api/miner/news-headlines': 'NEWS_HEADLINES_GENERAL',
   '/api/miner/entity-extraction': 'ENTITY_EXTRACTION_GENERAL',
-  '/api/miner/keyword-extraction': 'KEYWORD_EXTRACTION_GENERAL'
+  '/api/miner/keyword-extraction': 'KEYWORD_EXTRACTION_GENERAL',
+  '/api/miner/storm-alert': 'STORM_ALERT_GENERAL',
+  '/api/miner/sla-compliance': 'SLA_COMPLIANCE_GENERAL',
+  '/api/miner/smart-contract-audit': 'SMART_CONTRACT_AUDIT_GENERAL',
+  '/api/miner/security-review': 'SECURITY_REVIEW_GENERAL',
+  '/api/miner/fraud-detection': 'FRAUD_DETECTION_GENERAL',
+  '/api/miner/travel-disruption': 'TRAVEL_DISRUPTION_GENERAL'
 };
 
 export const CATALOG_EXPANSION_HANDLERS = {
@@ -1123,7 +1360,7 @@ export const CATALOG_EXPANSION_HANDLERS = {
   EMAIL_SECURITY_GENERAL: assessEmailSecurity,
   THREAT_IP_REPUTATION_GENERAL: checkThreatIpReputation,
   URL_SAFE_GENERAL: assessUrlSafe,
-  MALWARE_DETECTION_HASH_GENERAL: detectMalwareHash,
+  MALWARE_DETECTION_HASH: detectMalwareHash,
   VULNERABILITY_TRIAGE_GENERAL: triageVulnerability,
   API_HEALTH_CHECK_GENERAL: checkApiHealth,
   SERVER_UPTIME_MONITOR_GENERAL: monitorServerUptime,
@@ -1138,5 +1375,11 @@ export const CATALOG_EXPANSION_HANDLERS = {
   NEWS_SEARCH_GENERAL: searchNews,
   NEWS_HEADLINES_GENERAL: fetchNewsHeadlines,
   ENTITY_EXTRACTION_GENERAL: extractEntities,
-  KEYWORD_EXTRACTION_GENERAL: extractKeywords
+  KEYWORD_EXTRACTION_GENERAL: extractKeywords,
+  STORM_ALERT_GENERAL: checkStormAlert,
+  SLA_COMPLIANCE_GENERAL: checkSlaCompliance,
+  SMART_CONTRACT_AUDIT_GENERAL: auditSmartContract,
+  SECURITY_REVIEW_GENERAL: reviewSecurity,
+  FRAUD_DETECTION_GENERAL: detectFraud,
+  TRAVEL_DISRUPTION_GENERAL: checkTravelDisruption
 };

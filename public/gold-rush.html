@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Gold Rush Sovereign Explorer | Praman Desk</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #080c14;
+      --surface: #0f172a;
+      --surface-2: #162036;
+      --border: #1e293b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #3b82f6;
+      --ok: #10b981;
+      --warn: #f59e0b;
+      --info: #38bdf8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Inter, system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+    }
+    .mono { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace; }
+    .tabular { font-variant-numeric: tabular-nums; }
+    .container { max-inline-size: 72rem; margin-inline: auto; padding: 1.25rem; }
+    header.topbar {
+      border-block-end: 1px solid var(--border);
+      background: var(--surface);
+    }
+    .topbar-inner {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+    .brand { display: flex; align-items: center; gap: 0.65rem; font-weight: 700; text-decoration: none; color: var(--text); }
+    nav ul { list-style: none; display: flex; flex-wrap: wrap; gap: 1rem; margin: 0; padding: 0; }
+    nav a { color: var(--muted); text-decoration: none; font-size: 0.92rem; }
+    nav a:hover, nav a:focus-visible { color: var(--text); outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+    .hero { margin-block: 1.25rem; }
+    .eyebrow { display: inline-block; font-size: 0.78rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--info); font-weight: 600; }
+    h1 { margin: 0.35rem 0; font-size: clamp(1.5rem, 2.5vw, 2.1rem); }
+    .lead { color: var(--muted); margin: 0; max-inline-size: 62ch; }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.25rem;
+      margin-block: 1rem;
+    }
+    .search-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      align-items: flex-end;
+    }
+    .field { display: flex; flex-direction: column; gap: 0.35rem; flex: 1; min-inline-size: 16rem; }
+    label { font-size: 0.85rem; font-weight: 600; color: var(--muted); }
+    input[type="search"] {
+      font: inherit;
+      font-size: max(1rem, 1em);
+      min-height: 48px;
+      padding: 0.65rem 0.85rem;
+      border-radius: 8px;
+      border: 1px solid #334155;
+      background: var(--bg);
+      color: var(--text);
+    }
+    input:focus-visible, button:focus-visible, a:focus-visible {
+      outline: 3px solid var(--accent);
+      outline-offset: 2px;
+    }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-block-start: 0.85rem; }
+    button, .btn-link {
+      font: inherit;
+      font-size: 0.9rem;
+      font-weight: 600;
+      min-height: 44px;
+      padding: 0.5rem 0.9rem;
+      border-radius: 8px;
+      border: 1px solid #334155;
+      background: var(--surface-2);
+      color: var(--text);
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+    }
+    button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    button:disabled { opacity: 0.6; cursor: wait; }
+    .verdict-banner {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.75rem;
+      padding-block-end: 0.75rem;
+      border-block-end: 1px solid var(--border);
+    }
+    .pill {
+      display: inline-block;
+      padding: 0.25rem 0.75rem;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      border: 1px solid currentColor;
+    }
+    .pill.ok { color: var(--ok); }
+    .pill.info { color: var(--info); }
+    .pill.warn { color: var(--warn); }
+    .kv-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+      gap: 0.85rem;
+      margin-block: 1rem;
+    }
+    .kv-box { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 0.75rem; }
+    .kv-box dt { font-size: 0.75rem; text-transform: uppercase; color: var(--muted); }
+    .kv-box dd { margin: 0.25rem 0 0; font-weight: 600; overflow-wrap: anywhere; }
+    .table-wrapper {
+      overflow: auto;
+      max-inline-size: 100%;
+      container-type: inline-size;
+      margin-block-start: 1rem;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+    table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 0.9rem; }
+    caption { text-align: left; font-weight: 700; padding: 0.75rem; color: var(--text); }
+    thead th {
+      position: sticky;
+      inset-block-start: 0;
+      background: var(--surface-2);
+      text-align: left;
+      padding: 0.65rem 0.75rem;
+      border-block-end: 1px solid var(--border);
+    }
+    tbody th, tbody td {
+      padding: 0.65rem 0.75rem;
+      border-block-end: 1px solid var(--border);
+      vertical-align: top;
+    }
+    tbody th { font-weight: 600; text-align: left; }
+    @container (width < 580px) {
+      table, thead, tbody, tr, th, td { display: block; }
+      thead { display: none; }
+      tbody tr { margin-block-end: 1rem; border: 1px solid var(--border); border-radius: 8px; padding: 0.5rem; }
+      tbody td::before { content: attr(data-label) ": "; font-weight: 700; color: var(--muted); }
+    }
+    @media print {
+      header.topbar, search, .no-print { display: none !important; }
+      body { background: #fff; color: #000; }
+      .card, .kv-box { border-color: #cbd5e1; background: #fff; color: #000; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a class="brand" href="/">Praman Desk · Gold Rush Sovereign Explorer</a>
+      <nav aria-label="Primary">
+        <ul>
+          <li><a href="/">Overview</a></li>
+          <li><a href="/desks#mining-registry">Workbenches</a></li>
+          <li><a href="/docs">API Docs</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero">
+      <span class="eyebrow">Keyless Geological Provenance &amp; Multi-Miner Audit</span>
+      <h1>Gold Rush Mining &amp; Tenure Forensic Explorer</h1>
+      <p class="lead">Zero paywalls, zero wallet prompts, zero user API keys. Test curated Queensland GSQ records or any arbitrary unfamiliar deposit against live open geological survey catalogs, 651-byte WASM reconciliation, and OFAC screening.</p>
+    </section>
+
+    <section class="card">
+      <search>
+        <form id="gr-form" action="/gold-rush" method="GET">
+          <div class="search-grid">
+            <div class="field">
+              <label for="gr-query">Mine Name, GSQ Site ID, Goldfield, or Mineral Occurrence</label>
+              <input type="search" id="gr-query" name="siteNo" value="494270" required autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="search" aria-describedby="gr-hint">
+            </div>
+            <button type="submit" id="gr-submit" class="primary">Run Forensic Audit</button>
+          </div>
+          <span id="gr-hint" style="display:block;font-size:0.8rem;color:var(--muted);margin-top:0.35rem">Examples: 494270 (Mount Morgan), 43836 (Tyrconnel), Charters Towers, Palmer River, Ravenswood, or any unfamiliar mine.</span>
+        </form>
+      </search>
+
+      <div class="btn-row no-print">
+        <button type="button" data-preset="494270">Mount Morgan (494270)</button>
+        <button type="button" data-preset="43836">Tyrconnel (43836)</button>
+        <button type="button" data-preset="Charters Towers">Charters Towers</button>
+        <button type="button" data-preset="Palmer River">Palmer River</button>
+        <button type="button" data-preset="Ravenswood">Ravenswood</button>
+        <button type="button" data-preset="Kidston Gold Mine">Unfamiliar: Kidston Gold Mine</button>
+        <button type="button" data-preset="999999">Negative Test: Unknown 999999</button>
+      </div>
+    </section>
+
+    <section id="gr-result" class="card" role="status" aria-live="polite">
+      Loading Mount Morgan Mine (494270) dossier...
+    </section>
+  </main>
+
+  <script>
+    (() => {
+      const form = document.getElementById("gr-form");
+      const input = document.getElementById("gr-query");
+      const submitBtn = document.getElementById("gr-submit");
+      const out = document.getElementById("gr-result");
+      let currentDossier = null;
+      let currentAggregate = null;
+
+      const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+      function downloadFile(name, text, mime) {
+        const blob = new Blob([text], { type: mime });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = name;
+        a.click();
+        URL.revokeObjectURL(a.href);
+      }
+
+      function toMarkdown(d, agg) {
+        const a = d.audit || {};
+        const att = d.attestation || {};
+        const cites = Array.isArray(d.citations) && d.citations.length
+          ? d.citations.map((c) => `- [${c.source}] ${c.title}: ${c.url}`).join("\n")
+          : "- Baseline registry / none external";
+        return [
+          `# Praman Gold Rush Audit Dossier — ${d.siteName || d.siteNo}`,
+          `- **Verdict:** ${d.verdict} (Verified: ${Boolean(d.verified)})`,
+          `- **Site / Tenure:** ${d.siteNo} · ${d.tenure || "-"}`,
+          `- **Goldfield:** ${d.goldfield || "-"} (${d.jurisdiction || "-"})`,
+          `- **Confidence:** ${(Number(d.confidence || 0) * 100).toFixed(0)}%`,
+          `- **WASM Reconciliation Score:** ${Number(a.wasmScoreBps ?? 0)} bps`,
+          `- **Attestation Seal:** ${att.seal || "-"}`,
+          "",
+          "## Summary",
+          d.summary || "",
+          "",
+          "## Geological Survey Citations",
+          cites,
+          "",
+          "## Multi-Miner Aggregation",
+          `- Consensus: ${agg?.consensusStatus || agg?.verdict || "N/A"}`
+        ].join("\n");
+      }
+
+      async function runAudit(query) {
+        const q = String(query || "").trim() || "494270";
+        submitBtn.disabled = true;
+        out.innerHTML = `<p>Auditing <strong>${esc(q)}</strong> against GSQ, open geological catalogs, OFAC SDN, and 651B WASM...</p>`;
+        try {
+          const [dosRes, aggRes] = await Promise.all([
+            fetch(`/api/verify/mine-dossier?siteNo=${encodeURIComponent(q)}`),
+            fetch(`/api/gold-rush/aggregate?site=${encodeURIComponent(q)}`)
+          ]);
+          const d = await dosRes.json();
+          const agg = await aggRes.json();
+          currentDossier = d;
+          currentAggregate = agg;
+
+          const pillClass = d.verified ? "ok" : (d.verdict === "PUBLIC_SURVEY_MATCH_UNRECONCILED" ? "info" : "warn");
+          const a = d.audit || {};
+          const att = d.attestation || {};
+          const cites = Array.isArray(d.citations) ? d.citations : [];
+          const candidates = Array.isArray(agg.candidates) ? agg.candidates : (Array.isArray(agg.results) ? agg.results : []);
+
+          out.innerHTML = `
+            <div class="verdict-banner">
+              <div>
+                <h2 style="margin:0">${esc(d.siteName || q)}</h2>
+                <div class="mono" style="font-size:0.82rem;color:var(--muted)">${esc(d.goldfield || "-")} · ${esc(d.jurisdiction || "-")}</div>
+              </div>
+              <span class="pill ${pillClass}">${esc(d.verdict || "UNVERIFIED")}</span>
+            </div>
+
+            <p style="margin-block:0.9rem">${esc(d.summary || "")}</p>
+
+            <div class="btn-row no-print">
+              <button type="button" id="gr-dl-json">Download JSON Dossier</button>
+              <button type="button" id="gr-dl-md">Download Markdown Report</button>
+              <button type="button" id="gr-print-btn">Print / Save PDF</button>
+              <a class="btn-link" href="/api/verify/mine-dossier?siteNo=${encodeURIComponent(q)}" target="_blank" rel="noopener">Raw JSON API</a>
+            </div>
+
+            <dl class="kv-grid">
+              <div class="kv-box"><dt>Site / Tenure</dt><dd class="mono">${esc(d.siteNo)} · ${esc(d.tenure || "-")}</dd></div>
+              <div class="kv-box"><dt>WASM Score</dt><dd class="mono tabular">${Number(a.wasmScoreBps ?? 0).toLocaleString()} bps</dd></div>
+              <div class="kv-box"><dt>Confidence</dt><dd class="mono tabular">${(Number(d.confidence || 0) * 100).toFixed(0)}%</dd></div>
+              <div class="kv-box"><dt>Sanctions Screen</dt><dd>${esc(a.sanctionsScreening?.status || "CLEARED")}</dd></div>
+              <div class="kv-box"><dt>Attestation Seal</dt><dd class="mono" style="font-size:0.78rem">${esc(att.seal || "-")}</dd></div>
+            </dl>
+
+            ${cites.length ? `
+              <div tabindex="0" role="region" aria-labelledby="gr-cites-cap" class="table-wrapper">
+                <table>
+                  <caption id="gr-cites-cap">Live Geological Survey Citations (${cites.length})</caption>
+                  <thead><tr><th>Source</th><th>Record Title</th><th>Reference Link</th></tr></thead>
+                  <tbody>
+                    ${cites.map((c) => `<tr><th scope="row">${esc(c.source)}</th><td data-label="Title">${esc(c.title)}</td><td data-label="Link"><a href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.url)}</a></td></tr>`).join("")}
+                  </tbody>
+                </table>
+              </div>` : ""}
+
+            ${candidates.length ? `
+              <div tabindex="0" role="region" aria-labelledby="gr-agg-cap" class="table-wrapper">
+                <table>
+                  <caption id="gr-agg-cap">Multi-Miner Arbitration Output</caption>
+                  <thead><tr><th>Miner</th><th>Verdict / Score</th><th>Summary</th></tr></thead>
+                  <tbody>
+                    ${candidates.map((c) => `<tr><th scope="row" class="mono">${esc(c.minerId || c.miner || "miner")}</th><td data-label="Score" class="mono tabular">${esc(c.score ?? c.verdict ?? "verified")}</td><td data-label="Summary">${esc(String(c.content || c.summary || "").slice(0, 240))}</td></tr>`).join("")}
+                  </tbody>
+                </table>
+              </div>` : ""}
+          `;
+
+          document.getElementById("gr-dl-json")?.addEventListener("click", () => {
+            const slug = String(d.siteNo || "mine").replace(/[^a-zA-Z0-9_-]+/g, "-");
+            downloadFile(`praman-gold-rush-${slug}.json`, JSON.stringify({ dossier: d, aggregate: agg }, null, 2), "application/json");
+          });
+          document.getElementById("gr-dl-md")?.addEventListener("click", () => {
+            const slug = String(d.siteNo || "mine").replace(/[^a-zA-Z0-9_-]+/g, "-");
+            downloadFile(`praman-gold-rush-${slug}.md`, toMarkdown(d, agg), "text/markdown;charset=utf-8");
+          });
+          document.getElementById("gr-print-btn")?.addEventListener("click", () => window.print());
+        } catch (err) {
+          out.innerHTML = `<p>Audit request failed: ${esc(err.message)}</p>`;
+        } finally {
+          submitBtn.disabled = false;
+        }
+      }
+
+      form.addEventListener("submit", (e) => {
+        e.preventDefault();
+        runAudit(input.value);
+      });
+      document.querySelectorAll("[data-preset]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          input.value = btn.dataset.preset;
+          runAudit(btn.dataset.preset);
+        });
+      });
+
+      const initial = new URLSearchParams(location.search).get("siteNo") || "494270";
+      input.value = initial;
+      runAudit(initial);
+    })();
+  </script>
+</body>
+</html>

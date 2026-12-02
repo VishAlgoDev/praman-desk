@@ -1,0 +1,117 @@
+{
+  "timestamp": "2026-12-02T09:48:37.744Z",
+  "submitter": "0x98021b20Efdb7ae2C57366010a6E0fDE207b4466",
+  "nodeUrl": "https://devnode.telegraphprotocol.com",
+  "results": [
+    {
+      "intentId": "SLA_COMPLIANCE_GENERAL",
+      "status": 200,
+      "rowCount": 2,
+      "bodySha256": "177a68965784075dbb4eb7d3ea36e3bd0dd3587942b68b40cc22f0f5db774b85",
+      "nonce": "6cd524fdab329a14a3e4bcbe85f19001",
+      "response": {
+        "intent_id": "SLA_COMPLIANCE_GENERAL",
+        "submitter": "0x98021b20efdb7ae2c57366010a6e0fde207b4466",
+        "signed": true,
+        "received": 2,
+        "accepted": 2,
+        "duplicate": 0,
+        "rejected": 0,
+        "curated": 2,
+        "state_counts": {
+          "admitted": 2,
+          "eligible": 386,
+          "quarantine": 321
+        }
+      }
+    },
+    {
+      "intentId": "URL_SAFE_GENERAL",
+      "status": 200,
+      "rowCount": 2,
+      "bodySha256": "3805f590cb6b8df0b9701cbf97998b82b763202765762c72f3461ff2f2de94b7",
+      "nonce": "5f05a390e937a87a2cba6338be8c4f0e",
+      "response": {
+        "intent_id": "URL_SAFE_GENERAL",
+        "submitter": "0x98021b20efdb7ae2c57366010a6e0fde207b4466",
+        "signed": true,
+        "received": 2,
+        "accepted": 2,
+        "duplicate": 0,
+        "rejected": 0,
+        "curated": 2,
+        "state_counts": {
+          "admitted": 2,
+          "eligible": 485,
+          "rejected": 2
+        }
+      }
+    },
+    {
+      "intentId": "GAS_PRICE_GENERAL",
+      "status": 200,
+      "rowCount": 1,
+      "bodySha256": "af35502d70b2dd1e5de9d59f26a1720824cdb4c07a753a438a3d0e494af10592",
+      "nonce": "c1df0a2e1b5b78612442beb589210ce5",
+      "response": {
+        "intent_id": "GAS_PRICE_GENERAL",
+        "submitter": "0x98021b20efdb7ae2c57366010a6e0fde207b4466",
+        "signed": true,
+        "received": 1,
+        "accepted": 1,
+        "duplicate": 0,
+        "rejected": 0,
+        "curated": 1,
+        "state_counts": {
+          "admitted": 1,
+          "eligible": 175,
+          "rejected": 1,
+          "superseded": 1
+        }
+      }
+    },
+    {
+      "intentId": "FRAUD_RISK_GENERAL",
+      "status": 200,
+      "rowCount": 1,
+      "bodySha256": "4842b206c05f24a9d22de480bc195b1b7129026dcb1395724211c986331acaf3",
+      "nonce": "40544f633a450bf6c036c34b77fed237",
+      "response": {
+        "intent_id": "FRAUD_RISK_GENERAL",
+        "submitter": "0x98021b20efdb7ae2c57366010a6e0fde207b4466",
+        "signed": true,
+        "received": 1,
+        "accepted": 1,
+        "duplicate": 0,
+        "rejected": 0,
+        "curated": 1,
+        "state_counts": {
+          "admitted": 1,
+          "eligible": 134,
+          "superseded": 1
+        }
+      }
+    },
+    {
+      "intentId": "PAYMENT_METHOD_VERIFY_GENERAL",
+      "status": 200,
+      "rowCount": 2,
+      "bodySha256": "b2c7b8112f524c0d51217b66a29724e4cdf28f1ca952580bfd4edd52f8feac7c",
+      "nonce": "f9283e765a8aac44a6d0de6ea3a89671",
+      "response": {
+        "intent_id": "PAYMENT_METHOD_VERIFY_GENERAL",
+        "submitter": "0x98021b20efdb7ae2c57366010a6e0fde207b4466",
+        "signed": true,
+        "received": 2,
+        "accepted": 2,
+        "duplicate": 0,
+        "rejected": 0,
+        "curated": 2,
+        "state_counts": {
+          "admitted": 2,
+          "eligible": 137
+        }
+      }
+    }
+  ]
+}

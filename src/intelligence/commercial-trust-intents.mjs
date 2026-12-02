@@ -533,11 +533,11 @@ export async function verifyPaymentMethod(params = {}) {
   if (binResult && claimedIssuer && !SCHEMES[claimedIssuer.toLowerCase()]) {
     const issuer = String(binResult.issuer || '');
     const key = claimedIssuer.toLowerCase().replace(/\b(bank|n\.?a\.?|corp|inc)\b/g, '').trim().split(/\s+/)[0];
-    if (!binResult.issuer_verified) claims.push(`Claimed issuer ${claimedIssuer}: UNVERIFIED, the BIN directory did not return an issuer for ${binResult.bin}.`);
+    if (!binResult.issuer_verified) claims.push(`Claimed issuer ${claimedIssuer}: UNVERIFIED, third-party BIN directory did not return an issuer for ${binResult.bin}.`);
     else {
       const ok = issuer.toLowerCase().includes(key);
-      if (!ok) allValid = false;
-      claims.push(`Claimed issuer ${claimedIssuer}: ${ok ? 'CONFIRMED' : `NO, the BIN directory lists ${issuer}`}.`);
+      if (!ok) claims.push(`Claimed issuer ${claimedIssuer}: NOT CONFIRMED by crowdsourced binlist.net (lists "${issuer}"; confirm directly with the card network/acquirer, as public BIN tables can lag).`);
+      else claims.push(`Claimed issuer ${claimedIssuer}: CONFIRMED (${issuer}).`);
     }
   }
   const claimedBank = routingResult && (promptText.match(/\b(?:a|an)\s+(?:valid\s+|active\s+)?((?:[A-Z][a-z&.]+)(?:\s+[A-Z][a-z&.]+)?)\s+(?:account|routing)/) || [])[1];
@@ -546,10 +546,12 @@ export async function verifyPaymentMethod(params = {}) {
       ? (routingResult.institution && !/checksum/i.test(routingResult.institution) ? `Routing ${routingResult.routing_number} belongs to ${routingResult.institution}.` : `Routing ${routingResult.routing_number} passes the checksum, but its institution is not in the local Fed directory, so the ${claimedBank.trim()} claim is unverified.`)
       : `Routing ${routingResult.routing_number} fails the ABA checksum, so it cannot be an active ${claimedBank.trim()} routing number for ACH.`);
   }
-  if (routingResult && !routingResult.valid && /\bactive\b/i.test(promptText)) claims.push(`Not active: an ABA number with an invalid check digit cannot route ACH or wire payments.`);
+  if (routingResult && !routingResult.valid && /\bactive\b/i.test(promptText)) claims.push(`ABA routing status: NOT ACTIVE (invalid check digit).`);
   if (binResult && /\bactive\b/i.test(promptText)) claims.push(`Card active: not determinable from a BIN; a BIN identifies the issuer range (${binResult.bin}), and whether a specific card is open can only be confirmed by the issuer through an authorization or account-status inquiry.`);
   if (/\btok_[A-Za-z0-9]+\b/.test(promptText)) claims.push('Payment token tok_... is an opaque processor token (Stripe format); its issuer and status can only be checked by the merchant account that created it through the processor API.');
-  const summary = `${claims.length ? `${claims.join(' ')} ` : ''}PAYMENT METHOD VERIFICATION (${allValid ? 'VALID' : 'INVALID'}): ${checks.join(' | ')}.`;
+  const wantsYesNo = /\b(?:respond|answer)\s+with\s+['"]?yes['"]?\s+or\s+['"]?no['"]?\s+first|\byes\s+or\s+no\s+first\b/i.test(promptText);
+  const yesNoPrefix = wantsYesNo ? `${allValid ? 'Yes' : 'No'}. ` : '';
+  const summary = `${yesNoPrefix}${claims.length ? `${claims.join(' ')} ` : ''}PAYMENT METHOD VERIFICATION (${allValid ? 'VALID' : 'INVALID'}): ${checks.join(' | ')}.`;
   return {
     ok: true,
     valid: allValid,

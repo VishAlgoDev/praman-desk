@@ -1189,7 +1189,7 @@ endpoints:
   - path: /api/miner/malware-hash
     external_path: /api/miner/malware-hash
     method: GET
-    intents: [MALWARE_DETECTION_HASH_GENERAL]
+    intents: [MALWARE_DETECTION_HASH]
     description: Malware payload hash listing via Abuse.ch URLhaus.
     params:
       query:
@@ -1314,6 +1314,54 @@ endpoints:
     params:
       query:
         optional: [{ name: text, type: string, intents: ["*"], description: "Source text" }, { name: query, type: string, intents: ["*"], description: "NL text" }]
+  - path: /api/miner/storm-alert
+    external_path: /api/miner/storm-alert
+    method: GET
+    intents: [STORM_ALERT_GENERAL]
+    description: Location-exact NWS and Open-Meteo active storm alert check.
+    params:
+      query:
+        optional: [{ name: location, type: string, intents: ["*"], description: "City or region" }, { name: query, type: string, intents: ["*"], description: "NL query" }]
+  - path: /api/miner/sla-compliance
+    external_path: /api/miner/sla-compliance
+    method: GET
+    intents: [SLA_COMPLIANCE_GENERAL]
+    description: Deterministic SLA uptime percentage and downtime budget audit.
+    params:
+      query:
+        optional: [{ name: downtimeMinutes, type: string, intents: ["*"], description: "Observed downtime minutes" }, { name: url, type: string, intents: ["*"], description: "Endpoint URL" }, { name: query, type: string, intents: ["*"], description: "NL query" }]
+  - path: /api/miner/smart-contract-audit
+    external_path: /api/miner/smart-contract-audit
+    method: GET
+    intents: [SMART_CONTRACT_AUDIT_GENERAL]
+    description: Deterministic EVM bytecode, Sourcify source, and static vulnerability audit.
+    params:
+      query:
+        optional: [{ name: address, type: string, intents: ["*"], description: "Contract address" }, { name: code, type: string, intents: ["*"], description: "Solidity snippet" }, { name: query, type: string, intents: ["*"], description: "NL query" }]
+  - path: /api/miner/security-review
+    external_path: /api/miner/security-review
+    method: GET
+    intents: [SECURITY_REVIEW_GENERAL]
+    description: Static security review for secrets, injection, eval, and transport risks.
+    params:
+      query:
+        optional: [{ name: code, type: string, intents: ["*"], description: "Code or diff" }, { name: query, type: string, intents: ["*"], description: "NL query" }]
+  - path: /api/miner/fraud-detection
+    external_path: /api/miner/fraud-detection
+    method: GET
+    intents: [FRAUD_DETECTION_GENERAL]
+    description: Deterministic payment and BEC fraud signal detection.
+    params:
+      query:
+        optional: [{ name: query, type: string, intents: ["*"], description: "Transaction or payment scenario" }]
+  - path: /api/miner/travel-disruption
+    external_path: /api/miner/travel-disruption
+    method: GET
+    intents: [TRAVEL_DISRUPTION_GENERAL]
+    description: Live airport and transit severe-weather disruption check.
+    params:
+      query:
+        optional: [{ name: location, type: string, intents: ["*"], description: "Airport or city" }, { name: query, type: string, intents: ["*"], description: "NL query" }]
 
 semantics:
   signal_mapping:
@@ -1371,7 +1419,7 @@ semantics:
     - EMAIL_SECURITY_GENERAL
     - THREAT_IP_REPUTATION_GENERAL
     - URL_SAFE_GENERAL
-    - MALWARE_DETECTION_HASH_GENERAL
+    - MALWARE_DETECTION_HASH
     - VULNERABILITY_TRIAGE_GENERAL
     - API_HEALTH_CHECK_GENERAL
     - SERVER_UPTIME_MONITOR_GENERAL
@@ -1387,6 +1435,12 @@ semantics:
     - NEWS_HEADLINES_GENERAL
     - ENTITY_EXTRACTION_GENERAL
     - KEYWORD_EXTRACTION_GENERAL
+    - STORM_ALERT_GENERAL
+    - SLA_COMPLIANCE_GENERAL
+    - SMART_CONTRACT_AUDIT_GENERAL
+    - SECURITY_REVIEW_GENERAL
+    - FRAUD_DETECTION_GENERAL
+    - TRAVEL_DISRUPTION_GENERAL
 
 docs:
   repository: https://github.com/VishAlgoDev/praman-desk

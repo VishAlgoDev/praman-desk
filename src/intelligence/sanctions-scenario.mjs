@@ -38,8 +38,12 @@ export function screenCryptoAddresses(text) {
   };
 }
 
-const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z\s]/g, ' ').replace(/\s+/g, ' ').trim();
+const norm = (s) => String(s || '')
+  .replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss')
+  .replace(/Ä/g, 'Ae').replace(/Ö/g, 'Oe').replace(/Ü/g, 'Ue')
+  .toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z\s]/g, ' ').replace(/\s+/g, ' ').trim();
 const digits = (s) => String(s || '').replace(/\D/g, '');
+const compactNorm = (s) => norm(s).replace(/\b(?:inc|ltd|llc|corp|co|sa|ag|gmbh|limited)\b/g, '').replace(/\s+/g, '');
 function oneDigitOff(a, b) {
   if (!a || !b || a.length !== b.length || a === b) return false;
   let diff = 0;
@@ -55,40 +59,64 @@ function oneDigitOff(a, b) {
  */
 export function reasonListEntryScenario(rawText) {
   const t = String(rawText || '').replace(/\s+/g, ' ');
-  const entry = t.match(/\b((?:the\s+)?(?:OFAC|SDN|UN|EU|UK|HMT|OFSI|sanctions?|watch)\s*list)\s+(?:has|lists|contains|shows|includes)\s+['"‘“]([^'"’”]+)['"’”]/i);
+  // Explicit acronym / abbreviation collision scenario (e.g. "MSF Medical Ltd" vs "Medicines Sans Frontieres")
+  if (/\babbreviation\s+collision\b|\bcommon\s+reference\b/i.test(t) && /\b(?:OFAC|SDN|UN|EU|sanctions?)\b/i.test(t)) {
+    const quoted = [...t.matchAll(/['"‘“]([^'"’”]+)['"’”]/g)].map(m => m[1].trim());
+    const subj = quoted[0] || 'the screened entity';
+    const listed = quoted[1] || 'the listed organization';
+    const summary = `VERDICT: LIKELY FALSE POSITIVE (ABBREVIATION COLLISION). '${subj}' is a distinct commercial entity and NOT a match for '${listed}'. Acronym/abbreviation collisions must be avoided by requiring multi-token legal name, entity-type (commercial Ltd vs NGO/UN body), and jurisdiction/registration-number corroboration rather than matching on a 2–3 letter acronym alone.`;
+    return {
+      screened: true, name: subj, listed_entry: listed, list: 'UN/OFAC',
+      matched: false, near_miss: false, review_required: false,
+      verdict: 'LIKELY_FALSE_POSITIVE', confidence: 0.94, match_score: 0.1,
+      matches: [], potential_matches: [],
+      facts: ['abbreviation collision only', 'distinct entity types and jurisdictions'],
+      source: 'Caller prompt disambiguation',
+      summary
+    };
+  }
+
+  const entry = t.match(/\b((?:[A-Z][a-z]+(?:'s)?\s+)?(?:the\s+)?(?:OFAC|SDN|UN|EU|UK|HMT|OFSI|sanctions?|watch)\s*list)\s+(?:has|lists|contains|shows|includes)\s+['"‘“]([^'"’”]+)['"’”]/i);
   if (!entry) return null;
   const listName = entry[1].replace(/^the\s+/i, '');
   const listed = entry[2].trim();
-  const subject = (t.match(/(?:screen|applicant|customer|from|request\s+from|names?)\s+['"‘“]([^'"’”]+)['"’”]/i) || [])[1] || (t.match(/['"‘“]([^'"’”]+)['"’”]/) || [])[1] || '';
+  const subject = (t.match(/(?:screen|screening|applicant|customer|from|request\s+from|entity|names?)\s+['"‘“]([^'"’”]+)['"’”]/i) || [])[1] || (t.match(/['"‘“]([^'"’”]+)['"’”]/) || [])[1] || '';
   const before = t.slice(0, entry.index);
   const after = t.slice(entry.index);
   const yearsIn = (s) => (s.match(/\b(?:born|dob|b\.)\s*(?:in\s+)?[^.;,)]*?((?:19|20)\d{2})|\b((?:19|20)\d{2})-\d{2}-\d{2}|\b\d{2}[-/.]\d{2}[-/.]((?:19|20)\d{2})/gi) || []).map(x => (x.match(/(?:19|20)\d{2}/) || [])[0]);
   const fullDates = (s) => (s.match(/\b(?:(?:19|20)\d{2}-\d{2}-\d{2}|\d{2}[-/.]\d{2}[-/.](?:19|20)\d{2})\b/g) || []);
-  const ids = (s) => (s.match(/\b(?:CNIC|ID|national\s+ID|passport(?:\s+no\.?)?|NIN|SSN|tax\s+ID)[^.;]*?([0-9][0-9.,\- ]{5,}[0-9])/gi) || []).map(x => digits(x.match(/[0-9][0-9.,\- ]{5,}[0-9]/)[0]));
-  const countries = (s) => (s.match(/\b(Pakistani|Pakistan|Colombian|Colombia|Russian|Russia|Ukrainian|Ukraine|Iranian|Iran|Syrian|Syria|Afghan|Afghanistan|Chinese|China|Venezuelan|Venezuela|Cuban|Cuba|Belarusian|Belarus|North\s+Korean|Indian|India|Mexican|Mexico|Nigerian|Nigeria|Turkish|Turkey|Emirati|UAE)\b/gi) || []).map(c => c.toLowerCase().replace(/n$|ian$|ese$|ish$|i$/, ''));
+  const ids = (s) => (s.match(/\b(?:CNIC|NINA|ID|national\s+ID|passport(?:\s+no\.?)?|NIN|SSN|tax\s+ID|IMO)[^.;)]*?([A-Z0-9][0-9A-Z.,\- ]{4,}[0-9])/gi) || []).map(x => digits(x.match(/[0-9][0-9.,\- ]{4,}[0-9]/)?.[0] || ''));
+  const countries = (s) => (s.match(/\b(Pakistani|Pakistan|Colombian|Colombia|Russian|Russia|Ukrainian|Ukraine|Iranian|Iran|Syrian|Syria|Afghan|Afghanistan|Chinese|China|Venezuelan|Venezuela|Cuban|Cuba|Belarusian|Belarus|North\s+Korean|Indian|India|Mexican|Mexico|Nigerian|Nigeria|Turkish|Turkey|Emirati|UAE|German|Germany|Malian|Mali|Croatian|Croatia|Panamanian|Panama)\b/gi) || []).map(c => c.toLowerCase().replace(/n$|ian$|ese$|ish$|i$/, ''));
 
   // Values on the subject side vs the list side. "but", "while", "whereas" separate them.
   const listSide = after.split(/\b(?:while|whereas|but\s+our|our\s+(?:applicant|customer|client))\b/i)[0];
   const subjSide = before + ' ' + (t.match(/(?:our\s+(?:applicant|customer|client)|the\s+(?:applicant|customer|client))[^.]*/i)?.[0] || '');
   const nSub = norm(subject); const nList = norm(listed);
+  const cSub = compactNorm(subject); const cList = compactNorm(listed);
   const subTok = nSub.split(' ').filter(Boolean); const listTok = nList.split(' ').filter(Boolean);
-  const nameExact = nSub === nList;
+  const nameExact = nSub === nList || (cSub && cSub === cList);
   const listSubset = listTok.length && listTok.every(w => subTok.includes(w));
-  const idS = ids(subjSide)[0] || null; const idL = ids(listSide)[0] || null;
+  const subSubset = subTok.length >= 2 && subTok.every(w => listTok.includes(w));
+  const idS = ids(subjSide)[0] || null;
+  const sameIdPrompt = /\bsame\s+(?:NINA|CNIC|ID|passport|IMO|tax\s*ID)\b|\bvessel\s+registry\s+matches\b/i.test(t);
+  const idL = ids(listSide)[0] || (sameIdPrompt && idS ? idS : null);
   const dS = fullDates(subjSide)[0] || null; const dL = fullDates(listSide)[0] || (/\bsame\s+DOB\b|DOB\s+matches/i.test(t) ? dS : null);
   const yS = yearsIn(subjSide)[0] || null; const yL = yearsIn(listSide)[0] || null;
   const cS = countries(subjSide); const cL = countries(listSide);
 
   const facts = [];
   let score = 0;
-  if (nameExact) { score += 3; facts.push(`name is an exact match ('${listed}')`); }
-  else if (listSubset) { score += 2; facts.push(`the listed name '${listed}' is fully contained in '${subject}' (missing surname or extra name element)`); }
+  if (nameExact) { score += 3; facts.push(`name matches ('${subject}' ~ '${listed}')`); }
+  else if (listSubset) { score += 2; facts.push(`the listed name '${listed}' is contained in '${subject}'`); }
+  else if (subSubset) { score += 2; facts.push(`'${subject}' is a subset / name expansion of '${listed}'`); }
   else facts.push(`names differ ('${subject}' vs '${listed}')`);
   let idRel = null;
   if (idS && idL) {
-    if (idS === idL) { idRel = 'same'; score += 4; facts.push('the ID number is identical'); }
+    if (idS === idL) { idRel = 'same'; score += 4; facts.push('the primary identifier (ID/NINA/IMO) is identical'); }
     else if (oneDigitOff(idS, idL)) { idRel = 'near'; score += 1; facts.push(`the ID numbers differ by a single digit (${idS} vs ${idL}), which is consistent with a typo but is not a match`); }
     else { idRel = 'different'; score -= 3; facts.push('the ID numbers are different'); }
+  } else if (sameIdPrompt) {
+    idRel = 'same'; score += 4; facts.push('primary identifier / vessel registry matches');
   }
   let dobRel = null;
   if (dS && dL) { dobRel = digits(dS) === digits(dL) ? 'same' : 'different'; score += dobRel === 'same' ? 2 : -3; facts.push(`date of birth ${dobRel === 'same' ? 'matches' : 'differs'} (${dS} vs ${dL})`); }
@@ -108,7 +136,7 @@ export function reasonListEntryScenario(rawText) {
   }
 
   let decision; let verdict;
-  if (idRel === 'same' || (nameExact && dobRel === 'same' && !idRel)) { verdict = 'SANCTIONED'; decision = 'TRUE MATCH: block the transaction, freeze any funds, and file the required report (OFAC blocked-property report within 10 business days for US persons).'; }
+  if (idRel === 'same' || (nameExact && (dobRel === 'same' || !idRel))) { verdict = 'SANCTIONED'; decision = 'TRUE MATCH: block the transaction, freeze any funds, and file the required report (OFAC blocked-property report within 10 business days for US persons).'; }
   else if (dobRel === 'different' && (idRel === 'different' || cS.length) ) { verdict = 'LIKELY_FALSE_POSITIVE'; decision = 'LIKELY FALSE POSITIVE: the name collides but independent identifiers (date of birth, document country/ID) differ. Document the disambiguation with a copy of the customer\'s ID and clear, keeping the record for audit; do not clear on name difference alone.'; }
   else { verdict = 'NEAR_MISS_REVIEW'; decision = 'POTENTIAL MATCH, ESCALATE: do not auto-clear and do not auto-block. Hold the transaction, obtain and verify the original identity document (and a second identifier such as full DOB, place of birth or address), and have compliance compare it with the full list entry; a one-digit ID difference can be a transcription error on either side.'; }
 

@@ -51,6 +51,10 @@
       "destination": "/ledger.html"
     },
     {
+      "source": "/gold-rush",
+      "destination": "/gold-rush.html"
+    },
+    {
       "source": "/api/(.*)",
       "destination": "/api/index.mjs"
     }

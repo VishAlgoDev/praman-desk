@@ -266,11 +266,20 @@ const LLM_PROVIDERS = [
   }
 ];
 
-// Retry transient provider errors (429 rate limit, 5xx overload) with backoff; latency is the successful attempt.
+// Retry transient provider errors (429 rate limit, 503/5xx overload) with smart backoff; latency is the successful attempt.
 async function withRetry(fn) {
   let last;
-  for (let i = 0; i < 5; i++) {
-    try { return await fn(); } catch (e) { last = e; if (!/HTTP (?:429|5\d\d)|timeout|aborted/i.test(String(e.message))) throw e; await new Promise(r => setTimeout(r, 4000 * (i + 1))); }
+  for (let i = 0; i < 6; i++) {
+    try {
+      return await fn();
+    } catch (e) {
+      last = e;
+      const msg = String(e.message);
+      if (!/HTTP (?:429|5\d\d)|timeout|aborted/i.test(msg)) throw e;
+      if (/PerDayPerProjectPerModel-FreeTier|retryDelay["']?:\s*["']?(?:[1-9]\d{3,})s/i.test(msg)) throw e;
+      const waitMs = Math.min(60000, 6000 * (i + 1));
+      await new Promise(r => setTimeout(r, waitMs));
+    }
   }
   throw last;
 }
@@ -304,6 +313,7 @@ async function runArmA(tasks, keys, labelSynonyms) {
     return { status: 'not_run', reason: `Keys are set but every provider call failed (${failures.join('; ')}).`, rows: null };
   }
   const rows = [];
+  const pacingMs = Number(process.env.BENCH_LLM_PACE_MS || (chosen.name === 'gemini' ? 4200 : 1500));
   for (let i = 0; i < tasks.length; i++) {
     const t = tasks[i];
     let text;
@@ -313,7 +323,7 @@ async function runArmA(tasks, keys, labelSynonyms) {
         text = firstText;
         latency = firstLatency;
       } else {
-        await new Promise(r => setTimeout(r, 1500));
+        await new Promise(r => setTimeout(r, pacingMs));
         const t0 = performance.now();
         text = await withRetry(() => chosen.call(chosen.model, keys[chosen.key], t.prompt));
         latency = Math.round(performance.now() - t0);

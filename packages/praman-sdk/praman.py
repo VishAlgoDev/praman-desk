@@ -196,4 +196,19 @@ class PramanDesk:
             "miners": miners or []
         })
 
+    def solana_spend_guard(
+        self,
+        recipient: str,
+        amount_sol: float = 0.0,
+        sender: str = "",
+        mint: str = ""
+    ) -> Dict[str, Any]:
+        """Fail-closed Solana pre-signature transfer & sanctions policy gate."""
+        return self._request("/api/audit/solana-spend-guard?chain=solana", method="POST", payload={
+            "recipient": recipient,
+            "amountSol": amount_sol,
+            "sender": sender,
+            "mint": mint
+        })
+
 

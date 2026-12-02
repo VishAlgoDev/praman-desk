@@ -760,17 +760,55 @@
   loadLedger();
 
   /* ---------------- Desk 4: Mining Registry ---------------- */
+  let lastMineDossier = null;
+
+  function mineDossierToMarkdown(d) {
+    const a = d.audit || {};
+    const att = d.attestation || {};
+    const cites = Array.isArray(d.citations) && d.citations.length
+      ? d.citations.map((c) => `- [${c.source}] ${c.title}: ${c.url}`).join("\n")
+      : "- None";
+    return [
+      `# Praman Gold Rush Audit Dossier: ${d.siteName || d.siteNo}`,
+      `- **Verdict:** ${d.verdict || "UNVERIFIED"} (Verified: ${Boolean(d.verified)})`,
+      `- **GSQ Site / Ref:** ${d.siteNo} | **Tenure:** ${d.tenure || "-"}`,
+      `- **Goldfield / Jurisdiction:** ${d.goldfield || "-"} (${d.jurisdiction || "-"})`,
+      `- **Confidence:** ${(Number(d.confidence || 0) * 100).toFixed(0)}% | **WASM Score:** ${Number(a.wasmScoreBps ?? 0)} bps`,
+      `- **Attestation Seal:** ${att.seal || "-"}`,
+      `- **Timestamp:** ${att.timestamp || new Date().toISOString()}`,
+      "",
+      "## Summary & Reconciliation",
+      d.summary || "",
+      "",
+      "## Public Geological Survey Citations",
+      cites
+    ].join("\n");
+  }
+
+  function downloadTextFile(filename, content, mime) {
+    const blob = new Blob([content], { type: mime });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = filename;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  }
+
   async function loadMine(siteNo) {
     const out = $("#mr-out");
     const raw = $("#mr-raw-link");
     if (raw) raw.href = `/api/verify/mine-dossier?siteNo=${encodeURIComponent(siteNo)}`;
     if (!out) return;
-    out.innerHTML = `<div class="verdict-box">Querying GSQ archive &amp; EAS seal for site ${esc(siteNo)}...</div>`;
+    out.innerHTML = `<div class="verdict-box">Querying GSQ archive &amp; live open-data surveys for ${esc(siteNo)}...</div>`;
     try {
       const res = await fetch(`/api/verify/mine-dossier?siteNo=${encodeURIComponent(siteNo)}`);
       const d = await res.json();
+      lastMineDossier = d;
       const a = d.audit || {};
       const att = d.attestation || {};
+      const citeHtml = Array.isArray(d.citations) && d.citations.length
+        ? `<div style="margin-top:0.75rem"><strong>Live Geological Survey Citations:</strong><ul>${d.citations.map((c) => `<li><a href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.source)}: ${esc(c.title)}</a></li>`).join("")}</ul></div>`
+        : "";
       out.innerHTML = `<div class="verdict-box ${d.verified ? "is-approved" : "is-halt"}">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;flex-wrap:wrap">
           <strong>${esc(d.siteName || `GSQ Site ${siteNo}`)}</strong>
@@ -784,13 +822,28 @@
           <dt>Confidence</dt><dd class="mono tabular">${(Number(d.confidence || 0) * 100).toFixed(0)}%</dd>
           <dt>Attestation Seal</dt><dd class="mono">${esc(att.seal || "-")}</dd>
         </dl>
+        ${citeHtml}
       </div>`;
     } catch (err) {
       out.innerHTML = `<div class="verdict-box is-halt">Error: ${esc(err.message)}</div>`;
     }
   }
 
-  $("#mr-load")?.addEventListener("click", () => loadMine($("#mr-site-input").value.trim() || "494270"));
+  $("#mr-form")?.addEventListener("submit", (e) => {
+    e.preventDefault();
+    loadMine($("#mr-site-input").value.trim() || "494270");
+  });
+  $("#mr-dl-json")?.addEventListener("click", () => {
+    if (!lastMineDossier) return toast("Run a mine verification first");
+    const slug = String(lastMineDossier.siteNo || "dossier").replace(/[^a-zA-Z0-9_-]+/g, "-");
+    downloadTextFile(`praman-mine-${slug}.json`, JSON.stringify(lastMineDossier, null, 2), "application/json");
+  });
+  $("#mr-dl-md")?.addEventListener("click", () => {
+    if (!lastMineDossier) return toast("Run a mine verification first");
+    const slug = String(lastMineDossier.siteNo || "dossier").replace(/[^a-zA-Z0-9_-]+/g, "-");
+    downloadTextFile(`praman-mine-${slug}.md`, mineDossierToMarkdown(lastMineDossier), "text/markdown;charset=utf-8");
+  });
+  $("#mr-print")?.addEventListener("click", () => window.print());
   $$("[data-mr-preset]").forEach((b) => {
     b.addEventListener("click", () => {
       $("#mr-site-input").value = b.dataset.mrPreset;
@@ -990,7 +1043,14 @@
     "/api/mission/tencent-marketplace": { method: "POST", body: { vendor: "Siemens Aktiengesellschaft", country: "DE", budgetCapUsd: 0.1 } },
     "/api/mission/bytedance-suite": { method: "POST", body: { mode: "monitor" } },
     "/api/mission/nvidia-industrial": { method: "POST", body: { mode: "default" } },
-    "/api/miner/arbitrate": { method: "POST", body: { intent: "CORPORATE_REGISTRY_LOOKUP_GENERAL", query: "Siemens AG" } }
+    "/api/miner/arbitrate": { method: "POST", body: { intent: "CORPORATE_REGISTRY_LOOKUP_GENERAL", query: "Siemens AG" } },
+    "/api/verify/mine-dossier": { method: "GET", qs: "?siteNo=494270" },
+    "/api/miner/mining-intelligence": { method: "GET", qs: "?query=Mount%20Morgan%20Mine" },
+    "/api/gold-rush/aggregate": { method: "GET", qs: "?site=Mount%20Morgan%20Mine" },
+    "/api/miner/po-verify": { method: "GET", qs: "?po_number=PO-2026-7741&question=10%20units%20at%20$250%20=%20$2500" },
+    "/api/miner/invoice-reconcile": { method: "GET", qs: "?question=PO-7781:%201000%20units%20x%20USD%2012.40%20=%20USD%2012,400.00" },
+    "/api/miner/sanctions-screen": { method: "GET", qs: "?name=Siemens%20AG" },
+    "/api/miner/vendor-verify": { method: "GET", qs: "?vendor=SAP%20SE&vat_number=DE143454214" }
   };
 
   function csRender() {
@@ -1034,11 +1094,15 @@
     out.hidden = false;
     const spec = CS_LIVE_ROUTES[route];
     if (spec) {
+      if (spec.method === "GET") {
+        pvCall(btn, out, `${route}${spec.qs || ""}`);
+        return;
+      }
       const opts = { method: spec.method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(spec.body) };
       pvCall(btn, out, route, opts);
       return;
     }
-    pvCall(btn, out, route.includes("?") ? route : `${route}?query=health`);
+    pvCall(btn, out, route.includes("?") ? route : `${route}?query=Siemens%20AG`);
   }
 
   $("#cs-directory-btn")?.addEventListener("click", () => csLoadDirectory());

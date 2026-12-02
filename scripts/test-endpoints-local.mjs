@@ -578,9 +578,13 @@ async function run() {
     }
 
     // 25. Gold Rush Multi-Miner Aggregator (/api/gold-rush/aggregate)
-    const aggCheck = await check('/api/gold-rush/aggregate?site=Mount%20Morgan%20Mine');
+    const aggDefault = await check('/api/gold-rush/aggregate?site=Mount%20Morgan%20Mine');
+    if (aggDefault.status !== 200 || aggDefault.json.status !== 'SYNTHESIS_ARBITRATED' || !aggDefault.json.arbitrationDigest) {
+      throw new Error(`GET /api/gold-rush/aggregate default failed: ${JSON.stringify(aggDefault)}`);
+    }
+    const aggCheck = await check('/api/gold-rush/aggregate?site=Mount%20Morgan%20Mine&includeControl=1');
     if (aggCheck.status !== 200 || aggCheck.json.status !== 'SYNTHESIS_ARBITRATED' || aggCheck.json.discrepancies?.length === 0 || !aggCheck.json.arbitrationDigest) {
-      throw new Error(`GET /api/gold-rush/aggregate failed: ${JSON.stringify(aggCheck)}`);
+      throw new Error(`GET /api/gold-rush/aggregate control failed: ${JSON.stringify(aggCheck)}`);
     }
 
     // 26. Generalized Global Mining Intelligence (Kalgoorlie & Carlin Trend)
@@ -595,7 +599,7 @@ async function run() {
     }
 
     // 27. Universal Multi-Miner Discrepancy Aggregator for Non-Queensland Deposit (Kalgoorlie)
-    const kalAggCheck = await check('/api/gold-rush/aggregate?site=' + encodeURIComponent('Kalgoorlie Super Pit'));
+    const kalAggCheck = await check('/api/gold-rush/aggregate?site=' + encodeURIComponent('Kalgoorlie Super Pit') + '&includeControl=1');
     if (kalAggCheck.status !== 200 || kalAggCheck.json.status !== 'SYNTHESIS_ARBITRATED' || kalAggCheck.json.discrepancies?.length === 0) {
       throw new Error(`GET /api/gold-rush/aggregate (Kalgoorlie) failed: ${JSON.stringify(kalAggCheck)}`);
     }

@@ -578,6 +578,96 @@ export function evaluateMiningIntelligencePrompt(rawText = '') {
 }
 
 /**
+ * Live keyless geological survey enrichment for unfamiliar / arbitrary mine queries.
+ * Queries Queensland GSQ Open Data CKAN (data.qld.gov.au) and Wikipedia REST summary
+ * without inventing production figures; preserves UNVERIFIED_PROSPECT fail-closed floor when absent.
+ */
+export async function lookupPublicGeologicalSurvey(rawText = '') {
+  const base = evaluateMiningIntelligencePrompt(rawText);
+  if (!base) return null;
+  if (base.verdict === 'VERIFIED_HISTORICAL_RECORD' && base.confidence >= 0.9) {
+    return base;
+  }
+
+  const queryTerm = String(base.site || rawText || '').trim();
+  if (!queryTerm) return base;
+
+  const citations = [];
+  let gsqRecords = [];
+  try {
+    const q = encodeURIComponent(`${queryTerm} mine`);
+    const r = await fetch(`https://www.data.qld.gov.au/api/3/action/package_search?q=${q}&rows=3`, {
+      headers: { 'User-Agent': 'PramanDesk/1.0 (+https://praman-desk.vercel.app)', Accept: 'application/json' },
+      signal: AbortSignal.timeout(4500)
+    });
+    if (r.ok) {
+      const j = await r.json();
+      const hits = Array.isArray(j?.result?.results) ? j.result.results : [];
+      gsqRecords = hits.map((h) => ({
+        title: h.title || h.name,
+        organization: h.organization?.title || 'Queensland Open Data / GSQ',
+        url: h.name ? `https://www.data.qld.gov.au/dataset/${h.name}` : 'https://www.data.qld.gov.au',
+        notes: String(h.notes || '').replace(/\s+/g, ' ').slice(0, 240)
+      }));
+      for (const rec of gsqRecords) {
+        citations.push({ source: 'GSQ Open Data CKAN', title: rec.title, url: rec.url });
+      }
+    }
+  } catch {
+    // Non-fatal: fail-closed baseline remains intact
+  }
+
+  let wikiSummary = null;
+  if (!gsqRecords.length) {
+    try {
+      const slug = encodeURIComponent(queryTerm.replace(/\s+/g, '_'));
+      const wr = await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${slug}`, {
+        headers: { 'User-Agent': 'PramanDesk/1.0 (+https://praman-desk.vercel.app)', Accept: 'application/json' },
+        signal: AbortSignal.timeout(4000)
+      });
+      if (wr.ok) {
+        const wj = await wr.json();
+        if (wj?.extract && /mine|gold|copper|mineral|deposit|ore|shaft|geolog/i.test(wj.extract)) {
+          wikiSummary = {
+            title: wj.title,
+            extract: String(wj.extract).slice(0, 360),
+            url: wj.content_urls?.desktop?.page || `https://en.wikipedia.org/wiki/${slug}`
+          };
+          citations.push({ source: 'Wikipedia Geological Reference', title: wj.title, url: wikiSummary.url });
+        }
+      }
+    } catch {
+      // Non-fatal
+    }
+  }
+
+  if (!citations.length) {
+    return {
+      ...base,
+      live_survey_checked: true,
+      citations: []
+    };
+  }
+
+  const extraNote = gsqRecords.length
+    ? `Live GSQ Open Data CKAN returned ${gsqRecords.length} catalog record(s), top: "${gsqRecords[0].title}".`
+    : `Public geological reference found: "${wikiSummary.title}" — ${wikiSummary.extract}`;
+
+  return {
+    ...base,
+    verdict: 'PUBLIC_SURVEY_MATCH_UNRECONCILED',
+    status: 'public_catalog_citations_found',
+    confidence: 0.55,
+    live_survey_checked: true,
+    gsq_catalog_hits: gsqRecords,
+    reference_extract: wikiSummary,
+    citations,
+    summary: `${base.summary} ${extraNote} (No synthetic tonnage asserted.)`,
+    explanation: `${base.explanation} ${extraNote} (No synthetic tonnage asserted.)`
+  };
+}
+
+/**
  * Authoritative Grid Power Price & Locational Marginal Price (LMP) Provider
  * Mission 12 / Energy Procurement & Grid Settlement
  * Supports CAISO (NP15, SP15, ZP26) and ERCOT (North, South, West, Houston).

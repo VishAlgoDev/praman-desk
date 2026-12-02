@@ -37,7 +37,7 @@ import {
 } from './intelligence/expansion-intents.mjs';
 import { auditContractObligations, auditMinimumCommitment, auditSingleDeadline, answerObligationScenario } from './intelligence/contract-obligations.mjs';
 import { evaluateVendorPillars } from './intelligence/vendor-pillars.mjs';
-import { validateSpanishTaxId, checkSpanishVendor, assessVendorProfile } from './intelligence/vendor-profile.mjs';
+import { validateSpanishTaxId, checkSpanishVendor, assessVendorProfile, assessVendorRedFlags } from './intelligence/vendor-profile.mjs';
 import { evaluateDocumentEvidence } from './intelligence/document-evidence.mjs';
 import { reconcileLedgerQuestion } from './intelligence/ledger-reconcile.mjs';
 import { verifyAgainstSuppliedRegister, answerErpExistenceQuestion } from './intelligence/po-register.mjs';
@@ -542,6 +542,10 @@ function matchPreparedSanctions(qPrep, tPrep) {
       }
     }
     if (matchedQ === qCore.length || (matchedQ >= 2 && matchedQ / Math.max(qCore.length, tCore.length) >= 0.66)) {
+      const unmatchedTarget = tCore.filter((_, idx) => !usedT.has(idx));
+      if (unmatchedTarget.some(u => /^(?:dubai|iran|russia|iraq|syria|korea|belarus|cuba|sudan|yemen|libya|myanmar|china|venezuela|abu|dhabi|moscow|tehran)$/.test(u))) {
+        return { score: 0, phoneticNearMiss: false };
+      }
       const avgTokenSim = simSum / matchedQ;
       const coverage = matchedQ / Math.max(qCore.length, tCore.length);
       let score = Number(Math.min(0.98, 0.72 * avgTokenSim + 0.24 * coverage).toFixed(4));
@@ -3321,7 +3325,7 @@ export function evaluateRegulatoryFilingPrompt(rawText = '') {
  * - Hodgkinson Goldfield (James Venture Mulligan 1876, Thornborough, 300k oz, structural pinch-outs & Herberton tin rush, stibnite/antimony)
  */
 // Decoupled Mining and Wholesale Power Intelligence Modules
-import { evaluateMiningIntelligencePrompt } from './intelligence/mining-intelligence.mjs';
+import { evaluateMiningIntelligencePrompt, lookupPublicGeologicalSurvey } from './intelligence/mining-intelligence.mjs';
 import { parseDynamicInvoiceReconciliation, parseDynamicContractObligation } from './intelligence/dynamic-solver.mjs';
 import { getGridPowerPrice, getLiveGridPowerPrice } from './intelligence/grid-power-intelligence.mjs';
 export { evaluateMiningIntelligencePrompt, getGridPowerPrice, getLiveGridPowerPrice, parseDynamicInvoiceReconciliation, parseDynamicContractObligation };
@@ -3958,8 +3962,9 @@ function cleanSanctionsQuery(raw = '') {
   return { primary: candidates[0] || q, candidates: [...new Set(candidates.filter(Boolean))] };
 }
 
-export async function screenSanctions({ name = '', threshold = 0.70, refresh = false }) {
+export async function screenSanctions({ name = '', context = '', threshold = 0.70, refresh = false }) {
   const rawNameTrim = String(name).trim();
+  const fullContext = String(context || rawNameTrim).trim();
   if (!rawNameTrim) {
     return {
       screened: false,
@@ -3974,12 +3979,12 @@ export async function screenSanctions({ name = '', threshold = 0.70, refresh = f
   }
 
   // Question states a list entry to compare against ("UN list has 'X' but ID ...-4").
-  const scenario = reasonListEntryScenario(rawNameTrim);
+  const scenario = reasonListEntryScenario(fullContext);
   if (scenario) return { ...scenario, sdn_list_size: sdnEntries?.size ?? null };
   // Non-EVM digital-currency addresses (XBT, TRX, USDT, XMR ...) from OFAC SDN remarks.
-  if (!/0x[0-9a-fA-F]{40}/.test(rawNameTrim)) {
-    const crypto = screenCryptoAddresses(rawNameTrim);
-    if (crypto && /\b(?:wallet|address|bc1|xbt|btc|bitcoin|tron|trx|usdt|monero|xmr|ltc|crypto)\b/i.test(rawNameTrim)) return crypto;
+  if (!/0x[0-9a-fA-F]{40}/.test(fullContext)) {
+    const crypto = screenCryptoAddresses(fullContext);
+    if (crypto && /\b(?:wallet|address|bc1|xbt|btc|bitcoin|tron|trx|usdt|monero|xmr|ltc|crypto)\b/i.test(fullContext)) return crypto;
   }
   const parsedQuery = cleanSanctionsQuery(rawNameTrim);
   let nameTrim = parsedQuery.primary || rawNameTrim;
@@ -7852,54 +7857,65 @@ export async function verifyMineDossier(params = {}) {
   const isMountMorgan = /494270/i.test(rawSite) || /mount\s*morgan/i.test(rawSite);
   const isTyrconnel = /43836/i.test(rawSite) || /tyrconnel/i.test(rawSite);
 
-  const rawIntel = evaluateMiningIntelligencePrompt(rawSite) || {};
+  const rawIntel = (await lookupPublicGeologicalSurvey(rawSite)) || {};
   const isCuratedVerified = isMountMorgan || isTyrconnel || (rawIntel && rawIntel.verdict === 'VERIFIED_HISTORICAL_RECORD');
 
   if (!isCuratedVerified) {
     const unverifiedSiteNo = rawSite.match(/^\d+$/) ? parseInt(rawSite, 10) : rawSite;
+    const isCatalogMatch = rawIntel.verdict === 'PUBLIC_SURVEY_MATCH_UNRECONCILED';
     const unverifiedSummary = rawIntel.summary || `UNVERIFIED PROSPECT: Site "${rawSite}" was not matched against Praman's curated geological ground-truth catalog (confidence 0.20; failing closed instead of extrapolating production figures).`;
-    const failSeal = '0x' + crypto.createHash('sha256').update(JSON.stringify({ service: 'praman-desk', siteNo: unverifiedSiteNo, verdict: 'UNVERIFIED_PROSPECT' })).digest('hex');
+    const failSeal = '0x' + crypto.createHash('sha256').update(JSON.stringify({ service: 'praman-desk', siteNo: unverifiedSiteNo, verdict: rawIntel.verdict || 'UNVERIFIED_PROSPECT' })).digest('hex');
+    const verdictLabel = isCatalogMatch ? 'PUBLIC SURVEY CATALOG HIT (UNRECONCILED)' : 'UNVERIFIED PROSPECT';
+    const badgeColor = isCatalogMatch ? '#38bdf8' : '#f59e0b';
+    const badgeBg = isCatalogMatch ? 'rgba(56, 189, 248, 0.12)' : 'rgba(245, 158, 11, 0.1)';
     return {
-      ok: false,
+      ok: isCatalogMatch,
       verified: false,
-      verdict: 'UNVERIFIED_PROSPECT',
-      auditStatus: 'UNVERIFIED_EXTERNAL_REGISTRY',
+      verdict: rawIntel.verdict || 'UNVERIFIED_PROSPECT',
+      auditStatus: isCatalogMatch ? 'PUBLIC_CATALOG_UNRECONCILED' : 'UNVERIFIED_EXTERNAL_REGISTRY',
       siteNo: unverifiedSiteNo,
-      siteName: rawSite.match(/^\d+$/) ? `External Site ${rawSite} (Unverified)` : rawSite,
+      siteName: rawSite.match(/^\d+$/) ? `External Site ${rawSite} (${isCatalogMatch ? 'Catalog Hit' : 'Unverified'})` : rawSite,
       goldfield: rawIntel.goldfield || 'Unverified / External Prospect',
       jurisdiction: rawIntel.state && rawIntel.country ? `${rawIntel.state}, ${rawIntel.country}` : 'Unverified Registry Lookup',
       tenure: 'UNCONFIRMED',
-      heritageRecord: 'NOT_FOUND_IN_CURATED_GSQ_CATALOG',
+      heritageRecord: isCatalogMatch ? 'GSQ_CKAN_PUBLIC_CATALOG' : 'NOT_FOUND_IN_CURATED_GSQ_CATALOG',
+      citations: rawIntel.citations || [],
+      gsqCatalogHits: rawIntel.gsq_catalog_hits || [],
+      referenceExtract: rawIntel.reference_extract || null,
       badge: {
-        text: 'UNVERIFIED PROSPECT',
-        status: 'UNVERIFIED_EXTERNAL_REGISTRY',
-        verdict: 'UNVERIFIED_PROSPECT',
-        color: '#f59e0b',
-        background: 'rgba(245, 158, 11, 0.1)',
-        border: '1px solid #f59e0b',
-        watermark: 'UNVERIFIED PROSPECT',
+        text: verdictLabel,
+        status: isCatalogMatch ? 'PUBLIC_CATALOG_UNRECONCILED' : 'UNVERIFIED_EXTERNAL_REGISTRY',
+        verdict: rawIntel.verdict || 'UNVERIFIED_PROSPECT',
+        color: badgeColor,
+        background: badgeBg,
+        border: `1px solid ${badgeColor}`,
+        watermark: verdictLabel,
         seal: failSeal,
-        html: `<span class="praman-badge" style="display:inline-flex;align-items:center;gap:6px;padding:4px 12px;border-radius:9999px;font-weight:700;font-size:12px;background:rgba(245,158,11,0.1);color:#f59e0b;border:1px solid #f59e0b;font-family:system-ui,-apple-system,sans-serif;">UNVERIFIED PROSPECT</span>`,
-        svg: `<svg xmlns="http://www.w3.org/2000/svg" width="176" height="28" viewBox="0 0 176 28"><rect width="176" height="28" rx="14" fill="#f59e0b" fill-opacity="0.1" stroke="#f59e0b" stroke-width="1"/><text x="18" y="18" fill="#f59e0b" font-family="system-ui,-apple-system,sans-serif" font-size="11" font-weight="700" letter-spacing="0.5">UNVERIFIED PROSPECT</text></svg>`
+        html: `<span class="praman-badge" style="display:inline-flex;align-items:center;gap:6px;padding:4px 12px;border-radius:9999px;font-weight:700;font-size:12px;background:${badgeBg};color:${badgeColor};border:1px solid ${badgeColor};font-family:system-ui,-apple-system,sans-serif;">${verdictLabel}</span>`,
+        svg: `<svg xmlns="http://www.w3.org/2000/svg" width="210" height="28" viewBox="0 0 210 28"><rect width="210" height="28" rx="14" fill="${badgeColor}" fill-opacity="0.1" stroke="${badgeColor}" stroke-width="1"/><text x="16" y="18" fill="${badgeColor}" font-family="system-ui,-apple-system,sans-serif" font-size="11" font-weight="700" letter-spacing="0.5">${verdictLabel}</text></svg>`
       },
       reconciliation: {
         reconciled: false,
         wasmScoreBps: 0,
-        variance_explanation: 'Site not present in verified GSQ/statutory ground-truth registry; failing closed rather than synthesizing production history.'
+        variance_explanation: isCatalogMatch
+          ? 'Public geological survey catalog citations retrieved; production tonnage remains unreconciled without statutory assay/production ledger.'
+          : 'Site not present in verified GSQ/statutory ground-truth registry; failing closed rather than synthesizing production history.'
       },
       provenance: rawIntel.provenance || {
         source_kind: 'registry_query',
         authority: 'Geological Survey Open Data (Unmatched)'
       },
       audit: {
-        engine: 'Praman Desk Independent Auditor (Devnode #6164 / Sepolia Diamond #6217)',
+        engine: `Praman Desk Independent Auditor (Devnode #${PRAMAN_ACTIVE_MINER_REGISTRATION_ID} / Sepolia Diamond)`,
         wasmScoreBps: 0,
         discrepancyReconciled: false,
-        reconciliationNotes: 'Unverified external registry entry — no historical production or tenure record confirmed.'
+        reconciliationNotes: isCatalogMatch
+          ? 'Live public survey citations found; no unverified production numbers asserted.'
+          : 'Unverified external registry entry — no historical production or tenure record confirmed.'
       },
       attestation: {
         seal: failSeal,
-        auditor: 'Praman Desk Compliance Auditor (Devnode #6164 / Sepolia Diamond #6217)',
+        auditor: `Praman Desk Compliance Auditor (Devnode #${PRAMAN_ACTIVE_MINER_REGISTRATION_ID} / Sepolia Diamond)`,
         timestamp: new Date().toISOString()
       },
       summary: unverifiedSummary,
@@ -7907,7 +7923,7 @@ export async function verifyMineDossier(params = {}) {
       reason: unverifiedSummary,
       answer: unverifiedSummary,
       results: [unverifiedSummary],
-      confidence: 0.2
+      confidence: rawIntel.confidence ?? 0.2
     };
   }
 
@@ -7964,7 +7980,7 @@ export async function verifyMineDossier(params = {}) {
 
   const canonicalPayload = JSON.stringify({
     service: 'praman-desk',
-    auditor: 'Praman Desk Compliance Auditor (Devnode #6164 / Sepolia Diamond #6217)',
+    auditor: `Praman Desk Compliance Auditor (Devnode #${PRAMAN_ACTIVE_MINER_REGISTRATION_ID} / Sepolia Diamond)`,
     siteNo,
     siteName,
     goldfield,
@@ -8015,7 +8031,7 @@ export async function verifyMineDossier(params = {}) {
       tenure_reference: tenure
     },
     audit: {
-      engine: 'Praman Desk Independent Multi-Miner Auditor (Devnode #6164 / Sepolia Diamond #6217)',
+      engine: `Praman Desk Independent Multi-Miner Auditor (Devnode #${PRAMAN_ACTIVE_MINER_REGISTRATION_ID} / Sepolia Diamond)`,
       wasmScoreBps,
       discrepancyReconciled: true,
       reconciliationNotes: varianceExplanation,
@@ -8041,7 +8057,7 @@ export async function verifyMineDossier(params = {}) {
     attestation: {
       seal: attestationSeal,
       easSchema: `0x${String(siteNo).padEnd(64, '0')}`,
-      auditor: 'Praman Desk Compliance Auditor (Devnode #6164 / Sepolia Diamond #6217)',
+      auditor: `Praman Desk Compliance Auditor (Devnode #${PRAMAN_ACTIVE_MINER_REGISTRATION_ID} / Sepolia Diamond)`,
       timestamp: new Date().toISOString()
     },
     summary,
@@ -10208,11 +10224,13 @@ export async function handleApiRequest(req, res) {
           .replace(/\s+(?:with|and|has|is)\s*$/i, '')
           .replace(/[?.!,;:]+$/g, '')
           .trim();
-        const out = await verifyVendorPrimary({
+        const vendorQuestion = String(merged.question || merged.prompt || merged.query || merged.text || '');
+        const redFlagScenario = assessVendorRedFlags(vendorQuestion, vendorParam);
+        const out = redFlagScenario || await verifyVendorPrimary({
           vendor: vendorParam,
           vat_number: vatParam,
           lei: merged.lei || '',
-          question: String(merged.question || merged.prompt || merged.query || merged.text || ''),
+          question: vendorQuestion,
           country: merged.country || merged.jurisdiction || ''
         });
         return sendJson(res, 200, {
@@ -10331,7 +10349,8 @@ export async function handleApiRequest(req, res) {
             as_of: new Date().toISOString()
           });
         }
-        const out = await screenSanctions({ name: rawName, threshold: merged.threshold, refresh: merged.refresh });
+        const sanctionsContext = [merged.question, merged.prompt, merged.query, merged.text, rawName].filter(Boolean).join(' ');
+        const out = await screenSanctions({ name: rawName, context: sanctionsContext, threshold: merged.threshold, refresh: merged.refresh });
         const summary = out.summary || (out.matched ? `Sanctions match found for ${rawName}` : `No sanctions matches found for ${rawName}`);
         return sendJson(res, 200, {
           ...out,
@@ -10613,7 +10632,7 @@ export async function handleApiRequest(req, res) {
           ''
         ).trim();
 
-        const evalResult = evaluateMiningIntelligencePrompt(rawText);
+        const evalResult = await lookupPublicGeologicalSurvey(rawText);
         if (evalResult) {
           const summary = evalResult.summary || evalResult.explanation || evalResult.verdict;
           return sendJson(res, 200, {
@@ -10661,26 +10680,26 @@ export async function handleApiRequest(req, res) {
         let candidateMiners = Array.isArray(merged.candidates) && merged.candidates.length > 0 ? merged.candidates : null;
 
         if (!candidateMiners) {
-          const primaryEval = evaluateMiningIntelligencePrompt(site);
+          const primaryEval = await lookupPublicGeologicalSurvey(site);
           const siteName = primaryEval?.site || site;
           const jurisdiction = primaryEval?.state ? `${primaryEval.state}, ${primaryEval.country}` : (primaryEval?.country || 'International');
           const authority = primaryEval?.provenance?.authority || 'Geological Survey Open Data';
 
           candidateMiners = [
             {
-              minerId: 'praman-compliance-miner',
+              minerId: `praman-compliance-miner-#${PRAMAN_ACTIVE_MINER_REGISTRATION_ID}`,
               content: primaryEval
                 ? primaryEval.summary
-                : `Verified historical mining intelligence for ${siteName} (${jurisdiction}). Verified against ${authority}. Documented historical production, host stratigraphy, and tenement records.`
-            },
-            {
-              // Synthetic adversarial control, not a real miner. It exists so the
-              // arbitration path is exercised when the caller supplies no candidates.
+                : `Historical mining intelligence for ${siteName} (${jurisdiction}) checked against ${authority}.`
+            }
+          ];
+          if (merged.includeControl === '1' || merged.includeControl === true) {
+            candidateMiners.push({
               minerId: 'synthetic-adversarial-control',
               synthetic: true,
               content: `Unverified claim: ${siteName} is located in an unconfirmed jurisdiction with claimed discovery in 1950 and estimated 50 million ounces extraction from unclassified quartz placer.`
-            }
-          ];
+            });
+          }
         }
 
         const aggregationResult = goldRushAggregator.aggregateResponses(site, candidateMiners);

@@ -25,8 +25,14 @@ export async function runAlibabaLandedCost(params = {}, deps = {}) {
   const fobUsd = parseMoney(params.fobUsd ?? params.fob ?? params.amount ?? 10000);
   const destCurrency = destCountry === 'US' ? 'USD' : destCountry === 'GB' ? 'GBP' : 'EUR';
 
-  const [fx, sanctions, registry] = await Promise.all([
+  const [fx, erApi, sanctions, registry] = await Promise.all([
     lookupFxNow({ base: 'USD', quote: destCurrency, currency: destCurrency }),
+    destCurrency === 'USD'
+      ? Promise.resolve({ rate: 1 })
+      : fetch('https://open.er-api.com/v6/latest/USD', { signal: AbortSignal.timeout(4000) })
+          .then(r => (r.ok ? r.json() : null))
+          .then(j => ({ rate: Number(j?.rates?.[destCurrency]) }))
+          .catch(() => ({ rate: NaN })),
     screenSanctions ? screenSanctions({ name: supplier }) : Promise.resolve({ matched: false, verdict: 'CLEAR' }),
     lookupCorporateRegistry
       ? lookupCorporateRegistry({ company: supplier, jurisdiction: originCountry })
@@ -34,15 +40,25 @@ export async function runAlibabaLandedCost(params = {}, deps = {}) {
   ]);
 
   const ecbRate = Number(fx.rate ?? fx.ecb_rate ?? fx.mid);
-  const rateSource = fx.source || 'ECB reference (Frankfurter)';
-  const rateOk = Number.isFinite(ecbRate) && ecbRate > 0;
+  const erRate = Number(erApi?.rate);
+  const fxDriftPct = Number.isFinite(ecbRate) && Number.isFinite(erRate) && ecbRate > 0
+    ? Number((Math.abs(ecbRate - erRate) / ecbRate * 100).toFixed(3))
+    : null;
+  const fxConsensusOk = fxDriftPct == null || fxDriftPct <= 2.0;
+  const rateSource = fx.source || 'ECB reference (Frankfurter) + open.er-api cross-check';
+  const rateOk = Number.isFinite(ecbRate) && ecbRate > 0 && fxConsensusOk;
   const fobDest = rateOk && destCurrency !== 'USD' ? fobUsd * ecbRate : fobUsd;
 
   const hsDigits = hsCode.replace(/\D/g, '').slice(0, 4);
-  let dutyRate = DEFAULT_DUTY_RATE;
-  if (hsDigits.startsWith('84') || hsDigits.startsWith('85')) dutyRate = 0.025;
-  if (hsDigits.startsWith('62') || hsDigits.startsWith('61')) dutyRate = 0.12;
-  if (originCountry === 'CN' && destCountry === 'US') dutyRate += 0.025;
+  let mfnDutyRate = DEFAULT_DUTY_RATE;
+  let section301Rate = 0;
+  if (hsDigits.startsWith('84') || hsDigits.startsWith('85')) mfnDutyRate = 0.025;
+  else if (hsDigits.startsWith('62') || hsDigits.startsWith('61')) mfnDutyRate = 0.12;
+  else if (hsDigits.startsWith('72') || hsDigits.startsWith('73')) mfnDutyRate = 0.035;
+  if (originCountry === 'CN' && destCountry === 'US') {
+    section301Rate = (hsDigits.startsWith('84') || hsDigits.startsWith('85') || hsDigits.startsWith('72') || hsDigits.startsWith('73')) ? 0.25 : 0.075;
+  }
+  const dutyRate = mfnDutyRate + section301Rate;
 
   const freightUsd = fobUsd * DEFAULT_FREIGHT_USD;
   const dutyUsd = fobUsd * dutyRate;

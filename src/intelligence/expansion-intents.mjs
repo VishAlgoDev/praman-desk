@@ -130,6 +130,27 @@ export async function scanUrlVerdict(params = {}, { checkFakeWatchDomain } = {})
     suspicious = true;
     signals.push('IDN_PUNYCODE_HOMOGRAPH');
   }
+  const OFFICIAL_BRAND_DOMAINS = {
+    whatsapp: 'whatsapp.com',
+    telegram: 'telegram.org',
+    paypal: 'paypal.com',
+    coinbase: 'coinbase.com',
+    binance: 'binance.com',
+    metamask: 'metamask.io',
+    uniswap: 'uniswap.org',
+    phantom: 'phantom.app',
+    ledger: 'ledger.com',
+    trezor: 'trezor.io'
+  };
+  for (const [brand, official] of Object.entries(OFFICIAL_BRAND_DOMAINS)) {
+    if (host.includes(brand) && host !== official && !host.endsWith(`.${official}`)) {
+      if (/(?:login|verify|signin|auth|secure|wallet|web|update|support|claim|airdrop)/i.test(host) || host.includes(`${official}.`)) {
+        malicious = true;
+        signals.push(`BRAND_LOOKALIKE_PHISHING:${brand}`);
+        break;
+      }
+    }
+  }
   if (/(?:wallet-?connect|claim-?airdrop|metamask-?restore|seed-?phrase|drainer|unisvvap|secure-?verify|airdrop-?claim|firmware-?update|verify-?wallet)/i.test(normalizedUrl)) {
     malicious = true;
     signals.push('PHISHING_LURE_PATTERN');
@@ -889,9 +910,42 @@ const BLOCKSCOUT_BASES = {
   sepolia: 'https://eth-sepolia.blockscout.com/api/v2/tokens/'
 };
 
+const CANONICAL_L2_TOKENS = {
+  arbitrum: {
+    WETH: '0x82aF49447D8a07e3bd95BD0d56f35241523fBab1',
+    USDC: '0xaf88d065e77c8cC2239327C5EDb3A432268e5831',
+    USDT: '0xFd086bC7CD5C481DCC9C85ebE478A1C0b69FCbb9',
+    ARB: '0x912CE59144191C1204E64559FE8253a0e49E6548'
+  },
+  base: {
+    WETH: '0x4200000000000000000000000000000000000006',
+    USDC: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913'
+  },
+  optimism: {
+    WETH: '0x4200000000000000000000000000000000000006',
+    USDC: '0x0b2C639c533813f4Aa9D7837CAf62653d097Ff85',
+    OP: '0x4200000000000000000000000000000000000042'
+  },
+  polygon: {
+    WETH: '0x7ceB23fD6bC0adD59E62ac25578270cFf1b9f619',
+    USDC: '0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359'
+  }
+};
+
+function normalizeHolderChain(raw) {
+  const c = String(raw || 'ethereum').toLowerCase().trim();
+  if (c.includes('arbitrum')) return 'arbitrum';
+  if (c.includes('optimism') || c === 'op' || c === 'op mainnet') return 'optimism';
+  if (c.includes('polygon') || c.includes('matic')) return 'polygon';
+  if (c.includes('base')) return 'base';
+  if (c.includes('sepolia')) return 'sepolia';
+  if (c === 'eth' || c.includes('ethereum')) return 'ethereum';
+  return c;
+}
+
 export async function getTokenHolderCount(params = {}, { verifyTokenTotalSupply } = {}) {
   const tokenInput = cleanStr(params.token || params.token_address || params.address || params.query || params.question || params.prompt);
-  const chainInput = cleanStr(params.chain || params.network || 'ethereum').toLowerCase();
+  const chainInput = normalizeHolderChain(params.chain || params.network || 'ethereum');
   if (!tokenInput) {
     return {
       ok: false,
@@ -907,6 +961,10 @@ export async function getTokenHolderCount(params = {}, { verifyTokenTotalSupply 
 
   let resolvedAddress = tokenInput.match(/0x[a-fA-F0-9]{40}|[1-9A-HJ-NP-Za-km-z]{32,44}/)?.[0] || '';
   let resolvedChain = chainInput || 'ethereum';
+  if (!resolvedAddress && CANONICAL_L2_TOKENS[resolvedChain]) {
+    const symHit = Object.keys(CANONICAL_L2_TOKENS[resolvedChain]).find(s => new RegExp(`\\b${s}\\b`, 'i').test(tokenInput));
+    if (symHit) resolvedAddress = CANONICAL_L2_TOKENS[resolvedChain][symHit];
+  }
 
   if ((!resolvedAddress || !resolvedAddress.startsWith('0x')) && typeof verifyTokenTotalSupply === 'function') {
     const sup = await verifyTokenTotalSupply({ token: tokenInput, chain: resolvedChain }).catch(() => null);
@@ -963,6 +1021,40 @@ export async function getTokenHolderCount(params = {}, { verifyTokenTotalSupply 
             token_symbol: sym,
             source: 'Ethplorer API',
             confidence: 0.96,
+            summary,
+            explanation: summary,
+            answer: summary,
+            as_of: new Date().toISOString()
+          };
+        }
+      }
+    } catch {}
+  }
+
+  const GECKO_NETWORKS = { ethereum: 'eth', arbitrum: 'arbitrum', base: 'base', optimism: 'optimism', polygon: 'polygon_pos', solana: 'solana' };
+  const geckoNet = GECKO_NETWORKS[resolvedChain];
+  if (geckoNet && resolvedAddress) {
+    try {
+      const gRes = await fetch(`https://api.geckoterminal.com/api/v2/networks/${geckoNet}/tokens/${resolvedAddress}/info`, {
+        headers: { Accept: 'application/json' },
+        signal: AbortSignal.timeout(4500)
+      });
+      if (gRes.ok) {
+        const gJson = await gRes.json();
+        const attr = gJson?.data?.attributes || {};
+        const holders = Number(attr?.holders?.count);
+        if (Number.isFinite(holders) && holders >= 0) {
+          const sym = attr.symbol || tokenInput.toUpperCase();
+          const summary = `${sym} (${resolvedAddress}) on ${resolvedChain} has ${Math.round(holders).toLocaleString('en-US')} distinct holders (GeckoTerminal on-chain analytics).`;
+          return {
+            ok: true,
+            intent: 'TOKEN_HOLDER_COUNT_GENERAL',
+            token: resolvedAddress,
+            chain: resolvedChain,
+            holders_count: Math.round(holders),
+            token_symbol: sym,
+            source: 'GeckoTerminal API v2',
+            confidence: 0.95,
             summary,
             explanation: summary,
             answer: summary,
