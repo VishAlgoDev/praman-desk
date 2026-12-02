@@ -6,7 +6,9 @@ import { readFileSync } from 'node:fs';
 import { verifyVendorPrimary } from '../src/handlers.mjs';
 import { scanUrlVerdict, lookupCveCvss, detectWashTrading } from '../src/intelligence/expansion-intents.mjs';
 import { checkWeatherTemperature } from '../src/intelligence/comparator-market-intents.mjs';
+import { answerLiquiditySnapshot } from '../src/intelligence/liquidity-snapshot.mjs';
 import { checkFakeWatchDomain } from '../src/bridges/fakewatch-bridge.mjs';
+import { assessTransactionScenario } from '../src/intelligence/tx-scenario-risk.mjs';
 
 // [prompt, expectation]. Full evidence prompts: verdicts must come from the stated facts.
 const VENDOR = [
@@ -246,6 +248,61 @@ for (const item of WASH) {
     console.log(pass ? 'PASS' : 'FAIL', prompt.slice(0, 60), '→', out.verdict, out.risk_score);
     if (!pass) fails++;
   }
+}
+
+{
+  const TX_SCENARIO = [
+    ['Analyze transaction simulation: Transaction calldata interacts with unverified contract initiating flashloan with reentrancy callback before repayment check.', 'CRITICAL'],
+    ['A treasury multisig sends a 1,500 USDC transfer to an address copied from recent wallet history whose first 4 and last 4 hex characters match the real vendor (0x7a9e...4f1b), but the middle 32 characters differ and the address previously sent a 0-USDC transferFrom dust tx.', 'HIGH'],
+    ['Analyze transaction simulation: User updates ENS text record avatar for their primary ENS domain name.', 'LOW'],
+    ['Determine transaction risk for an ERC-20 approve(spender, 500e6) call on Base mainnet where spender is the verified, immutable Uniswap Universal Router contract (0x3fC91A3afd70395Cd496C647d5a6CC9D4B2b7FAD) and the exact amount matches the intended $500 USDC swap.', 'LOW'],
+    ['Analyze transaction simulation: User deposits 1,000 USDC into Morpho Gauntlet Core Vault.', 'LOW'],
+  ];
+  console.log('\n=== TRANSACTION SCENARIO ===');
+  for (const [prompt, expect] of TX_SCENARIO) {
+    const out = assessTransactionScenario(prompt);
+    const pass = out?.ok === true && out.risk_level === expect;
+    console.log(pass ? 'PASS' : 'FAIL', prompt.slice(0, 60), '→', out?.risk_level, out?.action, out?.risk_score);
+    if (!pass) fails++;
+  }
+  const hashPrompt = 'Screen this ethereum transaction 0x0989f3048b5dae402e84973b84e640242d0ebbe1a7056ccb6113cb54ac7425c9 right now';
+  const hashNull = assessTransactionScenario(hashPrompt) === null;
+  console.log(hashNull ? 'PASS' : 'FAIL', 'tx hash question falls through to on-chain path (null)');
+  if (!hashNull) fails++;
+}
+
+console.log('\n=== LIQUIDITY SNAPSHOT ===');
+{
+  const LIQ_BOOK = 'A synthetic DEL/USDC book at 10:00 UTC contains asks of 10 DEL at 100 and 5 DEL at 110 USDC, then the feed ends. A trader requests a 20 DEL market buy. The feed does not say whether deeper levels are absent or omitted. With no fees, report the cost supported by the snapshot and whether full-order slippage can be verified.';
+  const LIQ_ETH = 'Quick check for a DeFi hedge. Risk caps slippage at 0.01 bps versus the mid. Is a 0.12 ETH market buy inside that on this book? ETH/USD on Bitstamp, book pulled 2026-11-01 07:44:06 UTC. Best 6 levels: price USD | size ETH | side 2264.75 | 17.379352 | ask 2264.73 | 2.207769 | ask 2264.7 | 0.220813 | ask 2264.69 | 1.881889 | ask';
+  const LIQ_EXEC = 'A synthetic VEX/USDC execution spends 1,000 USDC, specifies amountOutMinimum = 950 VEX, and has an authenticated recipient balance increase of 980 VEX with no unrelated transfers. Exclude gas. Against a pre-swap spot of 1 USDC per VEX, compute realized average price and average-price deterioration. Should the minimum or received amount be used?';
+  const LIQ_V2_A = 'If I push 0.019 WETH through the WETH/SNX Uniswap V2 pair at block 26344168, how much SNX do I get and how much slippage is that?';
+  const LIQ_V2_B = 'Block 26344169: I want to swap 10,684 USDC for DAI on the Uniswap V2 USDC/DAI pool. What comes out and what is the price impact?';
+
+  const c1 = await answerLiquiditySnapshot(LIQ_BOOK);
+  const p1 = c1?.ok && c1.cost === '1550.000000' && c1.filled_quantity === '15' && c1.full_order_slippage_verifiable === false && /cannot be verified/.test(c1.summary);
+  console.log(p1 ? 'PASS' : 'FAIL', 'DEL book 20 DEL buy →', c1?.summary?.slice(0, 160));
+  if (!p1) fails++;
+
+  const c2 = await answerLiquiditySnapshot(LIQ_ETH);
+  const p2 = c2?.ok && c2.best_ask === '2264.69' && c2.order_size === '0.12' && typeof c2.verdict === 'string';
+  console.log(p2 ? 'PASS' : 'FAIL', 'ETH/USD 0.12 buy vs 0.01 bps cap →', c2?.summary?.slice(0, 160));
+  if (!p2) fails++;
+
+  const c3 = await answerLiquiditySnapshot(LIQ_EXEC);
+  const p3 = c3?.ok && c3.realized_avg_price === '1.020408' && c3.deterioration_pct === '2.04' && /2\.04%/.test(c3.summary);
+  console.log(p3 ? 'PASS' : 'FAIL', 'VEX execution →', c3?.summary?.slice(0, 160));
+  if (!p3) fails++;
+
+  const c4 = await answerLiquiditySnapshot(LIQ_V2_A);
+  const p4 = c4?.ok && BigInt(c4.amount_out_base || '0') > 0n && c4.block_number === '26344168';
+  console.log(p4 ? 'PASS' : 'FAIL', 'WETH→SNX V2 @26344168 →', c4?.summary?.slice(0, 160) || c4?.summary);
+  if (!p4) fails++;
+
+  const c5 = await answerLiquiditySnapshot(LIQ_V2_B);
+  const p5 = c5?.ok && BigInt(c5.amount_out_base || '0') > 0n && c5.block_number === '26344169' && c5.token_out === 'DAI';
+  console.log(p5 ? 'PASS' : 'FAIL', 'USDC→DAI V2 @26344169 →', c5?.summary?.slice(0, 160) || c5?.summary);
+  if (!p5) fails++;
 }
 
 console.log('\n=== WEATHER ===');

@@ -40,6 +40,8 @@ import { evaluateVendorPillars } from './intelligence/vendor-pillars.mjs';
 import { validateSpanishTaxId, checkSpanishVendor, assessVendorProfile } from './intelligence/vendor-profile.mjs';
 import { evaluateDocumentEvidence } from './intelligence/document-evidence.mjs';
 import { reconcileLedgerQuestion } from './intelligence/ledger-reconcile.mjs';
+import { reasonListEntryScenario, screenCryptoAddresses } from './intelligence/sanctions-scenario.mjs';
+import { assessTransactionScenario } from './intelligence/tx-scenario-risk.mjs';
 import { resolveCaps, evaluateDelegation, normalizeAuthorizationInput, SERVER_POLICY } from './lib/policy-engine.mjs';
 import { DEMO_AUTHORIZATIONS } from './lib/demo-authorizations.mjs';
 import {
@@ -59,6 +61,7 @@ import { runStatseekerNetworkMission } from './intelligence/statseeker-network.m
 import { runP2pStakingAssurance } from './intelligence/p2p-staking.mjs';
 import { runEthereumCommerceSuite } from './intelligence/ethereum-commerce.mjs';
 import { runAlibabaLandedCost } from './intelligence/alibaba-landed-cost.mjs';
+import { answerLiquiditySnapshot } from './intelligence/liquidity-snapshot.mjs';
 
 const goldRushAggregator = new GoldRushAggregator();
 
@@ -3969,6 +3972,14 @@ export async function screenSanctions({ name = '', threshold = 0.70, refresh = f
     };
   }
 
+  // Question states a list entry to compare against ("UN list has 'X' but ID ...-4").
+  const scenario = reasonListEntryScenario(rawNameTrim);
+  if (scenario) return { ...scenario, sdn_list_size: sdnEntries?.size ?? null };
+  // Non-EVM digital-currency addresses (XBT, TRX, USDT, XMR ...) from OFAC SDN remarks.
+  if (!/0x[0-9a-fA-F]{40}/.test(rawNameTrim)) {
+    const crypto = screenCryptoAddresses(rawNameTrim);
+    if (crypto && /\b(?:wallet|address|bc1|xbt|btc|bitcoin|tron|trx|usdt|monero|xmr|ltc|crypto)\b/i.test(rawNameTrim)) return crypto;
+  }
   const parsedQuery = cleanSanctionsQuery(rawNameTrim);
   let nameTrim = parsedQuery.primary || rawNameTrim;
   // "Ivan Petrov, Cyprus": a trailing country is context, not part of the name.
@@ -4015,6 +4026,8 @@ export async function screenSanctions({ name = '', threshold = 0.70, refresh = f
       screened: true,
       name: nameTrim,
       matched: isMatched,
+      verdict: isMatched ? 'SANCTIONED' : 'CLEAR',
+      confidence: 1.0,
       matches: addrMatches,
       lists: ['US Treasury OFAC SDN (Names + Digital Currency Addresses)'],
       match_score: isMatched ? 1.0 : 0,
@@ -10738,6 +10751,8 @@ export async function handleApiRequest(req, res) {
 
       // 16. GET / POST /api/miner/liquidity-depth (LIQUIDITY_DEPTH_VERIFY_GENERAL)
       if (pathname === '/api/miner/liquidity-depth' || pathname === '/api/liquidity-depth') {
+        const snapshot = await answerLiquiditySnapshot([merged.prompt, merged.question, merged.query, merged.task].filter(Boolean).map(String).join(' '));
+        if (snapshot) return sendJson(res, 200, snapshot);
         const out = await verifyLiquidityDepth(merged);
         return sendJson(res, 200, out);
       }
@@ -10778,6 +10793,8 @@ export async function handleApiRequest(req, res) {
 
       // 22. TRANSACTION_RISK_GENERAL
       if (pathname === '/api/miner/transaction-risk' || pathname === '/api/transaction-risk') {
+        const scenario = assessTransactionScenario([merged.question, merged.query, merged.prompt, merged.transaction, merged.tx, merged.tx_hash, merged.subject].filter(Boolean).join(' '));
+        if (scenario) return sendJson(res, 200, scenario);
         const out = await assessTransactionRisk(merged, {
           lookupOnchainTx,
           screenSanctions,
