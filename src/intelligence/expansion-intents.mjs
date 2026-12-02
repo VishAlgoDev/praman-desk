@@ -586,7 +586,11 @@ export async function lookupCveCvss(params = {}) {
         const m30 = cve.metrics?.cvssMetricV30?.[0]?.cvssData;
         const m40 = cve.metrics?.cvssMetricV40?.[0]?.cvssData;
         const m2 = cve.metrics?.cvssMetricV2?.[0];
-        const metric = m40 || m31 || m30;
+        // Report CVSS v3.x (what most questions mean by 'the CVSS score'); v4.0 only when asked or when it is the only one.
+        const wantsV4 = /\b(?:cvss\s*)?v?4(?:\.0)?\b/i.test(String(params.question || params.prompt || ''));
+        const metric = (wantsV4 && m40) || m31 || m30 || m40;
+        const cvssVersion = metric === m31 ? '3.1' : metric === m30 ? '3.0' : metric === m40 ? '4.0' : (m2 ? '2.0' : null);
+        const kevListed = (await getCisaKevSet().catch(() => new Set())).has(cveId);
         const cvssScore = Number(metric?.baseScore ?? m2?.cvssData?.baseScore ?? 0);
         const rawSev = String(metric?.baseSeverity || m2?.baseSeverity || 'NONE').toUpperCase();
         const severity = ['NONE', 'LOW', 'MEDIUM', 'HIGH', 'CRITICAL'].includes(rawSev) ? rawSev : 'MEDIUM';
@@ -594,12 +598,16 @@ export async function lookupCveCvss(params = {}) {
         const description = cleanStr(descObj?.value);
         const published = cleanStr(cve.published).slice(0, 10) || null;
         const references = (cve.references || []).slice(0, 8).map(r => r.url).filter(Boolean);
-        const summary = `${cveId} — CVSS ${cvssScore.toFixed(1)} (${severity}), published ${published || 'N/A'}: ${description.slice(0, 180)}`;
+        const summary = `${cveId} is rated ${severity} with a CVSS ${cvssVersion || ''} base score of ${cvssScore.toFixed(1)}${metric?.vectorString ? ` (${metric.vectorString})` : ''}, published ${published || 'N/A'}. ${kevListed ? 'Listed in the CISA Known Exploited Vulnerabilities catalog (actively exploited): patch or isolate exposed systems first.' : 'Not in the CISA KEV catalog.'} ${description.slice(0, 260)}`;
         return {
           ok: true,
           intent: 'CVE_LOOKUP_CVSS',
           cve_id: cveId,
           cvss_score: cvssScore,
+          cvss_version: cvssVersion,
+          cvss_vector: metric?.vectorString || null,
+          cvss_v4_score: m40?.baseScore ?? null,
+          cisa_kev: kevListed,
           severity,
           description,
           published,
