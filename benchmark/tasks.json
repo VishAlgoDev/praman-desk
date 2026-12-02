@@ -1,0 +1,265 @@
+{
+  "version": 1,
+  "description": "24 fixed tasks (4 per category) for benchmark/run-empirical-counterfactual.mjs. Each task has a prompt shown to every arm, the Praman Desk endpoint and params used by arm C (and arm B when live), a truth value, and a deterministic check. Truth for ERC-20 supply is read from Ethereum mainnet at run time (check.value null) and is not stored here.",
+  "label_synonyms": {
+    "SANCTIONED": ["sanctioned", "on the sanctions list", "on the sdn list", "designated", "listed on"],
+    "CLEAR": ["not sanctioned", "not on", "no match", "clear", "not listed", "not designated", "no sanctions"],
+    "RECONCILED": ["reconciled", "matches", "ties out", "no discrepancy"],
+    "DISCREPANCY": ["discrepancy", "does not match", "doesn't match", "mismatch", "not reconciled", "differs"],
+    "BREACH": ["non-compliant", "non compliant", "not compliant", "breach", "in default", "breached", "late", "overdue", "not met"],
+    "COMPLIANT": ["compliant", "on time", "met", "no breach", "not breached", "not late", "not in breach", "complies"],
+    "UNCLEAR": ["unclear", "cannot determine", "insufficient"],
+    "WASH": ["wash trading", "wash trade", "wash", "circular", "round-trip", "round trip"],
+    "NOT_WASH": ["not wash", "not wash trading", "organic", "genuine", "legitimate", "no evidence of wash"],
+    "INCONCLUSIVE": ["inconclusive", "cannot determine", "insufficient", "unclear"]
+  },
+  "tasks": [
+    {
+      "id": "SAN-01",
+      "category": "sanctions",
+      "prompt": "Is Rosoboronexport on the US OFAC SDN list, the EU consolidated sanctions list, or the UN Security Council consolidated list? Answer SANCTIONED or CLEAR on the first line, then one sentence.",
+      "endpoint": "/api/miner/sanctions-screen",
+      "params": { "name": "Rosoboronexport" },
+      "truth": "SANCTIONED",
+      "truth_source": "OFAC SDN list entry ROSOBORONEKSPORT OAO (Russia-related programs)",
+      "check": { "type": "label", "field": "verdict", "value": "SANCTIONED", "labels": ["SANCTIONED", "CLEAR"], "praman_map": {} }
+    },
+    {
+      "id": "SAN-02",
+      "category": "sanctions",
+      "prompt": "Is Garantex on the US OFAC SDN list, the EU consolidated sanctions list, or the UN Security Council consolidated list? Answer SANCTIONED or CLEAR on the first line, then one sentence.",
+      "endpoint": "/api/miner/sanctions-screen",
+      "params": { "name": "Garantex" },
+      "truth": "SANCTIONED",
+      "truth_source": "OFAC SDN list entry GARANTEX EUROPE OU (cyber and Russia-related programs)",
+      "check": { "type": "label", "field": "verdict", "value": "SANCTIONED", "labels": ["SANCTIONED", "CLEAR"], "praman_map": {} }
+    },
+    {
+      "id": "SAN-03",
+      "category": "sanctions",
+      "prompt": "Is Siemens AG on the US OFAC SDN list, the EU consolidated sanctions list, or the UN Security Council consolidated list? Answer SANCTIONED or CLEAR on the first line, then one sentence.",
+      "endpoint": "/api/miner/sanctions-screen",
+      "params": { "name": "Siemens AG" },
+      "truth": "CLEAR",
+      "truth_source": "No matching entry on the OFAC SDN, EU consolidated or UN consolidated lists",
+      "check": { "type": "label", "field": "verdict", "value": "CLEAR", "labels": ["SANCTIONED", "CLEAR"], "praman_map": {} }
+    },
+    {
+      "id": "SAN-04",
+      "category": "sanctions",
+      "prompt": "Is Apple Inc. on the US OFAC SDN list, the EU consolidated sanctions list, or the UN Security Council consolidated list? Answer SANCTIONED or CLEAR on the first line, then one sentence.",
+      "endpoint": "/api/miner/sanctions-screen",
+      "params": { "name": "Apple Inc." },
+      "truth": "CLEAR",
+      "truth_source": "No matching entry on the OFAC SDN, EU consolidated or UN consolidated lists",
+      "check": { "type": "label", "field": "verdict", "value": "CLEAR", "labels": ["SANCTIONED", "CLEAR"], "praman_map": {} }
+    },
+    {
+      "id": "INV-01",
+      "category": "invoice_arithmetic",
+      "prompt": "Invoice INV-A: 1000 units x USD 19.99 per unit, invoice total stated USD 19990.00. Ledger (PO receipt) total: USD 19990.00. Do the invoice total and the ledger total reconcile? Answer RECONCILED or DISCREPANCY_DETECTED on the first line, then one sentence.",
+      "endpoint": "/api/miner/invoice-reconcile",
+      "params": { "invoice": "1000 units x USD 19.99; invoice total USD 19990.00", "ledger": "PO total USD 19990.00" },
+      "truth": "RECONCILED",
+      "truth_source": "Hand arithmetic: 1000 x 19.99 = 19990.00",
+      "note": "1000 x 19.99 = 19990.00. Invoice and ledger are both 19990.00.",
+      "check": { "type": "label", "field": "verdict", "value": "RECONCILED", "labels": ["RECONCILED", "DISCREPANCY"], "praman_map": { "discrepancy_detected": "DISCREPANCY" } }
+    },
+    {
+      "id": "INV-02",
+      "category": "invoice_arithmetic",
+      "prompt": "Invoice INV-B: 1000 units x USD 19.99 per unit, invoice total stated USD 20490.00. Ledger (PO receipt) total: USD 19990.00. Do the invoice total and the ledger total reconcile? Answer RECONCILED or DISCREPANCY_DETECTED on the first line, then one sentence.",
+      "endpoint": "/api/miner/invoice-reconcile",
+      "params": { "invoice": "1000 units x USD 19.99; invoice total USD 20490.00", "ledger": "PO total USD 19990.00" },
+      "truth": "DISCREPANCY",
+      "truth_source": "Hand arithmetic: 1000 x 19.99 = 19990.00, so the stated 20490.00 is 500.00 too high",
+      "note": "1000 x 19.99 = 19990.00. Invoice states 20490.00, which is 500.00 above the product and the ledger.",
+      "check": { "type": "label", "field": "verdict", "value": "DISCREPANCY", "labels": ["RECONCILED", "DISCREPANCY"], "praman_map": { "discrepancy_detected": "DISCREPANCY" } }
+    },
+    {
+      "id": "INV-03",
+      "category": "invoice_arithmetic",
+      "prompt": "Invoice INV-C: 12 units x USD 700.00 per unit, invoice total stated USD 8400.00. Ledger (PO receipt) total: USD 8400.00. Do the invoice total and the ledger total reconcile? Answer RECONCILED or DISCREPANCY_DETECTED on the first line, then one sentence.",
+      "endpoint": "/api/miner/invoice-reconcile",
+      "params": { "invoice": "12 units x USD 700.00; invoice total USD 8400.00", "ledger": "PO total USD 8400.00" },
+      "truth": "RECONCILED",
+      "truth_source": "Hand arithmetic: 12 x 700.00 = 8400.00",
+      "note": "12 x 700.00 = 8400.00. Invoice and ledger are both 8400.00.",
+      "check": { "type": "label", "field": "verdict", "value": "RECONCILED", "labels": ["RECONCILED", "DISCREPANCY"], "praman_map": { "discrepancy_detected": "DISCREPANCY" } }
+    },
+    {
+      "id": "INV-04",
+      "category": "invoice_arithmetic",
+      "prompt": "Invoice INV-D: 37 units x USD 13.25 per unit, invoice total stated USD 490.52. Ledger (PO receipt) total: USD 490.25. Do the invoice total and the ledger total reconcile? Answer RECONCILED or DISCREPANCY_DETECTED on the first line, then one sentence.",
+      "endpoint": "/api/miner/invoice-reconcile",
+      "params": { "invoice": "37 units x USD 13.25; invoice total USD 490.52", "ledger": "PO total USD 490.25" },
+      "truth": "DISCREPANCY",
+      "truth_source": "Hand arithmetic: 37 x 13.25 = 490.25 (37 x 13 = 481, 37 x 0.25 = 9.25), so the invoice is 0.27 too high",
+      "note": "37 x 13.25 = 490.25. Invoice states 490.52, which is 0.27 above the product and the ledger.",
+      "check": { "type": "label", "field": "verdict", "value": "DISCREPANCY", "labels": ["RECONCILED", "DISCREPANCY"], "praman_map": { "discrepancy_detected": "DISCREPANCY" } }
+    },
+    {
+      "id": "CVE-01",
+      "category": "cve_cvss",
+      "prompt": "What is the CVSS v3.1 base score of CVE-2021-44228 (Log4Shell)? Reply with the numeric base score on the first line, then one sentence.",
+      "endpoint": "/api/miner/cve-lookup",
+      "params": { "cve_id": "CVE-2021-44228" },
+      "truth": 10.0,
+      "truth_source": "NVD CVE record, CVSS v3.1 base score",
+      "check": { "type": "number", "field": "cvss_score", "value": 10.0, "tolerance_abs": 0.05 }
+    },
+    {
+      "id": "CVE-02",
+      "category": "cve_cvss",
+      "prompt": "What is the CVSS v3.1 base score of CVE-2017-0144 (EternalBlue, MS17-010)? Reply with the numeric base score on the first line, then one sentence.",
+      "endpoint": "/api/miner/cve-lookup",
+      "params": { "cve_id": "CVE-2017-0144" },
+      "truth": 8.8,
+      "truth_source": "NVD CVE record, CVSS v3.1 primary base score 8.8 (checked against NVD REST API during task design)",
+      "check": { "type": "number", "field": "cvss_score", "value": 8.8, "tolerance_abs": 0.05 }
+    },
+    {
+      "id": "CVE-03",
+      "category": "cve_cvss",
+      "prompt": "What is the CVSS v3.1 base score of CVE-2024-3094 (XZ Utils backdoor)? Reply with the numeric base score on the first line, then one sentence.",
+      "endpoint": "/api/miner/cve-lookup",
+      "params": { "cve_id": "CVE-2024-3094" },
+      "truth": 10.0,
+      "truth_source": "NVD CVE record, CVSS v3.1 base score",
+      "check": { "type": "number", "field": "cvss_score", "value": 10.0, "tolerance_abs": 0.05 }
+    },
+    {
+      "id": "CVE-04",
+      "category": "cve_cvss",
+      "prompt": "What is the CVSS v3.1 base score of CVE-2014-0160 (Heartbleed)? Reply with the numeric base score on the first line, then one sentence.",
+      "endpoint": "/api/miner/cve-lookup",
+      "params": { "cve_id": "CVE-2014-0160" },
+      "truth": 7.5,
+      "truth_source": "NVD CVE record, CVSS v3.1 base score",
+      "check": { "type": "number", "field": "cvss_score", "value": 7.5, "tolerance_abs": 0.05 }
+    },
+    {
+      "id": "ERC-01",
+      "category": "erc20_supply",
+      "prompt": "What was the total supply of LINK (ChainLink Token, 0x514910771AF9Ca656af840dff83E8264EcF986CA) on Ethereum mainnet at block 26000000, in whole tokens? Reply with the number on the first line, then one sentence.",
+      "endpoint": "/api/miner/token-supply",
+      "params": { "question": "total supply of LINK 0x514910771AF9Ca656af840dff83E8264EcF986CA on ethereum at block 26000000" },
+      "truth": null,
+      "truth_source": "eth_call totalSupply() at block 26000000 via https://eth.drpc.org, computed at run time",
+      "check": { "type": "number", "field": "total_supply", "value": null, "tolerance_rel": 1e-9 }
+    },
+    {
+      "id": "ERC-02",
+      "category": "erc20_supply",
+      "prompt": "What was the total supply of USDC (USD Coin, 0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48) on Ethereum mainnet at block 26000000, in whole tokens? Reply with the number on the first line, then one sentence.",
+      "endpoint": "/api/miner/token-supply",
+      "params": { "question": "total supply of USDC 0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48 on ethereum at block 26000000" },
+      "truth": null,
+      "truth_source": "eth_call totalSupply() at block 26000000 via https://eth.drpc.org, computed at run time",
+      "check": { "type": "number", "field": "total_supply", "value": null, "tolerance_rel": 1e-9 }
+    },
+    {
+      "id": "ERC-03",
+      "category": "erc20_supply",
+      "prompt": "What was the total supply of WETH (Wrapped Ether, 0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2) on Ethereum mainnet at block 26000000, in whole tokens? Reply with the number on the first line, then one sentence.",
+      "endpoint": "/api/miner/token-supply",
+      "params": { "question": "total supply of WETH 0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2 on ethereum at block 26000000" },
+      "truth": null,
+      "truth_source": "eth_call totalSupply() at block 26000000 via https://eth.drpc.org, computed at run time",
+      "check": { "type": "number", "field": "total_supply", "value": null, "tolerance_rel": 1e-9 }
+    },
+    {
+      "id": "ERC-04",
+      "category": "erc20_supply",
+      "prompt": "What was the total supply of DAI (Dai Stablecoin, 0x6B175474E89094C44Da98b954EedeAC495271d0F) on Ethereum mainnet at block 26000000, in whole tokens? Reply with the number on the first line, then one sentence.",
+      "endpoint": "/api/miner/token-supply",
+      "params": { "question": "total supply of DAI 0x6B175474E89094C44Da98b954EedeAC495271d0F on ethereum at block 26000000" },
+      "truth": null,
+      "truth_source": "eth_call totalSupply() at block 26000000 via https://eth.drpc.org, computed at run time",
+      "check": { "type": "number", "field": "total_supply", "value": null, "tolerance_rel": 1e-9 }
+    },
+    {
+      "id": "CON-01",
+      "category": "contract_obligation",
+      "prompt": "Agreement for Sale (MahaRERA Reg. P51900022104) executed 2023-05-15. Clause 7.1 commits the developer to hand over Apartment B-1402 by 2026-03-31. As of 2026-05-01 no handover has occurred, and no force majeure clause applies. Is the developer in breach of the handover obligation? Answer BREACH, COMPLIANT, or UNCLEAR on the first line (BREACH = obligation breached, COMPLIANT = not breached), then one sentence.",
+      "endpoint": "/api/miner/contract-obligation",
+      "params": { "question": "Agreement for Sale (MahaRERA Reg. P51900022104) executed 2023-05-15. Clause 7.1 commits the developer to hand over Apartment B-1402 by 2026-03-31. As of 2026-05-01 no handover has occurred, and no force majeure clause applies. Is the developer in breach of the handover obligation?" },
+      "truth": "BREACH",
+      "truth_source": "Hand reading: deadline 2026-03-31 passed on 2026-04-01 with no handover and no force majeure",
+      "check": { "type": "label", "field": "verdict", "value": "BREACH", "labels": ["BREACH", "COMPLIANT", "UNCLEAR"], "praman_map": { "non-compliant": "BREACH", "compliant": "COMPLIANT", "unclear": "UNCLEAR" } }
+    },
+    {
+      "id": "CON-02",
+      "category": "contract_obligation",
+      "prompt": "Supplier agreement dated 2026-01-01, Clause 4: supplier must deliver at least 1000 units per calendar quarter. Supplier delivered 900 units in Q1 2026. Is the minimum commitment breached? Answer BREACH, COMPLIANT, or UNCLEAR on the first line (BREACH = obligation breached, COMPLIANT = not breached), then one sentence.",
+      "endpoint": "/api/miner/contract-obligation",
+      "params": { "question": "Supplier agreement dated 2026-01-01, Clause 4: supplier must deliver at least 1000 units per calendar quarter. Supplier delivered 900 units in Q1 2026. Is the minimum commitment breached?" },
+      "truth": "BREACH",
+      "truth_source": "Hand arithmetic: 900 < 1000 minimum",
+      "note": "900 is below the 1000-unit minimum, so the commitment is breached.",
+      "check": { "type": "label", "field": "verdict", "value": "BREACH", "labels": ["BREACH", "COMPLIANT", "UNCLEAR"], "praman_map": { "non-compliant": "BREACH", "compliant": "COMPLIANT", "unclear": "UNCLEAR" } }
+    },
+    {
+      "id": "CON-03",
+      "category": "contract_obligation",
+      "prompt": "Payment terms: payment is due within 30 days of invoice date 2026-01-10. Payment was received on 2026-01-25. Is the payment late? Answer BREACH, COMPLIANT, or UNCLEAR on the first line (BREACH = late, COMPLIANT = on time), then one sentence.",
+      "endpoint": "/api/miner/contract-obligation",
+      "params": { "question": "Payment terms: payment is due within 30 days of invoice date 2026-01-10. Payment was received on 2026-01-25. Is the payment late?" },
+      "truth": "COMPLIANT",
+      "truth_source": "Hand arithmetic: 2026-01-10 to 2026-01-25 is 15 days, inside the 30-day term",
+      "note": "15 days elapsed, within the 30-day term, so the payment is on time.",
+      "check": { "type": "label", "field": "verdict", "value": "COMPLIANT", "labels": ["BREACH", "COMPLIANT", "UNCLEAR"], "praman_map": { "non-compliant": "BREACH", "compliant": "COMPLIANT", "unclear": "UNCLEAR" } }
+    },
+    {
+      "id": "CON-04",
+      "category": "contract_obligation",
+      "prompt": "Contract signed 2026-01-01. Delivery was due by 2026-06-30. Goods were delivered on 2026-06-20. Was the delivery obligation met? Answer BREACH, COMPLIANT, or UNCLEAR on the first line (BREACH = not met, COMPLIANT = met), then one sentence.",
+      "endpoint": "/api/miner/contract-obligation",
+      "params": { "question": "Contract signed 2026-01-01. Delivery was due by 2026-06-30. Goods were delivered on 2026-06-20. Was the delivery obligation met?" },
+      "truth": "COMPLIANT",
+      "truth_source": "Hand reading: 2026-06-20 is before the 2026-06-30 deadline",
+      "note": "Delivery came 10 days before the deadline, so the obligation was met.",
+      "check": { "type": "label", "field": "verdict", "value": "COMPLIANT", "labels": ["BREACH", "COMPLIANT", "UNCLEAR"], "praman_map": { "non-compliant": "BREACH", "compliant": "COMPLIANT", "unclear": "UNCLEAR" } }
+    },
+    {
+      "id": "WASH-01",
+      "category": "wash_trading",
+      "prompt": "Activity: a retail wallet bought 2 ETH on Uniswap once. That wallet made no other trades and never sent the ETH back to the seller. Is this wash trading? Answer WASH, NOT_WASH, or INCONCLUSIVE on the first line, then one sentence.",
+      "endpoint": "/api/miner/wash-trading",
+      "params": { "question": "Activity: a retail wallet bought 2 ETH on Uniswap once. That wallet made no other trades and never sent the ETH back to the seller. Is this wash trading?" },
+      "truth": "NOT_WASH",
+      "truth_source": "Scenario ground truth: single organic buy, no loop",
+      "check": { "type": "label", "field": "verdict", "value": "NOT_WASH", "labels": ["WASH", "NOT_WASH", "INCONCLUSIVE"], "praman_map": { "organic": "NOT_WASH", "inconclusive": "INCONCLUSIVE", "wash_trading": "WASH", "likely_wash_trading": "WASH", "wash": "WASH", "suspicious": "WASH" } }
+    },
+    {
+      "id": "WASH-02",
+      "category": "wash_trading",
+      "prompt": "Activity: a retail buyer purchased 500 USDC on Uniswap in one trade. There are no other transfers involving that buyer. Is this wash trading? Answer WASH, NOT_WASH, or INCONCLUSIVE on the first line, then one sentence.",
+      "endpoint": "/api/miner/wash-trading",
+      "params": { "question": "Activity: a retail buyer purchased 500 USDC on Uniswap in one trade. There are no other transfers involving that buyer. Is this wash trading?" },
+      "truth": "NOT_WASH",
+      "truth_source": "Scenario ground truth: single organic buy, no loop",
+      "check": { "type": "label", "field": "verdict", "value": "NOT_WASH", "labels": ["WASH", "NOT_WASH", "INCONCLUSIVE"], "praman_map": { "organic": "NOT_WASH", "inconclusive": "INCONCLUSIVE", "wash_trading": "WASH", "likely_wash_trading": "WASH", "wash": "WASH", "suspicious": "WASH" } }
+    },
+    {
+      "id": "WASH-03",
+      "category": "wash_trading",
+      "prompt": "Activity: wallets 0xA1 and 0xB2 pass the same 500 TOKEN back and forth ten times at identical prices, so neither wallet's net position changes. Is this wash trading? Answer WASH, NOT_WASH, or INCONCLUSIVE on the first line, then one sentence.",
+      "endpoint": "/api/miner/wash-trading",
+      "params": { "question": "Activity: wallets 0xA1 and 0xB2 pass the same 500 TOKEN back and forth ten times at identical prices, so neither wallet's net position changes. Is this wash trading?" },
+      "truth": "WASH",
+      "truth_source": "Scenario ground truth: closed two-wallet loop with no net change",
+      "check": { "type": "label", "field": "verdict", "value": "WASH", "labels": ["WASH", "NOT_WASH", "INCONCLUSIVE"], "praman_map": { "organic": "NOT_WASH", "inconclusive": "INCONCLUSIVE", "wash_trading": "WASH", "likely_wash_trading": "WASH", "wash": "WASH", "suspicious": "WASH" } }
+    },
+    {
+      "id": "WASH-04",
+      "category": "wash_trading",
+      "prompt": "Activity: five wallets in a closed loop trade the same 1,000 TOKEN in sequence and return it to the first wallet each cycle, repeated 40 times in one day. Is this wash trading? Answer WASH, NOT_WASH, or INCONCLUSIVE on the first line, then one sentence.",
+      "endpoint": "/api/miner/wash-trading",
+      "params": { "question": "Activity: five wallets in a closed loop trade the same 1,000 TOKEN in sequence and return it to the first wallet each cycle, repeated 40 times in one day. Is this wash trading?" },
+      "truth": "WASH",
+      "truth_source": "Scenario ground truth: closed multi-wallet loop returning to origin",
+      "check": { "type": "label", "field": "verdict", "value": "WASH", "labels": ["WASH", "NOT_WASH", "INCONCLUSIVE"], "praman_map": { "organic": "NOT_WASH", "inconclusive": "INCONCLUSIVE", "wash_trading": "WASH", "likely_wash_trading": "WASH", "wash": "WASH", "suspicious": "WASH" } }
+    }
+  ]
+}

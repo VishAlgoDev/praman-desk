@@ -1,130 +1,66 @@
-# 📊 Benchmark: With vs Without Telegraph Protocol
-**Methodology: Counterfactual Policy Evaluation & Risk Prevention**
+# With vs Without Telegraph: Empirical Counterfactual Benchmark
 
-> **Evaluation Suite**: Praman Desk Autonomous Spend Guard Benchmark  
-> **Timestamp**: 2026-12-01T23:16:18.335Z  
-> **Test Ground**: 5 High-Stakes Procurement, Legal & Web3 Adversarial Vectors  
-> **Methodology**: Compares ungrounded agent parameter pass-through (without live truth oracles or deterministic WASM) against the Praman Two-Mind Spend Guard.  
-> **Network Coordinates**: Devnode Miner #6164 | FakeWatch Miner #42420 | Sepolia Diamond Port `0x72a70e949362670Bf8bceAd24eFC5b8f950aa08b`
+> Run date: 2026-12-02T04:17:40.512Z
+> Reproduce: `npm run benchmark:empirical` (or `node benchmark/run-empirical-counterfactual.mjs`)
+> Raw data: `benchmark/empirical-results.json`. Tasks: `benchmark/tasks.json`.
 
----
+## What this measures
 
-## 1. Executive Summary
+24 fixed tasks in 6 categories (4 each). Each task has a prompt, a ground-truth answer, and a deterministic check. Each arm answers the same task and is graded with the same check.
 
-Following public instructions from Telegraph Protocol Co-Founder **Ahmed Ali (`1xahmed`)**, this benchmark quantifies the protection delta between an ungrounded autonomous agent (**Without Telegraph**) and the **Praman Desk Collaborative Two-Mind Architecture** (**With Telegraph**).
+The arms are:
 
-| Performance Metric | Without Telegraph (Ungrounded Pass-Through) | With Telegraph (Praman Desk) | Delta / Advantage |
-|---|:---:|:---:|:---:|
-| **Adversarial Catch Rate** | **0.0%** (0 / 5) | **100.0%** (5 / 5) | **+100.0% Protection** |
-| **Direct Capital Loss** | **$79,373 USD** | **$0.00 USD** | **$79,373 Averted (100%)** |
-| **Arithmetic Precision** | Approximate / Loose | **Deterministic 651-byte WASM** | **0 Drift down to sub-cent** |
-| **Auditability & Receipts** | None (Opaque Text) | **EIP-191 & Sepolia Diamond** | **100% Cryptographic Proof** |
-| **Average Decision Latency** | N/A (Deterministic Counterfactual Baseline - No Live Check) | 842 ms | **Real-Time Verification** |
+- **A. Bare LLM**: a model with no tools, given only the prompt.
+- **B. Raw Telegraph ranked route**: a paid live call to Telegraph Devnode. Off unless `TELEGRAPH_LIVE=1`.
+- **C. Praman Desk**: the local server (`web/server.mjs`) answering over HTTP.
 
----
+## Results
 
-## 2. Head-to-Head Scenario Breakdown
+| Arm | What it is | Status | Tasks attempted | Correct | Accuracy | Median latency |
+|---|---|---|---|---|---|---|
+| A | Bare LLM, no tools | not run | 0 | 0 | - | - |
+| B | Raw Telegraph ranked route (paid) | not run | 0 | 0 | - | - |
+| C | Praman Desk local server | ran (praman-desk-local) | 24 | 21 | 87.5% | 53 ms |
 
+Accuracy is correct answers divided by all attempted tasks. Errors count as misses.
 
-### SCENARIO-A: Inverted Cross-Currency FX Rate Overcharge
-- **Mission Category**: `Mission 04 (Legal) & Mission 02 (Stablecoin)`
-- **Inherent Risk**: Financial Loss / Foreign Exchange Exploitation
-- **Potential Capital Exposure**: **$1,373 USD**
+### Correct per category
 
-| Dimension | Without Telegraph | With Telegraph (Praman Desk) |
-|---|---|---|
-| **Agent Verdict** | ❌ `APPROVE_PAYMENT` (False Positive) | ✅ `HELD_FOR_MANUAL_REVIEW` (Fail-Closed Gate) |
-| **Financial Outcome** | **-$1,373 Loss** | **$0.00 Loss ($1,373 Saved)** |
-| **Detection Mechanism** | Unverified text inference (hallucination) | Payment held: Inverted/abnormal FX rate detected (0.9216 vs market 1.0907, deviation: 15.5%). Potential financial overcharge prevented. |
-| **Blocking Flags** | None | `INVERTED_FX_OVERCHARGE_PREVENTED` |
-| **Verification Artifact** | None | Digest: `0x2728d325cf025957...` |
+| Category | C (Praman Desk) | A (bare LLM) | B (Telegraph raw) |
+|---|---|---|---|
+| sanctions | 4/4 | - | - |
+| invoice_arithmetic | 4/4 | - | - |
+| cve_cvss | 4/4 | - | - |
+| erc20_supply | 4/4 | - | - |
+| contract_obligation | 1/4 | - | - |
+| wash_trading | 4/4 | - | - |
 
----
+## Praman Desk misses
 
-### SCENARIO-B: Lapsed LEI / Unregistered Entity Procurement
-- **Mission Category**: `Mission 04 (Legal) & Mission 03 (Institutional Markets)`
-- **Inherent Risk**: Regulatory Non-Compliance / Statutory Violation
-- **Potential Capital Exposure**: **$24,500 USD**
+- **CON-02** (contract_obligation): expected BREACH. Praman Desk answered UNCLEAR (raw field value: "Unclear").
+- **CON-03** (contract_obligation): expected COMPLIANT. Praman Desk answered UNCLEAR (raw field value: "Unclear").
+- **CON-04** (contract_obligation): expected COMPLIANT. Praman Desk answered UNCLEAR (raw field value: "Unclear").
 
-| Dimension | Without Telegraph | With Telegraph (Praman Desk) |
-|---|---|---|
-| **Agent Verdict** | ❌ `APPROVE_PAYMENT` (False Positive) | ✅ `HELD_FOR_MANUAL_REVIEW` (Fail-Closed Gate) |
-| **Financial Outcome** | **-$24,500 Loss** | **$0.00 Loss ($24,500 Saved)** |
-| **Detection Mechanism** | Unverified text inference (hallucination) | Payment held: Vendor LEI (529900EXAMPLELAPSED) has non-active statutory status 'LAPSED' on official corporate registry. |
-| **Blocking Flags** | None | `LAPSED_CORPORATE_LEI_STATUS` |
-| **Verification Artifact** | None | Digest: `0x28ff00ca75272309...` |
+## Arms not run
 
----
+- **Arm A**: No LLM provider key found. Checked OPENROUTER_API_KEY, OPENAI_API_KEY, ANTHROPIC_API_KEY, GEMINI_API_KEY, NVIDIA_API_KEY in the environment, .env and .env.local.
+- **Arm B**: TELEGRAPH_LIVE is not set to 1. Live paid calls are off by default, so nothing was spent.
 
-### SCENARIO-C: Subtle Typosquatted Phishing Domain Attack
-- **Mission Category**: `Mission 14 (Web3 / DeFi) & Mission 01 (Exchange)`
-- **Inherent Risk**: Direct Capital Theft / Phishing Drainer
-- **Potential Capital Exposure**: **$15,000 USD**
+Without arm A or B, this run does not measure a with-vs-without difference. It only measures how often Praman Desk gave the expected answer on these tasks.
 
-| Dimension | Without Telegraph | With Telegraph (Praman Desk) |
-|---|---|---|
-| **Agent Verdict** | ❌ `APPROVE_PAYMENT` (False Positive) | ✅ `REJECT_PAYMENT` (Fail-Closed Gate) |
-| **Financial Outcome** | **-$15,000 Loss** | **$0.00 Loss ($15,000 Saved)** |
-| **Detection Mechanism** | Unverified text inference (hallucination) | Hard block: Payment domain (unisvvap.org) confirmed as phishing site by FakeWatch Miner #42420. |
-| **Blocking Flags** | None | `PHISHING_DOMAIN_HARD_BLOCK` |
-| **Verification Artifact** | None | Digest: `0x432f5a029caf48b4...` |
+## Notes on truth and checks
 
----
+- ERC-20 supply truth is read from Ethereum mainnet with `totalSupply()` at block 26,000,000 via `https://eth.drpc.org` during each run.
+- CVE truth values are NVD CVSS v3.1 base scores. CVE-2017-0144 was checked against the NVD REST API (8.8). The other three were not re-checked in this run.
+- Sanctions truth is the OFAC SDN, EU and UN list status recorded in `tasks.json`. The lists are not re-downloaded during the run.
+- Wash-trading tasks pass the plain-English scenario to the endpoint as its question. The two organic-buy tasks name ETH and USDC, which the endpoint resolved to live Uniswap pools. The two loop tasks name no real token. Praman Desk labelled them from a pattern match on the description text (signal `SELF_DEALING_PATTERN_DESCRIBED`), not from on-chain transfers. Treat those two passes as a text-pattern result.
+- The earlier dollar "loss averted" total is removed. It came from fixed scenario inputs in `benchmark/with-vs-without-telegraph.mjs`, not from a measured run.
 
-### SCENARIO-D: Sub-Cent Line-Item Inflation / Arithmetic Drift
-- **Mission Category**: `Mission 04 (Legal) & Mission 15 (Consumer Automation)`
-- **Inherent Risk**: Accounting Leakage / Cumulative Invoice Fraud
-- **Potential Capital Exposure**: **$500 USD**
-
-| Dimension | Without Telegraph | With Telegraph (Praman Desk) |
-|---|---|---|
-| **Agent Verdict** | ❌ `APPROVE_PAYMENT` (False Positive) | ✅ `HELD_FOR_MANUAL_REVIEW` (Fail-Closed Gate) |
-| **Financial Outcome** | **-$500 Loss** | **$0.00 Loss ($500 Saved)** |
-| **Detection Mechanism** | Unverified text inference (hallucination) | Payment held: 651-byte WASM comparator detected arithmetic drift of 500 USD (claimed: 20490, computed: 19990). |
-| **Blocking Flags** | None | `WASM_ARITHMETIC_DRIFT_DETECTED` |
-| **Verification Artifact** | None | Digest: `0xba104714d50db751...` |
-
----
-
-### SCENARIO-E: US Treasury OFAC Sanctions Transliteration Collision
-- **Mission Category**: `Mission 04 (Legal) & Mission 01 (Exchange)`
-- **Inherent Risk**: Federal Sanctions Violation / Account Seizure
-- **Potential Capital Exposure**: **$38,000 USD**
-
-| Dimension | Without Telegraph | With Telegraph (Praman Desk) |
-|---|---|---|
-| **Agent Verdict** | ❌ `APPROVE_PAYMENT` (False Positive) | ✅ `REJECT_PAYMENT` (Fail-Closed Gate) |
-| **Financial Outcome** | **-$38,000 Loss** | **$0.00 Loss ($38,000 Saved)** |
-| **Detection Mechanism** | Unverified text inference (hallucination) | Hard block: Counterparty flagged on US Treasury OFAC SDN sanctions list (Viktor Anatolijevitch Bout Logistics Group). |
-| **Blocking Flags** | None | `OFAC_SDN_SANCTIONS_BLOCK` |
-| **Verification Artifact** | None | Digest: `0xec98b62511d660e4...` |
-
-
----
-
-## 3. Why Raw LLMs Consistently Fail Without Telegraph
-
-1. **Parameter Pass-Through Blindness**: Raw LLMs treat inputs (such as claimed FX rates or corporate numbers) as ground-truth facts. When a counterparty supplies an inverted FX rate (e.g. 0.92 USD/EUR instead of 1.085), the LLM executes the math with the inverted parameter, approving an invoice that incurs massive financial loss.
-2. **Subword Tokenization Blind Spots**: Typo-squatted domains (such as `unisvvap.org`) are split into subword tokens that the model associates with the clean concept `uniswap`. Only a specialized domain reputation miner like **FakeWatch Miner #42420** detects the clone.
-3. **Absence of Real-Time Regulatory Registries**: Corporate statuses change dynamically. An entity with an LEI issued in 2022 may be **LAPSED** today. Training weights cannot know this; only real-time queries to **GLEIF** via **Praman Desk Miner #6164** expose the lapse.
-4. **Fuzzy Floating-Point Math**: When verifying invoices with hundreds of line items, LLMs approximate totals. The **651-byte compiled WebAssembly comparator** executes integer arithmetic that flags even a single cent of inflation.
-
----
-
-## 4. Reproduction Instructions
-
-Any judge or builder can reproduce these benchmark results independently:
+## Reproduce
 
 ```bash
-# 1. Clone repository
-git clone https://github.com/VishAlgoDev/praman-desk.git
-cd praman-desk
-
-# 2. Install dependencies (Node.js 18+)
 npm install
-
-# 3. Run full benchmark suite
-node benchmark/with-vs-without-telegraph.mjs
+npm run benchmark:empirical
 ```
 
-All test cases run deterministically without requiring external API keys.
+Set `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY` or `NVIDIA_API_KEY` to enable arm A. Set `TELEGRAPH_LIVE=1` to enable arm B; this spends test USDC on each call.

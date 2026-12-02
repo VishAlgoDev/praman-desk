@@ -28,6 +28,7 @@
     "minds:test": "node examples/minds-spend-guard/test-two-minds.mjs",
     "general-mind:test": "node examples/general-purpose-mind/test-general-purpose-mind.mjs",
     "benchmark": "node benchmark/with-vs-without-telegraph.mjs",
+    "benchmark:empirical": "node benchmark/run-empirical-counterfactual.mjs",
     "track3:submit": "node scripts/submit-track3-evaluator-dataset.mjs",
     "track3:pr229": "node scripts/submit-track3-pr229-evalpool.mjs",
     "acp:test": "node examples/virtuals-acp-commerce/test-acp-evaluator.mjs",
