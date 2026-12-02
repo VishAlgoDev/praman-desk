@@ -6899,10 +6899,11 @@ export async function evaluateAutonomousSpendPolicy(params = {}) {
           }
         };
 
-        // 1. Primary High-Reliability Rail: Dynamic 402 -> X-PAYMENT Devnode Escrow Scheme on Miner #6164
+        // 1. Primary High-Reliability Rail: Dynamic 402 -> X-PAYMENT Devnode Escrow Scheme on Active Miner
         let settledViaEscrow = false;
+        const askUrl = `${NODE_URL}/engine/v1/ask/${PRAMAN_ACTIVE_MINER_REGISTRATION_ID}`;
         try {
-          const probeRes = await fetch(`${NODE_URL}/engine/v1/ask/6164`, {
+          const probeRes = await fetch(askUrl, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(askPayload),
@@ -6936,7 +6937,7 @@ export async function evaluateAutonomousSpendPolicy(params = {}) {
                 payload: { signature: sig, authorization }
               })).toString('base64');
 
-              const escrowRes = await fetch(`${NODE_URL}/engine/v1/ask/6164`, {
+              const escrowRes = await fetch(askUrl, {
                 method: 'POST',
                 headers: {
                   'Content-Type': 'application/json',
@@ -6959,8 +6960,8 @@ export async function evaluateAutonomousSpendPolicy(params = {}) {
                   status: 'LIVE_SEPOLIA_ESCROW_SETTLED',
                   rail: 'escrow',
                   httpStatus: 200,
-                  minerId: 6164,
-                  minerRoute: '/engine/v1/ask/6164',
+                  minerId: PRAMAN_ACTIVE_MINER_REGISTRATION_ID,
+                  minerRoute: `/engine/v1/ask/${PRAMAN_ACTIVE_MINER_REGISTRATION_ID}`,
                   contractAddress: DIAMOND_PORT,
                   txHash: receiptHash,
                   receiptHash: receiptHash,
@@ -6990,7 +6991,7 @@ export async function evaluateAutonomousSpendPolicy(params = {}) {
               }]
             }
           });
-          const askRes = await fetchWithPayment(`${NODE_URL}/engine/v1/ask/6164`, {
+          const askRes = await fetchWithPayment(askUrl, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(askPayload),
@@ -7019,8 +7020,8 @@ export async function evaluateAutonomousSpendPolicy(params = {}) {
             status: settlementStatus,
             rail: 'exact',
             httpStatus: askRes.status,
-            minerId: 6164,
-            minerRoute: '/engine/v1/ask/6164',
+            minerId: PRAMAN_ACTIVE_MINER_REGISTRATION_ID,
+            minerRoute: `/engine/v1/ask/${PRAMAN_ACTIVE_MINER_REGISTRATION_ID}`,
             contractAddress: DIAMOND_PORT,
             txHash: txHash || null,
             payer: account.address,

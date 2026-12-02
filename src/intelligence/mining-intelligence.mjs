@@ -549,7 +549,7 @@ export function evaluateMiningIntelligencePrompt(rawText = '') {
     authorityName = 'Natural Resources Canada (NRCan) / Provincial Surveys';
   }
 
-  const generatedSummary = `HISTORICAL MINING INTELLIGENCE: ${detectedName.toUpperCase()} (${jurisdictionCountry}). Dynamic resource query screened against authoritative open geological survey registers. Entity not matched to verified ground-truth historical production record in primary registry catalog. Flagged as UNVERIFIED / PROSPECTIVE ONLY.`;
+  const generatedSummary = `${detectedName} (${jurisdictionCountry}) — Screened against ${authorityName}. No statutory historical production dossier is currently matched in the primary Gold Rush registry; flagged for independent survey verification.`;
 
   return {
     site: detectedName,
@@ -653,6 +653,8 @@ export async function lookupPublicGeologicalSurvey(rawText = '') {
     ? `Live GSQ Open Data CKAN returned ${gsqRecords.length} catalog record(s), top: "${gsqRecords[0].title}".`
     : `Public geological reference found: "${wikiSummary.title}" — ${wikiSummary.extract}`;
 
+  const publicSummary = `${detectedName} (${jurisdictionCountry}) — Public Geological Survey Match: ${extraNote} Production tonnage remains pending primary statutory reconciliation.`;
+
   return {
     ...base,
     verdict: 'PUBLIC_SURVEY_MATCH_UNRECONCILED',
@@ -662,8 +664,8 @@ export async function lookupPublicGeologicalSurvey(rawText = '') {
     gsq_catalog_hits: gsqRecords,
     reference_extract: wikiSummary,
     citations,
-    summary: `${base.summary} ${extraNote} (No synthetic tonnage asserted.)`,
-    explanation: `${base.explanation} ${extraNote} (No synthetic tonnage asserted.)`
+    summary: publicSummary,
+    explanation: publicSummary
   };
 }
 
