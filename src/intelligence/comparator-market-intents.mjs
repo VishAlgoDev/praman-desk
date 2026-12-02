@@ -372,6 +372,7 @@ function parseFxQuery(params = {}) {
 
     const normalizedText = q
       .replace(/['",?!]/g, ' ')
+      .replace(/\b([A-Za-z]{3})\s*[\/\-:]\s*([A-Za-z]{3})\b/g, '$1 / $2')
       .replace(/\b(US\s+DOLLARS?|CANADIAN\s+DOLLARS?|AUSTRALIAN\s+DOLLARS?|NEW\s+ZEALAND\s+DOLLARS?|BRITISH\s+POUNDS?|SWEDISH\s+KRON(?:A|OR)|SWISS\s+FRANCS?|JAPANESE\s+YEN|INDIAN\s+RUPEES?)\b/gi, m => normalizeCurrencyCode(m) || m);
 
     const pairMatch = normalizedText.match(/\b([A-Za-z]{3,12})\s+(?:to|in|into|vs|\/|-)\s+([A-Za-z]{3,12})\b/i);
