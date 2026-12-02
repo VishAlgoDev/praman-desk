@@ -1069,7 +1069,7 @@ function parseRegulatoryFilingQuery(rawCompany = '', rawPeriod = '', rawForm = '
           /^how\s+many\s+(?:form\s+)?(?:[a-z0-9-]+\s+){0,4}?(?:federal\s+register\s+documents?|regulatory\s+filings?|sec\s+filings?|filings?|documents?|notices?|rules?)\s+(?:by|for|from|of|did|does|has)\s+(.+?)(?:\s+(?:make|file|submit|have|publish)\b.*)?$/i,
           /^how\s+many\s+(?:[a-z0-9-]+\s+){0,3}?(?:federal\s+register\s+documents?|regulatory\s+filings?|sec\s+filings?|filings?|documents?|notices?|rules?)\s+(?:did|does|has)\s+(.+?)\s+(?:make|file|submit|have|publish)\b/i,
           /^how\s+many\s+(?:federal\s+register\s+documents?|regulatory\s+filings?|sec\s+filings?|filings?|documents?|notices?|rules?)\s+(?:mention|reference|cite|involve|for|about|on)\s+(.+)$/i,
-          /^(?:did|does|has)\s+(.+?)\s+(?:file|filed|make|submit|have)\s+(?:any\s+|an?\s+)?(?:10-[kq]|8-k|20-f|6-k|s-1|sec|edgar|regulatory|federal\s+register)\b/i,
+          /^(?:did|does|has|have)\s+(.+?)\s+(?:file|filed|made|make|submit|submitted|have|published|posted)\s+(?:any\s+|an?\s+|its\s+|their\s+|the\s+)?(?:(?:latest|most\s+recent|last|recent|new|quarterly|annual|current|q[1-4])\s+)*(?:form\s+)?(?:10-[kq]|8-k|20-f|6-k|s-1|sec|edgar|regulatory|federal\s+register|annual\s+report|quarterly\s+report|proxy)\b/i,
           /^(?:when\s+did)\s+(.+?)\s+(?:last\s+)?file\b/i,
           /^(?:show|list|get|check|monitor|find|count|search|look\s*up)\s+(.+?)(?:'s|’s)\s+(?:recent\s+|latest\s+)?(?:[a-z0-9-]+\s+)*(?:filings?|disclosures?|documents?|notices?)$/i,
           /^(?:check|monitor|find|list|count|search|get|look\s*up|audit|verify)\s+(?:recent\s+)?(?:us\s+)?(?:federal\s+register\s+documents?|regulatory\s+filings?|sec\s+edgar\s+filings?|sec\s+filings?|filings?|documents?|notices?|rules?|disclosures?|currency)\s+(?:mentioning|for|about|on|involving|across)\s+(.+)$/i
@@ -4146,6 +4146,55 @@ const SEC_TICKERS_PATH = path.join(rootDir, 'data', 'sec-tickers.json');
 let secTickersCache = null;
 let secTickersLoadedAt = 0;
 
+async function fetchSecXbrlHighlights(cik10, accession) {
+  const concepts = {
+    revenue: ['Revenues', 'RevenueFromContractWithCustomerExcludingAssessedTax', 'SalesRevenueNet'],
+    grossProfit: ['GrossProfit'],
+    operatingIncome: ['OperatingIncomeLoss'],
+    netIncome: ['NetIncomeLoss'],
+    eps: ['EarningsPerShareDiluted']
+  };
+  const pick = async (names) => {
+    for (const n of names) {
+      const res = await fetchSecWithRetry(`https://data.sec.gov/api/xbrl/companyconcept/CIK${cik10}/us-gaap/${n}.json`, 8000).catch(() => null);
+      if (!res?.ok) continue;
+      const j = await res.json();
+      const units = j.units?.USD || j.units?.['USD/shares'] || [];
+      // Facts reported in this filing; prefer the latest ~quarter-length period.
+      const facts = units.filter(f => f.accn === accession && f.start && f.end);
+      if (!facts.length) continue;
+      const days = (f) => (Date.parse(f.end) - Date.parse(f.start)) / 86400000;
+      facts.sort((a, b) => Date.parse(b.end) - Date.parse(a.end) || days(a) - days(b));
+      const q = facts.find(f => days(f) < 100) || facts[0];
+      return { concept: n, value: q.val, start: q.start, end: q.end };
+    }
+    return null;
+  };
+  const [revenue, grossProfit, operatingIncome, netIncome, eps] = await Promise.all(Object.values(concepts).map(pick));
+  if (!revenue && !netIncome) return null;
+  const fmt = (v) => (Math.abs(v) >= 1e9 ? `$${(v / 1e9).toFixed(2)}B` : `$${(v / 1e6).toFixed(1)}M`);
+  const pct = (a, b) => (a && b && b.value ? `${((a.value / b.value) * 100).toFixed(1)}%` : null);
+  const parts = [];
+  const period = revenue ? `${revenue.start} to ${revenue.end}` : `${netIncome.start} to ${netIncome.end}`;
+  if (revenue) parts.push(`revenue ${fmt(revenue.value)}`);
+  if (grossProfit) parts.push(`gross profit ${fmt(grossProfit.value)}${pct(grossProfit, revenue) ? ` (gross margin ${pct(grossProfit, revenue)})` : ''}`);
+  if (operatingIncome) parts.push(`operating income ${fmt(operatingIncome.value)}${pct(operatingIncome, revenue) ? ` (operating margin ${pct(operatingIncome, revenue)})` : ''}`);
+  if (netIncome) parts.push(`net income ${fmt(netIncome.value)}${pct(netIncome, revenue) ? ` (net margin ${pct(netIncome, revenue)})` : ''}`);
+  if (eps) parts.push(`diluted EPS $${eps.value}`);
+  return {
+    period,
+    revenue: revenue?.value ?? null,
+    gross_profit: grossProfit?.value ?? null,
+    operating_income: operatingIncome?.value ?? null,
+    net_income: netIncome?.value ?? null,
+    eps_diluted: eps?.value ?? null,
+    gross_margin_pct: grossProfit && revenue ? Number(((grossProfit.value / revenue.value) * 100).toFixed(2)) : null,
+    operating_margin_pct: operatingIncome && revenue ? Number(((operatingIncome.value / revenue.value) * 100).toFixed(2)) : null,
+    source: `https://data.sec.gov/api/xbrl/companyconcept/CIK${cik10}/us-gaap/`,
+    text: `for the period ${period}: ${parts.join(', ')}.`
+  };
+}
+
 async function fetchSecWithRetry(url, timeoutMs = 10000) {
   let lastErr = null;
   for (let attempt = 0; attempt < 3; attempt++) {
@@ -4238,6 +4287,7 @@ async function resolveSecCik(companyQuery) {
 }
 
 export async function monitorRegulatoryFiling({ company = '', period = '', form = '' }) {
+  const rawFilingQuestion = String(company || '');
   const parsed = parseRegulatoryFilingQuery(company, period, form);
   const companyTrim = parsed.company;
   const periodTrim = parsed.period;
@@ -4567,6 +4617,15 @@ export async function monitorRegulatoryFiling({ company = '', period = '', form 
     summary = `FILING MONITOR STATUS: NO RECENT FILINGS. No regulatory filings found for "${companyTrim}" (${range.startdt} to ${range.enddt}).`;
   }
 
+  // "What did it disclose about margins / revenue / earnings?": read the XBRL facts
+  // tagged in the latest periodic filing (SEC companyconcept API).
+  let financialHighlights = null;
+  const latestPeriodic = secFilings.find(f => /^10-[KQ]/i.test(String(f.form_type || '')));
+  if (!upstreamDegraded && cikFinal && latestPeriodic?.accession_number && /\b(?:margin|margins|revenue|revenues|sales|income|profit|earnings|eps|loss|disclose|results|financials?)\b/i.test(rawFilingQuestion)) {
+    financialHighlights = await fetchSecXbrlHighlights(String(cikFinal).padStart(10, '0'), latestPeriodic.accession_number).catch(() => null);
+    if (financialHighlights?.text) summary += ` Latest ${latestPeriodic.form_type} (filed ${latestPeriodic.filing_date}) XBRL figures: ${financialHighlights.text}`;
+  }
+
   return {
     verdict: upstreamDegraded ? 'upstream_error' : (isFound ? 'found' : 'not_found'),
     status: isFound ? 'ACTIVE FILER (SEC EDGAR)' : 'NO RECENT FILINGS',
@@ -4591,6 +4650,7 @@ export async function monitorRegulatoryFiling({ company = '', period = '', form 
     recent,
     sec_filings: secFilings,
     federal_register_notices: fedRegNotices,
+    financial_highlights: financialHighlights,
     gleif_status: gleifStatus,
     total_results: effectiveFilingCount,
     confidence: upstreamDegraded ? 0.1 : (isFound ? 0.99 : 0.6),

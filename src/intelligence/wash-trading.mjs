@@ -170,7 +170,7 @@ const vol = (p) => Number(p?.volume?.h24 || 0);
 const liqOf = (p) => Number(p?.liquidity?.usd || 0);
 
 /** Resolve the token (or pool) the prompt refers to, and all its live pools. */
-async function resolvePools(subject) {
+export async function resolvePools(subject) {
   const { address, chain, base, quote } = subject;
   let pools = [];
   let mode = 'token';
@@ -209,8 +209,27 @@ async function resolvePools(subject) {
   }
 
   if (!base) return { pools: [], mode, token };
+  // Majors with no chain named: use the canonical Ethereum contract instead of a
+  // search sample that can return bridged copies on minor chains.
+  const CANONICAL_ETH = {
+    WETH: '0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2', ETH: '0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2',
+    WBTC: '0x2260FAC5E5542a773Aa44fBCfeDf7C193bc2C599', USDC: '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48',
+    USDT: '0xdAC17F958D2ee523a2206206994597C13D831ec7', DAI: '0x6B175474E89094C44Da98b954EedeAC495271d0F'
+  };
+  if ((!chain || chain === 'ethereum') && CANONICAL_ETH[base]) {
+    const addr = CANONICAL_ETH[base];
+    let all = pairsOf(await getJson(`https://api.dexscreener.com/token-pairs/v1/ethereum/${addr}`));
+    all = all.filter(p => String(p.baseToken?.address || '').toLowerCase() === addr.toLowerCase() || String(p.quoteToken?.address || '').toLowerCase() === addr.toLowerCase());
+    if (quote) {
+      const q = all.filter(p => [sym(p.baseToken), sym(p.quoteToken)].includes(quote));
+      if (q.length) all = q.sort((a, b) => vol(b) - vol(a)).slice(0, 1);
+    }
+    if (all.length) return { pools: all, mode: quote ? 'pair' : 'token', token: { address: addr, symbol: base, chain: 'ethereum' } };
+  }
   const terms = [quote ? `${base}/${quote}` : base];
   if (chain) terms.unshift(quote ? `${base}/${quote} ${chain}` : `${base} ${chain}`, `${base} ${chain}`);
+  // DexScreener search returns a small, shifting sample; with no chain named, sample the main chains too.
+  else terms.push(...['ethereum', 'base', 'solana', 'bsc'].map(c => `${quote ? `${base}/${quote}` : base} ${c}`));
   const found = (await Promise.all(terms.map(t => getJson(`https://api.dexscreener.com/latest/dex/search?q=${encodeURIComponent(t)}`)))).flatMap(pairsOf);
   const dedup = [...new Map(found.map(p => [`${p.chainId}:${String(p.pairAddress).toLowerCase()}`, p])).values()];
   let matches = dedup.filter(p => sym(p.baseToken) === base
@@ -234,7 +253,8 @@ async function resolvePools(subject) {
     const key = `${p.chainId}:${String(side?.address || '').toLowerCase()}`;
     const g = byToken.get(key) || { chain: p.chainId, address: side?.address, symbol: side?.symbol, pools: [], weight: 0 };
     g.pools.push(p);
-    g.weight += vol(p) + liqOf(p);
+    // Volume-weighted: copycat tokens can post huge unbacked 'liquidity' with no trades.
+    g.weight += vol(p) + 0.01 * liqOf(p) + 50 * Number((p?.txns?.h24?.buys || 0) + (p?.txns?.h24?.sells || 0));
     byToken.set(key, g);
   }
   const best = [...byToken.values()].sort((a, b) => b.weight - a.weight)[0];

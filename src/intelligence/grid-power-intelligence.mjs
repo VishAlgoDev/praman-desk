@@ -107,15 +107,16 @@ export async function getLiveGridPowerPrice({
   iso = '',
   market = 'DAM',
   query = '',
+  question = '',
   text = '',
   prompt = ''
 } = {}) {
   const nodeOrZone = String(node_or_zone || hub || iso || '').trim();
-  const raw = [nodeOrZone, market, query, text, prompt, interval_start].filter(Boolean).join(' ');
+  const raw = [nodeOrZone, market, query, question, text, prompt, interval_start].filter(Boolean).join(' ');
 
   if (/ERCOT|PJM|MISO|NYISO|SPP|houston|pecos|texas/i.test(raw) && !/CAISO|NP15|SP15|ZP26|PGAE|SCE|SDGE|DLAP/i.test(raw)) {
-    const requested = nodeOrZone || 'ERCOT/Other ISO';
-    const summary = `GRID POWER LIVE FEED UNAVAILABLE: Public keyless JSON endpoint for "${requested}" is blocked or requires authenticated API credentials. No synthetic placeholder price emitted.`;
+    const requested = nodeOrZone || (raw.match(/\b(ERCOT|PJM|MISO|NYISO|SPP)\b[^,.?]*/i)?.[0] || 'ERCOT/Other ISO').trim();
+    const summary = `GRID POWER LIVE FEED UNAVAILABLE: Public keyless JSON endpoint for "${requested}" is not reachable without credentials (ERCOT public price pages and API return HTTP 403 to unauthenticated clients). No price is reported rather than a guessed or substituted one; this miner serves live CAISO OASIS hubs (NP15, SP15, ZP26, PG&E, SCE, SDG&E DLAPs).`;
     return {
       ok: false,
       status: 'live_feed_unavailable',
