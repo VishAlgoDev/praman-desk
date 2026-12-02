@@ -10,12 +10,14 @@ import { getWasmInstance } from '../../comparator/wasm-buffer.mjs';
 const NVIDIA_NIM_BASE = process.env.NVIDIA_NIM_BASE_URL || 'https://integrate.api.nvidia.com/v1';
 const NVIDIA_API_KEY = process.env.NVIDIA_API_KEY || '';
 const TELEGRAPH_DEVNODE = process.env.TELEGRAPH_NODE_URL || 'https://devnode.telegraphprotocol.com';
+import { readFileSync as _readRegFile } from 'node:fs';
+const ACTIVE_MINER_ID = (() => { try { return JSON.parse(_readRegFile(new URL('../../evidence/miner-registration-live.json', import.meta.url), 'utf8')).registrationId; } catch { return '6312'; } })();
 const UA = { 'User-Agent': 'PramanDesk/1.0 (+https://praman-desk.vercel.app)' };
 
 async function fetchDevnodeFrontierBaseline() {
   try {
     const [minerRes, epochsRes] = await Promise.all([
-      fetch(`${TELEGRAPH_DEVNODE}/api/miners/6296`, { headers: { Accept: 'application/json', ...UA }, signal: AbortSignal.timeout(6500) }),
+      fetch(`${TELEGRAPH_DEVNODE}/api/miners/${ACTIVE_MINER_ID}`, { headers: { Accept: 'application/json', ...UA }, signal: AbortSignal.timeout(6500) }),
       fetch(`${TELEGRAPH_DEVNODE}/api/epochs`, { headers: { Accept: 'application/json', ...UA }, signal: AbortSignal.timeout(6500) })
     ]);
     if (!minerRes.ok || !epochsRes.ok) throw new Error('Devnode HTTP error');

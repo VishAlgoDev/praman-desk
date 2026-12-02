@@ -36,7 +36,7 @@ Open **Cursor Settings** -> **Features** -> **MCP Servers** -> **Add New MCP Ser
 - Directory: `GET https://praman-desk.vercel.app/api/mission/ecosystem-directory`
 - Interactive workbench: https://praman-desk.vercel.app/desks#commercial-suites
 - Coze plugin OpenAPI stub: `examples/coze-plugin/openapi.json` (points at live MCP + mission routes)
-- Active Devnode miner: https://devnode.telegraphprotocol.com/api/miners/6269
+- Active Devnode miner: https://devnode.telegraphprotocol.com/api/miners/6312
 
 ---
 

@@ -6,7 +6,7 @@
 node scripts/poll-devnode-miner.mjs 6296
 ```
 
-**Do not paste a static snapshot.** Use live approved / queued / rejected counts from the poll output (`#6296`, pin `69dadc8`, tx `0x75b12c7cee042d3d...`, block `12248889`).
+**Do not paste a static snapshot.** Use live approved / queued / rejected counts from the poll output (`#6312`, pin `69dadc8`, tx `0x75b12c7cee042d3d...`, block `12248889`).
 
 ## Anjoman form
 
@@ -17,7 +17,7 @@ node scripts/poll-devnode-miner.mjs 6296
 
 ## Anjoman app listings (manual)
 
-[`ANJOMAN_LISTING_REFRESH.md`](./ANJOMAN_LISTING_REFRESH.md) — Devnode **#6296**, pin `69dadc8`, tx `0x75b12c7cee042d3d...`
+[`ANJOMAN_LISTING_REFRESH.md`](./ANJOMAN_LISTING_REFRESH.md) — Devnode **#6312**, pin `69dadc8`, tx `0x75b12c7cee042d3d...`
 
 ## Discord #showcase (one message)
 

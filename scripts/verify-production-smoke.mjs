@@ -1,13 +1,15 @@
 /**
  * Post-deploy smoke against https://praman-desk.vercel.app (exit 0 = all pass).
  */
+import { readFileSync } from 'node:fs';
+const ACTIVE_REG_ID = Number(JSON.parse(readFileSync(new URL('../evidence/miner-registration-live.json', import.meta.url), 'utf8')).registrationId);
 const BASE = process.env.PRAMAN_PROD_URL || 'https://praman-desk.vercel.app';
 
 const checks = [
   { path: '/', expect: 200 },
   { path: '/desks', expect: 200 },
   { path: '/docs', expect: 200 },
-  { path: '/api/health', expect: 200, json: (j) => j.ok && j.minerId === 6296 },
+  { path: '/api/health', expect: 200, json: (j) => j.ok && j.minerId === ACTIVE_REG_ID },
   { path: '/api/mission/ecosystem-directory', expect: 200, json: (j) => j.ok && (j.total || j.items?.length || 0) >= 58 },
   { path: '/api/miner/gas-price?chain=ethereum', expect: 200, json: (j) => j.intent === 'GAS_PRICE_GENERAL' },
   { path: '/api/miner/weather-check?query=London', expect: 200, json: (j) => (j.temperature ?? j.temp_c) != null },

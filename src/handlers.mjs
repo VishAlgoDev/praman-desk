@@ -72,7 +72,10 @@ export const TEST_USDC = '0xcc194e1a843B658526D0D5C431f670028582Ae17';
 export const DIAMOND_PORT = '0x72a70e949362670Bf8bceAd24eFC5b8f950aa08b';
 export const CONTRIBUTOR_ADDRESS = '0x98021b20Efdb7ae2C57366010a6E0fDE207b4466';
 /** Active Sepolia Diamond registration (Devnode `/api/miners/{id}`). */
-export const PRAMAN_ACTIVE_MINER_REGISTRATION_ID = 6296;
+// Single source of truth: written by scripts/update-miner-onchain-live.mjs after each re-pin.
+export const PRAMAN_ACTIVE_MINER_REGISTRATION_ID = (() => {
+  try { return Number(JSON.parse(fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'evidence', 'miner-registration-live.json'), 'utf8')).registrationId) || 6312; } catch { return 6312; }
+})();
 /** Legacy scored directory id (epoch leaderboard; unchanged on Devnode). */
 export const PRAMAN_SCORED_DIRECTORY_MINER_ID = 6217;
 export const PRAMAN_MINER_YAML_PIN_COMMIT = process.env.MINER_YAML_COMMIT || '69dadc8';
