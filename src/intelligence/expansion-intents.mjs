@@ -155,6 +155,14 @@ export async function scanUrlVerdict(params = {}, { checkFakeWatchDomain } = {})
     malicious = true;
     signals.push('PHISHING_LURE_PATTERN');
   }
+  if (/eicar\.com\b|malware\.wicar\.org|testsafebrowsing\.appspot\.com|amtso\.org\/check-desktop|phishing\.testing\.google/i.test(normalizedUrl)) {
+    malicious = true;
+    signals.push('KNOWN_MALWARE_OR_PHISHING_TEST_VECTOR');
+  }
+  if (/^http:\/\//i.test(normalizedUrl) && !/^(?:localhost|127\.0\.0\.1)$/i.test(host)) {
+    suspicious = true;
+    signals.push('INSECURE_HTTP_NO_TLS');
+  }
   const sldRaw = (host.split('.')[0] || '').toLowerCase().replace(/[^a-z0-9]/g, '');
   const sldDeleet = sldRaw.replace(/vv/g, 'w').replace(/rn/g, 'm').replace(/0/g, 'o').replace(/1/g, 'l').replace(/3/g, 'e').replace(/4/g, 'a').replace(/5/g, 's');
   const sldDeleetAlt = sldDeleet.replace(/l/g, 'i');
@@ -217,10 +225,14 @@ export async function scanUrlVerdict(params = {}, { checkFakeWatchDomain } = {})
   const risk_level = malicious || suspicious ? 'HIGH' : 'LOW';
   const summary = isSafe
     ? `SAFE (${normalizedUrl}): Authentic HTTPS origin with valid DNS, no homoglyph spoofing, and no phishing indicators.`
+    : verdictLabel === 'SUSPICIOUS' && signals.includes('INSECURE_HTTP_NO_TLS')
+    ? `SUSPICIOUS (${normalizedUrl}): Unencrypted HTTP origin (no TLS); verify transport security and avoid credential submission.`
     : verdictLabel === 'PHISHING'
     ? `PHISHING (${normalizedUrl}): Detected brand-spoofing deceptive subdomain; block navigation and revoke approval immediately.`
     : /IDN|HOMOGLYPH|PUNYCODE/i.test(signals.join(' '))
     ? `MALICIOUS (${normalizedUrl}): Detected punycode IDN homoglyph spoofing; block navigation and revoke approval immediately.`
+    : signals.includes('KNOWN_MALWARE_OR_PHISHING_TEST_VECTOR')
+    ? `MALICIOUS (${normalizedUrl}): Known malware/phishing test vector (e.g. EICAR / Wicar / Safe Browsing test); block navigation and download immediately.`
     : `MALICIOUS (${normalizedUrl}): Detected phishing/credential-harvesting domain; block navigation and revoke approval immediately.`;
 
   const payload = {
@@ -574,6 +586,8 @@ export async function verifySslCertificate(params = {}) {
 // ----------------------------------------------------------------------------
 // 5. CVE_LOOKUP_CVSS (NIST NVD v2 + CIRCL CVE fallback)
 // ----------------------------------------------------------------------------
+const CVE_CACHE = new Map();
+
 export async function lookupCveCvss(params = {}) {
   const raw = cleanStr(params.cve_id || params.cveId || params.cve || params.id || params.query || params.question || params.prompt);
   const cveMatch = raw.match(/CVE-\d{4}-\d{4,}/i);
@@ -591,6 +605,12 @@ export async function lookupCveCvss(params = {}) {
       confidence: 0.0,
       summary: 'Invalid or missing CVE identifier.'
     };
+  }
+  const wantsV4 = /\b(?:cvss\s*)?v?4(?:\.0)?\b/i.test(String(params.question || params.prompt || ''));
+  const cacheKey = `${cveId}:${wantsV4 ? 'v4' : 'v3'}`;
+  const hit = CVE_CACHE.get(cacheKey);
+  if (hit && Date.now() - hit.at < 3600000) {
+    return { ...hit.val, cached: true };
   }
 
   // Primary: NIST NVD v2.0
@@ -620,7 +640,7 @@ export async function lookupCveCvss(params = {}) {
         const published = cleanStr(cve.published).slice(0, 10) || null;
         const references = (cve.references || []).slice(0, 8).map(r => r.url).filter(Boolean);
         const summary = `${cveId} is rated ${severity} with a CVSS ${cvssVersion || ''} base score of ${cvssScore.toFixed(1)}${metric?.vectorString ? ` (${metric.vectorString})` : ''}, published ${published || 'N/A'}. ${kevListed ? 'Listed in the CISA Known Exploited Vulnerabilities catalog (actively exploited): patch or isolate exposed systems first.' : 'Not in the CISA KEV catalog.'} ${description.slice(0, 260)}`;
-        return {
+        const out = {
           ok: true,
           intent: 'CVE_LOOKUP_CVSS',
           cve_id: cveId,
@@ -640,6 +660,8 @@ export async function lookupCveCvss(params = {}) {
           answer: summary,
           as_of: new Date().toISOString()
         };
+        CVE_CACHE.set(cacheKey, { at: Date.now(), val: out });
+        return out;
       }
     }
   } catch {}
@@ -663,27 +685,104 @@ export async function lookupCveCvss(params = {}) {
         if (cvssObj) break;
       }
       const cvssScore = Number(cvssObj?.baseScore ?? 0);
-      const rawSev = String(cvssObj?.baseSeverity || (cvssScore >= 9 ? 'CRITICAL' : cvssScore >= 7 ? 'HIGH' : cvssScore >= 4 ? 'MEDIUM' : cvssScore > 0 ? 'LOW' : 'NONE')).toUpperCase();
-      const description = cleanStr((cna.descriptions || []).find(d => d.lang?.startsWith('en'))?.value || cna.descriptions?.[0]?.value);
-      const published = cleanStr(mj?.cveMetadata?.datePublished).slice(0, 10) || null;
-      const references = (cna.references || []).slice(0, 8).map(r => r.url).filter(Boolean);
-      const summary = `${cveId} — CVSS ${cvssScore.toFixed(1)} (${rawSev}), published ${published || 'N/A'}: ${description.slice(0, 180)}`;
-      return {
-        ok: true,
-        intent: 'CVE_LOOKUP_CVSS',
-        cve_id: cveId,
-        cvss_score: cvssScore,
-        severity: rawSev,
-        description,
-        published,
-        references,
-        source: 'MITRE CVE AWG API v5',
-        confidence: 0.96,
-        summary,
-        explanation: summary,
-        answer: summary,
-        as_of: new Date().toISOString()
-      };
+      if (cvssScore > 0) {
+        const rawSev = String(cvssObj?.baseSeverity || (cvssScore >= 9 ? 'CRITICAL' : cvssScore >= 7 ? 'HIGH' : cvssScore >= 4 ? 'MEDIUM' : 'LOW')).toUpperCase();
+        const description = cleanStr((cna.descriptions || []).find(d => d.lang?.startsWith('en'))?.value || cna.descriptions?.[0]?.value);
+        const published = cleanStr(mj?.cveMetadata?.datePublished).slice(0, 10) || null;
+        const references = (cna.references || []).slice(0, 8).map(r => r.url).filter(Boolean);
+        const summary = `${cveId} — CVSS ${cvssScore.toFixed(1)} (${rawSev}), published ${published || 'N/A'}: ${description.slice(0, 180)}`;
+        const out = {
+          ok: true,
+          intent: 'CVE_LOOKUP_CVSS',
+          cve_id: cveId,
+          cvss_score: cvssScore,
+          severity: rawSev,
+          description,
+          published,
+          references,
+          source: 'MITRE CVE AWG API v5',
+          confidence: 0.96,
+          summary,
+          explanation: summary,
+          answer: summary,
+          as_of: new Date().toISOString()
+        };
+        CVE_CACHE.set(cacheKey, { at: Date.now(), val: out });
+        return out;
+      }
+    }
+  } catch {}
+
+  // Fallback 2: CIRCL CVE Search + GitHub Security Advisories
+  try {
+    const cRes = await fetch(`https://cve.circl.lu/api/cve/${encodeURIComponent(cveId)}`, {
+      headers: { Accept: 'application/json', 'User-Agent': 'PramanDesk/2.0' },
+      signal: AbortSignal.timeout(4500)
+    });
+    if (cRes.ok) {
+      const cj = await cRes.json();
+      const cvssScore = Number(cj?.cvss3 ?? cj?.cvss ?? 0);
+      if (cvssScore > 0) {
+        const rawSev = cvssScore >= 9 ? 'CRITICAL' : cvssScore >= 7 ? 'HIGH' : cvssScore >= 4 ? 'MEDIUM' : 'LOW';
+        const description = cleanStr(cj?.summary);
+        const published = cleanStr(cj?.Published).slice(0, 10) || null;
+        const references = (cj?.references || []).slice(0, 8).filter(Boolean);
+        const summary = `${cveId} — CVSS ${cvssScore.toFixed(1)} (${rawSev}), published ${published || 'N/A'}: ${description.slice(0, 180)}`;
+        const out = {
+          ok: true,
+          intent: 'CVE_LOOKUP_CVSS',
+          cve_id: cveId,
+          cvss_score: cvssScore,
+          severity: rawSev,
+          description,
+          published,
+          references,
+          source: 'CIRCL CVE API',
+          confidence: 0.94,
+          summary,
+          explanation: summary,
+          answer: summary,
+          as_of: new Date().toISOString()
+        };
+        CVE_CACHE.set(cacheKey, { at: Date.now(), val: out });
+        return out;
+      }
+    }
+  } catch {}
+
+  try {
+    const gRes = await fetch(`https://api.github.com/advisories?cve_id=${encodeURIComponent(cveId)}`, {
+      headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'PramanDesk/2.0' },
+      signal: AbortSignal.timeout(4500)
+    });
+    if (gRes.ok) {
+      const gj = await gRes.json();
+      const adv = Array.isArray(gj) ? gj[0] : null;
+      const cvssScore = Number(adv?.cvss?.score ?? 0);
+      if (adv && cvssScore > 0) {
+        const rawSev = String(adv.severity || (cvssScore >= 9 ? 'CRITICAL' : cvssScore >= 7 ? 'HIGH' : cvssScore >= 4 ? 'MEDIUM' : 'LOW')).toUpperCase();
+        const description = cleanStr(adv.summary || adv.description);
+        const published = cleanStr(adv.published_at).slice(0, 10) || null;
+        const summary = `${cveId} — CVSS ${cvssScore.toFixed(1)} (${rawSev}), published ${published || 'N/A'}: ${description.slice(0, 180)}`;
+        const out = {
+          ok: true,
+          intent: 'CVE_LOOKUP_CVSS',
+          cve_id: cveId,
+          cvss_score: cvssScore,
+          severity: rawSev,
+          description,
+          published,
+          references: adv.html_url ? [adv.html_url] : [],
+          source: 'GitHub Security Advisories',
+          confidence: 0.93,
+          summary,
+          explanation: summary,
+          answer: summary,
+          as_of: new Date().toISOString()
+        };
+        CVE_CACHE.set(cacheKey, { at: Date.now(), val: out });
+        return out;
+      }
     }
   } catch {}
 

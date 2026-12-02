@@ -122,7 +122,14 @@ const CRYPTO_ASSETS = {
   POL: { id: 'polygon-ecosystem-token', paprika: 'pol-polygon', binance: 'POLUSDT', name: 'POL' },
   PEPE: { id: 'pepe', paprika: 'pepe-pepe', binance: 'PEPEUSDT', name: 'Pepe' },
   WBTC: { id: 'wrapped-bitcoin', paprika: 'wbtc-wrapped-bitcoin', binance: 'WBTCUSDT', name: 'Wrapped Bitcoin' },
-  WETH: { id: 'weth', paprika: 'weth-weth', binance: 'ETHUSDT', name: 'Wrapped Ether' }
+  WETH: { id: 'weth', paprika: 'weth-weth', binance: 'ETHUSDT', name: 'Wrapped Ether' },
+  HYPE: { id: 'hyperliquid', paprika: null, binance: null, name: 'Hyperliquid' },
+  BONK: { id: 'bonk', paprika: 'bonk-bonk', binance: 'BONKUSDT', name: 'Bonk' },
+  DOT: { id: 'polkadot', paprika: 'dot-polkadot', binance: 'DOTUSDT', name: 'Polkadot' },
+  NEAR: { id: 'near', paprika: 'near-near-protocol', binance: 'NEARUSDT', name: 'NEAR Protocol' },
+  LTC: { id: 'litecoin', paprika: 'ltc-litecoin', binance: 'LTCUSDT', name: 'Litecoin' },
+  TRX: { id: 'tron', paprika: 'trx-tron', binance: 'TRXUSDT', name: 'TRON' },
+  SHIB: { id: 'shiba-inu', paprika: 'shib-shiba-inu', binance: 'SHIBUSDT', name: 'Shiba Inu' }
 };
 
 function parseCryptoTarget(params = {}) {
@@ -276,6 +283,24 @@ export async function lookupCryptoPrice(params = {}) {
         })
       );
     }
+    fetchers.push(
+      fetch(`https://api.coingecko.com/api/v3/simple/price?ids=${encodeURIComponent(assetId)}&vs_currencies=usd&include_24hr_change=true&include_market_cap=true`, {
+        headers: UA,
+        signal: AbortSignal.timeout(3500)
+      }).then(async r => {
+        if (!r.ok) throw new Error('coingecko');
+        const j = await r.json();
+        const c = j?.[assetId];
+        if (!c?.usd) throw new Error('coingecko empty');
+        return {
+          price: Number(c.usd),
+          change_24h_pct: Number(c.usd_24h_change ?? 0),
+          market_cap_usd: Number(c.usd_market_cap ?? 0),
+          symbol: target.symbol,
+          source: 'CoinGecko'
+        };
+      })
+    );
 
     const settled = await Promise.allSettled(fetchers);
     const quotes = settled.filter(s => s.status === 'fulfilled').map(s => s.value);

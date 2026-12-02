@@ -1193,7 +1193,7 @@ endpoints:
     description: Malware payload hash listing via Abuse.ch URLhaus.
     params:
       query:
-        optional: [{ name: hash, type: string, intents: ["*"], description: "MD5 or SHA-256" }, { name: query, type: string, intents: ["*"], description: "NL query" }]
+        optional: [{ name: indicator, type: string, intents: ["*"], description: "MD5/SHA-1/SHA-256 hash indicator" }, { name: hash, type: string, intents: ["*"], description: "MD5 or SHA-256" }, { name: query, type: string, intents: ["*"], description: "NL query" }]
   - path: /api/miner/vuln-triage
     external_path: /api/miner/vuln-triage
     method: GET
@@ -1329,7 +1329,7 @@ endpoints:
     description: Deterministic SLA uptime percentage and downtime budget audit.
     params:
       query:
-        optional: [{ name: downtimeMinutes, type: string, intents: ["*"], description: "Observed downtime minutes" }, { name: url, type: string, intents: ["*"], description: "Endpoint URL" }, { name: query, type: string, intents: ["*"], description: "NL query" }]
+        optional: [{ name: service, type: string, intents: ["*"], description: "Service name or endpoint" }, { name: period, type: string, intents: ["*"], description: "Measurement period" }, { name: downtimeMinutes, type: string, intents: ["*"], description: "Observed downtime minutes" }, { name: url, type: string, intents: ["*"], description: "Endpoint URL" }, { name: query, type: string, intents: ["*"], description: "NL query" }]
   - path: /api/miner/smart-contract-audit
     external_path: /api/miner/smart-contract-audit
     method: GET
@@ -1345,7 +1345,7 @@ endpoints:
     description: Static security review for secrets, injection, eval, and transport risks.
     params:
       query:
-        optional: [{ name: code, type: string, intents: ["*"], description: "Code or diff" }, { name: query, type: string, intents: ["*"], description: "NL query" }]
+        optional: [{ name: target, type: string, intents: ["*"], description: "Target repo, endpoint, config, or code" }, { name: code, type: string, intents: ["*"], description: "Code or diff" }, { name: query, type: string, intents: ["*"], description: "NL query" }]
   - path: /api/miner/fraud-detection
     external_path: /api/miner/fraud-detection
     method: GET
@@ -1353,7 +1353,7 @@ endpoints:
     description: Deterministic payment and BEC fraud signal detection.
     params:
       query:
-        optional: [{ name: query, type: string, intents: ["*"], description: "Transaction or payment scenario" }]
+        optional: [{ name: subject, type: string, intents: ["*"], description: "Transaction, entity, or message subject" }, { name: query, type: string, intents: ["*"], description: "Transaction or payment scenario" }]
   - path: /api/miner/travel-disruption
     external_path: /api/miner/travel-disruption
     method: GET
@@ -1361,7 +1361,239 @@ endpoints:
     description: Live airport and transit severe-weather disruption check.
     params:
       query:
-        optional: [{ name: location, type: string, intents: ["*"], description: "Airport or city" }, { name: query, type: string, intents: ["*"], description: "NL query" }]
+        optional: [{ name: route_or_flight, type: string, intents: ["*"], description: "Flight number, route, or airport" }, { name: location, type: string, intents: ["*"], description: "Airport or city" }, { name: query, type: string, intents: ["*"], description: "NL query" }]
+  - path: /api/miner/port-scan
+    external_path: /api/miner/port-scan
+    method: GET
+    intents: [PORT_SCAN_AUDIT_GENERAL]
+    description: Non-intrusive Shodan InternetDB open-port and CVE exposure audit.
+    params:
+      query:
+        optional: [{ name: target, type: string, intents: ["*"], description: "Public IP or domain" }, { name: host, type: string, intents: ["*"], description: "Host" }, { name: query, type: string, intents: ["*"], description: "NL query" }]
+  - path: /api/miner/code-review
+    external_path: /api/miner/code-review
+    method: GET
+    intents: [CODE_REVIEW_GENERAL]
+    description: Automated code quality, maintainability, and bug review.
+    params:
+      query:
+        optional: [{ name: code, type: string, intents: ["*"], description: "Source code or PR diff" }, { name: query, type: string, intents: ["*"], description: "NL query" }]
+  - path: /api/miner/code-patch
+    external_path: /api/miner/code-patch
+    method: GET
+    intents: [CODE_PATCH_VERIFY_GENERAL]
+    description: Mechanical git diff and patch integrity verification.
+    params:
+      query:
+        optional: [{ name: patch, type: string, intents: ["*"], description: "Unified diff or patch" }, { name: query, type: string, intents: ["*"], description: "NL query" }]
+  - path: /api/miner/regression-verify
+    external_path: /api/miner/regression-verify
+    method: GET
+    intents: [REGRESSION_VERIFY_GENERAL]
+    description: Automated test suite and CI output regression verification.
+    params:
+      query:
+        optional: [{ name: output, type: string, intents: ["*"], description: "Test or CI output" }, { name: query, type: string, intents: ["*"], description: "NL query" }]
+  - path: /api/miner/content-extract
+    external_path: /api/miner/content-extract
+    method: GET
+    intents: [CONTENT_EXTRACTION_GENERAL]
+    description: Structured field, amount, date, and entity extraction from text.
+    params:
+      query:
+        optional: [{ name: content, type: string, intents: ["*"], description: "Unstructured content" }, { name: query, type: string, intents: ["*"], description: "NL query" }]
+  - path: /api/miner/content-moderate
+    external_path: /api/miner/content-moderate
+    method: GET
+    intents: [CONTENT_MODERATION_GENERAL]
+    description: Deterministic PII, scam, harassment, and spam moderation.
+    params:
+      query:
+        optional: [{ name: content, type: string, intents: ["*"], description: "Content to moderate" }, { name: query, type: string, intents: ["*"], description: "NL query" }]
+  - path: /api/miner/content-verify
+    external_path: /api/miner/content-verify
+    method: GET
+    intents: [CONTENT_VERIFICATION_GENERAL]
+    description: Content SHA-256 digest and integrity verification.
+    params:
+      query:
+        optional: [{ name: content, type: string, intents: ["*"], description: "Content" }, { name: sha256, type: string, intents: ["*"], description: "Expected SHA-256" }, { name: query, type: string, intents: ["*"], description: "NL query" }]
+  - path: /api/miner/ticket-resolution
+    external_path: /api/miner/ticket-resolution
+    method: GET
+    intents: [CUSTOMER_TICKET_RESOLUTION_GENERAL]
+    description: Customer support conversation resolution and SLA evaluation.
+    params:
+      query:
+        optional: [{ name: ticket, type: string, intents: ["*"], description: "Ticket transcript" }, { name: query, type: string, intents: ["*"], description: "NL query" }]
+  - path: /api/miner/llm-eval
+    external_path: /api/miner/llm-eval
+    method: GET
+    intents: [LLM_OUTPUT_EVALUATION_GENERAL]
+    description: Deterministic factual fidelity, arithmetic, and sanctions check on LLM outputs.
+    params:
+      query:
+        optional: [{ name: output, type: string, intents: ["*"], description: "LLM output" }, { name: query, type: string, intents: ["*"], description: "NL query" }]
+  - path: /api/miner/task-quality
+    external_path: /api/miner/task-quality
+    method: GET
+    intents: [TASK_EXECUTION_QUALITY_GENERAL]
+    description: Task execution completeness and constraint compliance grading.
+    params:
+      query:
+        optional: [{ name: query, type: string, intents: ["*"], description: "Task and execution output" }]
+  - path: /api/miner/sentiment
+    external_path: /api/miner/sentiment
+    method: GET
+    intents: [SENTIMENT_ANALYSIS_GENERAL]
+    description: Deterministic sentiment polarity and confidence scoring.
+    params:
+      query:
+        optional: [{ name: text, type: string, intents: ["*"], description: "Text" }, { name: query, type: string, intents: ["*"], description: "NL query" }]
+  - path: /api/miner/text-classify
+    external_path: /api/miner/text-classify
+    method: GET
+    intents: [TEXT_CLASSIFICATION_GENERAL]
+    description: Zero-shot category classification with supplied labels.
+    params:
+      query:
+        optional: [{ name: text, type: string, intents: ["*"], description: "Text" }, { name: labels, type: string, intents: ["*"], description: "Comma-separated labels" }, { name: query, type: string, intents: ["*"], description: "NL query" }]
+  - path: /api/miner/translate
+    external_path: /api/miner/translate
+    method: GET
+    intents: [LANGUAGE_TRANSLATION_GENERAL]
+    description: Multi-language translation via MyMemory API and Gemini 3 Flash.
+    params:
+      query:
+        optional: [{ name: text, type: string, intents: ["*"], description: "Text to translate" }, { name: target_lang, type: string, intents: ["*"], description: "Target ISO code" }, { name: query, type: string, intents: ["*"], description: "NL query" }]
+  - path: /api/miner/research-synthesis
+    external_path: /api/miner/research-synthesis
+    method: GET
+    intents: [RESEARCH_SYNTHESIS_GENERAL]
+    description: Multi-source OpenAlex, Crossref, GSQ, and Wikipedia research synthesis.
+    params:
+      query:
+        optional: [{ name: query, type: string, intents: ["*"], description: "Research topic" }]
+  - path: /api/miner/chat-completion
+    external_path: /api/miner/chat-completion
+    method: GET
+    intents: [CHAT_COMPLETION_GENERAL]
+    description: Direct reasoning and explanation completion.
+    params:
+      query:
+        optional: [{ name: query, type: string, intents: ["*"], description: "Prompt" }]
+  - path: /api/miner/text-generation
+    external_path: /api/miner/text-generation
+    method: GET
+    intents: [TEXT_GENERATION_GENERAL]
+    description: Structured text generation and summarization.
+    params:
+      query:
+        optional: [{ name: query, type: string, intents: ["*"], description: "Prompt" }]
+  - path: /api/miner/language-generation
+    external_path: /api/miner/language-generation
+    method: GET
+    intents: [LANGUAGE_GENERATION_GENERAL]
+    description: Natural language generation and explanation.
+    params:
+      query:
+        optional: [{ name: query, type: string, intents: ["*"], description: "Prompt" }]
+  - path: /api/miner/agent-task
+    external_path: /api/miner/agent-task
+    method: GET
+    intents: [AGENT_TASK_GENERAL]
+    description: Autonomous AI agent behavior, tool-use, and planning guidance.
+    params:
+      query:
+        optional: [{ name: query, type: string, intents: ["*"], description: "Agent task prompt" }]
+  - path: /api/miner/task-completion
+    external_path: /api/miner/task-completion
+    method: GET
+    intents: [TASK_COMPLETION_GENERAL]
+    description: Multi-step task completion and verification.
+    params:
+      query:
+        optional: [{ name: query, type: string, intents: ["*"], description: "Task prompt" }]
+  - path: /api/miner/ai-text-detect
+    external_path: /api/miner/ai-text-detect
+    method: GET
+    intents: [AI_TEXT_DETECTION_GENERAL]
+    description: Probabilistic stylometric AI-assisted text analysis.
+    params:
+      query:
+        optional: [{ name: text, type: string, intents: ["*"], description: "Text sample" }, { name: query, type: string, intents: ["*"], description: "NL query" }]
+  - path: /api/miner/text-authenticity
+    external_path: /api/miner/text-authenticity
+    method: GET
+    intents: [TEXT_AUTHENTICITY_CHECK_GENERAL]
+    description: Stylometric text authenticity and originality check.
+    params:
+      query:
+        optional: [{ name: text, type: string, intents: ["*"], description: "Text sample" }, { name: query, type: string, intents: ["*"], description: "NL query" }]
+  - path: /api/miner/return-policy
+    external_path: /api/miner/return-policy
+    method: GET
+    intents: [RETURN_POLICY_VERIFY_GENERAL]
+    description: Deterministic return-window date arithmetic and policy verification.
+    params:
+      query:
+        optional: [{ name: query, type: string, intents: ["*"], description: "Purchase/return policy details" }]
+  - path: /api/miner/delivery-window
+    external_path: /api/miner/delivery-window
+    method: GET
+    intents: [DELIVERY_WINDOW_VERIFY_GENERAL]
+    description: Dispatch delivery slot and signature requirement verification.
+    params:
+      query:
+        optional: [{ name: query, type: string, intents: ["*"], description: "Delivery window query" }]
+  - path: /api/miner/ship-rate
+    external_path: /api/miner/ship-rate
+    method: GET
+    intents: [SHIP_RATE_ETA_GENERAL]
+    description: Deterministic shipping rate and transit ETA estimator.
+    params:
+      query:
+        optional: [{ name: query, type: string, intents: ["*"], description: "Origin, destination, weight" }]
+  - path: /api/miner/commerce-purchase
+    external_path: /api/miner/commerce-purchase
+    method: GET
+    intents: [COMMERCE_PURCHASE_VERIFY_GENERAL]
+    description: Order receipt structure and pricing verification.
+    params:
+      query:
+        optional: [{ name: query, type: string, intents: ["*"], description: "Order or receipt text" }]
+  - path: /api/miner/optimal-route
+    external_path: /api/miner/optimal-route
+    method: GET
+    intents: [OPTIMAL_EXECUTION_ROUTE_GENERAL]
+    description: Live ParaSwap DEX aggregator optimal execution route quote.
+    params:
+      query:
+        optional: [{ name: query, type: string, intents: ["*"], description: "Trade size and token pair" }]
+  - path: /api/miner/event-outcome
+    external_path: /api/miner/event-outcome
+    method: GET
+    intents: [EVENT_OUTCOME_RESOLUTION_GENERAL]
+    description: Live Polymarket Gamma API event resolution with honest unresolved floor.
+    params:
+      query:
+        optional: [{ name: event, type: string, intents: ["*"], description: "Event name" }, { name: query, type: string, intents: ["*"], description: "NL query" }]
+  - path: /api/miner/sports-score
+    external_path: /api/miner/sports-score
+    method: GET
+    intents: [SPORTS_SCORE_GENERAL]
+    description: Live TheSportsDB fixture score lookup.
+    params:
+      query:
+        optional: [{ name: fixture, type: string, intents: ["*"], description: "Match or team" }, { name: query, type: string, intents: ["*"], description: "NL query" }]
+  - path: /api/miner/game-result
+    external_path: /api/miner/game-result
+    method: GET
+    intents: [GAME_RESULT_GENERAL]
+    description: Live TheSportsDB completed game result lookup.
+    params:
+      query:
+        optional: [{ name: fixture, type: string, intents: ["*"], description: "Match or team" }, { name: query, type: string, intents: ["*"], description: "NL query" }]
 
 semantics:
   signal_mapping:
@@ -1441,6 +1673,24 @@ semantics:
     - SECURITY_REVIEW_GENERAL
     - FRAUD_DETECTION_GENERAL
     - TRAVEL_DISRUPTION_GENERAL
+    - PORT_SCAN_AUDIT_GENERAL
+    - CODE_REVIEW_GENERAL
+    - CODE_PATCH_VERIFY_GENERAL
+    - REGRESSION_VERIFY_GENERAL
+    - CONTENT_EXTRACTION_GENERAL
+    - CONTENT_MODERATION_GENERAL
+    - CONTENT_VERIFICATION_GENERAL
+    - LLM_OUTPUT_EVALUATION_GENERAL
+    - SENTIMENT_ANALYSIS_GENERAL
+    - TEXT_CLASSIFICATION_GENERAL
+    - LANGUAGE_TRANSLATION_GENERAL
+    - RESEARCH_SYNTHESIS_GENERAL
+    - RETURN_POLICY_VERIFY_GENERAL
+    - DELIVERY_WINDOW_VERIFY_GENERAL
+    - SHIP_RATE_ETA_GENERAL
+    - COMMERCE_PURCHASE_VERIFY_GENERAL
+    - OPTIMAL_EXECUTION_ROUTE_GENERAL
+    - EVENT_OUTCOME_RESOLUTION_GENERAL
 
 docs:
   repository: https://github.com/VishAlgoDev/praman-desk

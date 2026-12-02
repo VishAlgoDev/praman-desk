@@ -323,8 +323,8 @@ export function evaluateMiningIntelligencePrompt(rawText = '') {
     };
   }
 
-  // General Queensland Gold Mining query
-  if (/Queensland/i.test(text) && (/gold/i.test(text) || /mine/i.test(text) || /mining/i.test(text) || /GSQ/i.test(text))) {
+  // General Queensland Gold Mining query (only when no specific mine/lode entity is requested)
+  if (/Queensland/i.test(text) && (/gold/i.test(text) || /mine/i.test(text) || /mining/i.test(text) || /GSQ/i.test(text)) && !/\b(?:lode|kidston|black\s+jack|mount\s+coolon|horn\s+island|tick\s+hill|content)\b/i.test(text)) {
     return {
       site: 'Queensland Historical Goldfields (Overview)',
       state: 'Queensland',
@@ -522,7 +522,7 @@ export function evaluateMiningIntelligencePrompt(rawText = '') {
   }
 
   // Case 12: Universal Global Resource Extractor for ANY other deposit, entity, or search prompt
-  const detectedName = text.replace(/\b(?:what\s+is|tell\s+me\s+about|query|history\s+of|historical\s+records?\s+for|information\s+on|mine|deposit|goldfield)\b\s*/gi, '').replace(/\s+/g, ' ').trim() || text;
+  const detectedName = text.replace(/\b(?:what\s+is|tell\s+me\s+about|query|history\s+of|historical\s+records?\s+for|information\s+on|mine|mines|gold|deposit|goldfield|queensland|qld|australia|location|tenure)\b\s*/gi, '').replace(/\s+/g, ' ').trim() || text;
   let jurisdictionCountry = 'International';
   let jurisdictionState = 'Global Geological District';
   let authorityName = 'Global Earth Science & Geological Survey Consortium (USGS / BGS / GA)';

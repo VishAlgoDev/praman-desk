@@ -134,8 +134,8 @@ async function fetchCountersignMemo(memoId) {
 /**
  * Load the authoritative Countersign memo. Returns { memo, error } and never throws.
  */
-async function loadCountersignMemo({ memoId, memoUrl }) {
-  const ref = resolveCountersignMemoRef({ memoId, memoUrl });
+async function loadCountersignMemo({ memoId, id, memoUrl, url }) {
+  const ref = resolveCountersignMemoRef({ memoId: memoId || id, memoUrl: memoUrl || url });
   if (ref.error) return { memo: null, error: ref.error };
   if (!ref.id) return { memo: null, error: 'No memoId or memoUrl supplied' };
   try {
@@ -155,7 +155,7 @@ async function loadCountersignMemo({ memoId, memoUrl }) {
  * supplier is used if Countersign adds one. When neither source exists, the caller cannot be checked (COUNTERSIGN_MEMO_UNBOUND).
  */
 function extractCountersignMemo(memo) {
-  let poId = memo.poId ?? null;
+  let poId = memo.poId ?? memo.subject?.fields?.['po-id'] ?? memo.subject?.fields?.poId ?? null;
   const packetRaw = memo.subject?.fields?.['order-packet'];
   if (!poId && packetRaw) {
     try {
@@ -375,6 +375,7 @@ export async function executeVerifiedAutonomousProcurement(job = {}) {
       // Without a PO id or supplier in the source, the caller's PO and supplier cannot be checked.
       if (!csMemo.poId || !csMemo.supplier) countersignFlags.push('COUNTERSIGN_MEMO_UNBOUND');
     } else {
+      csMemo = extractCountersignMemo(csRequest);
       csMemoSource = 'caller_supplied';
       csMemoFetchError = loaded.error;
       countersignFlags.push('COUNTERSIGN_MEMO_UNBOUND');

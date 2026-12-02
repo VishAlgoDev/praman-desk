@@ -12,6 +12,9 @@
 
 import crypto from 'node:crypto';
 import { formatUnits } from 'viem';
+import { lookupPublicGeologicalSurvey } from './intelligence/mining-intelligence.mjs';
+
+const MINING_GEOLOGY_QUERY_RE = /\b(?:mine|mines|goldfield|goldfields|lode|reef|gold\s+rush|quarry|deposit|gsq|tenure|charters\s+towers|hodgkinson|gympie|kidston|tick\s+hill|mount\s+coolon|horn\s+island|tyrconnel|black\s+jack)\b/i;
 
 // Public verified JSON-RPC endpoints for EVM chains (healthy low-latency archive-capable nodes first)
 const RPC_ENDPOINTS = {
@@ -256,6 +259,20 @@ export async function executeWebSearch({ query, question, q, prompt, text } = {}
   const sources = [];
   let answer = '';
   let brief = '';
+
+  // 0. Geological / historical mining survey route (prevents off-topic Wikipedia hits like "geomagnetism" for "Black Jack Lode")
+  if (MINING_GEOLOGY_QUERY_RE.test(rawQuery)) {
+    try {
+      const geo = await lookupPublicGeologicalSurvey(rawQuery);
+      if (geo && (geo.verdict === 'VERIFIED_HISTORICAL_RECORD' || geo.verdict === 'VERIFIED_HISTORICAL_DOSSIER' || (geo.verdict === 'PUBLIC_SURVEY_MATCH_UNRECONCILED' && geo.citations?.length > 0))) {
+        answer = geo.summary || geo.explanation;
+        brief = String(answer).slice(0, 80);
+        for (const c of geo.citations || []) {
+          if (c?.url) sources.push(c.url);
+        }
+      }
+    } catch {}
+  }
 
   // 1. Dynamic weather query check
   const weatherMatch = rawQuery.match(/(?:weather|temperature|forecast)(?:\s+(?:in|for|at))?\s+([a-zA-Z\s]+)/i) ||
@@ -533,49 +550,56 @@ export async function executeWebSearch({ query, question, q, prompt, text } = {}
         const wData = await wRes.json();
         const hits = wData.query?.search || [];
         if (hits.length > 0) {
-          const topicTokens = wikiQuery.toLowerCase().split(/\W+/).filter(t => t.length >= 3 && !/^(?:what|the|and|for|with|from|does|about|cite|sources|evidence|say)$/.test(t));
+          const topicTokens = wikiQuery.toLowerCase().split(/\W+/).filter(t => t.length >= 3 && !/^(?:what|the|and|for|with|from|does|about|cite|sources|evidence|say|history|location|tell)$/.test(t));
           const rankedHits = [...hits].map((h, idx) => {
             const titleLc = String(h.title || '').toLowerCase();
             const snipLc = String(h.snippet || '').toLowerCase();
             let rel = hits.length - idx;
+            let titleMatches = 0;
             for (const tok of topicTokens) {
-              if (titleLc.includes(tok)) rel += 15;
+              if (titleLc.includes(tok)) { rel += 15; titleMatches++; }
               if (snipLc.includes(tok)) rel += 4;
             }
             if (/^closed-ended question$/i.test(h.title || '')) rel -= 50;
-            return { h, rel };
+            return { h, rel, titleMatches };
           }).sort((a, b) => b.rel - a.rel);
-          const bestHit = rankedHits[0].h;
-          const pageTitle = bestHit.title;
-          const pageUrl = `https://en.wikipedia.org/wiki/${encodeURIComponent(pageTitle.replace(/ /g, '_'))}`;
-          sources.push(pageUrl);
+          const strongTokens = topicTokens.filter(t => t.length >= 4);
+          const topRanked = rankedHits[0];
+          const bestHit = (strongTokens.length >= 1 && topRanked.titleMatches === 0 && topRanked.rel < 10)
+            ? null
+            : topRanked.h;
+          if (bestHit) {
+            const pageTitle = bestHit.title;
+            const pageUrl = `https://en.wikipedia.org/wiki/${encodeURIComponent(pageTitle.replace(/ /g, '_'))}`;
+            sources.push(pageUrl);
 
-          const cleanSnippets = rankedHits.slice(0, 3)
-            .map(({ h }) => (h.snippet || '').replace(/<[^>]+>/g, '').replace(/&quot;/g, '"').replace(/&#039;/g, "'").trim())
-            .filter(Boolean);
+            const cleanSnippets = rankedHits.slice(0, 3)
+              .map(({ h }) => (h.snippet || '').replace(/<[^>]+>/g, '').replace(/&quot;/g, '"').replace(/&#039;/g, "'").trim())
+              .filter(Boolean);
 
-          let extract = '';
-          try {
-            const summaryUrl = `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(pageTitle.replace(/ /g, '_'))}`;
-            const sRes = await fetch(summaryUrl, {
-              headers: { 'User-Agent': 'PramanDesk-Intelligence/2.0' },
-              signal: AbortSignal.timeout(3000)
-            });
-            if (sRes.ok) {
-              const sData = await sRes.json();
-              if (sData.extract) extract = sData.extract;
-              if (sData.description) brief = sData.description;
+            let extract = '';
+            try {
+              const summaryUrl = `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(pageTitle.replace(/ /g, '_'))}`;
+              const sRes = await fetch(summaryUrl, {
+                headers: { 'User-Agent': 'PramanDesk-Intelligence/2.0' },
+                signal: AbortSignal.timeout(3000)
+              });
+              if (sRes.ok) {
+                const sData = await sRes.json();
+                if (sData.extract) extract = sData.extract;
+                if (sData.description) brief = sData.description;
+              }
+            } catch (e) {}
+
+            if (cleanSnippets.length > 0 && extract) {
+              answer = `${extract}\n\nSearch Context:\n` + cleanSnippets.map((s, idx) => `[${idx + 1}] ${s}`).join('\n');
+            } else {
+              answer = extract || cleanSnippets.join(' ') || `Factual verification for ${pageTitle}.`;
             }
-          } catch (e) {}
 
-          if (cleanSnippets.length > 0 && extract) {
-            answer = `${extract}\n\nSearch Context:\n` + cleanSnippets.map((s, idx) => `[${idx + 1}] ${s}`).join('\n');
-          } else {
-            answer = extract || cleanSnippets.join(' ') || `Factual verification for ${pageTitle}.`;
+            const firstExtractSentence = extract ? extract.split(/(?<=[.!?])\s+/)[0] : '';
+            brief = (firstExtractSentence || cleanSnippets[0] || pageTitle).slice(0, 80);
           }
-
-          const firstExtractSentence = extract ? extract.split(/(?<=[.!?])\s+/)[0] : '';
-          brief = (firstExtractSentence || cleanSnippets[0] || pageTitle).slice(0, 80);
         }
       }
     } catch (e) {}
@@ -667,6 +691,30 @@ export async function executeResearchQuery({ query, question, q, prompt, text } 
       brief: macroPolicy.brief,
       confidence: 0.95
     };
+  }
+
+  if (MINING_GEOLOGY_QUERY_RE.test(rawQuery)) {
+    try {
+      const geo = await lookupPublicGeologicalSurvey(rawQuery);
+      if (geo && (geo.verdict === 'VERIFIED_HISTORICAL_RECORD' || geo.verdict === 'VERIFIED_HISTORICAL_DOSSIER' || (geo.verdict === 'PUBLIC_SURVEY_MATCH_UNRECONCILED' && geo.citations?.length > 0))) {
+        const citeUrls = (geo.citations || []).map(c => c.url).filter(Boolean);
+        return {
+          status: 'ok',
+          query: rawQuery,
+          verdict: geo.verdict,
+          found: true,
+          answer: geo.summary || geo.explanation,
+          summary: geo.summary || geo.explanation,
+          reason: geo.summary || geo.explanation,
+          key_findings: [geo.summary || geo.explanation],
+          sources: citeUrls,
+          citations: citeUrls,
+          evidence: (geo.citations || []).map(c => ({ claim: c.title || geo.site, source: c.source, url: c.url })),
+          brief: String(geo.summary || geo.site).slice(0, 80),
+          confidence: geo.confidence ?? 0.75
+        };
+      }
+    } catch {}
   }
 
   const topic = extractResearchKeywords(rawQuery) || rawQuery;
