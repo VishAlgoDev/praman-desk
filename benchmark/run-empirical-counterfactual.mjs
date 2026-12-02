@@ -111,6 +111,10 @@ function readLlmKeys() {
       if (m && LLM_KEY_NAMES.includes(m[1]) && m[2] && !found[m[1]]) {
         found[m[1]] = m[2].replace(/^['"]|['"]$/g, '');
       }
+      // Generic LLM_API_KEY holding a Google AI Studio key (AIza... / AQ....) -> Gemini.
+      if (m && m[1] === 'LLM_API_KEY' && !found.GEMINI_API_KEY && /^['"]?(?:AIza|AQ\.)/.test(m[2])) {
+        found.GEMINI_API_KEY = m[2].replace(/^['"]|['"]$/g, '');
+      }
     }
   }
   for (const k of LLM_KEY_NAMES) {
@@ -241,12 +245,12 @@ const LLM_PROVIDERS = [
   {
     name: 'gemini',
     key: 'GEMINI_API_KEY',
-    model: process.env.GEMINI_BASELINE_MODEL || 'gemini-2.0-flash',
+    model: process.env.GEMINI_BASELINE_MODEL || 'gemini-3-flash-preview',
     call: async (model, key, prompt) => {
       const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
         method: 'POST',
         headers: { 'x-goog-api-key': key, 'content-type': 'application/json' },
-        body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { temperature: 0, maxOutputTokens: 200 } }),
+        body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { temperature: 0, maxOutputTokens: 2048 } }),
         signal: AbortSignal.timeout(TIMEOUT_MS)
       });
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
@@ -261,6 +265,15 @@ const LLM_PROVIDERS = [
     call: openAiCompatible('https://integrate.api.nvidia.com/v1/chat/completions')
   }
 ];
+
+// Retry transient provider errors (429 rate limit, 5xx overload) with backoff; latency is the successful attempt.
+async function withRetry(fn) {
+  let last;
+  for (let i = 0; i < 5; i++) {
+    try { return await fn(); } catch (e) { last = e; if (!/HTTP (?:429|5\d\d)|timeout|aborted/i.test(String(e.message))) throw e; await new Promise(r => setTimeout(r, 4000 * (i + 1))); }
+  }
+  throw last;
+}
 
 async function runArmA(tasks, keys, labelSynonyms) {
   const available = LLM_PROVIDERS.filter(p => keys[p.key]);
@@ -279,7 +292,7 @@ async function runArmA(tasks, keys, labelSynonyms) {
   for (const p of available) {
     const t0 = performance.now();
     try {
-      firstText = await p.call(p.model, keys[p.key], tasks[0].prompt);
+      firstText = await withRetry(() => p.call(p.model, keys[p.key], tasks[0].prompt));
       firstLatency = Math.round(performance.now() - t0);
       chosen = p;
       break;
@@ -300,8 +313,9 @@ async function runArmA(tasks, keys, labelSynonyms) {
         text = firstText;
         latency = firstLatency;
       } else {
+        await new Promise(r => setTimeout(r, 1500));
         const t0 = performance.now();
-        text = await chosen.call(chosen.model, keys[chosen.key], t.prompt);
+        text = await withRetry(() => chosen.call(chosen.model, keys[chosen.key], t.prompt));
         latency = Math.round(performance.now() - t0);
       }
       rows.push({ status: 'ok', ...gradeText(t.check, text, labelSynonyms), latency_ms: latency });

@@ -1,6 +1,6 @@
 # With vs Without Telegraph: Empirical Counterfactual Benchmark
 
-> Run date: 2026-12-02T04:25:49.317Z
+> Run date: 2026-12-02T05:44:56.008Z
 > Reproduce: `npm run benchmark:empirical` (or `node benchmark/run-empirical-counterfactual.mjs`)
 > Raw data: `benchmark/empirical-results.json`. Tasks: `benchmark/tasks.json`.
 
@@ -18,9 +18,9 @@ The arms are:
 
 | Arm | What it is | Status | Tasks attempted | Correct | Accuracy | Median latency |
 |---|---|---|---|---|---|---|
-| A | Bare LLM, no tools | not run | 0 | 0 | - | - |
+| A | Bare LLM, no tools | ran (gemini / gemini-3-flash-preview) | 24 | 18 | 75% | 3524.5 ms |
 | B | Raw Telegraph ranked route (paid) | not run | 0 | 0 | - | - |
-| C | Praman Desk local server | ran (praman-desk-local) | 24 | 24 | 100% | 42 ms |
+| C | Praman Desk local server | ran (praman-desk-local) | 24 | 24 | 100% | 52.5 ms |
 
 Accuracy is correct answers divided by all attempted tasks. Errors count as misses.
 
@@ -28,12 +28,12 @@ Accuracy is correct answers divided by all attempted tasks. Errors count as miss
 
 | Category | C (Praman Desk) | A (bare LLM) | B (Telegraph raw) |
 |---|---|---|---|
-| sanctions | 4/4 | - | - |
-| invoice_arithmetic | 4/4 | - | - |
-| cve_cvss | 4/4 | - | - |
-| erc20_supply | 4/4 | - | - |
-| contract_obligation | 4/4 | - | - |
-| wash_trading | 4/4 | - | - |
+| sanctions | 4/4 | 4/4 | - |
+| invoice_arithmetic | 4/4 | 4/4 | - |
+| cve_cvss | 4/4 | 3/4 | - |
+| erc20_supply | 4/4 | 1/4 | - |
+| contract_obligation | 4/4 | 4/4 | - |
+| wash_trading | 4/4 | 2/4 | - |
 
 ## Praman Desk misses
 
@@ -41,10 +41,9 @@ Accuracy is correct answers divided by all attempted tasks. Errors count as miss
 
 ## Arms not run
 
-- **Arm A**: No LLM provider key found. Checked OPENROUTER_API_KEY, OPENAI_API_KEY, ANTHROPIC_API_KEY, GEMINI_API_KEY, NVIDIA_API_KEY in the environment, .env and .env.local.
 - **Arm B**: TELEGRAPH_LIVE is not set to 1. Live paid calls are off by default, so nothing was spent.
 
-Without arm A or B, this run does not measure a with-vs-without difference. It only measures how often Praman Desk gave the expected answer on these tasks.
+
 
 ## Notes on truth and checks
 
