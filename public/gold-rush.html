@@ -216,7 +216,7 @@
     <section class="card" aria-labelledby="gr-au-heading">
       <h2 id="gr-au-heading" style="margin-top:0;font-size:1.1rem">Australian Tenure-Holder Verification (ASIC / ABN / ACN)</h2>
       <p style="margin:0.25rem 0 0.85rem;color:var(--muted);font-size:0.9rem">Jurisdiction-enforced Australian corporate lookup (<span class="mono">country=AU</span>) — excludes foreign same-name entities.</p>
-      <form id="gr-au-form" class="search-row" novalidate>
+      <form id="gr-au-form" class="search-grid" novalidate>
         <input id="gr-au-query" type="search" value="JUBILEE METALS LIMITED" placeholder="Enter Australian company or ACN/ABN (e.g. JUBILEE METALS LIMITED)..." aria-label="Australian company name or ACN" required />
         <button id="gr-au-submit" type="submit">Verify AU Entity</button>
       </form>
@@ -322,7 +322,7 @@
                   <caption id="gr-cites-cap">Live Geological Survey Citations (${cites.length})</caption>
                   <thead><tr><th>Source</th><th>Record Title</th><th>Reference Link</th></tr></thead>
                   <tbody>
-                    ${cites.map((c) => `<tr><th scope="row">${esc(c.source)}</th><td data-label="Title">${esc(c.title)}</td><td data-label="Link"><a href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.url)}</a></td></tr>`).join("")}
+                    ${cites.map((c) => { const safeHref = /^https?:\/\//i.test(String(c.url || "")) ? esc(c.url) : "#"; return `<tr><th scope="row">${esc(c.source)}</th><td data-label="Title">${esc(c.title)}</td><td data-label="Link"><a href="${safeHref}" target="_blank" rel="noopener">${esc(c.url)}</a></td></tr>`; }).join("")}
                   </tbody>
                 </table>
               </div>` : ""}

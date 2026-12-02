@@ -1393,7 +1393,7 @@ endpoints:
     description: Automated test suite and CI output regression verification.
     params:
       query:
-        optional: [{ name: output, type: string, intents: ["*"], description: "Test or CI output" }, { name: query, type: string, intents: ["*"], description: "NL query" }]
+        optional: [{ name: change, type: string, intents: ["*"], description: "Code or API change" }, { name: output, type: string, intents: ["*"], description: "Test or CI output" }, { name: query, type: string, intents: ["*"], description: "NL query" }]
   - path: /api/miner/content-extract
     external_path: /api/miner/content-extract
     method: GET
@@ -1401,7 +1401,7 @@ endpoints:
     description: Structured field, amount, date, and entity extraction from text.
     params:
       query:
-        optional: [{ name: content, type: string, intents: ["*"], description: "Unstructured content" }, { name: query, type: string, intents: ["*"], description: "NL query" }]
+        optional: [{ name: fields, type: string, intents: ["*"], description: "Fields to extract" }, { name: content, type: string, intents: ["*"], description: "Unstructured content" }, { name: query, type: string, intents: ["*"], description: "NL query" }]
   - path: /api/miner/content-moderate
     external_path: /api/miner/content-moderate
     method: GET
@@ -1409,7 +1409,7 @@ endpoints:
     description: Deterministic PII, scam, harassment, and spam moderation.
     params:
       query:
-        optional: [{ name: content, type: string, intents: ["*"], description: "Content to moderate" }, { name: query, type: string, intents: ["*"], description: "NL query" }]
+        optional: [{ name: text, type: string, intents: ["*"], description: "Text to moderate" }, { name: content, type: string, intents: ["*"], description: "Content to moderate" }, { name: query, type: string, intents: ["*"], description: "NL query" }]
   - path: /api/miner/content-verify
     external_path: /api/miner/content-verify
     method: GET
@@ -1433,7 +1433,7 @@ endpoints:
     description: Deterministic factual fidelity, arithmetic, and sanctions check on LLM outputs.
     params:
       query:
-        optional: [{ name: output, type: string, intents: ["*"], description: "LLM output" }, { name: query, type: string, intents: ["*"], description: "NL query" }]
+        optional: [{ name: task, type: string, intents: ["*"], description: "Task prompt" }, { name: output, type: string, intents: ["*"], description: "LLM output" }, { name: query, type: string, intents: ["*"], description: "NL query" }]
   - path: /api/miner/task-quality
     external_path: /api/miner/task-quality
     method: GET
@@ -1457,7 +1457,7 @@ endpoints:
     description: Zero-shot category classification with supplied labels.
     params:
       query:
-        optional: [{ name: text, type: string, intents: ["*"], description: "Text" }, { name: labels, type: string, intents: ["*"], description: "Comma-separated labels" }, { name: query, type: string, intents: ["*"], description: "NL query" }]
+        optional: [{ name: text, type: string, intents: ["*"], description: "Text" }, { name: categories, type: string, intents: ["*"], description: "Categories" }, { name: labels, type: string, intents: ["*"], description: "Comma-separated labels" }, { name: query, type: string, intents: ["*"], description: "NL query" }]
   - path: /api/miner/translate
     external_path: /api/miner/translate
     method: GET
@@ -1465,7 +1465,7 @@ endpoints:
     description: Multi-language translation via MyMemory API and Gemini 3 Flash.
     params:
       query:
-        optional: [{ name: text, type: string, intents: ["*"], description: "Text to translate" }, { name: target_lang, type: string, intents: ["*"], description: "Target ISO code" }, { name: query, type: string, intents: ["*"], description: "NL query" }]
+        optional: [{ name: text, type: string, intents: ["*"], description: "Text to translate" }, { name: target_language, type: string, intents: ["*"], description: "Target language" }, { name: target_lang, type: string, intents: ["*"], description: "Target ISO code" }, { name: query, type: string, intents: ["*"], description: "NL query" }]
   - path: /api/miner/research-synthesis
     external_path: /api/miner/research-synthesis
     method: GET
@@ -1473,7 +1473,7 @@ endpoints:
     description: Multi-source OpenAlex, Crossref, GSQ, and Wikipedia research synthesis.
     params:
       query:
-        optional: [{ name: query, type: string, intents: ["*"], description: "Research topic" }]
+        optional: [{ name: question, type: string, intents: ["*"], description: "Research question" }, { name: query, type: string, intents: ["*"], description: "Research topic" }]
   - path: /api/miner/chat-completion
     external_path: /api/miner/chat-completion
     method: GET
@@ -1537,7 +1537,7 @@ endpoints:
     description: Deterministic return-window date arithmetic and policy verification.
     params:
       query:
-        optional: [{ name: query, type: string, intents: ["*"], description: "Purchase/return policy details" }]
+        optional: [{ name: retailer, type: string, intents: ["*"], description: "Retailer or merchant" }, { name: query, type: string, intents: ["*"], description: "Purchase/return policy details" }]
   - path: /api/miner/delivery-window
     external_path: /api/miner/delivery-window
     method: GET
@@ -1545,7 +1545,7 @@ endpoints:
     description: Dispatch delivery slot and signature requirement verification.
     params:
       query:
-        optional: [{ name: query, type: string, intents: ["*"], description: "Delivery window query" }]
+        optional: [{ name: carrier, type: string, intents: ["*"], description: "Carrier" }, { name: route, type: string, intents: ["*"], description: "Delivery route" }, { name: query, type: string, intents: ["*"], description: "Delivery window query" }]
   - path: /api/miner/ship-rate
     external_path: /api/miner/ship-rate
     method: GET
@@ -1553,7 +1553,7 @@ endpoints:
     description: Deterministic shipping rate and transit ETA estimator.
     params:
       query:
-        optional: [{ name: query, type: string, intents: ["*"], description: "Origin, destination, weight" }]
+        optional: [{ name: origin, type: string, intents: ["*"], description: "Origin" }, { name: destination, type: string, intents: ["*"], description: "Destination" }, { name: weight_kg, type: string, intents: ["*"], description: "Weight in kg" }, { name: query, type: string, intents: ["*"], description: "Origin, destination, weight" }]
   - path: /api/miner/commerce-purchase
     external_path: /api/miner/commerce-purchase
     method: GET
@@ -1561,7 +1561,7 @@ endpoints:
     description: Order receipt structure and pricing verification.
     params:
       query:
-        optional: [{ name: query, type: string, intents: ["*"], description: "Order or receipt text" }]
+        optional: [{ name: order_id, type: string, intents: ["*"], description: "Order ID" }, { name: merchant, type: string, intents: ["*"], description: "Merchant" }, { name: query, type: string, intents: ["*"], description: "Order or receipt text" }]
   - path: /api/miner/optimal-route
     external_path: /api/miner/optimal-route
     method: GET
@@ -1569,7 +1569,7 @@ endpoints:
     description: Live ParaSwap DEX aggregator optimal execution route quote.
     params:
       query:
-        optional: [{ name: query, type: string, intents: ["*"], description: "Trade size and token pair" }]
+        optional: [{ name: pair, type: string, intents: ["*"], description: "Token pair" }, { name: query, type: string, intents: ["*"], description: "Trade size and token pair" }]
   - path: /api/miner/event-outcome
     external_path: /api/miner/event-outcome
     method: GET

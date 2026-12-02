@@ -71,7 +71,7 @@ async function fetchEcbFxRate(fromCur, toCur) {
 export async function verifyEnterpriseAgentOutput(payload = {}, options = {}) {
   const t0 = performance.now();
   const modelName = String(payload.model || 'tencent-hunyuan-enterprise-agent').trim();
-  const rawAgentOutput = String(payload.agentOutput || payload.output || payload.responseText || payload.summary || '').trim();
+  const rawAgentOutput = String(payload.agentOutput || payload.output || payload.responseText || payload.summary || payload.text || '').trim();
   const explicitPrompt = String(payload.prompt || payload.task || '').trim();
 
   let generatedOutput = rawAgentOutput;
@@ -101,12 +101,12 @@ export async function verifyEnterpriseAgentOutput(payload = {}, options = {}) {
   }
 
   const extracted = extractAgentClaimsFromText(generatedOutput);
-  const rawVendorInput = String(payload.vendor || payload.vendorName || payload.company || '').trim();
+  const rawVendorInput = String(payload.vendor || payload.vendorName || payload.company || payload.supplier || '').trim();
   const vendorIsDomain = !/\s/.test(rawVendorInput) && /^[a-z0-9.-]+\.[a-z]{2,}$/i.test(rawVendorInput);
   const targetVendor = vendorIsDomain ? '' : rawVendorInput;
   const targetDomain = String(payload.domain || payload.paymentUrl || (vendorIsDomain ? rawVendorInput : '') || extracted.urlOrDomains[0] || '').trim();
   const targetRecipient = String(payload.recipientAddress || payload.walletAddress || extracted.evmMatches[0] || '').trim();
-  const claimedTotal = Number(payload.claimedTotal ?? payload.invoiceAmount ?? payload.spendAmountUsdc ?? extracted.primaryMoneyAmount ?? 0);
+  const claimedTotal = Number(payload.claimedTotal ?? payload.invoiceAmount ?? payload.spendAmountUsdc ?? payload.totalAmount ?? extracted.primaryMoneyAmount ?? 0);
   const expectedTotal = Number(payload.expectedTotal ?? payload.poAmount ?? claimedTotal);
   const exposureBasis = Number.isFinite(claimedTotal) && claimedTotal > 0 ? claimedTotal : (Number.isFinite(expectedTotal) && expectedTotal > 0 ? expectedTotal : 0);
 

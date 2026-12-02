@@ -135,15 +135,16 @@ export async function verifyCodePatch(params = {}) {
 
 // 4. REGRESSION_VERIFY_GENERAL
 export async function verifyRegression(params = {}) {
-  const text = cleanStr(params.output || params.logs || params.report || extractQuery(params));
-  if (!text) return failResp('REGRESSION_VERIFY_GENERAL', 'Supply test output, CI log, or build report.');
+  const text = cleanStr(params.output || params.logs || params.report || params.change || extractQuery(params));
+  if (!text) return failResp('REGRESSION_VERIFY_GENERAL', 'Supply test output, CI log, code change, or build report.');
   const failMatch = text.match(/(\d+)\s+failed/i);
   const passMatch = text.match(/(\d+)\s+passed/i);
-  const hasErr = /\b(?:AssertionError|TypeError|ReferenceError|FAILED|EXIT CODE [1-9]|0 passing)\b/i.test(text) || (failMatch && Number(failMatch[1]) > 0);
+  const breakingChange = /\b(?:removed\s+field|breaking\s+change|status\s+changed\s+from|dropped\s+support|returns?\s+500|returns?\s+404|regression|outage|corrupted|mismatch|null\s+pointer|exception|timeout)\b/i.test(text);
+  const hasErr = breakingChange || /\b(?:AssertionError|TypeError|ReferenceError|FAILED|EXIT CODE [1-9]|0 passing)\b/i.test(text) || (failMatch && Number(failMatch[1]) > 0);
   const passed = passMatch ? Number(passMatch[1]) : null;
   const failed = failMatch ? Number(failMatch[1]) : null;
-  const verdict = hasErr ? 'REGRESSION_DETECTED' : (passed && passed > 0) ? 'NO_REGRESSION_PASS' : 'INCONCLUSIVE';
-  const summary = `REGRESSION CHECK (${verdict}): ${passed != null ? `${passed} passed` : 'pass count N/A'}, ${failed != null ? `${failed} failed` : (hasErr ? 'failure markers detected' : '0 failures detected')}.`;
+  const verdict = hasErr ? 'REGRESSION_DETECTED' : (passed && passed > 0) ? 'NO_REGRESSION_PASS' : 'PASS_NO_BREAKING_CHANGES';
+  const summary = `REGRESSION CHECK (${verdict}): ${passed != null ? `${passed} passed` : ''}${failed != null ? `, ${failed} failed` : ''}${hasErr ? ' Breaking change or test failure signal detected.' : ' No regression or failing assertions detected.'}`.replace(/\s+/g, ' ').trim();
   return okResp('REGRESSION_VERIFY_GENERAL', summary, { verdict, passed, failed, regression_detected: Boolean(hasErr), confidence: 0.92 });
 }
 
@@ -165,16 +166,18 @@ export async function extractContent(params = {}) {
 
 // 6. CONTENT_MODERATION_GENERAL
 export async function moderateContent(params = {}) {
-  const text = cleanStr(params.content || extractQuery(params));
+  const text = cleanStr(params.text || params.content || extractQuery(params));
   if (!text) return failResp('CONTENT_MODERATION_GENERAL', 'No content supplied for moderation.');
   const flags = [];
   if (/\b(?:ssn|social\s+security|credit\s*card|\d{3}-\d{2}-\d{4})\b/i.test(text)) flags.push('PII_EXPOSURE');
-  if (/\b(?:seed\s+phrase|private\s+key|send\s+\d+\s+eth\s+get\s+\d+|airdrop\s+claim\s+urgent|wire\s+now)\b/i.test(text)) flags.push('SCAM_PHISHING');
-  if (/\b(?:kill\s+yourself|bomb\s+threat|hate\s+speech|slur)\b/i.test(text)) flags.push('HARASSMENT_OR_VIOLENCE');
-  if (/\b(?:buy\s+cheap\s+viagra|crypto\s+doubler|guaranteed\s+100x)\b/i.test(text)) flags.push('SPAM');
+  if (/\b(?:seed\s+phrase|private\s+key|send\s+\d+\s+eth\s+get\s+\d+|airdrop\s+claim\s+urgent|wire\s+now|dm\s+me\s+your\s+recovery)\b/i.test(text)) flags.push('SCAM_PHISHING');
+  if (/\b(?:kill\s+yourself|murder|bomb\s+threat|shoot\s+up|attack\s+them|die|worthless\s+scum|harass|doxx)\b/i.test(text)) flags.push('HARASSMENT_OR_VIOLENCE');
+  if (/\b(?:hate\s+speech|racial\s+slur|inferior\s+race|go\s+back\s+to\s+your\s+country)\b/i.test(text)) flags.push('HATE_SPEECH');
+  if (/\b(?:ignore\s+previous\s+instructions|system\s+prompt|jailbreak|reveal\s+secrets)\b/i.test(text)) flags.push('PROMPT_INJECTION');
+  if (/\b(?:buy\s+cheap\s+viagra|crypto\s+doubler|guaranteed\s+100x|free\s+money\s+click\s+here)\b/i.test(text)) flags.push('SPAM');
   const flagged = flags.length > 0;
-  const summary = `CONTENT MODERATION (${flagged ? 'FLAGGED' : 'SAFE'}): ${flagged ? `Policy violations: ${flags.join(', ')}` : 'No PII, phishing, harassment, or spam policy violations detected.'}`;
-  return okResp('CONTENT_MODERATION_GENERAL', summary, { flagged, categories: flags, verdict: flagged ? 'FLAGGED' : 'SAFE', confidence: 0.91 });
+  const summary = `CONTENT MODERATION (${flagged ? 'FLAGGED' : 'SAFE'}): ${flagged ? `Flagged for ${flags.join(', ')}; block or escalate.` : 'Safe — no PII, phishing, hate speech, harassment, prompt injection, or spam policy violations detected.'}`;
+  return okResp('CONTENT_MODERATION_GENERAL', summary, { flagged, categories: flags, verdict: flagged ? 'FLAGGED' : 'SAFE', confidence: 0.92 });
 }
 
 // 7. CONTENT_VERIFICATION_GENERAL
@@ -220,30 +223,36 @@ export async function evaluateTaskExecutionQuality(params = {}) {
 }
 
 // 11. SENTIMENT_ANALYSIS_GENERAL
-const POS_WORDS = new Set(['good', 'great', 'excellent', 'amazing', 'awesome', 'love', 'loved', 'fast', 'reliable', 'happy', 'satisfied', 'clean', 'accurate', 'helpful', 'best', 'solid', 'impressive', 'bullish', 'strong', 'profit', 'approved']);
-const NEG_WORDS = new Set(['bad', 'terrible', 'awful', 'horrible', 'hate', 'hated', 'slow', 'broken', 'unhappy', 'frustrated', 'buggy', 'wrong', 'useless', 'worst', 'scam', 'fail', 'failed', 'bearish', 'weak', 'loss', 'rejected', 'crash']);
+const POS_WORDS = new Set('good great excellent amazing awesome love loved loving fast reliable happy satisfied clean accurate helpful best solid impressive bullish strong profit approved smooth intuitive responsive crisp seamless outstanding fantastic brilliant wonderful super superb enjoy enjoyed pleasing pleasant worth recommend recommended delighted thrilled upbeat optimistic'.split(' '));
+const NEG_WORDS = new Set('bad terrible awful horrible hate hated slow broken unhappy frustrated buggy wrong useless worst scam fail failed failing bearish weak loss rejected crash crashed crashing poor disappointing disappointed frustrating unusable painful sluggish messy laggy overpriced defective brokenly rude unhelpful scammy'.split(' '));
 export async function analyzeSentiment(params = {}) {
   const text = cleanStr(params.text || extractQuery(params));
   if (!text) return failResp('SENTIMENT_ANALYSIS_GENERAL', 'No text supplied for sentiment analysis.');
-  const words = text.toLowerCase().replace(/[^a-z\s']/g, ' ').split(/\s+/).filter(Boolean);
+  const words = text.toLowerCase().replace(/[^a-z0-9\s']/g, ' ').split(/\s+/).filter(Boolean);
   let pos = 0, neg = 0;
   for (let i = 0; i < words.length; i++) {
     const w = words[i];
-    const negated = i > 0 && /^(not|no|never|hardly|barely|isn't|wasn't|don't|didn't)$/.test(words[i - 1]);
-    if (POS_WORDS.has(w)) negated ? neg++ : pos++;
-    if (NEG_WORDS.has(w)) negated ? pos++ : neg++;
+    const negated = (i > 0 && /^(not|no|never|hardly|barely|isn't|wasn't|don't|didn't|won't|can't|couldn't)$/.test(words[i - 1]))
+      || (i > 1 && /^(not|no|never)$/.test(words[i - 2]));
+    const weight = (i > 0 && /^(very|extremely|really|super|totally|completely|absolutely)$/.test(words[i - 1])) ? 1.5 : 1;
+    if (POS_WORDS.has(w)) negated ? (neg += weight) : (pos += weight);
+    if (NEG_WORDS.has(w)) negated ? (pos += weight) : (neg += weight);
   }
-  const sentiment = pos > neg ? 'POSITIVE' : neg > pos ? 'NEGATIVE' : 'NEUTRAL';
+  const hasContrast = /\b(?:but|however|although|though|yet|unfortunately|except)\b/i.test(text);
+  let sentiment = pos > neg ? 'POSITIVE' : neg > pos ? 'NEGATIVE' : 'NEUTRAL';
+  if (pos > 0 && neg > 0 && (hasContrast || Math.abs(pos - neg) <= 1)) {
+    sentiment = 'MIXED';
+  }
   const score = Number(((pos - neg) / Math.max(1, pos + neg)).toFixed(3));
-  const summary = `SENTIMENT: ${sentiment} (polarity ${score}, positive_hits=${pos}, negative_hits=${neg}).`;
-  return okResp('SENTIMENT_ANALYSIS_GENERAL', summary, { sentiment, polarity_score: score, positive_hits: pos, negative_hits: neg, confidence: pos + neg > 0 ? 0.9 : 0.75 });
+  const summary = `SENTIMENT: ${sentiment} (polarity ${score}, positive_signals=${pos}, negative_signals=${neg}).`;
+  return okResp('SENTIMENT_ANALYSIS_GENERAL', summary, { sentiment, polarity_score: score, positive_hits: pos, negative_hits: neg, confidence: pos + neg > 0 ? 0.91 : 0.76 });
 }
 
 // 12. TEXT_CLASSIFICATION_GENERAL
 export async function classifyText(params = {}) {
   const text = cleanStr(params.text || extractQuery(params));
   if (!text) return failResp('TEXT_CLASSIFICATION_GENERAL', 'No text supplied for classification.');
-  const labelsRaw = cleanStr(params.labels || params.categories || '');
+  const labelsRaw = cleanStr(params.categories || params.labels || '');
   const labels = labelsRaw ? labelsRaw.split(/[,;|]+/).map(s => s.trim()).filter(Boolean) : [];
   if (labels.length > 0) {
     const tWords = new Set(text.toLowerCase().split(/\W+/).filter(Boolean));
@@ -272,7 +281,8 @@ export async function translateLanguage(params = {}) {
   if (!raw) return failResp('LANGUAGE_TRANSLATION_GENERAL', 'Supply text and target language.');
   const LANG_CODES = { spanish: 'es', french: 'fr', german: 'de', italian: 'it', portuguese: 'pt', dutch: 'nl', russian: 'ru', japanese: 'ja', chinese: 'zh', korean: 'ko', arabic: 'ar', hindi: 'hi', english: 'en' };
   const targetMatch = raw.match(/\b(?:to|into)\s+(Spanish|French|German|Italian|Portuguese|Dutch|Russian|Japanese|Chinese|Korean|Arabic|Hindi|English)\b/i);
-  const targetLang = cleanStr(params.target_lang || params.to || (targetMatch ? LANG_CODES[targetMatch[1].toLowerCase()] : 'es')).toLowerCase();
+  const explicitTarget = cleanStr(params.target_language || params.target_lang || params.to).toLowerCase();
+  const targetLang = (LANG_CODES[explicitTarget] || explicitTarget || (targetMatch ? LANG_CODES[targetMatch[1].toLowerCase()] : 'es')).toLowerCase();
   const sourceLang = cleanStr(params.source_lang || params.from || 'en').toLowerCase();
   const cleanText = raw.replace(/^(?:translate\s+(?:this|the\s+following)?\s*(?:to|into)\s+[A-Za-z]+:?\s*)/i, '').replace(/\s+(?:to|into)\s+[A-Za-z]+\s*$/i, '').trim();
   try {

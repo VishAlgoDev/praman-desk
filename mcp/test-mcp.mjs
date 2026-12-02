@@ -271,7 +271,7 @@ async function runTests() {
     name: 'screen_stablecoin_settlement',
     arguments: {
       recipient_address: '0x72a70e949362670Bf8bceAd24eFC5b8f950aa08b',
-      amount_usdc: 0.25,
+      amount_usdc: 0.01,
       beneficiary_name: 'Apple Inc.',
       delegation_cap_usdc: 500,
     },

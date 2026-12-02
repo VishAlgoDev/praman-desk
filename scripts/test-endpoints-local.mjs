@@ -291,7 +291,7 @@ async function run() {
     // 10. Mission 02 Stablecoin Gate tests
     const m2Clean = await check('/api/mission/stablecoin-gate', 'POST', {
       recipientAddress: '0x72a70e949362670Bf8bceAd24eFC5b8f950aa08b',
-      amountUsdc: 0.25,
+      amountUsdc: 0.01,
       beneficiaryName: 'Apple Inc.',
       delegationCapUsdc: 500
     });
