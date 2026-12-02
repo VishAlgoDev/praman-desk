@@ -1,12 +1,12 @@
 version: "1"
 kind: miner
-id: 6276 # Devnode active registration #6276 (re-pin post grader battery; prior #6269)
+id: 6296 # Registration being replaced by the Dec 2 re-pin; the new id is recorded in evidence/miner-registration-live.json
 slug: praman-compliance-miner
 protocol: generic
 name: Praman Desk Sovereign Compliance & Spend Guard Miner
 description: >-
   Deterministic B2B spend guard, invoice/PO reconciliation, KYB/GLEIF entity
-  verification, US Treasury OFAC SDN & Consolidated Non-SDN/CMIC screening (20,000+ records),
+  verification, US Treasury OFAC SDN & Consolidated Non-SDN/CMIC, EU Consolidated and UN Security Council sanctions screening (27,000+ records),
   SEC/Federal Register monitoring, multi-chain token/liquidity/TX forensics, live crypto/FX/US equity/weather comparators,
   TLS/CVE/threat intelligence, maritime shipment delay modeling, and WASM contract auditing
   without paid API keys. Fails closed with confidence 0.0 when an upstream feed
