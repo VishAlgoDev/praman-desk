@@ -653,7 +653,7 @@ export async function lookupPublicGeologicalSurvey(rawText = '') {
     ? `Live GSQ Open Data CKAN returned ${gsqRecords.length} catalog record(s), top: "${gsqRecords[0].title}".`
     : `Public geological reference found: "${wikiSummary.title}" — ${wikiSummary.extract}`;
 
-  const publicSummary = `${detectedName} (${jurisdictionCountry}) — Public Geological Survey Match: ${extraNote} Production tonnage remains pending primary statutory reconciliation.`;
+  const publicSummary = `${base.site} (${base.country}) — Public Geological Survey Match: ${extraNote} Production tonnage remains pending primary statutory reconciliation.`;
 
   return {
     ...base,
