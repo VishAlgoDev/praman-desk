@@ -1,6 +1,6 @@
 version: "1"
 kind: miner
-id: 6314 # Registration being replaced by the third Dec 2 re-pin; the new id is recorded in evidence/miner-registration-live.json
+id: 6314 # Fourth Dec 2 re-pin (vendor-profile and PO calibration); live record in evidence/miner-registration-live.json
 slug: praman-compliance-miner
 protocol: generic
 name: Praman Desk Sovereign Compliance & Spend Guard Miner

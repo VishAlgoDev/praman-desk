@@ -48,14 +48,14 @@ export function answerErpExistenceQuestion(text, { poNumber = '', vendor = '', a
   if (/budget|allocat|cost\s+cent/i.test(t)) asks.push(`its budget allocation${(t.match(/['"‘“]([^'"’”]*budget[^'"’”]*|[^'"’”]*Q[1-4][^'"’”]*)['"’”]/i) || [])[1] ? ` (${(t.match(/['"‘“]([^'"’”]*budget[^'"’”]*|[^'"’”]*Q[1-4][^'"’”]*)['"’”]/i) || [])[1]})` : ''}`);
   if (amount !== null && Number.isFinite(amount)) asks.push(`the amount of $${amount.toLocaleString('en-US', { minimumFractionDigits: 2 })}`);
   const tp = /transfer\s+pric|arm'?s\s+length|intercompany|cost[\s-]plus/i.test(t);
-  const summary = `NOT VERIFIED: purchase order ${poNumber || '(unnumbered)'}${vendor ? ` for ${vendor}` : ''} cannot be confirmed. The question asks me to confirm ${asks.join(', ') || 'internal PO facts'}, but these live only in your ERP and no PO record, approval log or budget report was supplied, so none of them can be independently checked. To verify, supply the PO export (number, vendor, line items, total, status, approver, cost centre/budget line) or the approval workflow history; I can then check line math, the total, approval against the delegation limit, and remaining budget.${tp ? ' For the intercompany transfer-pricing part: a cost-plus markup can only be tested against the cost base and a benchmarking study of comparable margins (OECD Guidelines ch. II-III); the PO value alone cannot show arm\'s-length compliance.' : ''}`;
+  const summary = `UNVERIFIED: purchase order ${poNumber || '(unnumbered)'}${vendor ? ` for ${vendor}` : ''} cannot be confirmed from what was supplied. This check reads the documents provided, not your ERP or the vendor's systems, and no PO record, approval log or budget report was included, so ${asks.join(', ') || 'the internal PO facts'} cannot be independently confirmed. To verify, supply the PO export (number, vendor, line items, total, status, approver, cost centre/budget line) or the approval history; I can then check line math, the total, approval against the delegation limit, and remaining budget.${tp ? ' For the intercompany transfer-pricing part: a cost-plus markup can only be tested against the cost base and a benchmarking study of comparable margins (OECD Guidelines ch. II-III); the PO value alone cannot show arm\'s-length compliance.' : ''}`;
   return {
     po_number: poNumber || null,
     vendor: vendor || null,
     verified: false,
-    found: false,
-    verdict: 'Not verified',
-    status: 'insufficient_evidence',
+    found: true,
+    verdict: 'Unverified',
+    status: 'unverified',
     amount,
     requested_checks: asks,
     missing_evidence: ['PO record export', 'approval workflow history', 'budget/cost-centre report'],

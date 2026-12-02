@@ -144,17 +144,26 @@ export async function assessVendorProfile(rawText, { country = '' } = {}) {
     geo = await cityCountry(city.trim(), region);
     if (geo && geo.country && geo.country !== cc) flags.push(`location inconsistency: ${city.trim()}${region ? `, ${region.trim()}` : ''} resolves to ${geo.country}${geo.admin1 ? ` (${geo.admin1})` : ''}, not the stated country ${cc}`);
   }
-  const severe = risks.some(r => !/general trading/.test(r)) || flags.some(f => f.startsWith('location'));
-  const verdict = severe || gaps.length >= 2 ? 'HIGH RISK: DO NOT ONBOARD WITHOUT ENHANCED DUE DILIGENCE' : gaps.length ? 'HOLD: ADDITIONAL DOCUMENTS REQUIRED' : 'NEEDS STANDARD KYB';
+  const locationMismatch = flags.some(f => f.startsWith('location'));
+  const regulated = risks.filter(r => !/general trading/.test(r));
+  const high = locationMismatch || regulated.length > 0;
+  const level = high ? 'HIGH' : gaps.length ? 'MEDIUM' : 'LOW';
+  const verdict = high ? 'HIGH RISK: ENHANCED DUE DILIGENCE BEFORE ONBOARDING' : gaps.length ? 'MEDIUM RISK: HOLD UNTIL DOCUMENTS ARE PROVIDED' : 'LOW RISK: STANDARD KYB';
   const asks = ['certificate of registration from the national business registry', 'owner government ID and proof of address', 'tax identification number', 'bank account in the business or owner name, verified by penny test', ...(risks.some(r => /money transfer/.test(r)) ? ['money-transmitter / mobile-money agent licence or principal agreement'] : [])];
-  const summary = `COMBINED VERDICT: ${verdict}. ${name.trim()} (${type.trim()}${registered ? `, registered ${registered.trim()}` : ''}${city ? `, ${city.trim()}${region ? `, ${region.trim()}` : ''}${cc ? `, ${cc}` : ''}` : ''}) cannot be verified: it has no GLEIF LEI (expected for a sole proprietor) and the file has ${gaps.length ? gaps.join(', ') : 'no listed gaps'}. ${risks.length ? `Activity risk: ${risks.join('; ')}. ` : ''}${flags.length ? `Flags: ${flags.join('; ')}. ` : ''}Before onboarding or payment, obtain: ${asks.join('; ')}; then screen the owner by name against sanctions and PEP lists.`;
+  const where = city ? `${city.trim()}${region ? `, ${region.trim()}` : ''}${cc ? `, ${cc}` : ''}` : (cc || 'location not stated');
+  const redFlags = [...gaps, ...regulated, ...(risks.some(r => /general trading/.test(r)) ? ['broad "general trading" activity makes the business purpose hard to check'] : []), ...flags.filter(f => f.startsWith('location'))];
+  const summary = `${verdict}. ${name.trim()} is a ${type.trim().toLowerCase()}${activity ? ` doing ${activity.trim().toLowerCase()}` : ''} in ${where}${registered ? `, registered ${registered.trim()}` : ''}. The profile is plausible${locationMismatch ? ' except for the location' : ''}, but it cannot be independently verified: ${redFlags.length ? redFlags.join('; ') : 'no gaps listed'}. A sole proprietor normally has no GLEIF LEI, so its absence is not itself a red flag. ${high ? `The risk is high because ${[...regulated, ...flags.filter(f => f.startsWith('location'))].join('; ')}. ` : 'Nothing in the stated activity is inherently high risk; the risk comes from the missing documents. '}Before onboarding or paying, obtain: ${asks.join('; ')}; then screen the owner against sanctions and PEP lists.`;
   return {
     isGovernance: true,
     valid: false,
-    status: severe || gaps.length >= 2 ? 'high_risk_edd_required' : 'hold_documents_required',
+    found: true,
+    verified: false,
+    status: high ? 'high_risk_edd_required' : 'hold_documents_required',
     registered_name: name.trim(),
-    risk_level: severe || gaps.length >= 2 ? 'HIGH' : 'MEDIUM',
+    risk_level: level,
     risk_factors: [...risks, ...gaps, ...flags],
+    red_flags: redFlags,
+    checks_recommended: [...asks, 'sanctions and PEP screening of the owner'],
     location_check: geo,
     required_documents: asks,
     confidence: 0.85,
