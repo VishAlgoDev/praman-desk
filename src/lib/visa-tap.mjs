@@ -9,6 +9,7 @@
  */
 import crypto from 'node:crypto';
 import { execFile } from 'node:child_process';
+import { isAddress, recoverMessageAddress } from 'viem';
 import { promisify } from 'node:util';
 import {
   screenSanctions,
@@ -24,6 +25,53 @@ import { purchaseTelegraphSignal } from '../../examples/lib/telegraph-live-buyer
 const execFileAsync = promisify(execFile);
 
 const SPECIALIST_UNIT_PRICE_USDC = 0.01;
+
+// Countersign memos are trusted only when the EIP-191 signer is in this pinned list.
+const DEFAULT_COUNTERSIGN_TRUSTED_SIGNERS = ['0x77301A935d97F9c08d1F50829060B0Eb31346d5E'];
+const LEGAL_FORM_TOKENS = new Set(['ag', 'aktiengesellschaft', 'gmbh', 'inc', 'ltd', 'llc', 'plc', 'sa', 'se']);
+
+/**
+ * Normalize a legal entity name for comparison: lowercase, strip punctuation, drop legal-form words.
+ */
+export function normalizeLegalName(name) {
+  return String(name ?? '')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+    .split(/\s+/)
+    .filter((token) => token && !LEGAL_FORM_TOKENS.has(token))
+    .join(' ');
+}
+
+/**
+ * Trusted Countersign signers. COUNTERSIGN_TRUSTED_SIGNERS (comma-separated) replaces the pinned default.
+ * An explicit request field `expectedCountersignSigner` is honored only when COUNTERSIGN_ALLOW_CUSTOM_SIGNER=1 (tests).
+ */
+function resolveTrustedCountersignSigners(job) {
+  const fromEnv = String(process.env.COUNTERSIGN_TRUSTED_SIGNERS || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  let list = fromEnv.length ? fromEnv : DEFAULT_COUNTERSIGN_TRUSTED_SIGNERS;
+  if (process.env.COUNTERSIGN_ALLOW_CUSTOM_SIGNER === '1' && job.expectedCountersignSigner) {
+    list = [...list, String(job.expectedCountersignSigner).trim()];
+  }
+  return [...new Set(list.filter((addr) => isAddress(addr)).map((addr) => addr.toLowerCase()))];
+}
+
+/**
+ * Settled spend comes from live purchases only. In dry-run mode nothing is spent, so the planned cost is reported as an estimate.
+ */
+function summarizeSpend(receiptLedger, wantLive, plannedSpendUsd) {
+  const actualSpentUsdc = Number(
+    receiptLedger
+      .reduce((sum, row) => sum + (row.livePurchase?.settled ? Number(row.livePurchase.costUsdc || 0) : 0), 0)
+      .toFixed(4)
+  );
+  return {
+    actualSpentUsdc,
+    estimatedDryRunCostUsd: wantLive ? null : Number(plannedSpendUsd.toFixed(4))
+  };
+}
 
 // Ephemeral process-level Ed25519 TAP signing keypair (used when no VISA_TAP_PRIVATE_KEY_PEM is provided)
 let cachedTapKeyPair = null;
@@ -186,42 +234,26 @@ export async function executeVerifiedAutonomousProcurement(job = {}) {
   const receiptLedger = [];
   const blockingReasons = [];
 
-  // Optional Countersign signed procurement memo pre-flight verification
-  let countersignVerification = null;
+  // Countersign procurement memo: recover the EIP-191 signer before any spend.
+  // Memo PO and supplier matching runs after the vendor lookups below.
   const csMemo = job.countersignMemo && typeof job.countersignMemo === 'object' ? job.countersignMemo : null;
+  const trustedCountersignSigners = csMemo ? resolveTrustedCountersignSigners(job) : [];
+  let csRecoveredSigner = null;
+  let csSigError = null;
   if (csMemo) {
-    let recoveredSigner = null;
-    let sigError = null;
     if (csMemo.digest && csMemo.signature) {
       try {
-        const { recoverMessageAddress } = await import('viem');
-        recoveredSigner = await recoverMessageAddress({ message: { raw: csMemo.digest }, signature: csMemo.signature });
+        csRecoveredSigner = await recoverMessageAddress({ message: { raw: csMemo.digest }, signature: csMemo.signature });
       } catch (err) {
-        sigError = err.message || 'Invalid Countersign signature';
+        csSigError = err.message || 'Invalid Countersign signature';
       }
-    }
-    const expectedAgent = csMemo.agent ? String(csMemo.agent).toLowerCase() : null;
-    const signatureVerified = Boolean(recoveredSigner && (!expectedAgent || recoveredSigner.toLowerCase() === expectedAgent));
-    const docDecision = String(csMemo.payment_conditions?.document_decision || '').toUpperCase();
-    const memoDecision = String(csMemo.decision || '').toUpperCase();
-    countersignVerification = {
-      memoId: csMemo.id || null,
-      digest: csMemo.digest || null,
-      expectedAgent: csMemo.agent || null,
-      recoveredSigner,
-      signatureVerified,
-      decision: memoDecision || null,
-      documentDecision: docDecision || null,
-      ...(sigError ? { sigError } : {})
-    };
-    if (!signatureVerified) {
-      blockingReasons.push(`Countersign memo signature verification failed for ${csMemo.id || 'memo'}`);
-    }
-    if (docDecision === 'HOLD' || memoDecision === 'HOLD' || memoDecision === 'REVIEW' || memoDecision === 'STOP') {
-      const reasonsText = Array.isArray(csMemo.reasons) && csMemo.reasons.length ? `: ${csMemo.reasons.join('; ')}` : '';
-      blockingReasons.push(`Countersign procurement memo ${csMemo.id || ''} returned ${docDecision || memoDecision}${reasonsText}`);
+    } else {
+      csSigError = 'Countersign memo is missing digest or signature';
     }
   }
+  const countersignFlags = [];
+  let countersignVerification = null;
+  let supplierLegalName = null;
 
   const steps = [
     { intent: 'SANCTIONS_SCREENING_MATCH_GENERAL', label: 'OFAC SDN & Non-SDN Sanctions Screen' },
@@ -265,6 +297,7 @@ export async function executeVerifiedAutonomousProcurement(job = {}) {
       }
     } else if (step.intent === 'CORPORATE_REGISTRY_LOOKUP_GENERAL') {
       result = await lookupCorporateRegistry({ company: vendor });
+      supplierLegalName = result.found && result.legal_name ? String(result.legal_name) : null;
       if (!result.found || result.status === 'LAPSED') {
         blockingReasons.push(`Corporate registry check failed for "${vendor}" (found=${Boolean(result.found)}, status=${result.status || 'UNKNOWN'})`);
       }
@@ -294,22 +327,72 @@ export async function executeVerifiedAutonomousProcurement(job = {}) {
     });
   }
 
+  if (csMemo) {
+    const recoveredLower = csRecoveredSigner ? csRecoveredSigner.toLowerCase() : null;
+    const expectedAgent = csMemo.agent ? String(csMemo.agent).toLowerCase() : null;
+    const signatureValid = Boolean(recoveredLower);
+    const agentMatched = !expectedAgent || recoveredLower === expectedAgent;
+    const signerTrusted = Boolean(recoveredLower) && trustedCountersignSigners.includes(recoveredLower);
+    const normId = (value) => String(value ?? '').trim().toLowerCase();
+    const memoPoId = normId(csMemo.poId);
+    const poMatched = memoPoId !== '' && memoPoId === normId(job.poId);
+    const memoSupplier = normalizeLegalName(csMemo.supplier);
+    const supplierMatched = memoSupplier !== '' && memoSupplier === normalizeLegalName(supplierLegalName);
+
+    if (!signatureValid) countersignFlags.push('COUNTERSIGN_SIGNATURE_INVALID');
+    else {
+      if (!agentMatched) countersignFlags.push('COUNTERSIGN_AGENT_MISMATCH');
+      if (!signerTrusted) countersignFlags.push('COUNTERSIGN_SIGNER_UNTRUSTED');
+    }
+    if (!poMatched) countersignFlags.push('COUNTERSIGN_PO_MISMATCH');
+    if (!supplierMatched) countersignFlags.push('COUNTERSIGN_SUPPLIER_MISMATCH');
+
+    const docDecision = String(csMemo.payment_conditions?.document_decision || '').toUpperCase();
+    const memoDecision = String(csMemo.decision || '').toUpperCase();
+    countersignVerification = {
+      memoId: csMemo.id || null,
+      digest: csMemo.digest || null,
+      expectedAgent: csMemo.agent || null,
+      recoveredSigner: csRecoveredSigner,
+      signatureVerified: signatureValid && agentMatched,
+      signerTrusted,
+      poMatched,
+      supplierMatched,
+      supplierLegalName,
+      countersignVerified: signatureValid && agentMatched && signerTrusted && poMatched && supplierMatched,
+      decision: memoDecision || null,
+      documentDecision: docDecision || null,
+      flags: countersignFlags,
+      ...(csSigError ? { sigError: csSigError } : {})
+    };
+    if (countersignFlags.length > 0) {
+      blockingReasons.push(`Countersign verification failed for ${csMemo.id || 'memo'}: ${countersignFlags.join(', ')}`);
+    }
+    if (docDecision === 'HOLD' || memoDecision === 'HOLD' || memoDecision === 'REVIEW' || memoDecision === 'STOP') {
+      const reasonsText = Array.isArray(csMemo.reasons) && csMemo.reasons.length ? `: ${csMemo.reasons.join('; ')}` : '';
+      blockingReasons.push(`Countersign procurement memo ${csMemo.id || ''} returned ${docDecision || memoDecision}${reasonsText}`);
+    }
+  }
+  const countersignVerified = Boolean(countersignVerification?.countersignVerified);
+
   if (purchaseOrderAmountUsd > maxContractAmountUsd) {
     blockingReasons.push(`PO amount $${purchaseOrderAmountUsd.toFixed(2)} exceeds authorized contract cap $${maxContractAmountUsd.toFixed(2)}`);
   }
 
   // Pre-Purchase Decision Gate (#12)
   if (blockingReasons.length > 0) {
-    const netMarginUsd = Number((grossRevenueUsd - spentUsd).toFixed(4));
+    const spend = summarizeSpend(receiptLedger, wantLive, spentUsd);
+    const netMarginUsd = Number((grossRevenueUsd - spend.actualSpentUsdc).toFixed(4));
     return {
       ok: true,
       jobId,
       mission: 'VISA_INTELLIGENT_COMMERCE_10_11_12',
       vendor,
       domain,
-      verdict: 'BLOCKED_PRE_PROCUREMENT',
+      verdict: countersignFlags.length > 0 ? 'HOLD_FOR_MANUAL_REVIEW' : 'BLOCKED_PRE_PROCUREMENT',
       paymentAuthorized: false,
       deliverableAssessed: false,
+      flags: countersignFlags,
       blockingReasons,
       ...(countersignVerification ? { countersignVerification } : {}),
       visaCli: {
@@ -322,10 +405,11 @@ export async function executeVerifiedAutonomousProcurement(job = {}) {
           `visa-tool pay '{"target":"https://devnode.telegraphprotocol.com/api/ask","max":"${intelligenceBudgetUsd.toFixed(2)}","idempotency_key":"${receiptLedger[0]?.idempotencyKey || crypto.randomUUID()}"}'`
         ]
       },
+      ...spend,
       economics: {
         grossRevenueUsd,
         intelligenceBudgetUsd,
-        intelligenceCostUsdc: spentUsd,
+        intelligenceCostUsdc: spend.actualSpentUsdc,
         netMarginUsd,
         marginPct: grossRevenueUsd > 0 ? Number(((netMarginUsd / grossRevenueUsd) * 100).toFixed(2)) : 0,
         lossAvertedUsd: purchaseOrderAmountUsd
@@ -384,7 +468,8 @@ export async function executeVerifiedAutonomousProcurement(job = {}) {
     });
   }
 
-  const netMarginUsd = Number((grossRevenueUsd - spentUsd).toFixed(4));
+  const spend = summarizeSpend(receiptLedger, wantLive, spentUsd);
+  const netMarginUsd = Number((grossRevenueUsd - spend.actualSpentUsdc).toFixed(4));
   const verdict = postDelivery && !postDelivery.exactMatch
     ? 'PARTIAL_SHORTFALL_CLAWBACK'
     : 'VERIFIED_DELIVERABLE_RELEASED';
@@ -397,10 +482,12 @@ export async function executeVerifiedAutonomousProcurement(job = {}) {
     domain,
     verdict,
     paymentAuthorized: true,
-    deliverableAssessed: Boolean(postDelivery),
+    deliverableAssessed: Boolean(postDelivery) && countersignVerified,
     postDelivery,
+    flags: countersignFlags,
     blockingReasons: [],
     ...(countersignVerification ? { countersignVerification } : {}),
+    ...spend,
     visaCli: {
       package: '@visa/cli@5.0.0',
       runtime: cliRuntime,
@@ -414,7 +501,7 @@ export async function executeVerifiedAutonomousProcurement(job = {}) {
     economics: {
       grossRevenueUsd,
       intelligenceBudgetUsd,
-      intelligenceCostUsdc: spentUsd,
+      intelligenceCostUsdc: spend.actualSpentUsdc,
       netMarginUsd,
       marginPct: grossRevenueUsd > 0 ? Number(((netMarginUsd / grossRevenueUsd) * 100).toFixed(2)) : 0,
       lossAvertedUsd: postDelivery?.clawbackUsd || 0

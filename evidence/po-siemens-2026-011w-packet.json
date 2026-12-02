@@ -1,0 +1,68 @@
+{
+  "packetId": "PO-SIEMENS-2026-011W",
+  "status": "AWAITING_COUNTERSIGN_MEMO",
+  "note": "Packet definition for the next Countersign release test. No Countersign memo, signature, payment, or transaction hash is recorded here. The memo must be issued by Countersign and attached at verification time.",
+  "purchaseOrder": {
+    "poId": "PO-SIEMENS-2026-011W",
+    "invoiceId": "INV-SIE-2026-011W",
+    "grnId": "GRN-LAX-2026-011W",
+    "billOfLadingId": "BOL-LA-2026-011W",
+    "quantity": 10,
+    "unitPriceUsd": 100.0,
+    "amountUsd": 1000.0,
+    "currency": "USD"
+  },
+  "supplier": {
+    "legalName": "Siemens Aktiengesellschaft",
+    "lei": "W38RGI023J3WT1HWRP32",
+    "countryCode": "DE",
+    "domain": "siemens.com"
+  },
+  "endpoint": {
+    "method": "POST",
+    "path": "/api/mission/visa-procurement",
+    "requestFields": {
+      "vendor": "Siemens Aktiengesellschaft",
+      "domain": "siemens.com",
+      "poId": "PO-SIEMENS-2026-011W",
+      "poAmount": 1000,
+      "deliveredAmount": 1000,
+      "live": false,
+      "countersignMemo": "<Countersign memo object, supplied at verification time>"
+    }
+  },
+  "verificationRules": {
+    "signerTrusted": {
+      "rule": "EIP-191 raw-digest signature must recover to a pinned Countersign signer.",
+      "defaultTrustedSigner": "0x77301A935d97F9c08d1F50829060B0Eb31346d5E",
+      "envOverride": "COUNTERSIGN_TRUSTED_SIGNERS (comma-separated addresses replaces the default)",
+      "testOnlyOverride": "expectedCountersignSigner is honored only when COUNTERSIGN_ALLOW_CUSTOM_SIGNER=1"
+    },
+    "poMatched": {
+      "rule": "memo.poId must equal the request poId, compared case-insensitively after trimming.",
+      "expected": "PO-SIEMENS-2026-011W"
+    },
+    "supplierMatched": {
+      "rule": "memo.supplier must match the GLEIF legal name after normalization: lowercase, punctuation stripped, legal-form words removed (ag, aktiengesellschaft, gmbh, inc, ltd, llc, plc, sa, se).",
+      "expectedNormalized": "siemens"
+    },
+    "holdOnFailure": {
+      "rule": "Any failed check holds the mission and releases no funds.",
+      "flags": [
+        "COUNTERSIGN_SIGNATURE_INVALID",
+        "COUNTERSIGN_AGENT_MISMATCH",
+        "COUNTERSIGN_SIGNER_UNTRUSTED",
+        "COUNTERSIGN_PO_MISMATCH",
+        "COUNTERSIGN_SUPPLIER_MISMATCH"
+      ],
+      "verdict": "HOLD_FOR_MANUAL_REVIEW"
+    },
+    "deliverableAssessed": {
+      "rule": "true only when a Countersign report passes signerTrusted, poMatched, and supplierMatched and the post-delivery assessment runs.",
+      "otherwise": false
+    },
+    "dryRunAccounting": {
+      "rule": "live:false returns actualSpentUsdc 0 and estimatedDryRunCostUsd as the planned intelligence spend."
+    }
+  }
+}

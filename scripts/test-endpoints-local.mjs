@@ -1270,6 +1270,66 @@ async function run() {
       throw new Error(`suite orchestrators failed: ${JSON.stringify({ bytedance: bytedanceSuite.json, nvidia: nvidiaIndustrial.json })}`);
     }
 
+    // 37. Visa #12 Countersign trust pinning, memo PO/supplier cross-matching & dry-run accounting
+    const { generatePrivateKey, privateKeyToAccount: accountFromKey } = await import('viem/accounts');
+    const csEnvKeys = ['COUNTERSIGN_ALLOW_CUSTOM_SIGNER', 'COUNTERSIGN_TRUSTED_SIGNERS'];
+    async function withCountersignEnv(env, fn) {
+      const previous = Object.fromEntries(csEnvKeys.map((k) => [k, process.env[k]]));
+      for (const k of csEnvKeys) delete process.env[k];
+      Object.assign(process.env, env);
+      try {
+        return await fn();
+      } finally {
+        for (const k of csEnvKeys) {
+          if (previous[k] === undefined) delete process.env[k];
+          else process.env[k] = previous[k];
+        }
+      }
+    }
+    const csDigest = '0x' + '3'.repeat(64);
+    const csCustomAccount = accountFromKey(generatePrivateKey());
+    const csCustomSig = await csCustomAccount.signMessage({ message: { raw: csDigest } });
+    const csMissionBase = { vendor: 'Siemens Aktiengesellschaft', domain: 'siemens.com', poId: 'PO-SIEMENS-2026-011W', poAmount: 1000, deliveredAmount: 1000, live: false };
+
+    const untrustedSigner = await withCountersignEnv({}, () => check('/api/mission/visa-procurement', 'POST', {
+      ...csMissionBase,
+      expectedCountersignSigner: csCustomAccount.address,
+      countersignMemo: { id: 'CS-TEST-UNTRUSTED', digest: csDigest, signature: csCustomSig, agent: csCustomAccount.address, decision: 'GO', poId: 'PO-SIEMENS-2026-011W', supplier: 'Siemens Aktiengesellschaft' }
+    }));
+    const untrustedCv = untrustedSigner.json.countersignVerification || {};
+    if (
+      untrustedSigner.status !== 200 ||
+      untrustedCv.signerTrusted !== false ||
+      untrustedCv.recoveredSigner?.toLowerCase() !== csCustomAccount.address.toLowerCase() ||
+      untrustedSigner.json.paymentAuthorized !== false ||
+      untrustedSigner.json.deliverableAssessed !== false ||
+      !untrustedSigner.json.flags?.includes('COUNTERSIGN_SIGNER_UNTRUSTED')
+    ) {
+      throw new Error(`Untrusted Countersign signer must HOLD: ${JSON.stringify(untrustedSigner.json)}`);
+    }
+
+    const poMismatch = await withCountersignEnv({ COUNTERSIGN_ALLOW_CUSTOM_SIGNER: '1' }, () => check('/api/mission/visa-procurement', 'POST', {
+      ...csMissionBase,
+      expectedCountersignSigner: csCustomAccount.address,
+      countersignMemo: { id: 'CS-TEST-PO-MISMATCH', digest: csDigest, signature: csCustomSig, agent: csCustomAccount.address, decision: 'GO', poId: 'PO-SIEMENS-2026-999X', supplier: 'Siemens Aktiengesellschaft' }
+    }));
+    const poCv = poMismatch.json.countersignVerification || {};
+    if (
+      poMismatch.status !== 200 ||
+      poCv.signerTrusted !== true ||
+      poCv.poMatched !== false ||
+      poMismatch.json.paymentAuthorized !== false ||
+      poMismatch.json.verdict !== 'HOLD_FOR_MANUAL_REVIEW' ||
+      !poMismatch.json.flags?.includes('COUNTERSIGN_PO_MISMATCH')
+    ) {
+      throw new Error(`Countersign PO mismatch must HOLD: ${JSON.stringify(poMismatch.json)}`);
+    }
+
+    const dryRun = await withCountersignEnv({}, () => check('/api/mission/visa-procurement', 'POST', csMissionBase));
+    if (dryRun.status !== 200 || dryRun.json.actualSpentUsdc !== 0 || !(dryRun.json.estimatedDryRunCostUsd > 0)) {
+      throw new Error(`Dry-run must report actualSpentUsdc 0 with an estimate: ${JSON.stringify({ actual: dryRun.json.actualSpentUsdc, estimate: dryRun.json.estimatedDryRunCostUsd })}`);
+    }
+
     console.log('\nALL SEASON II ADVERSARIAL REGRESSION GUARDS, SIGNED MEMO VERIFIER, PILOT INTAKE & LIVE VERIFICATION TESTS PASSED!');
   } finally {
     server.close();
