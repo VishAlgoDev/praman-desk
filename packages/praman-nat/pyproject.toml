@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "praman-nat"
+version = "0.1.0"
+description = "Praman Desk MCP tools as an NVIDIA NeMo Agent Toolkit function group, with hard spend caps"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "httpx>=0.27",
+]
+
+[project.optional-dependencies]
+nat = [
+    "nvidia-nat>=1.8",
+]
+
+[project.urls]
+documentation = "https://praman-desk.vercel.app/api/mcp"
+
+# NAT discovers third-party components through the nat.plugins group.
+# https://docs.nvidia.com/nemo/agent-toolkit/latest/extend/third-party-plugins.html
+[project.entry-points."nat.plugins"]
+praman_nat = "praman_nat.nat_plugin"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["praman_nat*"]
