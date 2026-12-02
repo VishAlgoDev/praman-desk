@@ -1,0 +1,518 @@
+{
+  "contract": "PramanEscrowV2",
+  "network": "ethereum-sepolia",
+  "chainId": 11155111,
+  "contractAddress": "0x40959d8aaa644ea385d4fd4ab0da0258acce3564",
+  "token": "0xcc194e1a843B658526D0D5C431f670028582Ae17",
+  "roles": {
+    "buyer": "0x98021b20Efdb7ae2C57366010a6E0fDE207b4466",
+    "seller": "0x497FF1bE8cc0C95A7a14165A4999768C47fc0109",
+    "arbiter": "0x8755bAD0d7647ACdbFC0B5718564476F102B9624"
+  },
+  "arbiterNote": "The arbiter key only signs EIP-191 messages; its signatures were relayed by the buyer or seller.",
+  "wasmDigest": "0x9dfe09265391c579d1b9467a5f33a7e8e82e09fa0a3a205527185edaf74f8114",
+  "wasmDigestSource": "sha256(comparator/comparator.wasm)",
+  "transactions": [
+    {
+      "deal": null,
+      "purpose": "gas top-up for seller (0.005 Sepolia ETH)",
+      "function": "transfer(ETH)",
+      "from": "0x98021b20Efdb7ae2C57366010a6E0fDE207b4466",
+      "fromRole": "buyer",
+      "to": "0x497FF1bE8cc0C95A7a14165A4999768C47fc0109",
+      "txHash": "0x0970c19d21b30163a1157a84f19c1cbe2fc7e4fc1b575f50b58bbe30c5f09ec8",
+      "blockNumber": 12254527,
+      "gasUsed": 204600,
+      "status": "success",
+      "etherscanUrl": "https://sepolia.etherscan.io/tx/0x0970c19d21b30163a1157a84f19c1cbe2fc7e4fc1b575f50b58bbe30c5f09ec8"
+    },
+    {
+      "deal": null,
+      "purpose": "approve exactly 2.10 test-USDC for deals A, B, C",
+      "function": "approve",
+      "from": "0x98021b20Efdb7ae2C57366010a6E0fDE207b4466",
+      "fromRole": "buyer",
+      "to": "0xcc194e1a843B658526D0D5C431f670028582Ae17",
+      "txHash": "0x09fe3ef22dfe668c2aaf0b3f068d540874c61c3a1b4ae6bcf4e1500cadfc7265",
+      "blockNumber": 12254528,
+      "gasUsed": 127802,
+      "status": "success",
+      "etherscanUrl": "https://sepolia.etherscan.io/tx/0x09fe3ef22dfe668c2aaf0b3f068d540874c61c3a1b4ae6bcf4e1500cadfc7265"
+    },
+    {
+      "deal": "A",
+      "purpose": "fund 1 test-USDC",
+      "function": "createDeal",
+      "from": "0x98021b20Efdb7ae2C57366010a6E0fDE207b4466",
+      "fromRole": "buyer",
+      "to": "0x40959d8aaa644ea385d4fd4ab0da0258acce3564",
+      "txHash": "0x3c7ad059f3a66022393153079e3700a7834dff62c4316aeb51f9b683dc14738f",
+      "blockNumber": 12254529,
+      "gasUsed": 1051266,
+      "status": "success",
+      "etherscanUrl": "https://sepolia.etherscan.io/tx/0x3c7ad059f3a66022393153079e3700a7834dff62c4316aeb51f9b683dc14738f"
+    },
+    {
+      "deal": "A",
+      "purpose": "submit bad deliverable (80 units)",
+      "function": "submitDeliverable",
+      "from": "0x497FF1bE8cc0C95A7a14165A4999768C47fc0109",
+      "fromRole": "seller",
+      "to": "0x40959d8aaa644ea385d4fd4ab0da0258acce3564",
+      "txHash": "0x44a3061c0d0292f010921966d294257c8ae7d29adac6f872e45872e8f4a8cada",
+      "blockNumber": 12254531,
+      "gasUsed": 258100,
+      "status": "success",
+      "etherscanUrl": "https://sepolia.etherscan.io/tx/0x44a3061c0d0292f010921966d294257c8ae7d29adac6f872e45872e8f4a8cada"
+    },
+    {
+      "deal": "A",
+      "purpose": "relay arbiter-signed rejection",
+      "function": "rejectDeliverable",
+      "from": "0x98021b20Efdb7ae2C57366010a6E0fDE207b4466",
+      "fromRole": "buyer",
+      "to": "0x40959d8aaa644ea385d4fd4ab0da0258acce3564",
+      "txHash": "0x5cd4529e82a850e1d5772566d633ce75c407cb8e8e1e64bcc554b0ae94abaa99",
+      "blockNumber": 12254532,
+      "gasUsed": 45513,
+      "status": "success",
+      "etherscanUrl": "https://sepolia.etherscan.io/tx/0x5cd4529e82a850e1d5772566d633ce75c407cb8e8e1e64bcc554b0ae94abaa99"
+    },
+    {
+      "deal": "A",
+      "purpose": "resubmit corrected deliverable (100 units)",
+      "function": "submitDeliverable",
+      "from": "0x497FF1bE8cc0C95A7a14165A4999768C47fc0109",
+      "fromRole": "seller",
+      "to": "0x40959d8aaa644ea385d4fd4ab0da0258acce3564",
+      "txHash": "0x13ec7566510d8942c35d9e967fb69881a5d5fc03bc9ad58326da1791be9b51e2",
+      "blockNumber": 12254538,
+      "gasUsed": 62429,
+      "status": "success",
+      "etherscanUrl": "https://sepolia.etherscan.io/tx/0x13ec7566510d8942c35d9e967fb69881a5d5fc03bc9ad58326da1791be9b51e2"
+    },
+    {
+      "deal": "A",
+      "purpose": "relay arbiter attestation: full release 1.00 to seller",
+      "function": "settleWithAttestation",
+      "from": "0x497FF1bE8cc0C95A7a14165A4999768C47fc0109",
+      "fromRole": "seller",
+      "to": "0x40959d8aaa644ea385d4fd4ab0da0258acce3564",
+      "txHash": "0x1547c044a7f5781c7e7a996819879bc7a131283d7df688faf3033d0b4d294cec",
+      "blockNumber": 12254539,
+      "gasUsed": 407720,
+      "status": "success",
+      "etherscanUrl": "https://sepolia.etherscan.io/tx/0x1547c044a7f5781c7e7a996819879bc7a131283d7df688faf3033d0b4d294cec"
+    },
+    {
+      "deal": "B",
+      "purpose": "fund 1 test-USDC",
+      "function": "createDeal",
+      "from": "0x98021b20Efdb7ae2C57366010a6E0fDE207b4466",
+      "fromRole": "buyer",
+      "to": "0x40959d8aaa644ea385d4fd4ab0da0258acce3564",
+      "txHash": "0x1bf2487e6270d135e8d94c25f0bd578a70604fc0307780a6e2c6582535925f10",
+      "blockNumber": 12254540,
+      "gasUsed": 953346,
+      "status": "success",
+      "etherscanUrl": "https://sepolia.etherscan.io/tx/0x1bf2487e6270d135e8d94c25f0bd578a70604fc0307780a6e2c6582535925f10"
+    },
+    {
+      "deal": "B",
+      "purpose": "submit deliverable (80 of 100 units)",
+      "function": "submitDeliverable",
+      "from": "0x497FF1bE8cc0C95A7a14165A4999768C47fc0109",
+      "fromRole": "seller",
+      "to": "0x40959d8aaa644ea385d4fd4ab0da0258acce3564",
+      "txHash": "0xba021e9044f7d968f662b9cc6d64481a833591597151611b98536f006d4a04cf",
+      "blockNumber": 12254541,
+      "gasUsed": 258112,
+      "status": "success",
+      "etherscanUrl": "https://sepolia.etherscan.io/tx/0xba021e9044f7d968f662b9cc6d64481a833591597151611b98536f006d4a04cf"
+    },
+    {
+      "deal": "B",
+      "purpose": "relay arbiter attestation: 0.80 seller / 0.20 buyer refund",
+      "function": "settleWithAttestation",
+      "from": "0x98021b20Efdb7ae2C57366010a6E0fDE207b4466",
+      "fromRole": "buyer",
+      "to": "0x40959d8aaa644ea385d4fd4ab0da0258acce3564",
+      "txHash": "0xb83b6802421d0df20b64088be369445f080d664ed85163b4ff5ce37030239f1e",
+      "blockNumber": 12254543,
+      "gasUsed": 534120,
+      "status": "success",
+      "etherscanUrl": "https://sepolia.etherscan.io/tx/0xb83b6802421d0df20b64088be369445f080d664ed85163b4ff5ce37030239f1e"
+    },
+    {
+      "deal": "C",
+      "purpose": "fund 0.1 test-USDC",
+      "function": "createDeal",
+      "from": "0x98021b20Efdb7ae2C57366010a6E0fDE207b4466",
+      "fromRole": "buyer",
+      "to": "0x40959d8aaa644ea385d4fd4ab0da0258acce3564",
+      "txHash": "0x4c2e388c12d514073487dced7e65ea464b42df3f337517af8a41507a5ec2c9c9",
+      "blockNumber": 12254545,
+      "gasUsed": 941730,
+      "status": "success",
+      "etherscanUrl": "https://sepolia.etherscan.io/tx/0x4c2e388c12d514073487dced7e65ea464b42df3f337517af8a41507a5ec2c9c9"
+    },
+    {
+      "deal": "C",
+      "purpose": "claim full refund after deadline",
+      "function": "claimTimeoutRefund",
+      "from": "0x98021b20Efdb7ae2C57366010a6E0fDE207b4466",
+      "fromRole": "buyer",
+      "to": "0x40959d8aaa644ea385d4fd4ab0da0258acce3564",
+      "txHash": "0xf3b9722127d5d280036d7eba686d15f78391c0da8c406c2b93f3ea4a2697df45",
+      "blockNumber": 12254551,
+      "gasUsed": 169938,
+      "status": "success",
+      "etherscanUrl": "https://sepolia.etherscan.io/tx/0xf3b9722127d5d280036d7eba686d15f78391c0da8c406c2b93f3ea4a2697df45"
+    }
+  ],
+  "deals": [
+    {
+      "label": "A",
+      "dealId": 0,
+      "amountMicro": "1000000",
+      "deadline": 1796789616,
+      "termsText": "PO-ALI-9021 testnet: 100 units conforming, 1.00 test-USDC",
+      "termsHash": "0x4c40ecc76f4baef5c1bd1dd49e8e60a0befcc240f675bf2bf71b259f5707b316",
+      "createTx": "0x3c7ad059f3a66022393153079e3700a7834dff62c4316aeb51f9b683dc14738f",
+      "badDeliverable": {
+        "text": "deliverable:PO-ALI-9021:cainiao-receipt:units=80",
+        "digest": "0x524884466a436959eced18545c019b468895048d0a36929c1bf626dec795cf54",
+        "evidenceHash": "0xefa4c3d393abf7fe5b86f5f73936b3affc1fd9fba7cc1e68c118f336ac4e3e90"
+      },
+      "rejection": {
+        "reasonText": "unit count 80 != 100",
+        "reasonHash": "0x8feff6dcb843cb06ff6ad2552ac6c5d918f4a3b1cb6524bc267c3c84652d9e1a",
+        "revision": 1,
+        "digest": "0x4b3671882c230d720184c7a9c2f58e846370f8e389d488c13e7d28518c752e0a",
+        "signature": "0x01e500db6f74d6660b2552a74fc4dd807474a9d44c7123d57b17572e1f8334ca6e9d73674cde13c86c671e36aa93686083def6536957511c2f01f2d2bda129c11b"
+      },
+      "goodDeliverable": {
+        "text": "deliverable:PO-ALI-9021:cainiao-receipt:units=100",
+        "digest": "0xf2ee375f0e37604ddcfc596c2553629241c29fcb8d4704dee36968e704586c09",
+        "evidenceHash": "0x86770995bcd04c8368f7a4441da59fc7fd421e4d17e2bb4068aeb4c4e9d7c7d2"
+      },
+      "attestation": {
+        "sellerAmount": "1000000",
+        "buyerRefund": "0",
+        "wasmDigest": "0x9dfe09265391c579d1b9467a5f33a7e8e82e09fa0a3a205527185edaf74f8114",
+        "receiptsMerkleRoot": "0x11041673935f0ec98320f947004d2c5e9dec718d2eb51bc596acb0848e32ce42",
+        "receiptsMerkleRootInput": {
+          "description": "sorted-pair keccak256 merkle over keccak256(txHash) of Deal A createDeal, submit rev1, reject, submit rev2",
+          "txHashes": [
+            "0x3c7ad059f3a66022393153079e3700a7834dff62c4316aeb51f9b683dc14738f",
+            "0x44a3061c0d0292f010921966d294257c8ae7d29adac6f872e45872e8f4a8cada",
+            "0x5cd4529e82a850e1d5772566d633ce75c407cb8e8e1e64bcc554b0ae94abaa99",
+            "0x13ec7566510d8942c35d9e967fb69881a5d5fc03bc9ad58326da1791be9b51e2"
+          ],
+          "leaves": [
+            "0x56913c1bfbf6a2d108654b421a6b7ca511b53e85672663056ed9f5fb2c5cd116",
+            "0x811a78bab9c0c7f03af305ceeef68e01c0adcca7e9b6410555a4127cb9940706",
+            "0x83727aeafea7ff14e3675f43a1348605294b08c9f6b1cc35d81b50a9a0c20294",
+            "0x8757bba4738552cdbcda1b226fad430899752216d161f89bb3fcd175c8b059d6"
+          ]
+        },
+        "wasmScoreBps": 10000,
+        "evalNonce": "0x69f5b353f96f29b898074ff14dea1996221b9c40062f2b952db39f34c7bbf86a",
+        "digest": "0x4f3dec08774a4fb44c784be5533cfa37882ddc320f62a6ea7d0701be7637bbf9",
+        "signature": "0x24214238cf5b61072966347040d610cf8a5e7a5f0133660b4486dbaa5ba89d5b08c4f0d89e7eedd879e320e0748e616843fd6dd1c45b968945f45b669fc792761b",
+        "settleTx": "0x1547c044a7f5781c7e7a996819879bc7a131283d7df688faf3033d0b4d294cec"
+      },
+      "finalState": "Settled",
+      "revision": 2
+    },
+    {
+      "label": "B",
+      "dealId": 1,
+      "amountMicro": "1000000",
+      "deadline": 1796789772,
+      "termsText": "PO-ALI-9021-B testnet: 80/100 conforming, 1.00 test-USDC",
+      "termsHash": "0xc5785b227227def79ccd27df8ae1ed822bbd6d6f4050afdf2cf3b60122c0a3d9",
+      "createTx": "0x1bf2487e6270d135e8d94c25f0bd578a70604fc0307780a6e2c6582535925f10",
+      "deliverable": {
+        "text": "deliverable:PO-ALI-9021-B:cainiao-receipt:units=80-of-100",
+        "digest": "0x8efd48f96e2f8acd679c4e834ebe385bcd9c1e7b1ec4cf2480f3a19ae70ff825",
+        "evidenceHash": "0x94b869a13575acc65c73f98094eaace0940ef156961f0ab81f57b671ff9df3e2"
+      },
+      "attestation": {
+        "sellerAmount": "800000",
+        "buyerRefund": "200000",
+        "wasmDigest": "0x9dfe09265391c579d1b9467a5f33a7e8e82e09fa0a3a205527185edaf74f8114",
+        "receiptsMerkleRoot": "0x9ad7717bbedeed64158c0ebd3d49d5179b7e423a8530599d4a02d4b456f462da",
+        "receiptsMerkleRootInput": {
+          "description": "sorted-pair keccak256 merkle over keccak256(txHash) of all five Deal A escrow txs (create, submit rev1, reject, submit rev2, settle)",
+          "txHashes": [
+            "0x3c7ad059f3a66022393153079e3700a7834dff62c4316aeb51f9b683dc14738f",
+            "0x44a3061c0d0292f010921966d294257c8ae7d29adac6f872e45872e8f4a8cada",
+            "0x5cd4529e82a850e1d5772566d633ce75c407cb8e8e1e64bcc554b0ae94abaa99",
+            "0x13ec7566510d8942c35d9e967fb69881a5d5fc03bc9ad58326da1791be9b51e2",
+            "0x1547c044a7f5781c7e7a996819879bc7a131283d7df688faf3033d0b4d294cec"
+          ],
+          "leaves": [
+            "0x56913c1bfbf6a2d108654b421a6b7ca511b53e85672663056ed9f5fb2c5cd116",
+            "0x811a78bab9c0c7f03af305ceeef68e01c0adcca7e9b6410555a4127cb9940706",
+            "0x83727aeafea7ff14e3675f43a1348605294b08c9f6b1cc35d81b50a9a0c20294",
+            "0x8757bba4738552cdbcda1b226fad430899752216d161f89bb3fcd175c8b059d6",
+            "0xb521cdd9267e58606732740aef2d7b4dbdd35d815e0af59639b97c1982a58edb"
+          ]
+        },
+        "wasmScoreBps": 8000,
+        "evalNonce": "0x53d6f8251d4720530618ab1ec46d8cb552d4254b53fbea2e0ed037959da7e855",
+        "digest": "0x0e7064f8b8947507c25a08312bda4d19ad2eedd3f8db05948316da94cdee8df7",
+        "signature": "0xbc8e5d8bcc74d1159163190bd9f6e9ab2c09934bd6f364d9ebd8f32e0d0f460a5b575dffc488a3e98a9b6cdf8ebbed3acf95cca36255f159fcd149732b3ce0c31b",
+        "settleTx": "0xb83b6802421d0df20b64088be369445f080d664ed85163b4ff5ce37030239f1e"
+      },
+      "finalState": "SettledSplit"
+    },
+    {
+      "label": "C",
+      "dealId": 2,
+      "amountMicro": "100000",
+      "deadline": 1796185143,
+      "termsText": "timeout refund check: 0.10 test-USDC, ~75 s deadline",
+      "termsHash": "0x46ba45c9cd31e77127715225b89ebf5e6c24fc334f340ad3f5d0fd236bf4d69e",
+      "createTx": "0x4c2e388c12d514073487dced7e65ea464b42df3f337517af8a41507a5ec2c9c9",
+      "finalState": "ExpiredRefunded"
+    }
+  ],
+  "revertChecks": [
+    {
+      "deal": "A",
+      "check": "settle before any deliverable",
+      "expectedError": "InvalidState",
+      "observedError": "InvalidState",
+      "pass": true,
+      "method": "eth_call (viem simulateContract)"
+    },
+    {
+      "deal": "A",
+      "check": "submitDeliverable by non-seller (buyer)",
+      "expectedError": "NotSeller",
+      "observedError": "NotSeller",
+      "pass": true,
+      "method": "eth_call (viem simulateContract)"
+    },
+    {
+      "deal": "A",
+      "check": "rejection signed by seller instead of arbiter",
+      "expectedError": "BadSignature",
+      "observedError": "BadSignature",
+      "pass": true,
+      "method": "eth_call (viem simulateContract)"
+    },
+    {
+      "deal": "A",
+      "check": "settle while deliverable is rejected",
+      "expectedError": "InvalidState",
+      "observedError": "InvalidState",
+      "pass": true,
+      "method": "eth_call (viem simulateContract)"
+    },
+    {
+      "deal": "A",
+      "check": "replay old rejection signature against revision 2",
+      "expectedError": "BadSignature",
+      "observedError": "BadSignature",
+      "pass": true,
+      "method": "eth_call (viem simulateContract)"
+    },
+    {
+      "deal": "B",
+      "check": "settle before deliverable",
+      "expectedError": "InvalidState",
+      "observedError": "InvalidState",
+      "pass": true,
+      "method": "eth_call (viem simulateContract)"
+    },
+    {
+      "deal": "B",
+      "check": "attestation signed by buyer",
+      "expectedError": "BadSignature",
+      "observedError": "BadSignature",
+      "pass": true,
+      "method": "eth_call (viem simulateContract)"
+    },
+    {
+      "deal": "B",
+      "check": "attestation signed by seller",
+      "expectedError": "BadSignature",
+      "observedError": "BadSignature",
+      "pass": true,
+      "method": "eth_call (viem simulateContract)"
+    },
+    {
+      "deal": "B",
+      "check": "arbiter sig with tampered split (0.90/0.10)",
+      "expectedError": "BadSignature",
+      "observedError": "BadSignature",
+      "pass": true,
+      "method": "eth_call (viem simulateContract)"
+    },
+    {
+      "deal": "B",
+      "check": "arbiter sig with tampered score (10000)",
+      "expectedError": "BadSignature",
+      "observedError": "BadSignature",
+      "pass": true,
+      "method": "eth_call (viem simulateContract)"
+    },
+    {
+      "deal": "B",
+      "check": "split not summing to amount (0.80 + 0.10), validly signed",
+      "expectedError": "SplitMismatch",
+      "observedError": "SplitMismatch",
+      "pass": true,
+      "method": "eth_call (viem simulateContract)"
+    },
+    {
+      "deal": "B",
+      "check": "wasmScoreBps 10001, validly signed",
+      "expectedError": "ScoreOutOfRange",
+      "observedError": "ScoreOutOfRange",
+      "pass": true,
+      "method": "eth_call (viem simulateContract)"
+    },
+    {
+      "deal": "B",
+      "check": "high-s malleated arbiter signature",
+      "expectedError": "BadSignature",
+      "observedError": "BadSignature",
+      "pass": true,
+      "method": "eth_call (viem simulateContract)"
+    },
+    {
+      "deal": "B",
+      "check": "64-byte signature",
+      "expectedError": "BadSignature",
+      "observedError": "BadSignature",
+      "pass": true,
+      "method": "eth_call (viem simulateContract)"
+    },
+    {
+      "deal": "B",
+      "check": "reuse Deal A attestation (nonce already used)",
+      "expectedError": "NonceUsed",
+      "observedError": "NonceUsed",
+      "pass": true,
+      "method": "eth_call (viem simulateContract)"
+    },
+    {
+      "deal": "B",
+      "check": "timeout refund before deadline",
+      "expectedError": "NotExpired",
+      "observedError": "NotExpired",
+      "pass": true,
+      "method": "eth_call (viem simulateContract)"
+    },
+    {
+      "deal": "B",
+      "check": "replay Deal B attestation after settlement",
+      "expectedError": "NonceUsed",
+      "observedError": "NonceUsed",
+      "pass": true,
+      "method": "eth_call (viem simulateContract)"
+    },
+    {
+      "deal": "B",
+      "check": "timeout refund after settlement",
+      "expectedError": "InvalidState",
+      "observedError": "InvalidState",
+      "pass": true,
+      "method": "eth_call (viem simulateContract)"
+    },
+    {
+      "deal": "C",
+      "check": "timeout refund before deadline",
+      "expectedError": "NotExpired",
+      "observedError": "NotExpired",
+      "pass": true,
+      "method": "eth_call (viem simulateContract)"
+    }
+  ],
+  "balancesBefore": {
+    "buyer": {
+      "address": "0x98021b20Efdb7ae2C57366010a6E0fDE207b4466",
+      "testUsdcMicro": "2994045",
+      "eth": "0.044999828447005091",
+      "testUsdc": "2.994045"
+    },
+    "seller": {
+      "address": "0x497FF1bE8cc0C95A7a14165A4999768C47fc0109",
+      "testUsdcMicro": "800000",
+      "eth": "0",
+      "testUsdc": "0.8"
+    },
+    "arbiter": {
+      "address": "0x8755bAD0d7647ACdbFC0B5718564476F102B9624",
+      "testUsdcMicro": "0",
+      "eth": "0",
+      "testUsdc": "0"
+    },
+    "escrow": {
+      "address": "0x40959d8aaa644ea385d4fd4ab0da0258acce3564",
+      "testUsdcMicro": "0",
+      "eth": "0",
+      "testUsdc": "0"
+    }
+  },
+  "interruptedRun": {
+    "error": "Revert check failed: settle while deliverable is rejected (BadSignature )",
+    "discardedChecks": [
+      {
+        "deal": "A",
+        "check": "settle while deliverable is rejected",
+        "expectedError": "InvalidState",
+        "observedError": "BadSignature",
+        "pass": false,
+        "method": "eth_call (viem simulateContract)"
+      }
+    ],
+    "explanation": "The eth_call ran on a load-balanced RPC backend that had not yet imported the rejectDeliverable block, so it saw state DeliverableSubmitted and failed at the signature check. Reads and eth_calls are now pinned to the latest confirmed tx block; the check is re-run below at that block."
+  },
+  "recordedAt": "2026-12-02T04:19:26.030Z",
+  "balancesAfter": {
+    "buyer": {
+      "address": "0x98021b20Efdb7ae2C57366010a6E0fDE207b4466",
+      "testUsdcMicro": "1194045",
+      "eth": "0.039999828332939373",
+      "testUsdc": "1.194045"
+    },
+    "seller": {
+      "address": "0x497FF1bE8cc0C95A7a14165A4999768C47fc0109",
+      "testUsdcMicro": "2600000",
+      "eth": "0.004999999970672145",
+      "testUsdc": "2.6"
+    },
+    "arbiter": {
+      "address": "0x8755bAD0d7647ACdbFC0B5718564476F102B9624",
+      "testUsdcMicro": "0",
+      "eth": "0",
+      "testUsdc": "0"
+    },
+    "escrow": {
+      "address": "0x40959d8aaa644ea385d4fd4ab0da0258acce3564",
+      "testUsdcMicro": "0",
+      "eth": "0",
+      "testUsdc": "0"
+    }
+  },
+  "expectedUsdcDeltaMicro": {
+    "buyer": "-1800000",
+    "seller": "1800000",
+    "arbiter": "0",
+    "escrow": "0"
+  },
+  "observedUsdcDeltaMicro": {
+    "buyer": "-1800000",
+    "seller": "1800000",
+    "arbiter": "0",
+    "escrow": "0"
+  },
+  "balancesMatchExpected": true,
+  "allTxSuccess": true,
+  "allRevertChecksPass": true
+}

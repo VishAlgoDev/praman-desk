@@ -1,0 +1,35 @@
+{
+  "contract": "PramanEscrowV2",
+  "network": "ethereum-sepolia",
+  "chainId": 11155111,
+  "contractAddress": "0x40959d8aaa644ea385d4fd4ab0da0258acce3564",
+  "deployer": "0x98021b20Efdb7ae2C57366010a6E0fDE207b4466",
+  "deployTxHash": "0xc5b2dd441908d75a2673d3ea1fbbf0f5832441cc3221f00fa9c41913db395822",
+  "deployBlockNumber": 12254525,
+  "gasUsed": 9593646,
+  "compiler": {
+    "solc": "0.8.39+commit.ce47f2c8.Emscripten.clang",
+    "settings": {
+      "optimizer": {
+        "enabled": true,
+        "runs": 200
+      },
+      "evmVersion": "paris",
+      "outputSelection": {
+        "*": {
+          "*": [
+            "abi",
+            "evm.bytecode.object"
+          ]
+        }
+      }
+    }
+  },
+  "source": "contracts/PramanEscrowV2.sol",
+  "sourceSha256": "84ec60e949eb1f07c9ce11929c68f61001f4b41bcb802aed6151cf3ce2259422",
+  "bytecodeBytes": 6035,
+  "abi": "contracts/PramanEscrowV2.abi.json",
+  "etherscanTx": "https://sepolia.etherscan.io/tx/0xc5b2dd441908d75a2673d3ea1fbbf0f5832441cc3221f00fa9c41913db395822",
+  "etherscanAddress": "https://sepolia.etherscan.io/address/0x40959d8aaa644ea385d4fd4ab0da0258acce3564",
+  "deployedAt": "2026-12-02T04:12:47.746Z"
+}
