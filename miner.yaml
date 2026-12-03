@@ -1,6 +1,6 @@
 version: "1"
 kind: miner
-id: 6314 # Final Dec 3 re-pin (archive balance-at-block, weather forecast tolerance); live record in evidence/miner-registration-live.json
+id: 6314 # Dec 3 final re-pin: +6 intents (game result, AI text, product/media authenticity, summarization, fare rules); live record in evidence/miner-registration-live.json
 slug: praman-compliance-miner
 protocol: generic
 name: Praman Desk Sovereign Compliance & Spend Guard Miner
@@ -1604,6 +1604,38 @@ endpoints:
       query:
         optional: [{ name: fixture, type: string, intents: ["*"], description: "Match or team" }, { name: query, type: string, intents: ["*"], description: "NL query" }]
 
+  - path: /api/miner/product-authenticity
+    external_path: /api/miner/product-authenticity
+    method: GET
+    intents: [PRODUCT_AUTHENTICITY_GENERAL]
+    description: "Checks whether a GTIN/UPC/EAN barcode is structurally valid (GS1 mod-10) and which product it resolves to in Open Food Facts / UPCitemdb, and states what a brand serial-number registry must confirm. Params: query, gtin, barcode, serial."
+    params:
+      query:
+        optional: [{ name: query, type: string, intents: ["*"], description: "Verbatim question" }, { name: gtin, type: string, intents: ["*"], description: "GTIN, UPC or EAN barcode" }]
+  - path: /api/miner/summarize
+    external_path: /api/miner/summarize
+    method: GET
+    intents: [TEXT_SUMMARIZATION_GENERAL]
+    description: "Concise factual summary of supplied long-form text or a fetched URL (extractive, preserves names and numbers). Params: text, url, query."
+    params:
+      query:
+        optional: [{ name: query, type: string, intents: ["*"], description: "Verbatim question" }, { name: text, type: string, intents: ["*"], description: "Source text to summarize" }]
+  - path: /api/miner/media-authenticity
+    external_path: /api/miner/media-authenticity
+    method: GET
+    intents: [MEDIA_AUTHENTICITY_CHECK_GENERAL]
+    description: "Inspects an image or video URL for C2PA content credentials, EXIF camera metadata and AI-generator tags, and reports whether provenance shows AI generation, a camera capture or nothing conclusive. Params: url, query."
+    params:
+      query:
+        optional: [{ name: query, type: string, intents: ["*"], description: "Verbatim question" }, { name: url, type: string, intents: ["*"], description: "Image or video URL" }]
+  - path: /api/miner/fare-rule
+    external_path: /api/miner/fare-rule
+    method: GET
+    intents: [FARE_RULE_VERIFY_GENERAL]
+    description: "Answers what a named airline fare family permits: checked and carry-on baggage, change fee, cancellation and refundability, from published carrier fare rules, plus the US DOT 24-hour rule. Params: query, airline, fare."
+    params:
+      query:
+        optional: [{ name: query, type: string, intents: ["*"], description: "Verbatim question" }, { name: airline, type: string, intents: ["*"], description: "Airline or carrier name" }]
 input_schema:
   type: object
   description: >
@@ -1676,6 +1708,12 @@ semantics:
     label_field: verdict
     reason_field: reason
   supported_intents:
+    - GAME_RESULT_GENERAL
+    - AI_TEXT_DETECTION_GENERAL
+    - PRODUCT_AUTHENTICITY_GENERAL
+    - TEXT_SUMMARIZATION_GENERAL
+    - MEDIA_AUTHENTICITY_CHECK_GENERAL
+    - FARE_RULE_VERIFY_GENERAL
     - PURCHASE_ORDER_VERIFY_GENERAL
     - INVOICE_LEDGER_RECONCILE_GENERAL
     - VENDOR_VERIFY_GENERAL

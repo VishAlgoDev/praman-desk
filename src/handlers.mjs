@@ -11428,6 +11428,13 @@ export async function handleApiRequest(req, res) {
         return sendJson(res, 200, out);
       }
 
+      // 37. Final Dec 3 intents (game result, product authenticity, AI text, summary, media, fare rules)
+      {
+        const { handleFinalD } = await import('./intelligence/final-d-intents.mjs');
+        const out = await handleFinalD(pathname, merged);
+        if (out) return sendJson(res, 200, out);
+      }
+
       // 35. Catalog expansion intents (Workstream 1 Step 1.4)
       for (const [routePath, intentId] of Object.entries(CATALOG_EXPANSION_ROUTES)) {
         const alias = routePath.replace('/api/miner/', '/api/');
@@ -11454,6 +11461,7 @@ export async function handleApiRequest(req, res) {
           return sendJson(res, 200, out);
         }
       }
+
     }
 
     // 20. POST /api/pilot-inquiry (Enterprise Pilot & Mainnet SLA Request)
