@@ -1,11 +1,11 @@
 {
   "previousRegistrationId": "6314",
   "registrationId": "6314",
-  "txHash": "0x8f73fbb9ac95ae552a90ea19d7a35675c1cc88986f313a4a6a4acea560f0b84e",
-  "blockNumber": 12260779,
+  "txHash": "0x07472d9f0a0cdc780f918348eb0b297c84485af0975b942e7cc4de75edd09c60",
+  "blockNumber": 12261486,
   "diamond": "0x72a70e949362670Bf8bceAd24eFC5b8f950aa08b",
   "miner": "0x98021b20Efdb7ae2C57366010a6E0fDE207b4466",
-  "yamlUrl": "https://raw.githubusercontent.com/VishAlgoDev/praman-desk/33f2c3747669b1b804dc9d4737183545a7d980bc/miner.yaml",
+  "yamlUrl": "https://raw.githubusercontent.com/VishAlgoDev/praman-desk/0699c2f6c901508b41f79e2e0714b677be2e8d21/miner.yaml",
   "yamlHash": "0x9e3de824ca75cda967d37b7bd6cff69a76f8bcf30ba9e69aa4614fdc84332bbc",
   "supportedIntents": [
     "PURCHASE_ORDER_VERIFY_GENERAL",
@@ -97,5 +97,5 @@
     "OPTIMAL_EXECUTION_ROUTE_GENERAL",
     "EVENT_OUTCOME_RESOLUTION_GENERAL"
   ],
-  "updatedAt": "2026-12-03T03:45:26.555Z"
+  "updatedAt": "2026-12-03T06:29:23.023Z"
 }
