@@ -8,6 +8,15 @@ import { isIP } from 'node:net';
 import { lookup as dnsLookup } from 'node:dns/promises';
 import { scanUrlVerdict, lookupCveCvss } from './expansion-intents.mjs';
 import { callGeminiFlash } from './catalog-domination-intents.mjs';
+import {
+  stormRiskAnswer,
+  travelDisruptionAnswer,
+  extractRateDate,
+  datedLoanRateAnswer,
+  fraudScenarioAnswer,
+  crossChainFinalityAnswer,
+  hashpricePayoutAnswer
+} from './final-c-intents.mjs';
 
 const UA = { 'User-Agent': 'PramanDesk/1.0 (+https://praman-desk.vercel.app)' };
 const FETCH_MS = 4500;
@@ -1118,13 +1127,19 @@ export async function verifyValidatorPerformance(params = {}) {
 // --- 8. CROSS_CHAIN_STATE_VERIFY_GENERAL ---
 export async function verifyCrossChainState(params = {}) {
   const q = extractQuery(params);
-  const raw = cleanStr(params.bridge || params.protocol || params.reference || q);
+  // Read the whole request (bridge + chains + reference + question), not just the first non-empty field.
+  const raw = cleanStr([params.bridge, params.protocol, params.chains, params.reference, q].map(cleanStr).filter(Boolean).join(' '));
   const rawLc = raw.toLowerCase();
   const txHash = (raw.match(/\b0x[a-fA-F0-9]{64}\b/) || [])[0] || '';
   const addr = (raw.match(/\b0x[a-fA-F0-9]{40}\b/) || [])[0] || '';
   const chainsNamed = ['ethereum', 'base', 'arbitrum', 'optimism', 'polygon', 'sepolia'].filter(c => new RegExp(`\\b${c}\\b`, 'i').test(rawLc));
   const chainPair = chainsNamed.length >= 2 ? chainsNamed.slice(0, 4) : (chainsNamed.length === 1 ? [chainsNamed[0], 'ethereum'] : ['ethereum', 'base', 'arbitrum']);
   const wantsSpecificBridgeVerify = /\b(?:nonce|guid|state\s*root|merkle|proof|header|message\s*(?:#|id|nonce)?\s*\d+|executed\s+on)\b/i.test(rawLc);
+
+  if (!txHash && !addr) {
+    const finality = crossChainFinalityAnswer(params, { allowFinality: !wantsSpecificBridgeVerify });
+    if (finality) return finality;
+  }
 
   try {
     if (txHash || addr) {
@@ -1188,12 +1203,18 @@ export async function verifyCrossChainState(params = {}) {
       }
       if (valid.length > 0) {
         const anyFound = valid.some(v => v.found);
-        const summary = `CROSS-CHAIN RPC STATE (${txHash || addr}): ${valid.map(v => `${v.chain} blk=${v.block_number} (${v.status})`).join(' | ')}.`;
+        const okChains = valid.filter(v => v.status === 'success').map(v => v.chain);
+        const plainLead = txHash
+          ? (anyFound
+            ? `Transaction ${txHash} exists on ${valid.filter(v => v.found).map(v => `${v.chain} (${v.status})`).join(', ')}${okChains.length ? '' : ' but did not succeed'}. ${/layerzero|stargate|nonce|executed/i.test(rawLc) ? 'LayerZero Scan has no message indexed for it, so delivery on the destination chain is not confirmed.' : ''}`
+            : `Not found: transaction ${txHash} does not exist on ${valid.map(v => v.chain).join(', ')}, so the cross-chain message cannot be confirmed as sent or executed${/state\s*root/i.test(rawLc) ? ' and no state-root match can be established' : ''}.`)
+          : `${addr} is ${valid.some(v => v.status === 'contract_deployed') ? `a deployed contract on ${valid.filter(v => v.status === 'contract_deployed').map(v => v.chain).join(', ')}` : 'not a contract on any checked chain'}.`;
+        const summary = `${plainLead} CROSS-CHAIN RPC STATE (${txHash || addr}): ${valid.map(v => `${v.chain} blk=${v.block_number} (${v.status})`).join(' | ')}.`.replace(/\s+/g, ' ');
         return {
           ok: true,
           found: anyFound,
           intent: 'CROSS_CHAIN_STATE_VERIFY_GENERAL',
-          verdict: anyFound ? 'verified' : 'not_found',
+          verdict: anyFound ? (txHash && !okChains.length ? 'Failed on chain' : 'Found on chain') : 'Not found',
           executed: txHash ? valid.some(v => v.status === 'success') : null,
           subject: txHash || addr,
           chain_states: valid,
@@ -1220,7 +1241,7 @@ export async function verifyCrossChainState(params = {}) {
 
     if (wantsSpecificBridgeVerify || !raw) {
       const tipNote = blocks.length ? ` Current RPC block heights: ${blocks.map(b => `${b.chain}=#${b.block}`).join(', ')}.` : '';
-      const msg = `Cannot confirm bridge delivery or state-root match: verifying a LayerZero/cross-chain message requires its 32-byte GUID, source transaction hash, sender OApp contract address, or raw Merkle-Patricia state proof (a nonce or chain pair alone does not uniquely identify an executed message).${tipNote}`;
+      const msg = `Cannot verify: bridge delivery and state-root match cannot be confirmed from the details given, because verifying a LayerZero/cross-chain message requires its 32-byte GUID, source transaction hash, sender OApp contract address, or raw Merkle-Patricia state proof (a nonce or chain pair alone does not uniquely identify an executed message).${tipNote}`;
       return {
         ok: true,
         found: false,
@@ -1282,7 +1303,17 @@ export async function verifyCrossChainState(params = {}) {
 }
 
 // --- 9. MINING_HASHPRICE_VERIFY_GENERAL ---
+// Payout-method questions (FPPS vs PPS+ etc.) get the conceptual answer plus live hashprice numbers.
 export async function verifyMiningHashprice(params = {}) {
+  const live = await computeMiningHashprice(params);
+  try {
+    const concept = await hashpricePayoutAnswer(params, live);
+    if (concept) return concept;
+  } catch { /* fall through to live figure */ }
+  return live;
+}
+
+async function computeMiningHashprice(params = {}) {
   try {
     const [hrRes, pxRes, feeRes] = await Promise.all([
       fetch('https://mempool.space/api/v1/mining/hashrate/1w', { headers: UA, signal: AbortSignal.timeout(FETCH_MS) }),
@@ -1317,7 +1348,9 @@ export async function verifyMiningHashprice(params = {}) {
     const dailyBtcTotal = 144 * (subsidyBtc + avgFeesBtc);
     const hashpriceUsdThDay = Number(((dailyBtcTotal * btcUsd) / thPerSec).toFixed(5));
     const hashpriceUsdPhDay = Number((hashpriceUsdThDay * 1000).toFixed(2));
-    const summary = `BITCOIN HASHPRICE: $${hashpriceUsdThDay.toFixed(4)} /TH/s/day ($${hashpriceUsdPhDay.toFixed(2)} /PH/s/day) at BTC $${btcUsd.toLocaleString('en-US')} USD, network hashrate ${ehPerSec.toFixed(2)} EH/s, block subsidy ${subsidyBtc} BTC (mempool.space).`;
+    const satsPerPhDay = Math.round((dailyBtcTotal * 1e8) / (hashRateHps / 1e15));
+    const subsidySatsPerPhDay = Math.round((144 * subsidyBtc * 1e8) / (hashRateHps / 1e15));
+    const summary = `Bitcoin hashprice is $${hashpriceUsdPhDay.toFixed(2)} per PH/s per day ($${hashpriceUsdThDay.toFixed(4)} per TH/s per day; ${satsPerPhDay.toLocaleString('en-US')} sats/PH/day, of which ${subsidySatsPerPhDay.toLocaleString('en-US')} sats from the ${subsidyBtc} BTC block subsidy) at BTC $${btcUsd.toLocaleString('en-US')}, network hashrate ${ehPerSec.toFixed(2)} EH/s (mempool.space).`;
     return {
       ok: true,
       intent: 'MINING_HASHPRICE_VERIFY_GENERAL',
@@ -1328,6 +1361,8 @@ export async function verifyMiningHashprice(params = {}) {
       block_subsidy_btc: subsidyBtc,
       hashprice_usd_th_day: hashpriceUsdThDay,
       hashprice_usd_ph_day: hashpriceUsdPhDay,
+      hashprice_sats_ph_day: satsPerPhDay,
+      subsidy_hashprice_sats_ph_day: subsidySatsPerPhDay,
       confidence: 0.94,
       summary,
       explanation: summary,
@@ -1468,7 +1503,15 @@ export async function assessEmailSecurity(params = {}) {
     const secure = hasSpf && hasDmarc && dmarcPolicy !== 'none' && !/\+all\b/i.test(spfRecord || '');
     const verdict = secure ? 'BASELINE_OK' : (hasSpf || hasDmarc ? 'PARTIAL_HARDENING_NEEDED' : 'HARDENING_NEEDED');
     const dkimNote = dkimFound.length ? `, DKIM=${dkimFound.join('/')}` : '';
-    const summary = `EMAIL SECURITY (${domain}): MX=${mxRecords.length}, SPF=${hasSpf ? 'present' : 'missing'}, DMARC=${hasDmarc ? `present (p=${dmarcPolicy || 'unknown'})` : 'missing'}${dkimNote}; verdict ${verdict}${signals.length ? ` [${signals.join(', ')}]` : ''}.`;
+    const gaps = [
+      !hasSpf ? 'no SPF record' : /\+all\b/i.test(spfRecord) ? 'SPF ends in +all (allows any sender)' : null,
+      !hasDmarc ? 'no DMARC record' : dmarcPolicy === 'none' ? 'DMARC is monitor-only (p=none), so spoofed mail is not blocked' : null,
+      !mxRecords.length ? 'no MX records' : null
+    ].filter(Boolean);
+    const plainLead = secure
+      ? `${domain} has baseline email authentication: SPF is published and DMARC enforces p=${dmarcPolicy}, so spoofed mail from this domain should be ${dmarcPolicy === 'reject' ? 'rejected' : 'quarantined'}.`
+      : `${domain} ${hasSpf || hasDmarc ? 'is only partly protected against email spoofing' : 'is not protected against email spoofing'}: ${gaps.join('; ')}.`;
+    const summary = `${plainLead} Records: MX=${mxRecords.length}, SPF=${hasSpf ? `present (${spfRecord.slice(0, 120)})` : 'missing'}, DMARC=${hasDmarc ? `present (p=${dmarcPolicy || 'unknown'})` : 'missing'}${dkimNote}; verdict ${verdict}${signals.length ? ` [${signals.join(', ')}]` : ''}. Source: live DNS over HTTPS.`;
     return {
       ok: true,
       intent: 'EMAIL_SECURITY_GENERAL',
@@ -1640,7 +1683,12 @@ export async function triageVulnerability(params = {}) {
     }));
     resolved.sort((a, b) => b.triage_score - a.triage_score);
     const rankedStr = resolved.map((r, i) => `#${i + 1} ${r.cve} (${r.priority}, CVSS ${r.cvss}${r.cisa_kev ? ', CISA KEV' : ''}${r.exposed ? ', internet-exposed' : ''}${r.mitigated ? ', mitigated/isolated' : ''})`).join('; ');
-    const summary = `VULN TRIAGE RANKING: ${rankedStr}. Prioritize actively exploited (KEV) and internet-exposed unmitigated findings ahead of mitigated/internal issues.`;
+    const topR = resolved[0];
+    const why = topR ? [topR.cisa_kev ? 'it is on the CISA Known Exploited Vulnerabilities list' : null, topR.cvss ? `CVSS ${topR.cvss}${topR.severity && topR.severity !== 'UNKNOWN' ? ` ${topR.severity}` : ''}` : null, topR.exposed ? 'the affected asset is internet-exposed' : null, topR.mitigated ? 'though a mitigation is noted' : null].filter(Boolean).join(', ') : '';
+    const triageLead = resolved.length > 1
+      ? `Fix ${topR.cve} first (${topR.priority.replace('_', ' ')}${why ? `: ${why}` : ''}).`
+      : topR ? `${topR.cve} is ${topR.priority.replace('_', ' ')}${why ? ` (${why})` : ''}.` : '';
+    const summary = `${triageLead} Ranking: ${rankedStr}. Prioritize actively exploited (KEV) and internet-exposed unmitigated findings ahead of mitigated/internal issues.`;
     return {
       ok: true,
       intent: 'VULNERABILITY_TRIAGE_GENERAL',
@@ -1676,7 +1724,8 @@ export async function triageVulnerability(params = {}) {
     );
     if (llmRaw) llmTriageNote = ` Synthesis: ${llmRaw}`;
   }
-  const summary = `VULN TRIAGE RANKING (${scored.length} finding(s)): ${scored.slice(0, 4).map((x, i) => `#${i + 1} [${x.priority}] ${x.finding}`).join(' | ')}.${llmTriageNote || ' Prioritize internet-facing, unauthenticated RCE/injection, and actively exploited issues first.'}`;
+  const firstLead = scored.length > 1 ? `Fix first: ${scored[0].finding} (${scored[0].priority.replace('_', ' ')}). ` : scored[0] ? `Priority ${scored[0].priority.replace('_', ' ')}: ${scored[0].finding}. ` : '';
+  const summary = `${firstLead}Ranking (${scored.length} finding(s)): ${scored.slice(0, 4).map((x, i) => `#${i + 1} [${x.priority}] ${x.finding}`).join(' | ')}.${llmTriageNote || ' Prioritize internet-facing, unauthenticated RCE/injection, and actively exploited issues first.'}`;
   return {
     ok: true,
     intent: 'VULNERABILITY_TRIAGE_GENERAL',
@@ -2478,6 +2527,15 @@ export async function quoteLoanInterestRate(params = {}) {
     ? { id: 'TERMCBAUTO48NS', name: 'Commercial bank 48-month new auto loan APR (Fed G.19)', publisher: 'Federal Reserve via FRED' }
     : { id: 'MORTGAGE30US', name: '30-year fixed mortgage average (Freddie Mac PMMS)', publisher: 'Freddie Mac via FRED' };
 
+  // Dated question ("average that applied on 2026-01-29"): answer with the observation in effect on that date.
+  const rateDate = wantsDefi ? null : (cleanStr(params.date || params.as_of || '').match(/^\d{4}-\d{2}-\d{2}$/)?.[0] || extractRateDate(q));
+  if (rateDate) {
+    try {
+      const dated = await datedLoanRateAnswer(seriesSpec, rateDate, { principal, termMonths });
+      if (dated) return dated;
+    } catch { /* fall through to latest quote */ }
+  }
+
   try {
     let treasuryBillRate = null;
     let treasuryNoteRate = null;
@@ -2619,7 +2677,7 @@ export async function searchAcademic(params = {}) {
 async function verifyFactWithLlm(claim, evidenceText) {
   const apiKey = process.env.GEMINI_API_KEY || process.env.LLM_API_KEY || '';
   if (!apiKey) return null;
-  const deadline = Date.now() + 6500;
+  const deadline = Date.now() + 4500;
   for (const model of ['gemini-flash-lite-latest', 'gemini-flash-lite-latest']) {
     const rem = deadline - Date.now();
     if (rem < 500) break;
@@ -2682,6 +2740,7 @@ export async function runFactCheck(params = {}) {
       ? extracts.map(e => `[${e.title}]: ${e.extract}`).join('\n')
       : 'No direct Wikipedia article matched.';
     const top = extracts[0] || { title: null, extract: '' };
+    let evidenceTitle = top.title;
 
     const llmDecision = await verifyFactWithLlm(claim, combinedEvidence);
     let verdict;
@@ -2700,9 +2759,21 @@ export async function runFactCheck(params = {}) {
       const explicitNeg = /\b(?:urban\s+myth|popular\s+myth|debunked|hoax|factually\s+false|proven\s+false|no\s+credible\s+evidence)\b/i.test(extLc) && !/\b(?:myth|false|hoax)\b/i.test(claim);
       const isComparativeOrAbsolute = /\b(?:taller|shorter|higher|lower|larger|bigger|smaller|older|younger|faster|slower|heavier|lighter|more|less|fewer|most|least|largest|highest|oldest|only|never|always|first|longest|greater|deeper|wider)\b/i.test(claim);
       verdict = explicitNeg ? 'REFUTED' : (!isComparativeOrAbsolute && overlapRatio >= 0.45) ? 'SUPPORTED' : 'UNVERIFIED';
-      reasonDetail = `${top.title} - ${top.extract.slice(0, 260)}`;
+      // Quote the most claim-relevant sentence (not just the first article's opening line).
+      const claimTokens = [...new Set([...claimWords, ...(claim.match(/\b\d{3,4}\b/g) || [])])];
+      let bestSentence = '';
+      let bestScore = -1;
+      for (const e of extracts) {
+        for (const sent of e.extract.split(/(?<=[.!?])\s+/).slice(0, 12)) {
+          const sl = sent.toLowerCase();
+          const sc = claimTokens.filter(w => sl.includes(w)).length;
+          if (sc > bestScore) { bestScore = sc; bestSentence = `${e.title}: ${sent}`; evidenceTitle = e.title; }
+        }
+      }
+      reasonDetail = (bestSentence || `${top.title} - ${top.extract}`).slice(0, 320);
     }
-    const summary = `FACT CHECK (${verdict}): ${reasonDetail}`;
+    const plainLabel = verdict === 'SUPPORTED' ? 'True' : verdict === 'REFUTED' ? 'False' : 'Unverified';
+    const summary = `${plainLabel}: ${reasonDetail}${evidenceTitle ? ` (Source: Wikipedia, "${evidenceTitle}".)` : ''}`;
     return {
       ok: true,
       intent: 'FACT_CHECK_GENERAL',
@@ -2997,7 +3068,21 @@ export async function extractKeywords(params = {}) {
 }
 
 // --- 30. STORM_ALERT_GENERAL (Location-exact NWS + Open-Meteo severe weather check) ---
+// Date-ranged questions ("from 2024-09-29 to 2024-10-07") are answered from daily archive/forecast data;
+// prompts with no time window fall back to the live alert check below.
 export async function checkStormAlert(params = {}) {
+  try {
+    const ranged = await stormRiskAnswer(params, {
+      geocode: openMeteoCoords,
+      extractLoc: extractWeatherLocationFromPrompt,
+      current: checkStormAlertCurrent
+    });
+    if (ranged) return ranged;
+  } catch { /* fall through to live check */ }
+  return checkStormAlertCurrent(params);
+}
+
+async function checkStormAlertCurrent(params = {}) {
   const rawLoc = cleanStr(params.location || params.city || params.area);
   const loc = rawLoc || extractWeatherLocationFromPrompt(extractQuery(params));
   if (!loc) return fail('STORM_ALERT_GENERAL', 'No location provided for storm alert check.');
@@ -3038,6 +3123,7 @@ export async function checkStormAlert(params = {}) {
   return {
     ok: true,
     intent: 'STORM_ALERT_GENERAL',
+    verdict: nwsAlerts.length ? 'Storm alert active' : activeAlert ? 'Severe conditions' : 'No active storm alerts',
     location: label,
     country_code: geo.country_code || null,
     active_alert: activeAlert,
@@ -3643,6 +3729,8 @@ export async function reviewSecurity(params = {}) {
 export async function detectFraud(params = {}) {
   const text = cleanStr(extractQuery(params));
   if (!text) return fail('FRAUD_DETECTION_GENERAL', 'No transaction or account signal supplied.');
+  const scenario = fraudScenarioAnswer(params);
+  if (scenario) return scenario;
   const signals = [];
   if (/\b(?:gift\s*card|wire\s*now|urgent|bypass\s*(?:approval|kyc)|new\s*bank\s*account|changed\s*iban|different\s*beneficiary)\b/i.test(text)) signals.push('social-engineering / BEC bank-change urgency');
   if (/\b(?:sanction|ofac|mixer|tornado|drainer|phish|lookalike|typosquat)\b/i.test(text)) signals.push('sanctions / phishing / illicit-infrastructure keyword');
@@ -3666,7 +3754,16 @@ export async function detectFraud(params = {}) {
 }
 
 // --- 35. TRAVEL_DISRUPTION_GENERAL ---
+// Flight numbers / airports -> FAA NAS status + METAR; other routes -> location weather check.
 export async function checkTravelDisruption(params = {}) {
+  try {
+    return await travelDisruptionAnswer(params, { legacy: checkTravelDisruptionWeather, geocode: openMeteoCoords, storm: checkStormAlertCurrent });
+  } catch {
+    return checkTravelDisruptionWeather(params);
+  }
+}
+
+async function checkTravelDisruptionWeather(params = {}) {
   const raw = cleanStr(params.route_or_flight || params.airport || params.location || params.city || extractQuery(params));
   const loc = raw ? extractWeatherLocationFromPrompt(raw) : '';
   if (!loc) return fail('TRAVEL_DISRUPTION_GENERAL', 'No airport or route city provided.');

@@ -32,6 +32,34 @@ export function evaluateDocumentEvidence(rawText) {
   const fail = [];
   const notes = [];
 
+  // 0. Hash chain (WORM / audit log): Event N prev_hash must equal Event N-1 hash.
+  let chainBroken = false;
+  const HASH_TOKEN = '((?:0x)?[a-f0-9]{3,64}(?:\\s*(?:\\.{2,3}|…)\\s*[a-f0-9]{3,64})?)';
+  const eventParts = text.split(/\b(?=(?:Event|Entry|Block|Record|Step)\s+#?\d+\b)/i);
+  const events = [];
+  for (const part of eventParts) {
+    const num = part.match(/^(?:Event|Entry|Block|Record|Step)\s+#?(\d+)\b/i);
+    if (!num) continue;
+    const prevRe = new RegExp(`prev(?:ious)?[_\\s-]?hash\\s*(?:=|:|is|of)?\\s*${HASH_TOKEN}`, 'i');
+    const prevM = part.match(prevRe);
+    const rest = prevM ? part.replace(prevM[0], ' ') : part;
+    const ownM = rest.match(new RegExp(`(?:\\bH\\d+|\\bhash(?:\\s+H\\d+)?)\\s*(?:=|:|is)\\s*${HASH_TOKEN}`, 'i'));
+    const norm = (h) => (h ? h.toLowerCase().replace(/^0x/, '').replace(/\s+/g, '').replace(/…/g, '...') : null);
+    events.push({ n: Number(num[1]), prev: norm(prevM?.[1]), own: norm(ownM?.[1]) });
+  }
+  if (events.length >= 2 && events.some(e => e.prev)) {
+    events.sort((a, b) => a.n - b.n);
+    for (let i = 1; i < events.length; i++) {
+      const cur = events[i]; const before = events[i - 1];
+      if (!cur.prev || !before.own || before.n !== cur.n - 1) continue;
+      if (cur.prev === before.own) pass.push(`Hash chain link intact: Event ${cur.n} prev_hash ${cur.prev} equals Event ${before.n} hash ${before.own}.`);
+      else {
+        chainBroken = true;
+        fail.push(`Hash chain broken: Event ${cur.n} records prev_hash ${cur.prev}, but Event ${before.n}'s hash is ${before.own}. The link between Event ${before.n} and Event ${cur.n} does not hold, so the record was altered, re-ordered or an entry was inserted or replaced after Event ${before.n}. A valid signature over a later hash only proves that later hash was signed; it cannot repair a broken chain.`);
+      }
+    }
+  }
+
   // 1. Hash comparison: the first digest is the reference, later ones are observed copies.
   const hashes = [...text.matchAll(HEX64)].map(m => ({ h: m[1].toLowerCase(), at: m.index }));
   const distinct = [...new Set(hashes.map(x => x.h))];
@@ -106,10 +134,13 @@ export function evaluateDocumentEvidence(rawText) {
 
   let verdict;
   let authentic;
-  if (F.length) { verdict = 'Forged'; authentic = false; }
+  if (F.length && chainBroken) { verdict = 'Tampered'; authentic = false; }
+  else if (F.length) { verdict = 'Forged'; authentic = false; }
   else if (P.length >= 1 && !notes.some(n => /altered|empty file/.test(n))) { verdict = 'Authentic'; authentic = true; }
   else { verdict = 'Inconclusive'; authentic = false; }
-  const headline = verdict === 'Forged'
+  const headline = verdict === 'Tampered'
+    ? 'NOT AUTHENTIC: the hash chain is broken, so the record has been tampered with'
+    : verdict === 'Forged'
     ? 'NOT AUTHENTIC: the document fails integrity checks'
     : verdict === 'Authentic'
       ? 'AUTHENTIC: every integrity check stated in the evidence passes'
@@ -119,7 +150,7 @@ export function evaluateDocumentEvidence(rawText) {
   return {
     verdict,
     authentic,
-    tampered: verdict === 'Forged',
+    tampered: verdict === 'Forged' || verdict === 'Tampered',
     checks_passed: P,
     checks_failed: F,
     notes,

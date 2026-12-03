@@ -43,6 +43,12 @@ import { evaluateDocumentEvidence } from './intelligence/document-evidence.mjs';
 import { reconcileLedgerQuestion } from './intelligence/ledger-reconcile.mjs';
 import { verifyAgainstSuppliedRegister, answerErpExistenceQuestion } from './intelligence/po-register.mjs';
 import { reasonListEntryScenario, screenCryptoAddresses } from './intelligence/sanctions-scenario.mjs';
+import { composeSanctionsAnswer } from './intelligence/final-a-sanctions.mjs';
+import { answerSpecialIp, extractIp, polishGeoResult } from './intelligence/final-a-ipgeo.mjs';
+import { answerTokenHolders } from './intelligence/final-a-holders.mjs';
+import { explainFraudRisk } from './intelligence/final-a-fraud.mjs';
+import { answerFilingQuestion } from './intelligence/final-a-filing.mjs';
+import { answerClinicalTrialQuestion } from './intelligence/final-a-research.mjs';
 import { assessTransactionScenario } from './intelligence/tx-scenario-risk.mjs';
 import { resolveCaps, evaluateDelegation, normalizeAuthorizationInput, SERVER_POLICY } from './lib/policy-engine.mjs';
 import { DEMO_AUTHORIZATIONS } from './lib/demo-authorizations.mjs';
@@ -4896,7 +4902,7 @@ export async function monitorRegulatoryFiling({ company = '', period = '', form 
       filingHighlights.push(`US Federal Register Document ${fedRegNotices[0].document_number || ''} published ${fedRegNotices[0].publication_date || ''}`);
     }
 
-    summary = `FILING MONITOR STATUS: ${statusTag}. ${companyTrim}${paren} maintains active regulatory reporting in ${range.label}: ${filingHighlights.join(', ')}. All statutory periodic and current disclosures are verified.`;
+    summary = `FILING MONITOR STATUS: ${statusTag}. ${companyTrim}${paren} maintains active regulatory reporting in ${range.label}: ${filingHighlights.join(', ')}. Listed from SEC EDGAR${fedRegNotices.length > 0 ? ' and the Federal Register' : ''}; filing contents were not reviewed.`;
   } else {
     summary = `FILING MONITOR STATUS: NO RECENT FILINGS. No regulatory filings found for "${companyTrim}" (${range.startdt} to ${range.enddt}).`;
   }
@@ -10786,6 +10792,27 @@ export async function handleApiRequest(req, res) {
           });
         }
         const sanctionsContext = [merged.question, merged.prompt, merged.query, merged.text, rawName].filter(Boolean).join(' ');
+        const isAddressScreen = /0x[0-9a-fA-F]{40}|\b(?:bc1|wallet|address|xbt|btc|trx|usdt|xmr)\b/i.test(sanctionsContext);
+        if (!isAddressScreen) {
+          // Always screen the actual name against the real lists; a list entry described in the
+          // question is hypothetical and is only discussed after the real-list result.
+          const scenario = reasonListEntryScenario(sanctionsContext);
+          const subjectName = String(merged.name || merged.company || merged.entity || scenario?.name || rawName).trim();
+          const [real, listedReal] = await Promise.all([
+            screenSanctions({ name: subjectName, context: subjectName, threshold: merged.threshold, refresh: merged.refresh }),
+            scenario?.listed_entry && scenario.listed_entry !== subjectName
+              ? screenSanctions({ name: scenario.listed_entry, context: scenario.listed_entry, threshold: merged.threshold }).catch(() => null)
+              : Promise.resolve(null)
+          ]);
+          const legacyLabels = !String(merged.question || merged.prompt || merged.query || merged.text || '').trim();
+          const composed = composeSanctionsAnswer({ name: real.query_name || subjectName, real, scenario, listedReal, legacyLabels });
+          return sendJson(res, 200, {
+            ...composed,
+            intent: 'SANCTIONS_SCREENING_MATCH_GENERAL',
+            schema_version: 1,
+            as_of: new Date().toISOString()
+          });
+        }
         const out = await screenSanctions({ name: rawName, context: sanctionsContext, threshold: merged.threshold, refresh: merged.refresh });
         const summary = out.summary || (out.matched ? `Sanctions match found for ${rawName}` : `No sanctions matches found for ${rawName}`);
         return sendJson(res, 200, {
@@ -10827,11 +10854,26 @@ export async function handleApiRequest(req, res) {
           ''
         ).trim();
 
-        const reqPeriod = String(merged.period || '').trim();
+        let reqPeriod = String(merged.period || '').trim();
         const reqForm = String(merged.form || merged.form_type || merged.formType || '').trim();
+        let filingCompany = rawCompany;
+        const filingQ = String(merged.question || merged.query || merged.prompt || '').trim();
+        // "Has Apple Inc. (AAPL) filed its Q3 2023 10-Q ...?" with no entity/period params.
+        const hasFiledQ = filingQ.match(/^\s*(?:has|did|have)\s+(.+?)\s+(?:\(([A-Z][A-Z.]{0,5})\)\s+)?(?:filed?|submitted?)\b/i);
+        if (hasFiledQ && !(merged.company || merged.entity || merged.issuer || merged.name || merged.ticker || merged.symbol)) {
+          filingCompany = hasFiledQ[2] || hasFiledQ[1];
+          if (!reqPeriod) {
+            const qp = filingQ.match(/\b(Q[1-4]\s*(?:FY\s*)?\d{4}|FY\s*\d{4})\b/i);
+            if (qp) reqPeriod = qp[1];
+          }
+          if (!reqForm && !/\b(?:10-K|10-Q|8-K|20-F|S-1)\b/i.test(filingCompany)) {
+            const qf = filingQ.match(/\b(10-K|10-Q|8-K|20-F|S-1)\b/i);
+            if (qf) filingCompany = `${filingCompany} ${qf[1].toUpperCase()}`;
+          }
+        }
 
         const out = await monitorRegulatoryFiling({
-          company: rawCompany,
+          company: filingCompany,
           period: reqPeriod,
           form: reqForm
         });
@@ -10847,6 +10889,16 @@ export async function handleApiRequest(req, res) {
               as_of: new Date().toISOString()
             });
           }
+        }
+
+        const directFiling = answerFilingQuestion(out, merged);
+        if (directFiling) {
+          return sendJson(res, 200, {
+            ...directFiling,
+            intent: 'REGULATORY_FILING_MONITOR_GENERAL',
+            schema_version: 2,
+            as_of: new Date().toISOString()
+          });
         }
 
         return sendJson(res, 200, {
@@ -11226,6 +11278,8 @@ export async function handleApiRequest(req, res) {
 
       // 14. GET / POST /api/miner/research & /api/miner/research-query (RESEARCH_QUERY_GENERAL)
       if (pathname === '/api/miner/research' || pathname === '/api/miner/research-query' || pathname === '/api/research-query') {
+        const trialAnswer = await answerClinicalTrialQuestion(merged).catch(() => null);
+        if (trialAnswer) return sendJson(res, 200, trialAnswer);
         const out = await executeResearchQuery(merged);
         return sendJson(res, 200, out);
       }
@@ -11252,7 +11306,7 @@ export async function handleApiRequest(req, res) {
 
       // 18. GET / POST /api/miner/fraud-risk (FRAUD_RISK_GENERAL)
       if (pathname === '/api/miner/fraud-risk' || pathname === '/api/fraud-risk') {
-        const out = await scoreFraudRisk(merged, { screenSanctions, checkFakeWatchDomain });
+        const out = explainFraudRisk(await scoreFraudRisk(merged, { screenSanctions, checkFakeWatchDomain }), merged);
         return sendJson(res, 200, out);
       }
 
@@ -11319,13 +11373,16 @@ export async function handleApiRequest(req, res) {
 
       // 26. IP_GEOLOCATION_GENERAL
       if (pathname === '/api/miner/ip-geolocation' || pathname === '/api/ip-geolocation') {
-        const out = await geolocateIpAddress(merged);
+        const special = answerSpecialIp(merged);
+        if (special) return sendJson(res, 200, special);
+        const ipHit = extractIp(merged);
+        const out = polishGeoResult(await geolocateIpAddress(ipHit ? { ...merged, ip: ipHit.ip } : merged), merged);
         return sendJson(res, 200, out);
       }
 
       // 27. TOKEN_HOLDER_COUNT_GENERAL
       if (pathname === '/api/miner/token-holders' || pathname === '/api/token-holders') {
-        const out = await getTokenHolderCount(merged, { verifyTokenTotalSupply });
+        const out = await answerTokenHolders(merged, getTokenHolderCount, { verifyTokenTotalSupply });
         return sendJson(res, 200, out);
       }
 
