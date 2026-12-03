@@ -23,8 +23,9 @@ endpoints:
     intents:
       - PURCHASE_ORDER_VERIFY_GENERAL
     description: >-
-      Verifies purchase order arithmetic and line totals. Checks line_total = quantity * unit_price,
-      sum of lines = subtotal, and subtotal + tax + shipping = grand_total.
+      Verifies purchase order arithmetic (line_total = quantity * unit_price, subtotal + tax + shipping = grand_total),
+      cross-document PO vs invoice vs delivery receipt consistency, DOA governance caps, and supplied register extracts;
+      reports unverified when no ERP/supporting record is supplied.
       Accepts canonical parameters (po_number, vendor, items) or verbatim question string (?question=...).
     params:
       query:
@@ -841,7 +842,7 @@ endpoints:
     method: GET
     intents:
       - CVE_LOOKUP_CVSS
-    description: "Fetches official CVSS score, severity, description, and references from NIST NVD v2 / MITRE CVE AWG."
+    description: "Fetches official CVSS score, severity, CWE, description, and references from NIST NVD v2 (incl. keyword/named CVE lookup), MITRE CVE AWG, CIRCL CVE, and GitHub Security Advisories; returns structured not_found when absent."
     params:
       query:
         optional:
@@ -1094,7 +1095,7 @@ endpoints:
     external_path: /api/miner/gas-price
     method: GET
     intents: [GAS_PRICE_GENERAL]
-    description: Live EVM gas prices (slow/average/fast gwei) from Blockscout + direct EVM RPC.
+    description: Live EVM EIP-1559 RPC gas prices (baseFeePerGas, maxPriorityFeePerGas, 21k transfer cost), Solana mainnet getRecentPrioritizationFees (lamports), and Bitcoin mempool.space recommended fees (sat/vB).
     params:
       query:
         optional: [{ name: chain, type: string, intents: ["*"], description: "Chain (ethereum, sepolia, base, arbitrum, optimism, polygon)" }, { name: query, type: string, intents: ["*"], description: "NL query" }, { name: question, type: string, intents: ["*"], description: "Question alias" }, { name: prompt, type: string, intents: ["*"], description: "Prompt alias" }]
@@ -1150,7 +1151,7 @@ endpoints:
     external_path: /api/miner/cross-chain-state
     method: GET
     intents: [CROSS_CHAIN_STATE_VERIFY_GENERAL]
-    description: Live cross-chain RPC finality & bridge fill telemetry via Across, Wormholescan, LayerZero Scan, and public EVM RPCs.
+    description: Live cross-chain RPC state, LayerZero Scan tx/GUID delivery lookup, Across/Wormhole fill telemetry, and honest abstention when txHash, GUID, or proof is omitted.
     params:
       query:
         optional: [{ name: reference, type: string, intents: ["*"], description: "Reference state or block" }, { name: chains, type: string, intents: ["*"], description: "Comma-separated chains" }, { name: bridge, type: string, intents: ["*"], description: "Bridge protocol" }, { name: query, type: string, intents: ["*"], description: "NL query" }, { name: question, type: string, intents: ["*"], description: "Question alias" }, { name: prompt, type: string, intents: ["*"], description: "Prompt alias" }]
@@ -1214,7 +1215,7 @@ endpoints:
     external_path: /api/miner/api-health
     method: GET
     intents: [API_HEALTH_CHECK_GENERAL]
-    description: SSRF-safe live HTTP health probe with redirect following and latency.
+    description: SSRF-safe live HTTP/HTTPS health probe checking HTTP status code, latency ms, content-type, JSON payload validity and key shape; returns structured not_found without URL.
     params:
       query:
         optional: [{ name: url, type: string, intents: ["*"], description: "HTTPS endpoint" }, { name: host, type: string, intents: ["*"], description: "Host alias" }, { name: query, type: string, intents: ["*"], description: "NL query" }, { name: question, type: string, intents: ["*"], description: "Question alias" }, { name: prompt, type: string, intents: ["*"], description: "Prompt alias" }]
@@ -1270,7 +1271,7 @@ endpoints:
     external_path: /api/miner/loan-rate
     method: GET
     intents: [LOAN_INTEREST_RATE_QUOTE_GENERAL]
-    description: Treasury 10Y benchmark and estimated mortgage spread quote.
+    description: Freddie Mac PMMS 30Y/15Y fixed mortgage rates, Federal Reserve H.15 Prime and G.19 Personal/Auto loan APRs via FRED, US Treasury yields, and amortized monthly payment quotes.
     params:
       query:
         optional: [{ name: rate, type: string, intents: ["*"], description: "Quoted rate or benchmark id" }, { name: spread_bps, type: number, intents: ["*"], description: "Mortgage spread bps" }, { name: query, type: string, intents: ["*"], description: "NL query" }]
@@ -1334,7 +1335,7 @@ endpoints:
     external_path: /api/miner/sla-compliance
     method: GET
     intents: [SLA_COMPLIANCE_GENERAL]
-    description: Deterministic SLA uptime percentage and downtime budget audit.
+    description: Deterministic SLA uptime %, downtime budget, P1 incident response/resolution SLA audit, and live Statuspage v2 summary + incident history probe; abstains honestly when telemetry is omitted.
     params:
       query:
         optional: [{ name: service, type: string, intents: ["*"], description: "Service name or endpoint" }, { name: period, type: string, intents: ["*"], description: "Measurement period" }, { name: downtimeMinutes, type: string, intents: ["*"], description: "Observed downtime minutes" }, { name: url, type: string, intents: ["*"], description: "Endpoint URL" }, { name: query, type: string, intents: ["*"], description: "NL query" }]
@@ -1350,7 +1351,7 @@ endpoints:
     external_path: /api/miner/security-review
     method: GET
     intents: [SECURITY_REVIEW_GENERAL]
-    description: Static security review for secrets, injection, eval, and transport risks.
+    description: Live OSV.dev package/version CVE lookup, static secret/SQLi/XSS/SSRF/config security audit, and insufficient-evidence abstention without repository artifacts.
     params:
       query:
         optional: [{ name: target, type: string, intents: ["*"], description: "Target repo, endpoint, config, or code" }, { name: code, type: string, intents: ["*"], description: "Code or diff" }, { name: query, type: string, intents: ["*"], description: "NL query" }]
