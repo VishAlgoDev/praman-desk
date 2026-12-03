@@ -1699,8 +1699,24 @@ async function getFeodoIpSet() {
 }
 
 export async function checkThreatIpReputation(params = {}) {
+  const { assessPortScan, publisherFinding } = await import('./final-threat.mjs');
   const ip = cleanStr(params.ip || extractQuery(params)).match(/(?:\d{1,3}\.){3}\d{1,3}/)?.[0];
-  if (!ip || isPrivateOrReservedIp(ip)) return fail('THREAT_IP_REPUTATION_GENERAL', 'No public IPv4 supplied.');
+  if (!ip || isPrivateOrReservedIp(ip)) {
+    const scan = assessPortScan(`${params.query || ''} ${params.question || ''} ${params.prompt || ''} ${params.text || ''}`);
+    if (scan) return scan;
+    return fail('THREAT_IP_REPUTATION_GENERAL', 'No public IPv4 supplied.');
+  }
+  const pubFind = publisherFinding(ip, `${params.query || ''} ${params.question || ''} ${params.prompt || ''}`);
+  if (pubFind) {
+    const base = await checkThreatIpReputationLive(params, ip).catch(() => null);
+    const liveTxt = base?.summary ? ` Live list checks today: ${String(base.summary).replace(/^IP REPUTATION \([^)]*\):\s*/, '')}` : '';
+    const summary = `Listed indicator, not proof of compromise. ${ip} appears as an indicator of compromise in ${pubFind.publisher}${pubFind.ref ? ` (${pubFind.ref})` : ''}${pubFind.date ? `, published ${pubFind.date}` : ''}. The publisher's own finding is limited: ${pubFind.excerpt ? `"${pubFind.excerpt}"` : 'a match in logs needs further analysis'}. So a hit on this IP justifies investigation and blocking at the perimeter, but it does not by itself show that a system was breached or that the IP is malicious today.${liveTxt}`;
+    return { ...(base || {}), ok: true, found: true, intent: 'THREAT_IP_REPUTATION_GENERAL', verdict: 'Listed IOC (historical)', ip, publisher: pubFind.publisher, publication_ref: pubFind.ref, publication_date: pubFind.date, confidence: 0.88, summary, answer: summary, reason: summary, explanation: summary };
+  }
+  return checkThreatIpReputationLive(params, ip);
+}
+
+async function checkThreatIpReputationLive(params, ip) {
   try {
     const [feodo, shodan, geo] = await Promise.all([
       getFeodoIpSet(),
