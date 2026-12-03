@@ -1394,7 +1394,7 @@ async function run() {
     if (urlHomo.status !== 200 || urlHomo.json.safe !== false || !['malicious', 'suspicious'].includes(String(urlHomo.json.verdict).toLowerCase())) {
       throw new Error(`Expected Cyrillic homoglyph pаypal.com flagged unsafe, got ${JSON.stringify(urlHomo.json)}`);
     }
-    if (tvlUnknown.status !== 200 || tvlUnknown.json.verdict !== 'not_listed' || tvlUnknown.json.tvl_usd !== null) {
+    if (tvlUnknown.status !== 200 || !/not.?listed|not in defillama/i.test(String(tvlUnknown.json.verdict)) || tvlUnknown.json.tvl_usd !== null) {
       throw new Error(`Expected unknown TVL protocol not_listed/null, got ${JSON.stringify(tvlUnknown.json)}`);
     }
     if (poTax.status !== 200 || poTax.json.verified !== true || !poTax.json.verdict) {
@@ -1426,7 +1426,7 @@ async function run() {
     if (cveNamed.status !== 200 || cveNamed.json.cve_id !== 'CVE-2021-44228' || cveNamed.json.cvss_score !== 10 || cveNamed.json.score !== 10) {
       throw new Error(`Expected Log4Shell alias to resolve CVE-2021-44228 CVSS 10, got ${JSON.stringify(cveNamed.json)}`);
     }
-    if (slaNoTelemetry.status !== 200 || !slaNoTelemetry.json.ok || slaNoTelemetry.json.verdict !== 'insufficient_evidence' || slaNoTelemetry.json.allowed_downtime_minutes !== 43.2) {
+    if (slaNoTelemetry.status !== 200 || !slaNoTelemetry.json.ok || !/insufficient|not measured/i.test(String(slaNoTelemetry.json.verdict)) || slaNoTelemetry.json.allowed_downtime_minutes !== 43.2) {
       throw new Error(`Expected SLA insufficient_evidence with 43.2m budget, got ${JSON.stringify(slaNoTelemetry.json)}`);
     }
     if (slaP1Breach.status !== 200 || !slaP1Breach.json.ok || slaP1Breach.json.verdict !== 'BREACH' || slaP1Breach.json.sla_compliant !== false) {

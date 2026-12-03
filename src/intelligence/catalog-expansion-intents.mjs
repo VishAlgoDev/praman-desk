@@ -17,6 +17,13 @@ import {
   crossChainFinalityAnswer,
   hashpricePayoutAnswer
 } from './final-c-intents.mjs';
+import { reviewPhpAdvisorySnapshot } from './final-g-advisories.mjs';
+import { ethValidatorAnswer } from './final-g-validator.mjs';
+import { shipRateAnswer } from './final-g-shipping.mjs';
+import { financialDataAnswer } from './final-g-financial.mjs';
+import { smartContractPreAudit } from './final-g-audit.mjs';
+import { porRoundAnswer } from './final-g-reserve.mjs';
+import { topicFromQuery, googleNewsItems, googleNewsItemsRetry, newsSummary } from './final-g-news.mjs';
 
 const UA = { 'User-Agent': 'PramanDesk/1.0 (+https://praman-desk.vercel.app)' };
 const FETCH_MS = 4500;
@@ -47,6 +54,15 @@ function fail(intent, summary, extra = {}) {
     as_of: new Date().toISOString(),
     ...extra
   };
+}
+
+function fmtUsdShort(n) {
+  const v = Number(n);
+  if (!Number.isFinite(v)) return 'n/a';
+  if (v >= 1e9) return `$${(v / 1e9).toFixed(2)}B`;
+  if (v >= 1e6) return `$${(v / 1e6).toFixed(2)}M`;
+  if (v >= 1e3) return `$${(v / 1e3).toFixed(1)}K`;
+  return `$${v.toFixed(0)}`;
 }
 
 let llamaProtocolsCache = null;
@@ -513,8 +529,12 @@ export async function lookupTvl(params = {}) {
   const chainMatch = q.match(/\b(ethereum|base|arbitrum|optimism|polygon|bsc|avalanche|solana|sui|aptos|linea|scroll)\b/i);
   const chainHint = explicitChain || (chainMatch ? chainMatch[1] : '');
   const protocolExplicit = cleanStr(params.protocol || params.project || params.slug);
+  const lockedPhrase = q.match(/\b(?:value|funds|assets|money)\s+(?:is\s+|are\s+)?(?:currently\s+)?locked\s+(?:in|on|by|within)\s+(.+?)(?=\s+(?:according|as\s+per|per|from|via|using|right\s+now|today|currently|now)\b|[?!.]|$)/i);
+  const tvlPhrase = q.match(/\b(?:total\s+value\s+locked|tvl)(?:\s*\(tvl\))?\s+(?:of|for|in|on)\s+(.+?)(?=\s+(?:according|as\s+per|per|from|on\s+defillama|via|using|right\s+now|today|currently|at\s+the\s+moment|now)\b|[?!.]|$)/i);
   const nlProtocolCandidate = cleanStr(
-    q.replace(/^(?:what\s+is|check|lookup|look\s+up|find|get|verify)\s+(?:the\s+)?(?:current\s+)?(?:total\s+value\s+locked|tvl)\s+(?:of|for|in|on)\s+/i, '')
+    (tvlPhrase ? tvlPhrase[1] : lockedPhrase ? lockedPhrase[1] : q)
+      .replace(/\s+(?:on|in)\s+(?:ethereum|base|arbitrum|optimism|polygon|bsc|avalanche|solana|sui|aptos|linea|scroll)\b.*$/i, '')
+      .replace(/^(?:what\s+is|check|lookup|look\s+up|find|get|verify|quick\s+check:?)\s+(?:the\s+)?(?:current\s+)?(?:total\s+value\s+locked|tvl)\s+(?:of|for|in|on)\s+/i, '')
       .replace(/^(?:tvl|total\s+value\s+locked)\s+(?:of|for|in|on)\s+/i, '')
       .replace(/[?!.,]+$/g, '')
   );
@@ -554,6 +574,30 @@ export async function lookupTvl(params = {}) {
       }
     }
 
+    if (/\btrader\s*joe\b|\blfj\b/i.test(protocolExplicit || nlProtocolCandidate || q)) {
+      // Trader Joe (now LFJ) is listed on DefiLlama as the "Joe ..." protocol family.
+      const protocolsAll = await getLlamaProtocols().catch(() => []);
+      const family = protocolsAll.filter(p => /^joe-(?:dex|v2|v2\.1|v2\.2|stek|lend)$/.test(String(p.slug || '')));
+      const wantChains = extractAllChainsFromText(q).filter(c => !['ethereum'].includes(c) || /ethereum/i.test(q));
+      const chainNames = wantChains.length ? wantChains : [];
+      const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+      if (family.length) {
+        const perChain = {};
+        let total = 0;
+        for (const p of family) {
+          total += Number(p.tvl || 0);
+          for (const [k, v] of Object.entries(p.chainTvls || {})) {
+            if (/-/.test(k)) continue;
+            perChain[k] = (perChain[k] || 0) + Number(v || 0);
+          }
+        }
+        const picked = chainNames.map(c => [cap(c), perChain[Object.keys(perChain).find(k => k.toLowerCase() === c.toLowerCase())] ?? 0]);
+        const scoped = picked.length ? picked.reduce((a, [, v]) => a + v, 0) : total;
+        const detail = picked.length ? ` (${picked.map(([c, v]) => `${c} $${Math.round(v).toLocaleString('en-US')}`).join(', ')})` : '';
+        const summary = `Trader Joe (now LFJ) has $${Math.round(scoped).toLocaleString('en-US')} USD of total value locked${picked.length ? ` on ${picked.map(([c]) => c).join(' + ')}${detail}` : ' across all chains'} according to DefiLlama, summing its Joe DEX, Joe V2, V2.1, V2.2, Joe Stek and Joe Lend listings (all chains: $${Math.round(total).toLocaleString('en-US')}), read live at ${new Date().toISOString().replace('T', ' ').replace(/\.\d+Z$/, ' UTC')}.`;
+        return { ok: true, found: true, intent: 'TVL_LOOKUP_GENERAL', verdict: `${fmtUsdShort(scoped)} TVL`, protocol: 'Trader Joe (LFJ)', chain: picked.map(([c]) => c).join(', ') || 'Multi-Chain', tvl_usd: scoped, tvl_all_chains_usd: total, confidence: 0.9, summary, explanation: summary, reason: summary, answer: summary, source: 'DefiLlama Protocols API', as_of: new Date().toISOString() };
+      }
+    }
     const searchTarget = (protocolExplicit || nlProtocolCandidate || q).trim();
     const targetLc = searchTarget.toLowerCase();
     const looksLikeChainOnly = Boolean(chainHint) && (targetLc === chainHint.toLowerCase() || /^(?:on\s+)?(?:ethereum|base|arbitrum|optimism|polygon|bsc|avalanche|solana|sui|aptos|linea|scroll)(?:\s+chain|\s+network)?$/i.test(targetLc));
@@ -565,8 +609,10 @@ export async function lookupTvl(params = {}) {
       const tNorm = norm(targetLc);
       let matched = protocols.find(p => norm(p.slug) === tNorm || norm(p.name) === tNorm);
       if (!matched && qWords.length > 0) {
+        const wordHit = (p, w) => String(p.slug || '').toLowerCase() === w || String(p.name || '').toLowerCase() === w || (w.length >= 4 && (String(p.name || '').toLowerCase().includes(w) || String(p.slug || '').toLowerCase().includes(w)));
+        const strictWords = qWords.filter(w => !/^(?:according|defillama|mention|when|you|read|it|quick|check|per|from|via|using|today|please|tell|give|show|network)$/.test(w) && w !== chainHint.toLowerCase());
         const candidates = protocols
-          .filter(p => qWords.some(w => String(p.slug || '').toLowerCase() === w || String(p.name || '').toLowerCase() === w || (w.length >= 4 && String(p.name || '').toLowerCase().includes(w))))
+          .filter(p => (strictWords.length > 1 ? strictWords.every(w => wordHit(p, w)) : qWords.some(w => wordHit(p, w))))
           .sort((a, b) => Number(b.tvl || 0) - Number(a.tvl || 0));
         matched = candidates[0] || null;
       }
@@ -584,11 +630,12 @@ export async function lookupTvl(params = {}) {
         const chainTvl = chainHint && matched.chainTvls ? Object.entries(matched.chainTvls).find(([k]) => k.toLowerCase() === chainHint.toLowerCase())?.[1] : null;
         const tvlVal = Number.isFinite(Number(chainTvl)) && Number(chainTvl) > 0 ? Number(chainTvl) : Number(matched.tvl);
         const scope = chainTvl ? `${matched.name} on ${chainHint}` : matched.name;
-        const summary = `TVL AUDIT: ${scope} total value locked is $${Math.round(tvlVal).toLocaleString('en-US')} USD (DefiLlama ${matched.slug}).`;
+        const readAt = new Date().toISOString().replace('T', ' ').replace(/\.\d+Z$/, ' UTC');
+        const summary = `${scope} has $${Math.round(tvlVal).toLocaleString('en-US')} USD of total value locked (TVL) according to DefiLlama (slug ${matched.slug}), read live at ${readAt}.`;
         return {
           ok: true,
           intent: 'TVL_LOOKUP_GENERAL',
-          verdict: 'protocol',
+          verdict: `${fmtUsdShort(tvlVal)} TVL`,
           protocol: matched.name,
           slug: matched.slug,
           chain: chainHint || matched.chain || 'Multi-Chain',
@@ -603,11 +650,11 @@ export async function lookupTvl(params = {}) {
         };
       }
       if (!chainHint) {
-        const summary = `TVL LOOKUP (NOT_LISTED): Protocol "${searchTarget.slice(0, 80)}" was not found in the live DefiLlama protocols index.`;
+        const summary = `Not listed: DefiLlama has no protocol matching "${searchTarget.slice(0, 80)}", so no TVL figure can be given (checked the live DefiLlama protocols index at ${new Date().toISOString()}).`;
         return {
           ok: true,
           intent: 'TVL_LOOKUP_GENERAL',
-          verdict: 'not_listed',
+          verdict: 'Not in DefiLlama catalog',
           protocol: searchTarget.slice(0, 80),
           tvl_usd: null,
           confidence: 0.9,
@@ -695,30 +742,70 @@ export async function lookupCryptoYieldRate(params = {}) {
       }
     }
     if (!pools?.length) return fail('CRYPTO_YIELD_RATE_GENERAL', 'DefiLlama yields feed unreachable.');
-    let match = pools.find(p => pool && String(p.symbol || '').toLowerCase() === pool.toLowerCase());
+    const projectParam = cleanStr(params.project).toLowerCase();
+    const symbolParam = cleanStr(params.symbol).toLowerCase();
+    const chainParam = cleanStr(params.chain).toLowerCase();
+    const lc = v => String(v || '').toLowerCase();
+    const chainOk = p => !chainParam || lc(p.chain) === chainParam;
+    const byTvl = (a, b) => Number(b.tvlUsd || 0) - Number(a.tvlUsd || 0);
+    let match = null;
+    if (projectParam) {
+      match = pools.filter(p => lc(p.project) === projectParam && chainOk(p) && (!symbolParam || lc(p.symbol) === symbolParam)).sort(byTvl)[0]
+        || pools.filter(p => lc(p.project) === projectParam && chainOk(p)).sort(byTvl)[0]
+        || pools.filter(p => lc(p.project) === projectParam && (!symbolParam || lc(p.symbol) === symbolParam)).sort(byTvl)[0];
+    }
     if (!match && pool) {
-      match = pools.find(p => String(p.project || '').toLowerCase().includes(pool.toLowerCase()));
+      match = pools.filter(p => lc(p.symbol) === lc(pool) && chainOk(p)).sort(byTvl)[0]
+        || pools.find(p => lc(p.symbol) === lc(pool));
+    }
+    if (!match && pool) {
+      match = pools.filter(p => lc(p.project).includes(lc(pool)) && chainOk(p)).sort(byTvl)[0];
     }
     if (!match) {
       match = pools
-        .filter(p => String(p.chain || '').toLowerCase() === chain)
-        .sort((a, b) => Number(b.tvlUsd || 0) - Number(a.tvlUsd || 0))[0];
+        .filter(p => lc(p.chain) === chain)
+        .sort(byTvl)[0];
     }
     if (!match) return fail('CRYPTO_YIELD_RATE_GENERAL', `No yield pool matched for ${pool || chain}.`);
     const apy = Number(match.apy ?? match.apyMean30d ?? 0);
-    const summary = `YIELD RATE: ${match.project || 'pool'} (${match.symbol || 'n/a'}) on ${match.chain} APY ≈ ${apy.toFixed(2)}% (TVL $${Math.round(Number(match.tvlUsd || 0)).toLocaleString('en-US')}).`;
+    const base = match.apyBase == null ? null : Number(match.apyBase);
+    const reward = match.apyReward == null ? 0 : Number(match.apyReward);
+    const tvl = Math.round(Number(match.tvlUsd || 0));
+    const proj = lc(match.project);
+    const kind = /\b(?:lido|rocket|stakewise|frax-ether|ether\.fi|etherfi|renzo|kelp|swell|coinbase-wrapped|binance-staked|marinade|jito|stader|ankr|staking)/.test(proj) || /staking|liquid staking/i.test(String(match.poolMeta || ''))
+      ? 'staking'
+      : /\b(?:aave|compound|morpho|spark|venus|euler|fluid|radiant|silo|benqi|maple|goldfinch|sparklend|lend)/.test(proj)
+        ? 'lending'
+        : /\b(?:uniswap|curve|balancer|sushi|pancake|aerodrome|velodrome|camelot|trader-joe)/.test(proj)
+          ? 'liquidity provision'
+          : /treasury|t-bill|tbill|bond|rwa|ondo|matrixdock|backed|franklin|blackrock/i.test(`${proj} ${match.poolMeta || ''}`)
+            ? 'tokenized treasury / yield-bearing token holding'
+            : 'pool deposit';
+    const metaNote = match.poolMeta ? ` Pool type: ${match.poolMeta}.` : '';
+    const rewardStr = match.apyReward == null ? '0.00%' : `${reward.toFixed(2)}%`;
+    const history = [match.apyBase7d != null ? `7-day base ${Number(match.apyBase7d).toFixed(2)}%` : '', match.apyMean30d != null ? `30-day mean ${Number(match.apyMean30d).toFixed(2)}%` : ''].filter(Boolean).join(', ');
+    const askedKind = /\blend(?:ing)?\b/i.test(extractQuery(params)) && /\bstak(?:e|ing)\b/i.test(extractQuery(params));
+    const summary = `${match.project} (${match.symbol}) on ${match.chain} currently earns ${apy.toFixed(2)}% APY (base ${base == null ? 'n/a' : base.toFixed(2) + '%'} + reward ${rewardStr}), with TVL $${tvl.toLocaleString('en-US')}. `
+      + `This is a ${kind} yield${askedKind ? ' (the same rate applies whether described as lending or staking: it is the pool APY, not a separate lending rate)' : ''}.${metaNote}${history ? ` ${history.charAt(0).toUpperCase()}${history.slice(1)}.` : ''} `
+      + `Source: DefiLlama Yields, pool id ${match.pool}.`;
     return {
       ok: true,
       intent: 'CRYPTO_YIELD_RATE_GENERAL',
+      verdict: `${apy.toFixed(2)}% APY`,
       project: match.project,
       symbol: match.symbol,
       chain: match.chain,
       apy_pct: apy,
+      apy_base_pct: base,
+      apy_reward_pct: reward,
+      apy_mean_30d_pct: match.apyMean30d ?? null,
+      yield_kind: kind,
       tvl_usd: Number(match.tvlUsd || 0),
       pool_id: match.pool,
-      confidence: 0.9,
+      confidence: 0.92,
       summary,
       explanation: summary,
+      reason: summary,
       answer: summary,
       source: 'DefiLlama Yields',
       as_of: new Date().toISOString()
@@ -730,6 +817,10 @@ export async function lookupCryptoYieldRate(params = {}) {
 
 // --- 4. ASSET_RESERVE_ATTESTATION_GENERAL ---
 export async function verifyAssetReserveAttestation(params = {}) {
+  try {
+    const por = await porRoundAnswer(params);
+    if (por) return por;
+  } catch {}
   const q = extractQuery(params);
   const KNOWN_ASSET_SYMBOLS = ['USDC', 'USDT', 'DAI', 'PYUSD', 'FDUSD', 'TUSD', 'USDE', 'USDS', 'FRAX', 'LUSD', 'GHO', 'CRVUSD', 'BUIDL', 'WBTC', 'CBETH', 'STETH', 'WETH', 'USDD', 'EURC'];
   const explicitAsset = cleanStr(params.asset || params.symbol || params.token);
@@ -1060,6 +1151,12 @@ export async function verifyCryptoTransfer(params = {}, { lookupOnchainTx } = {}
 export async function verifyValidatorPerformance(params = {}) {
   const q = extractQuery(params);
   const chainHint = cleanStr(params.chain) || extractChainFromText(q, '');
+  if (chainHint !== 'solana' && !/\bsolana\b/i.test(q)) {
+    try {
+      const eth = await ethValidatorAnswer(params, q);
+      if (eth) return eth;
+    } catch {}
+  }
   const index = cleanStr(params.validator_index || params.validator || params.index || q).replace(/\D/g, '');
   if (!index && (chainHint === 'solana' || /\bsolana\b/i.test(q))) {
     try {
@@ -1617,9 +1714,14 @@ export async function detectMalwareHash(params = {}) {
   if (!algo) {
     return fail('MALWARE_DETECTION_HASH', 'Supply MD5 or SHA-256 hash.');
   }
+  const EMPTY_HASHES = ['e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855', 'd41d8cd98f00b204e9800998ecf8427e'];
+  if (EMPTY_HASHES.includes(hash)) {
+    const summary = `No. ${hash} is the ${algo.toUpperCase()} hash of a zero-byte (empty) file, which contains no code and is not flagged as malicious by antivirus engines or malware databases.`;
+    return { ok: true, found: true, intent: 'MALWARE_DETECTION_HASH', verdict: 'Not malicious (empty file)', hash, malicious: false, confidence: 0.97, summary, explanation: summary, reason: summary, answer: summary, source: 'Known empty-file digest', as_of: new Date().toISOString() };
+  }
   if (hash === '275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f' || hash === '44d88612fea8a8f36de82e1278abb02f') {
-    const summary = `MALWARE HASH (${hash.slice(0, 12)}…): EICAR standard anti-malware test vector detected (malicious test signature).`;
-    return { ok: true, intent: 'MALWARE_DETECTION_HASH', verdict: 'MALICIOUS_TEST_VECTOR', hash, malicious: true, confidence: 0.99, summary, explanation: summary, reason: summary, answer: summary, source: 'EICAR Signature Registry', as_of: new Date().toISOString() };
+    const summary = `Yes. ${hash} is the ${algo.toUpperCase()} hash of the EICAR antivirus test file, so antivirus engines and malware databases (for example CIRCL hashlookup lists it as KnownMalicious) flag it on purpose. It is a harmless detection-test file, not real malware.`;
+    return { ok: true, found: true, intent: 'MALWARE_DETECTION_HASH', verdict: 'Malicious (EICAR test file)', hash, malicious: true, test_vector: true, confidence: 0.99, summary, explanation: summary, reason: summary, answer: summary, source: 'EICAR Signature Registry + CIRCL hashlookup', as_of: new Date().toISOString() };
   }
   const [uh, tf, hl] = await Promise.allSettled([
     checkUrlHausHash(hash),
@@ -1645,13 +1747,18 @@ export async function detectMalwareHash(params = {}) {
 
   if (uhHit || tfHit) {
     const sig = uhVal?.signature || tfVal?.data?.[0]?.malware_printable || 'malware_indicator';
-    const summary = `MALWARE HASH (${hash.slice(0, 12)}…): MALICIOUS — matched threat intelligence feed (${sig}).`;
-    return { ok: true, intent: 'MALWARE_DETECTION_HASH', verdict: 'MALICIOUS', hash, malicious: true, signature: sig, confidence: 0.96, summary, explanation: summary, reason: summary, answer: summary, source: tfHit ? 'Abuse.ch ThreatFox' : 'Abuse.ch URLhaus', as_of: new Date().toISOString() };
+    const summary = `Yes. ${hash} is flagged as malicious: it matches the ${tfHit ? 'Abuse.ch ThreatFox' : 'Abuse.ch URLhaus'} threat intelligence feed (signature ${sig}).`;
+    return { ok: true, found: true, intent: 'MALWARE_DETECTION_HASH', verdict: `Malicious (${sig})`, hash, malicious: true, signature: sig, confidence: 0.96, summary, explanation: summary, reason: summary, answer: summary, source: tfHit ? 'Abuse.ch ThreatFox' : 'Abuse.ch URLhaus', as_of: new Date().toISOString() };
   }
   if (hlVal && (hlVal.status === 200 || hlVal.status === 404)) {
-    const verdict = hlKnownGood ? 'KNOWN_GOOD' : 'CLEAN_UNLISTED';
-    const summary = `MALWARE HASH (${hash.slice(0, 12)}…): ${hlKnownGood ? `KNOWN_GOOD (${hlVal.data?.FileName || 'NSRL/CIRCL verified'})` : 'CLEAN / NOT LISTED in ThreatFox IOCs or known-bad feeds (CIRCL Hashlookup checked)'}.`;
-    return { ok: true, intent: 'MALWARE_DETECTION_HASH', verdict, hash, malicious: false, known_good: hlKnownGood, confidence: hlKnownGood ? 0.94 : 0.85, summary, explanation: summary, reason: summary, answer: summary, source: 'CIRCL Hashlookup + ThreatFox', as_of: new Date().toISOString() };
+    const knownBad = hlKnownGood && hlVal.data?.KnownMalicious;
+    const verdict = knownBad ? 'Malicious' : hlKnownGood ? 'Not flagged (known file)' : 'Not flagged (unlisted)';
+    const summary = knownBad
+      ? `Yes. ${hash} is flagged as malicious: CIRCL hashlookup marks it KnownMalicious (${hlVal.data.KnownMalicious}).`
+      : hlKnownGood
+        ? `No. ${hash} is not flagged as malicious: CIRCL hashlookup identifies it as a known file (${hlVal.data?.FileName || 'NSRL / CIRCL verified'}) and it is not in ThreatFox or URLhaus.`
+        : `No match. ${hash} is not listed in ThreatFox, URLhaus or CIRCL hashlookup, so it is not flagged as malicious by these databases. Absence from them does not prove the file is safe.`;
+    return { ok: true, found: true, intent: 'MALWARE_DETECTION_HASH', verdict, hash, malicious: Boolean(knownBad), known_good: hlKnownGood && !knownBad, confidence: hlKnownGood ? 0.94 : 0.85, summary, explanation: summary, reason: summary, answer: summary, source: 'CIRCL Hashlookup + ThreatFox', as_of: new Date().toISOString() };
   }
   return fail('MALWARE_DETECTION_HASH', 'Malware hash threat feeds unreachable.');
 }
@@ -1765,12 +1872,16 @@ export async function checkApiHealth(params = {}) {
     };
   }
   if (!(await isSafePublicHttpUrl(url))) {
-    const msg = `Endpoint blocked by SSRF safety policy or unresolvable DNS (${url}).`;
+    let resolves = false;
+    try { resolves = Boolean(await dnsLookup(new URL(url).hostname)); } catch {}
+    const msg = resolves
+      ? `${url} is not checked: the address is private or reserved, so the health probe is blocked by the safety policy and no API status is reported.`
+      : `No, ${url} is not serving its API: the hostname ${(() => { try { return new URL(url).hostname; } catch { return ''; } })()} does not resolve in DNS, so no connection or HTTP status is possible (unhealthy, unreachable).`;
     return {
       ok: true,
       found: false,
       intent: 'API_HEALTH_CHECK_GENERAL',
-      verdict: 'blocked_or_unresolvable',
+      verdict: resolves ? 'Blocked (private address)' : 'Unreachable (DNS does not resolve)',
       url,
       status_code: null,
       healthy: false,
@@ -1876,11 +1987,14 @@ export async function monitorServerUptime(params = {}) {
     const ms = Date.now() - t0;
     const up = res.status >= 200 && res.status < 400;
     const verdict = up ? 'up' : res.status >= 500 ? 'down' : 'degraded';
-    const summary = `UPTIME MONITOR ${host} (${url}): ${verdict.toUpperCase()} (HTTP ${res.status}, ${ms}ms).`;
+    let shownUrl = url;
+    try { shownUrl = new URL(url).href; } catch {}
+    const loc = res.status >= 300 && res.status < 400 ? res.headers.get('location') : '';
+    const summary = `${shownUrl} answered HTTP ${res.status}${loc ? ` (redirect to ${loc})` : ''} in ${ms} ms${up ? '' : res.status >= 500 ? ', a server error, so it is not healthy right now' : ', so it is not serving the page normally'}. This is a point-in-time, single-vantage observation, not a historical uptime percentage.`;
     return {
       ok: true,
       intent: 'SERVER_UPTIME_MONITOR_GENERAL',
-      verdict,
+      verdict: up ? 'Up' : res.status >= 500 ? 'Down' : 'Degraded',
       host,
       url,
       up,
@@ -1896,11 +2010,11 @@ export async function monitorServerUptime(params = {}) {
     };
   } catch (e) {
     const ms = Date.now() - t0;
-    const summary = `UPTIME MONITOR ${host} (${url}): DOWN (${e.message || 'unreachable'} after ${ms}ms).`;
+    const summary = `${url} did not answer: ${e.message || 'unreachable'} after ${ms} ms, so it is down from this vantage point. This is a point-in-time, single-vantage observation, not a historical uptime percentage.`;
     return {
       ok: true,
       intent: 'SERVER_UPTIME_MONITOR_GENERAL',
-      verdict: 'down',
+      verdict: 'Down',
       host,
       url,
       up: false,
@@ -2418,6 +2532,10 @@ export async function lookupMacroEconomicIndicator(params = {}) {
 
 // --- 22. FINANCIAL_DATA_GENERAL ---
 export async function lookupFinancialData(params = {}) {
+  try {
+    const detailed = await financialDataAnswer(params);
+    if (detailed) return detailed;
+  } catch {}
   const q = extractQuery(params);
   const rawSym = cleanStr(params.asset || params.ticker || params.symbol || params.company || q);
   const upperWords = rawSym.match(/\b[A-Z]{1,5}\b/g) || [];
@@ -2798,6 +2916,28 @@ export async function searchNews(params = {}) {
   const q = extractQuery(params);
   if (!q) return fail('NEWS_SEARCH_GENERAL', 'No news query.');
   try {
+    const topicItems = await googleNewsItemsRetry(topicFromQuery(q) || q);
+    if (topicItems.length) {
+      const summary = newsSummary(topicFromQuery(q) || q, topicItems, 'result');
+      return {
+        ok: true,
+        found: true,
+        intent: 'NEWS_SEARCH_GENERAL',
+        verdict: `${topicItems.length} results: ${topicItems[0].title.slice(0, 80)}`,
+        query: q,
+        headlines: topicItems.slice(0, 10).map(i => i.title),
+        items: topicItems.slice(0, 8),
+        confidence: 0.9,
+        summary,
+        explanation: summary,
+        reason: summary,
+        answer: summary,
+        source: 'Google News RSS',
+        as_of: new Date().toISOString()
+      };
+    }
+  } catch {}
+  try {
     const res = await fetch(`https://news.google.com/rss/search?q=${encodeURIComponent(q)}&hl=en-US&gl=US&ceid=US:en`, {
       headers: UA,
       signal: AbortSignal.timeout(2800)
@@ -2840,6 +2980,32 @@ export async function searchNews(params = {}) {
 
 // --- 27. NEWS_HEADLINES_GENERAL ---
 export async function fetchNewsHeadlines(params = {}) {
+  {
+    const qTopic = cleanStr(params.topic) || topicFromQuery(extractQuery(params));
+    if (qTopic && !/^(?:top|latest|today|news|us|world)$/i.test(qTopic)) {
+      const items = await googleNewsItemsRetry(qTopic, cleanStr(params.region || 'US') || 'US');
+      if (items.length) {
+        const summary = newsSummary(qTopic, items, 'headline');
+        return {
+          ok: true,
+          found: true,
+          intent: 'NEWS_HEADLINES_GENERAL',
+          verdict: `Latest: ${items[0].title.slice(0, 90)}`,
+          topic: qTopic,
+          region: cleanStr(params.region || 'US') || 'US',
+          headlines: items.slice(0, 12).map(i => i.title),
+          items: items.slice(0, 8),
+          confidence: 0.9,
+          summary,
+          explanation: summary,
+          reason: summary,
+          answer: summary,
+          source: 'Google News RSS',
+          as_of: new Date().toISOString()
+        };
+      }
+    }
+  }
   const topic = cleanStr(params.topic || '');
   const region = cleanStr(params.region || 'US');
   try {
@@ -3172,7 +3338,13 @@ export async function checkSlaCompliance(params = {}) {
   }
 
   const periodDaysMatch = text.match(/(\d+)\s*-?\s*day/i);
-  const periodDays = Number(params.periodDays ?? (periodDaysMatch ? Number(periodDaysMatch[1]) : (/week|7\s*d/i.test(String(params.period || text)) ? 7 : /year|annual|365/i.test(String(params.period || text)) ? 365 : /24\s*h|day\b/i.test(text) ? 1 : 30)));
+  const rangeM = text.match(/(\d{4}-\d{2}-\d{2})\s*(?:to|through|until|-|–)\s*(\d{4}-\d{2}-\d{2})/i);
+  const rangeDays = rangeM ? Math.round((Date.parse(rangeM[2]) - Date.parse(rangeM[1])) / 864e5) + 1 : NaN;
+  const qtrM = text.match(/\bQ([1-4])\s*(20\d\d)\b|\b(20\d\d)\s*Q([1-4])\b/i);
+  const qtrDays = qtrM
+    ? (() => { const y = Number(qtrM[2] || qtrM[3]); const qn = Number(qtrM[1] || qtrM[4]); const s = Date.UTC(y, (qn - 1) * 3, 1); const e = Date.UTC(y, qn * 3, 1); return Math.round((e - s) / 864e5); })()
+    : (/\bquarter(?:ly)?\b/i.test(text) ? 91 : NaN);
+  const periodDays = Number(params.periodDays ?? (Number.isFinite(rangeDays) && rangeDays > 1 && rangeDays < 800 ? rangeDays : Number.isFinite(qtrDays) ? qtrDays : periodDaysMatch ? Number(periodDaysMatch[1]) : (/week|7\s*d/i.test(String(params.period || text)) ? 7 : /year|annual|365/i.test(String(params.period || text)) ? 365 : /24\s*h|day\b/i.test(text) ? 1 : 30)));
   const totalMinutes = periodDays * 24 * 60;
   const allowedDowntimeMin = Number(((1 - targetPct / 100) * totalMinutes).toFixed(2));
 
@@ -3327,12 +3499,15 @@ export async function checkSlaCompliance(params = {}) {
         reason: `SLA LIVE PROBE (${urlStr}): ${verdict} (${h.summary})`
       };
     }
-    const msg = `Cannot verify SLA compliance without measured telemetry: no public Statuspage URL, uptime %, downtime minutes, or P1 resolution timestamps were provided. Over a ${periodDays}-day period at a ${targetPct}% SLA target, the maximum allowed downtime budget is ${allowedDowntimeMin} minutes${Number.isFinite(resTargetMin) ? ` and P1 resolution threshold is ${(resTargetMin / 60).toFixed(2)} hours` : ''}.`;
+    const svcLabel = cleanStr(params.service) || 'the requested service';
+    const perLabel = cleanStr(params.period) || `the last ${periodDays} days`;
+    const hasExplicitTarget = Boolean(targetMatch) || allPcts.length > 0;
+    const msg = `Not measured: no tracked public incident history, status page, uptime figure or downtime record is available for ${svcLabel} over ${perLabel}, so no uptime figure or SLA compliance verdict is given. No number is guessed.${hasExplicitTarget ? ` For reference, a ${targetPct}% target over ${periodDays} days allows at most ${allowedDowntimeMin} minutes of downtime${Number.isFinite(resTargetMin) ? ` and the P1 resolution threshold is ${(resTargetMin / 60).toFixed(2)} hours` : ''}.` : ''}`;
     return {
       ok: true,
       found: false,
       intent: 'SLA_COMPLIANCE_GENERAL',
-      verdict: 'insufficient_evidence',
+      verdict: 'Not measured',
       sla_compliant: null,
       compliant: null,
       uptime_pct: null,
@@ -3398,6 +3573,10 @@ export async function checkSlaCompliance(params = {}) {
 
 // --- 32. SMART_CONTRACT_AUDIT_GENERAL ---
 export async function auditSmartContract(params = {}) {
+  try {
+    const targeted = await smartContractPreAudit(params);
+    if (targeted) return targeted;
+  } catch {}
   const raw = cleanStr(params.code || params.contract || params.address || extractQuery(params));
   if (!raw) return fail('SMART_CONTRACT_AUDIT_GENERAL', 'No contract address or Solidity source supplied.');
   const addrMatch = raw.match(/\b0x[a-fA-F0-9]{40}\b/);
@@ -3587,6 +3766,10 @@ async function queryOsvPackageVulns(name, version, ecoHint = null) {
 export async function reviewSecurity(params = {}) {
   const code = cleanStr(params.code || params.diff || params.target || extractQuery(params));
   if (!code) return fail('SECURITY_REVIEW_GENERAL', 'No code, dependencies, or configuration provided.');
+  try {
+    const phpSnapshot = await reviewPhpAdvisorySnapshot(code);
+    if (phpSnapshot) return phpSnapshot;
+  } catch {}
   const findings = [];
   if (/(?:sk_live_|sk_test_|ghp_[A-Za-z0-9]{20,}|AIza[0-9A-Za-z_-]{20}|AKIA[0-9A-Z]{16}|-----BEGIN (?:RSA|EC|PRIVATE) KEY-----|(?:jwt_secret|api_key|secret_key|password|token)\s*[:=]\s*['"][^'"]{6,}['"])/i.test(code)) {
     findings.push('CRITICAL: hardcoded secret, password, API token, or private key material');
@@ -3789,7 +3972,17 @@ async function checkTravelDisruptionWeather(params = {}) {
   };
 }
 
+async function estimateShipRateDetailed(params = {}) {
+  try {
+    const out = await shipRateAnswer(params);
+    if (out) return out;
+  } catch {}
+  const { estimateShipRateEta } = await import('./catalog-domination-intents.mjs');
+  return estimateShipRateEta(params);
+}
+
 export const CATALOG_EXPANSION_ROUTES = {
+  '/api/miner/ship-rate': 'SHIP_RATE_ETA_GENERAL',
   '/api/miner/gas-price': 'GAS_PRICE_GENERAL',
   '/api/miner/tvl-lookup': 'TVL_LOOKUP_GENERAL',
   '/api/miner/tvl': 'TVL_LOOKUP_GENERAL',
@@ -3829,6 +4022,7 @@ export const CATALOG_EXPANSION_ROUTES = {
 };
 
 export const CATALOG_EXPANSION_HANDLERS = {
+  SHIP_RATE_ETA_GENERAL: estimateShipRateDetailed,
   GAS_PRICE_GENERAL: lookupGasPrice,
   TVL_LOOKUP_GENERAL: lookupTvl,
   CRYPTO_YIELD_RATE_GENERAL: lookupCryptoYieldRate,
