@@ -844,6 +844,33 @@ export async function verifyOnchainMetric(params = {}) {
   const explicitChain = cleanStr(params.chain);
   const chain = explicitChain ? extractChainFromText(explicitChain, explicitChain.toLowerCase()) : extractChainFromText(q, 'ethereum');
 
+  // Historical native balance of an EVM address at a block (archive node eth_getBalance).
+  const balAddr = (cleanStr(params.address) || (q.match(/\b0x[a-fA-F0-9]{40}\b/) || [])[0] || '');
+  const balBlockRaw = cleanStr(params.block || params.block_number) || ((q.match(/\bblock\s*(?:#|number|height)?\s*([\d,]{3,})/i) || [])[1] || '');
+  const balBlock = Number(String(balBlockRaw).replace(/,/g, ''));
+  if (/^0x[a-fA-F0-9]{40}$/.test(balAddr) && /\bbalance\b/i.test(`${q} ${metricParam}`) && (!explicitChain || /eth/i.test(explicitChain))) {
+    const tag = Number.isFinite(balBlock) && balBlock > 0 ? '0x' + balBlock.toString(16) : 'latest';
+    for (const rpc of ['https://eth.drpc.org', 'https://mainnet.gateway.tenderly.co', 'https://eth-mainnet.public.blastapi.io', 'https://rpc.mevblocker.io']) {
+      try {
+        const r = await fetch(rpc, { method: 'POST', headers: { 'Content-Type': 'application/json', ...UA }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'eth_getBalance', params: [balAddr, tag] }), signal: AbortSignal.timeout(FETCH_MS) });
+        if (!r.ok) continue;
+        const j = await r.json();
+        if (!j || j.error || typeof j.result !== 'string') continue;
+        const wei = BigInt(j.result);
+        const gwei = wei / 1000000000n;
+        const gweiRem = wei % 1000000000n;
+        const ethInt = wei / 10n ** 18n;
+        const ethFrac = (wei % 10n ** 18n).toString().padStart(18, '0').replace(/0+$/, '');
+        const eth = ethFrac ? `${ethInt}.${ethFrac}` : `${ethInt}`;
+        const gweiStr = gweiRem ? `${gwei}.${gweiRem.toString().padStart(9, '0').replace(/0+$/, '')}` : `${gwei}`;
+        const at = tag === 'latest' ? 'the latest block' : `block ${balBlock.toLocaleString('en-US')}`;
+        const summary = `The ETH balance of ${balAddr} at ${at} was ${eth} ETH (${gweiStr} Gwei; ${wei.toString()} wei). Anyone can re-read it with eth_getBalance("${balAddr}", "${tag}") on an Ethereum mainnet archive node.`;
+        return { ok: true, found: true, verified: true, intent: 'ONCHAIN_METRIC_VERIFY_GENERAL', verdict: 'verified', chain: 'ethereum', metric: 'balance', address: balAddr, block_number: tag === 'latest' ? null : balBlock, block_tag: tag, balance_wei: wei.toString(), balance_gwei: gweiStr, balance_eth: eth, value: eth, method: 'eth_getBalance', rpc, confidence: 0.97, summary, explanation: summary, reason: summary, answer: summary, source: `Ethereum mainnet archive JSON-RPC (${rpc})`, as_of: new Date().toISOString() };
+      } catch { /* try next RPC */ }
+    }
+    return fail('ONCHAIN_METRIC_VERIFY_GENERAL', `Archive RPCs unreachable; balance of ${balAddr} at ${balBlockRaw || 'latest'} not verified.`);
+  }
+
   // Detect requested metric semantically from param or NL query
   let metric = metricParam;
   if (!metric) {
@@ -2103,7 +2130,8 @@ export async function verifyWeatherForecast(params = {}) {
     if (!tempMatch && !params.temperature && !params.temp) {
       const expectsRain = /\b(?:rain|rainy|wet|showers?|drizzle|precipitation|storm)\b/i.test(q);
       const expectsDry = /\b(?:dry|sunny|clear|no\s+rain)\b/i.test(q);
-      if (expectsRain || expectsDry) {
+      const isForecastClaim = /\b(?:forecast|predicted|prediction|said|called\s+for|expected|claimed|model)\b/i.test(q);
+      if (isForecastClaim && (expectsRain || expectsDry)) {
         const verified = expectsRain ? (Number.isFinite(obsRain) && obsRain >= 0.2) : (Number.isFinite(obsRain) && obsRain < 0.2);
         const verdict = verified ? 'VERIFIED' : 'DID_NOT_VERIFY';
         const summary = `FORECAST VERIFICATION (${label}, ${obsDate}): Forecast called for ${expectsRain ? 'precipitation/rain' : 'dry/clear weather'}; observed ${obsRain} mm precipitation, temp ${obsMinT}–${obsMaxT}°C -> ${verdict}.`;
@@ -2130,11 +2158,18 @@ export async function verifyWeatherForecast(params = {}) {
     const rawClaimedT = Number(params.temperature || params.temp || (tempMatch ? tempMatch[1] : NaN));
     const claimedUnit = tempMatch?.[2]?.toUpperCase() || 'C';
     const claimedC = Number.isFinite(rawClaimedT) ? (claimedUnit === 'F' ? Number(((rawClaimedT - 32) * 5 / 9).toFixed(2)) : rawClaimedT) : NaN;
-    const verified = Number.isFinite(claimedC) && Number.isFinite(obsMaxT) ? (Math.abs(claimedC - obsMaxT) <= 5 || Math.abs(claimedC - obsMinT) <= 5) : null;
+    const wantsLow = /\b(?:low|lowest|minimum|min|overnight|coldest)\b/i.test(q);
+    const wantsHigh = /\b(?:high|highest|maximum|max|warmest|hottest)\b/i.test(q);
+    const tolM = q.match(/(?:within|±|\+\/-|plus\s+or\s+minus|tolerance\s+of)\s*(\d+(?:\.\d+)?)\s*(?:°|deg|degrees?)?\s*([CF])?/i);
+    const tolC = tolM ? (String(tolM[2] || claimedUnit).toUpperCase() === 'F' ? Number(tolM[1]) * 5 / 9 : Number(tolM[1])) : 2;
+    const refC = wantsLow && !wantsHigh ? obsMinT : wantsHigh && !wantsLow ? obsMaxT : (Number.isFinite(claimedC) && Math.abs(claimedC - obsMinT) < Math.abs(claimedC - obsMaxT) ? obsMinT : obsMaxT);
+    const refName = refC === obsMinT && (wantsLow || !wantsHigh) ? 'low' : 'high';
+    const deltaC = Number.isFinite(claimedC) && Number.isFinite(refC) ? Number((claimedC - refC).toFixed(2)) : NaN;
+    const verified = Number.isFinite(deltaC) ? Math.abs(deltaC) <= tolC + 1e-9 : null;
     const verdict = verified === null ? 'OBSERVED' : (verified ? 'VERIFIED' : 'DID_NOT_VERIFY');
     const summary = verified === null
-      ? `FORECAST VERIFICATION (${label}, ${obsDate}): Observed max ${obsMaxT}°C, min ${obsMinT}°C, precip ${obsRain} mm.`
-      : `FORECAST VERIFICATION (${label}, ${obsDate}): Claimed ${rawClaimedT}°${claimedUnit}${claimedUnit === 'F' ? ` (${claimedC}°C)` : ''} vs observed ${obsMinT}–${obsMaxT}°C (precip ${obsRain} mm) -> ${verdict}.`;
+      ? `${label} on ${obsDate}: recorded high ${obsMaxT}°C, low ${obsMinT}°C, precipitation ${obsRain} mm (${sourceLabel}).`
+      : `${verdict === 'VERIFIED' ? 'Yes, the forecast verified' : 'No, the forecast did not verify'}. ${label} on ${obsDate}: forecast ${refName} ${rawClaimedT}°${claimedUnit}${claimedUnit === 'F' ? ` (${claimedC}°C)` : ''} vs recorded ${refName} ${refC}°C, a difference of ${Math.abs(deltaC).toFixed(1)}°C against a tolerance of ±${Number(tolC.toFixed(2))}°C. Recorded high ${obsMaxT}°C, low ${obsMinT}°C, precipitation ${obsRain} mm (${sourceLabel}).`;
     return {
       ok: true,
       intent: 'WEATHER_FORECAST_VERIFY_GENERAL',
@@ -2142,6 +2177,10 @@ export async function verifyWeatherForecast(params = {}) {
       location: label,
       observed_date: obsDate,
       claimed_temp_c: Number.isFinite(claimedC) ? claimedC : null,
+      compared_metric: verified === null ? null : refName,
+      compared_observed_c: verified === null ? null : refC,
+      delta_c: Number.isFinite(deltaC) ? deltaC : null,
+      tolerance_c: Number(tolC.toFixed(2)),
       observed_max_c: obsMaxT,
       observed_min_c: obsMinT,
       observed_precip_mm: obsRain,
