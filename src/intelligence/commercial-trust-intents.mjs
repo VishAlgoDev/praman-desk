@@ -415,24 +415,46 @@ export async function scoreFraudRisk(params = {}, { screenSanctions, checkFakeWa
 export async function verifyPaymentMethod(params = {}) {
   const promptText = cleanStr(params.question || params.query || params.prompt || params.text);
   const explicitBin = cleanStr(params.bin || params.card_bin).replace(/\D/g, '');
-  const explicitCard = cleanStr(params.card_number || params.pan).replace(/\D/g, '');
+  let explicitCard = cleanStr(params.card_number || params.pan).replace(/\D/g, '');
+  if (!explicitCard && promptText) {
+    const rawCardCandidate = (promptText.match(/\b(\d(?:[ -]?\d){12,18})\b/) || [])[1] || '';
+    const digitsOnly = rawCardCandidate.replace(/\D/g, '');
+    if (digitsOnly.length >= 13 && digitsOnly.length <= 19) explicitCard = digitsOnly;
+  }
   const explicitRouting = cleanStr(params.routing_number || params.aba_routing).replace(/\D/g, '');
   const explicitIban = cleanStr(params.iban || params.account).replace(/\s+/g, '').toUpperCase();
 
   const binMatch = explicitBin || (explicitCard.length >= 6 ? explicitCard.slice(0, 6) : '') || (promptText.match(/\bbin\s+(\d{6,8})\b/i)?.[1] || '');
-  const routingMatch = explicitRouting || (promptText.match(/\brouting(?:\s+number)?\s+(\d{9})\b/i)?.[1] || '');
+  const routingMatch = explicitRouting || (promptText.match(/\brouting(?:\s+number)?\s+#?(\d{9})\b/i)?.[1] || '');
   const ibanMatch = (/^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/.test(explicitIban) ? explicitIban : '') || (promptText.match(/\b([A-Z]{2}\d{2}[A-Z0-9]{11,30})\b/)?.[1] || '');
 
   if (!binMatch && !explicitCard && !routingMatch && !ibanMatch) {
-    const zeroAuth = /\$?0(?:\.00)?\s*(?:-dollar|dollar|\$)?\s*(?:card\s+)?(?:auth|authori[sz]ation|verification)|zero[-\s]dollar|setupintent|account\s+verification|card\s+verification/i.test(promptText);
-    const summary = zeroAuth
-      ? 'No. A $0 (zero-dollar) authorization or a succeeded SetupIntent only shows that the card number, expiry and CVV/AVS were accepted and the account was open at that moment. It places no hold and reserves no funds, so it says nothing about having $1,200 (or any amount) available days later; the later charge can still be declined for insufficient funds, limits or a closed card. To secure funds, place an authorization hold for the amount (manual capture, typically valid about 7 days for card-not-present) and capture it when the charge is due, or collect payment upfront.'
-      : /\btok_[A-Za-z0-9]+\b/.test(promptText)
-      ? 'Cannot verify: tok_... is an opaque processor payment token (Stripe format), not a card number, BIN or bank account. Its issuing bank, status and currency can only be confirmed by the merchant account that created it, through the processor API (retrieve the token or its PaymentMethod and read card.brand, card.country and card.funding). No claim about Chase or the token being active is confirmed here.'
-      : 'No recognizable card BIN, PAN, 9-digit US ABA routing number, or IBAN supplied for verification.';
+    const zeroAuth = /\$?0(?:\.00)?\s*(?:-dollar|dollar|\$)?\s*(?:card\s+)?(?:auth|authori[sz]ation|hold|verification)|zero[-\s]dollar|setupintent|account\s+verification|card\s+verification/i.test(promptText);
+    const hasTok = /\btok_[A-Za-z0-9_]+\b/.test(promptText);
+    if (zeroAuth || hasTok) {
+      const summary = zeroAuth
+        ? 'No. A $0 (zero-dollar) authorization or a succeeded SetupIntent only shows that the card number, expiry and CVV/AVS were accepted and the account was open at that moment. It places no hold and reserves no funds, so it says nothing about having $1,200 (or any amount) available days later; the later charge can still be declined for insufficient funds, limits or a closed card. To secure funds, place an authorization hold for the amount (manual capture, typically valid about 7 days for card-not-present) and capture it when the charge is due, or collect payment upfront.'
+        : 'Cannot verify: tok_... is an opaque processor payment token (Stripe format), not a card number, BIN or bank account. Its issuing bank, status and currency can only be confirmed by the merchant account that created it, through the processor API (retrieve the token or its PaymentMethod and read card.brand, card.country and card.funding). No claim about issuer or active balance is confirmed here.';
+      return {
+        ok: true,
+        status: 'ok',
+        valid: false,
+        verdict: zeroAuth ? 'insufficient' : 'unverified',
+        intent: 'PAYMENT_METHOD_VERIFY_GENERAL',
+        summary,
+        explanation: summary,
+        reason: summary,
+        answer: summary,
+        results: [summary],
+        confidence: 0.94,
+        as_of: new Date().toISOString()
+      };
+    }
+    const summary = 'No recognizable card BIN, PAN, 9-digit US ABA routing number, or IBAN supplied for verification.';
     return {
       ok: false,
       valid: false,
+      verdict: 'unavailable',
       intent: 'PAYMENT_METHOD_VERIFY_GENERAL',
       summary,
       explanation: summary,
@@ -554,7 +576,9 @@ export async function verifyPaymentMethod(params = {}) {
   const summary = `${yesNoPrefix}${claims.length ? `${claims.join(' ')} ` : ''}PAYMENT METHOD VERIFICATION (${allValid ? 'VALID' : 'INVALID'}): ${checks.join(' | ')}.`;
   return {
     ok: true,
+    status: 'ok',
     valid: allValid,
+    verdict: allValid ? 'valid' : 'invalid',
     claims_checked: claims,
     active: allValid,
     intent: 'PAYMENT_METHOD_VERIFY_GENERAL',

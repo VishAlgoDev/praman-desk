@@ -11,7 +11,7 @@ const NVIDIA_NIM_BASE = process.env.NVIDIA_NIM_BASE_URL || 'https://integrate.ap
 const NVIDIA_API_KEY = process.env.NVIDIA_API_KEY || '';
 const TELEGRAPH_DEVNODE = process.env.TELEGRAPH_NODE_URL || 'https://devnode.telegraphprotocol.com';
 import { readFileSync as _readRegFile } from 'node:fs';
-const ACTIVE_MINER_ID = (() => { try { return JSON.parse(_readRegFile(new URL('../../evidence/miner-registration-live.json', import.meta.url), 'utf8')).registrationId; } catch { return '6312'; } })();
+const ACTIVE_MINER_ID = (() => { try { return JSON.parse(_readRegFile(new URL('../../evidence/miner-registration-live.json', import.meta.url), 'utf8')).registrationId; } catch { return '6314'; } })();
 const UA = { 'User-Agent': 'PramanDesk/1.0 (+https://praman-desk.vercel.app)' };
 
 async function fetchDevnodeFrontierBaseline() {

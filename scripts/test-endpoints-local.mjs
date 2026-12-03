@@ -1377,6 +1377,39 @@ async function run() {
       throw new Error(`Unbound caller-supplied Countersign memo must HOLD: ${JSON.stringify(unboundMemo.json)}`);
     }
 
+    // 40. Workstream 1 Devnode Rejection Regression Guards
+    console.log('\n--- Checking Workstream 1 Devnode Intent Regression Guards ---');
+    const [urlOk, urlHomo, tvlUnknown, poTax, gasBase, emailDmarc, payZero] = await Promise.all([
+      check('/api/miner/url-scan?url=http%3A%2F%2Fexample.com'),
+      check('/api/miner/url-scan?url=http%3A%2F%2Fp%D0%B0ypal.com%2Flogin'),
+      check('/api/miner/tvl?protocol=NonExistentProtocol999XYZ'),
+      check('/api/miner/po-verify?query=Invoice%2010%20units%20at%20%24100%20plus%2010%25%20tax%20%3D%20%241100'),
+      check('/api/miner/gas-price?query=Current%20Base%20gas%20price'),
+      check('/api/miner/email-security?domain=google.com'),
+      check('/api/miner/payment-method-verify?query=Authorize%20%240%20hold%20on%20tok_test_abc123')
+    ]);
+    if (urlOk.status !== 200 || urlOk.json.safe !== true || String(urlOk.json.verdict || '').toLowerCase() !== 'safe') {
+      throw new Error(`Expected http://example.com safe verdict, got ${JSON.stringify(urlOk.json)}`);
+    }
+    if (urlHomo.status !== 200 || urlHomo.json.safe !== false || !['malicious', 'suspicious'].includes(String(urlHomo.json.verdict).toLowerCase())) {
+      throw new Error(`Expected Cyrillic homoglyph pаypal.com flagged unsafe, got ${JSON.stringify(urlHomo.json)}`);
+    }
+    if (tvlUnknown.status !== 200 || tvlUnknown.json.verdict !== 'not_listed' || tvlUnknown.json.tvl_usd !== null) {
+      throw new Error(`Expected unknown TVL protocol not_listed/null, got ${JSON.stringify(tvlUnknown.json)}`);
+    }
+    if (poTax.status !== 200 || poTax.json.verified !== true || !poTax.json.verdict) {
+      throw new Error(`Expected 10% tax inline PO math verified:true, got ${JSON.stringify(poTax.json)}`);
+    }
+    if (gasBase.status !== 200 || gasBase.json.chain !== 'base' || !(gasBase.json.gas_price_gwei > 0)) {
+      throw new Error(`Expected Base NL gas price > 0, got ${JSON.stringify(gasBase.json)}`);
+    }
+    if (emailDmarc.status !== 200 || emailDmarc.json.dmarc_present !== true) {
+      throw new Error(`Expected google.com _dmarc TXT detected, got ${JSON.stringify(emailDmarc.json)}`);
+    }
+    if (payZero.status !== 200 || !payZero.json.ok || !(payZero.json.confidence > 0) || !payZero.json.verdict) {
+      throw new Error(`Expected payment-verify $0 token ok:true with non-zero confidence, got ${JSON.stringify(payZero.json)}`);
+    }
+
     console.log('\nALL SEASON II ADVERSARIAL REGRESSION GUARDS, SIGNED MEMO VERIFIER, PILOT INTAKE & LIVE VERIFICATION TESTS PASSED!');
   } finally {
     server.close();

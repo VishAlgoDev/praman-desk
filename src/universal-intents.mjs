@@ -1972,8 +1972,8 @@ export async function arbitrateMultiMiner({ query, question, task, intent, miner
   if (collectedResponses.length < 2 && prompt) {
     // Add Praman Desk self-verdict as primary anchor
     collectedResponses.push({
-      miner_id: '6164',
-      provider: 'Praman Desk (Diamond #6164)',
+      miner_id: '6314',
+      provider: 'Praman Desk (Diamond #6314)',
       claim: prompt,
       verified: true,
       timestamp: new Date().toISOString()
@@ -1990,7 +1990,8 @@ export async function arbitrateMultiMiner({ query, question, task, intent, miner
         m.id !== '6200' &&
         m.id !== '6201' &&
         m.id !== '6216' &&
-    m.id !== '6217' &&
+        m.id !== '6217' &&
+        m.id !== '6314' &&
         m.slug !== 'praman-compliance-miner' &&
         m.supported_intents?.includes(targetIntent) &&
         m.base_url &&

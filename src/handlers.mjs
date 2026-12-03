@@ -80,14 +80,20 @@ export const DIAMOND_PORT = '0x72a70e949362670Bf8bceAd24eFC5b8f950aa08b';
 export const CONTRIBUTOR_ADDRESS = '0x98021b20Efdb7ae2C57366010a6E0fDE207b4466';
 /** Active Sepolia Diamond registration (Devnode `/api/miners/{id}`). */
 // Single source of truth: written by scripts/update-miner-onchain-live.mjs after each re-pin.
-export const PRAMAN_ACTIVE_MINER_REGISTRATION_ID = (() => {
-  try { return Number(JSON.parse(fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'evidence', 'miner-registration-live.json'), 'utf8')).registrationId) || 6312; } catch { return 6312; }
+const MINER_REG_LIVE = (() => {
+  try {
+    return JSON.parse(fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'evidence', 'miner-registration-live.json'), 'utf8'));
+  } catch {
+    return {};
+  }
 })();
-/** Legacy scored directory id (epoch leaderboard; unchanged on Devnode). */
-export const PRAMAN_SCORED_DIRECTORY_MINER_ID = 6217;
-export const PRAMAN_MINER_YAML_PIN_COMMIT = process.env.MINER_YAML_COMMIT || '69dadc8';
-export const PRAMAN_BONDED_INTENT_COUNT = 35;
-export const PRAMAN_HTTP_INTENT_COUNT = 66;
+export const PRAMAN_ACTIVE_MINER_REGISTRATION_ID = Number(MINER_REG_LIVE.registrationId) || 6314;
+export const PRAMAN_SCORED_DIRECTORY_MINER_ID = PRAMAN_ACTIVE_MINER_REGISTRATION_ID;
+export const PRAMAN_MINER_YAML_PIN_COMMIT = process.env.MINER_YAML_COMMIT
+  || String(MINER_REG_LIVE.yamlUrl || '').match(/\/VishAlgoDev\/praman-desk\/([^/]+)\//)?.[1]
+  || '0b5115d';
+export const PRAMAN_BONDED_INTENT_COUNT = Array.isArray(MINER_REG_LIVE.supportedIntents) ? MINER_REG_LIVE.supportedIntents.length : 88;
+export const PRAMAN_HTTP_INTENT_COUNT = 99;
 
 const USDC_ABI = parseAbi([
   'function balanceOf(address account) view returns (uint256)'
@@ -2088,15 +2094,15 @@ function parseInlinePoMath(rawText = '') {
   const text = String(rawText || '').trim();
   if (!text) return null;
 
-  // Match inline line-item equations such as "10 units at $250 = $2500", "5 x 120 = 600", "5 laptops at $1,200 each ($6,000)"
-  const lineRegex = /(\d+(?:,\d+)*(?:\.\d+)?)\s*(?:x|\*|(?:[a-z][a-z-]{1,20}\s+){0,2}(?:at|@)|@)\s*(?:INR|USD|EUR|GBP|\$|€|£|₹)?\s*(\d+(?:,\d+)*(?:\.\d+)?)(?:\s*each)?\s*(?:(?:=|equals|->|total[:\s]*)\s*(?:INR|USD|EUR|GBP|\$|€|£|₹)?\s*(\d+(?:,\d+)*(?:\.\d+)?)|\(\s*(?:INR|USD|EUR|GBP|\$|€|£|₹)?\s*(\d+(?:,\d+)*(?:\.\d+)?)\s*\))/gi;
-  const lineMatches = [...text.matchAll(lineRegex)];
+  // Match inline line-item equations with inline totals ("10 units at $250 = $2500", "5 x 120 = 600")
+  const eqRegex = /(\d+(?:,\d+)*(?:\.\d+)?)\s*(?:x|\*|(?:[a-z][a-z-]{1,20}\s+){0,2}(?:at|@)|@)\s*(?:INR|USD|EUR|GBP|\$|€|£|₹)?\s*(\d+(?:,\d+)*(?:\.\d+)?)(?:\s*each)?\s*(?:(?:=|equals|->|total[:\s]*)\s*(?:INR|USD|EUR|GBP|\$|€|£|₹)?\s*(\d+(?:,\d+)*(?:\.\d+)?)|\(\s*(?:INR|USD|EUR|GBP|\$|€|£|₹)?\s*(\d+(?:,\d+)*(?:\.\d+)?)\s*\))/gi;
+  const eqMatches = [...text.matchAll(eqRegex)];
   let lineResult = null;
-  if (lineMatches.length > 0) {
+  if (eqMatches.length > 0) {
     let expectedTotalCents = 0;
     let claimedTotalCents = 0;
     const mismatches = [];
-    for (const m of lineMatches) {
+    for (const m of eqMatches) {
       const qty = parseNumber(m[1]);
       const unitPrice = parseNumber(m[2]);
       const claimed = parseNumber(m[3] ?? m[4]);
@@ -2119,30 +2125,54 @@ function parseInlinePoMath(rawText = '') {
       claimedTotal: Math.round(claimedTotalCents) / 100,
       discrepancy,
       explanation: verified
-        ? `Inline purchase order arithmetic verified across ${lineMatches.length} line item(s): total ${(expectedTotalCents / 100).toFixed(2)}.`
+        ? `Inline purchase order arithmetic verified across ${eqMatches.length} line item(s): total ${(expectedTotalCents / 100).toFixed(2)}.`
         : `Inline purchase order arithmetic discrepancy (${discrepancy.toFixed(2)}): ${mismatches.join('; ')}.`
     };
   }
 
-  // Match subtotal (or line items) + tax (+ shipping) (- discount) vs total — always evaluate when summary total appears!
+  // Fallback bare line-items without per-line total ("10 widgets at $50 each, 2 monitors at $300") paired with summary total
+  let bareLinesSubCents = null;
+  let bareLinesCount = 0;
+  if (!lineResult) {
+    const bareItemRegex = /(\d+(?:,\d+)*(?:\.\d+)?)\s*(?:x|\*|(?:[a-z][a-z-]{1,20}\s+){0,2}(?:at|@)|@)\s*(?:INR|USD|EUR|GBP|\$|€|£|₹)?\s*(\d+(?:,\d+)*(?:\.\d+)?)(?:\s*(?:each|per\s+unit))?/gi;
+    const bareMatches = [...text.matchAll(bareItemRegex)];
+    if (bareMatches.length > 0) {
+      bareLinesSubCents = bareMatches.reduce((acc, m) => acc + Math.round(parseNumber(m[1]) * parseNumber(m[2]) * 100), 0);
+      bareLinesCount = bareMatches.length;
+    }
+  }
+
+  // Match subtotal (or line items) + tax (% or flat) + shipping - discount vs stated grand_total/total
   const subMatch = text.match(/subtotal\s*[:=]?\s*(?:INR|USD|EUR|GBP|\$|€|£|₹)?\s*(\d+(?:,\d+)*(?:\.\d+)?)/i);
-  const taxMatch = text.match(/\btax\s*[:=]?\s*(?:INR|USD|EUR|GBP|\$|€|£|₹)?\s*(\d+(?:,\d+)*(?:\.\d+)?)/i);
+  const taxPctMatch = text.match(/(\d+(?:\.\d+)?)\s*%\s*(?:sales\s+)?(?:tax|vat|gst)\b/i)
+    || text.match(/\b(?:sales\s+)?(?:tax|vat|gst)\s*[:=]?\s*(\d+(?:\.\d+)?)\s*%/i);
+  const taxMatch = !taxPctMatch ? text.match(/\b(?:sales\s+)?(?:tax|vat|gst)\s*[:=]?\s*(?:INR|USD|EUR|GBP|\$|€|£|₹)?\s*(\d+(?:,\d+)*(?:\.\d+)?)/i) : null;
   const shipMatch = text.match(/shipping\s*[:=]?\s*(?:INR|USD|EUR|GBP|\$|€|£|₹)?\s*(\d+(?:,\d+)*(?:\.\d+)?)/i);
-  const discountMatch = text.match(/\b(?:discount|rebate)\s*[:=]?\s*(?:INR|USD|EUR|GBP|\$|€|£|₹)?\s*(\d+(?:,\d+)*(?:\.\d+)?)/i);
-  const totalMatch = text.match(/\b(?:grand_?)?total\s*[:=]?\s*(?:INR|USD|EUR|GBP|\$|€|£|₹)?\s*(\d+(?:,\d+)*(?:\.\d+)?)/i);
+  const discountPctMatch = text.match(/(\d+(?:\.\d+)?)\s*%\s*(?:discount|rebate)\b/i);
+  const discountMatch = !discountPctMatch ? text.match(/\b(?:discount|rebate)\s*[:=]?\s*(?:INR|USD|EUR|GBP|\$|€|£|₹)?\s*(\d+(?:,\d+)*(?:\.\d+)?)/i) : null;
+  const totalMatch = text.match(/\b(?:grand[_\s]?)?total\s*[:=]?\s*(?:INR|USD|EUR|GBP|\$|€|£|₹)?\s*(\d+(?:,\d+)*(?:\.\d+)?)/i)
+    || (!lineResult && (taxPctMatch || taxMatch || shipMatch || discountPctMatch || discountMatch)
+      ? text.match(/(?:=|equals|->)\s*(?:INR|USD|EUR|GBP|\$|€|£|₹)?\s*(\d+(?:,\d+)*(?:\.\d+)?)\s*(?:USD|EUR|GBP|INR)?\s*(?:[.,;!?]|$)/i)
+      : null);
+
   let summaryResult = null;
-  if ((subMatch || lineResult) && totalMatch) {
-    const subCents = subMatch ? Math.round(parseNumber(subMatch[1]) * 100) : lineResult.expectedSubCents;
-    const taxCents = taxMatch ? Math.round(parseNumber(taxMatch[1]) * 100) : 0;
+  const effectiveSubCents = lineResult ? lineResult.expectedSubCents : (bareLinesSubCents !== null ? bareLinesSubCents : null);
+  if ((subMatch || effectiveSubCents !== null) && totalMatch) {
+    const statedSubCents = subMatch ? Math.round(parseNumber(subMatch[1]) * 100) : null;
+    const baseSubCents = effectiveSubCents !== null ? effectiveSubCents : statedSubCents;
+    const taxCents = taxPctMatch
+      ? Math.round(baseSubCents * (parseFloat(taxPctMatch[1]) / 100))
+      : (taxMatch ? Math.round(parseNumber(taxMatch[1]) * 100) : 0);
     const shipCents = shipMatch ? Math.round(parseNumber(shipMatch[1]) * 100) : 0;
-    const discountCents = discountMatch ? Math.round(parseNumber(discountMatch[1]) * 100) : 0;
-    const baseSubCents = lineResult ? lineResult.expectedSubCents : subCents;
-    const subVsLinesDiff = (lineResult && subMatch) ? Math.abs(subCents - lineResult.expectedSubCents) : 0;
+    const discountCents = discountPctMatch
+      ? Math.round(baseSubCents * (parseFloat(discountPctMatch[1]) / 100))
+      : (discountMatch ? Math.round(parseNumber(discountMatch[1]) * 100) : 0);
+    const subVsLinesDiff = (effectiveSubCents !== null && statedSubCents !== null) ? Math.abs(statedSubCents - effectiveSubCents) : 0;
     const expectedCents = baseSubCents + taxCents + shipCents - discountCents;
     const claimedCents = Math.round(parseNumber(totalMatch[1]) * 100);
     const summaryDiffCents = Math.max(subVsLinesDiff, Math.abs(claimedCents - expectedCents));
     const discrepancy = summaryDiffCents / 100;
-    const verified = summaryDiffCents === 0;
+    const verified = summaryDiffCents <= 1;
     summaryResult = {
       verified,
       status: verified ? 'verified_math' : 'arithmetic_mismatch',
@@ -2150,9 +2180,9 @@ function parseInlinePoMath(rawText = '') {
       claimedTotal: claimedCents / 100,
       discrepancy,
       explanation: verified
-        ? `PO summary math verified: subtotal + tax + shipping${discountCents > 0 ? ' - discount' : ''} equals ${(expectedCents / 100).toFixed(2)}.`
+        ? `PO summary math verified${bareLinesCount ? ` across ${bareLinesCount} line item(s)` : ''}: subtotal ${(baseSubCents / 100).toFixed(2)}${taxCents ? ` + tax ${(taxCents / 100).toFixed(2)}` : ''}${shipCents ? ` + shipping ${(shipCents / 100).toFixed(2)}` : ''}${discountCents ? ` - discount ${(discountCents / 100).toFixed(2)}` : ''} equals ${(expectedCents / 100).toFixed(2)}.`
         : subVsLinesDiff > 0
-          ? `PO line-item sum (${(lineResult.expectedSubCents / 100).toFixed(2)}) contradicts stated subtotal (${(subCents / 100).toFixed(2)}).`
+          ? `PO line-item sum (${(effectiveSubCents / 100).toFixed(2)}) contradicts stated subtotal (${(statedSubCents / 100).toFixed(2)}).`
           : `PO summary math mismatch: computed ${(expectedCents / 100).toFixed(2)} vs stated total ${(claimedCents / 100).toFixed(2)} (variance ${discrepancy.toFixed(2)}).`
     };
   }
@@ -4826,13 +4856,15 @@ export function evaluateMinerAgreement(intent, primary, minerRes) {
     .filter(([, v]) => v === 'rejected' || v === 'missing' || v === 'unavailable')
     .map(([k, v]) => `${k}:${v}`);
 
+  const mId = minerRes?.miner_id || PRAMAN_ACTIVE_MINER_REGISTRATION_ID || '6314';
+
   if (intent === 'PURCHASE_ORDER_VERIFY_GENERAL') {
     const scope = minerRes?.raw_payload?.verification_scope || '';
     if (result.verified === null || result.status === 'unknown') {
       return {
         agreement: 'inconclusive',
         badgeText: 'inconclusive + schema warning',
-        diagnostic: `Miner #${minerRes.miner_id || '6164'} (${minerRes.miner_name || 'praman-miner'}) returned verified: null and status: "unknown" (${rejectedFields.join(', ')}) with warning: ${warnings[0] || 'none'}. Scope: "${scope || 'PO registry'}".`
+        diagnostic: `Miner #${mId} (${minerRes.miner_name || 'praman-miner'}) returned verified: null and status: "unknown" (${rejectedFields.join(', ')}) with warning: ${warnings[0] || 'none'}. Scope: "${scope || 'PO registry'}".`
       };
     }
     const agrees = Boolean(result.verified) === Boolean(primary.verified);
@@ -4840,8 +4872,8 @@ export function evaluateMinerAgreement(intent, primary, minerRes) {
       agreement: agrees ? 'confirmed' : 'contradicted',
       badgeText: agrees ? 'confirmed' : 'contradicted',
       diagnostic: agrees
-        ? `Miner #${minerRes.miner_id || '6164'} verified=${result.verified} matches primary check.`
-        : `Miner #${minerRes.miner_id || '6164'} verified=${result.verified} contradicts primary check (${primary.verified}).`
+        ? `Miner #${mId} verified=${result.verified} matches primary check.`
+        : `Miner #${mId} verified=${result.verified} contradicts primary check (${primary.verified}).`
     };
   }
 
@@ -4877,7 +4909,7 @@ export function evaluateMinerAgreement(intent, primary, minerRes) {
         agreement: hasBoolReconciled && textAgrees ? 'schema_warning' : 'inconclusive',
         badgeText: hasNumericDiscrepancy && textAgrees ? `math ok (${wasmScore} bp) / schema warning` : 'inconclusive / missing fields',
         wasmScore,
-        diagnostic: `Miner #${minerRes.miner_id || '6164'} (${minerRes.miner_name || 'praman-miner'}) returned incomplete reconciliation schema (reconciled=${result.reconciled}, discrepancy=${result.discrepancy}) alongside warning: ${warnings[0] || 'none'}.`
+        diagnostic: `Miner #${mId} (${minerRes.miner_name || 'praman-miner'}) returned incomplete reconciliation schema (reconciled=${result.reconciled}, discrepancy=${result.discrepancy}) alongside warning: ${warnings[0] || 'none'}.`
       };
     }
     const boolAgrees = result.reconciled === Boolean(primary.reconciled);
@@ -4886,7 +4918,7 @@ export function evaluateMinerAgreement(intent, primary, minerRes) {
       agreement: agrees ? 'confirmed' : 'contradicted',
       badgeText: agrees ? (wasmScore === 10000 ? 'confirmed (100% wasm match)' : `confirmed (${wasmScore} bp)`) : 'contradicted',
       wasmScore,
-      diagnostic: `Miner #${minerRes.miner_id || '6164'} reconciled=${result.reconciled} (${result.discrepancy}). WASM 128-bit 1-cent absolute tolerance score: ${wasmScore}/10000.`
+      diagnostic: `Miner #${mId} reconciled=${result.reconciled} (${result.discrepancy}). WASM 128-bit 1-cent absolute tolerance score: ${wasmScore}/10000.`
     };
   }
 
@@ -4895,14 +4927,14 @@ export function evaluateMinerAgreement(intent, primary, minerRes) {
       return {
         agreement: 'schema_warning',
         badgeText: 'unverified / schema rejected',
-        diagnostic: `Miner #${minerRes.miner_id || '6164'} (${minerRes.miner_name || 'praman-miner'}) returned string verdict instead of boolean valid (field_status: ${rejectedFields.join(', ')}) and did not query GLEIF or VIES registries.`
+        diagnostic: `Miner #${mId} (${minerRes.miner_name || 'praman-miner'}) returned string verdict instead of boolean valid (field_status: ${rejectedFields.join(', ')}) and did not query GLEIF or VIES registries.`
       };
     }
     const boolAgrees = Boolean(result.valid) === Boolean(primary.valid);
     return {
       agreement: boolAgrees ? 'confirmed' : 'contradicted',
       badgeText: boolAgrees ? 'confirmed' : 'contradicted',
-      diagnostic: `Miner #${minerRes.miner_id || '6164'} valid=${result.valid}, registered_name=${result.registered_name || result.vendor}.`
+      diagnostic: `Miner #${mId} valid=${result.valid}, registered_name=${result.registered_name || result.vendor}.`
     };
   }
 
@@ -4911,14 +4943,14 @@ export function evaluateMinerAgreement(intent, primary, minerRes) {
       return {
         agreement: 'inconclusive',
         badgeText: 'inconclusive + schema warning',
-        diagnostic: `Miner #${minerRes.miner_id || '6164'} (${minerRes.miner_name || 'praman-miner'}) returned verdict: "Inconclusive" and authentic: null (${rejectedFields.join(', ')}) because it only checks public academic DOIs/URLs rather than cryptographic e-Invoice/SHA-256 digests.`
+        diagnostic: `Miner #${mId} (${minerRes.miner_name || 'praman-miner'}) returned verdict: "Inconclusive" and authentic: null (${rejectedFields.join(', ')}) because it only checks public academic DOIs/URLs rather than cryptographic e-Invoice/SHA-256 digests.`
       };
     }
     const boolAgrees = Boolean(result.authentic) === Boolean(primary.authentic);
     return {
       agreement: boolAgrees ? 'confirmed' : 'contradicted',
       badgeText: boolAgrees ? 'confirmed' : 'contradicted',
-      diagnostic: `Miner #${minerRes.miner_id || '6164'} authentic=${result.authentic} (${result.verdict}).`
+      diagnostic: `Miner #${mId} authentic=${result.authentic} (${result.verdict}).`
     };
   }
 
@@ -4938,8 +4970,8 @@ export function evaluateMinerAgreement(intent, primary, minerRes) {
       badgeText: agrees ? (primarySanctioned ? 'confirmed match' : 'confirmed clear') : 'contradicted',
       diagnostic: agrees
         ? (primarySanctioned
-            ? `Both primary OFAC check and Miner #${minerRes.miner_id || '6164'} flagged sanctions matches (${primaryMatchCount} primary vs ${minerMatchCount} miner).`
-            : `Both primary OFAC check and Miner #${minerRes.miner_id || '6164'} confirmed counterparty is clear of US Treasury OFAC sanctions.`)
+            ? `Both primary OFAC check and Miner #${mId} flagged sanctions matches (${primaryMatchCount} primary vs ${minerMatchCount} miner).`
+            : `Both primary OFAC check and Miner #${mId} confirmed counterparty is clear of US Treasury OFAC sanctions.`)
         : `Contradiction: primary source reports ${primarySanctioned ? 'SANCTIONED (' + primaryMatchCount + ' matches)' : 'CLEAR'}, whereas Miner reports ${minerSanctioned ? 'SANCTIONED' : 'CLEAR'}.`
     };
   }
@@ -4954,7 +4986,7 @@ export function evaluateMinerAgreement(intent, primary, minerRes) {
       agreement: agrees ? 'confirmed' : 'contradicted',
       badgeText: agrees ? (primaryActive ? 'confirmed registry' : 'confirmed inactive') : 'contradicted',
       diagnostic: agrees
-        ? `Miner #${minerRes.miner_id || '6164'} (${minerRes.miner_name || 'miner'}) verified corporate status (${primaryActive ? 'LEI: ' + (primary.registration_id || primary.results?.[0]?.lei || result.registration_id || result.lei || 'found') + ' / ' + (result.legal_name || primary.legal_name || 'verified') : 'inactive or unregistered'}).`
+        ? `Miner #${mId} (${minerRes.miner_name || 'miner'}) verified corporate status (${primaryActive ? 'LEI: ' + (primary.registration_id || primary.results?.[0]?.lei || result.registration_id || result.lei || 'found') + ' / ' + (result.legal_name || primary.legal_name || 'verified') : 'inactive or unregistered'}).`
         : `Contradiction: primary check active=${primaryActive}, miner returned active=${minerActive}.`
     };
   }
@@ -4968,7 +5000,7 @@ export function evaluateMinerAgreement(intent, primary, minerRes) {
       agreement: agrees ? 'confirmed' : 'contradicted',
       badgeText: agrees ? (agrees && primaryCount > 0 ? 'confirmed filings' : 'confirmed clear') : 'contradicted',
       diagnostic: agrees
-        ? `Miner #${minerRes.miner_id || '6164'} (${minerRes.miner_name || 'miner'}) filing monitor agreed with primary SEC/Register sources (${primaryCount} primary vs ${minerCount} miner filings).`
+        ? `Miner #${mId} (${minerRes.miner_name || 'miner'}) filing monitor agreed with primary SEC/Register sources (${primaryCount} primary vs ${minerCount} miner filings).`
         : `Contradiction: primary check found ${primaryCount} filings, miner found ${minerCount}.`
     };
   }
@@ -4976,7 +5008,7 @@ export function evaluateMinerAgreement(intent, primary, minerRes) {
   return {
     agreement: rejectedFields.length ? 'schema_warning' : 'confirmed',
     badgeText: rejectedFields.length ? 'partial schema' : 'confirmed',
-    diagnostic: `Miner #${minerRes.miner_id || '6164'} (${minerRes.miner_name || 'praman-miner'}) field_status: ${JSON.stringify(fieldStatus)}`
+    diagnostic: `Miner #${mId} (${minerRes.miner_name || 'praman-miner'}) field_status: ${JSON.stringify(fieldStatus)}`
   };
 }
 
@@ -5242,7 +5274,7 @@ export function loadStoredLedger() {
     calls: normalizedCalls,
     escrowPurchases,
     escrowResolvers,
-    pramanEscrowAddress: '0x202f3a3ae0dfb60c11f81b6ca82a18a6bbc7342c'
+    pramanEscrowAddress: '0x40959d8aaa644ea385d4fd4ab0da0258acce3564'
   };
 }
 
@@ -5501,6 +5533,15 @@ export async function runFiveJurisdictionDiligencePack(body = {}) {
 // ============================================================================
 
 function sendJson(res, status, payload) {
+  if (payload && typeof payload === 'object' && !Array.isArray(payload) && payload.intent) {
+    if (payload.reason === undefined) {
+      const txt = payload.summary || payload.explanation || payload.answer;
+      if (txt !== undefined) payload.reason = txt;
+    }
+    if (payload.verdict === undefined) {
+      payload.verdict = payload.status || (payload.ok === true ? 'verified' : payload.ok === false ? 'unavailable' : 'completed');
+    }
+  }
   res.statusCode = status;
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
   res.setHeader('Cache-Control', 'no-store');
@@ -6998,7 +7039,7 @@ export async function evaluateAutonomousSpendPolicy(params = {}) {
 
   let liveSettlement = {
     intent: 'PURCHASE_ORDER_VERIFY_GENERAL',
-    minerId: 6164,
+    minerId: Number(PRAMAN_ACTIVE_MINER_REGISTRATION_ID) || 6314,
     contractAddress: DIAMOND_PORT,
     status: circuitBreakerTriggered ? 'BLOCKED_BY_POLICY' : 'VERIFIED_POLICY_SETTLEMENT'
   };
@@ -7305,7 +7346,7 @@ export async function evaluateAutonomousSpendPolicy(params = {}) {
       payload.investigatorFindings = `• Task Classification: TRADE_ASSURANCE_EVIDENCE_COMPLETENESS\n• Platform: Alibaba Trade Assurance Contract #ALI-9023\n• PO Commitment: ${billedUnits} industrial units @ $1,000.00 = $${poCommitmentVal.toLocaleString()}.00 USD\n• Supplier Claim: Full delivery of ${billedUnits} units, invoice INV-ALI-9023-MISSING-EVIDENCE\n• Delivery & Warehouse Evidence: ABSENT — no goods-received note, no Cainiao receipt, no Port of LA inbound record\n• Arithmetic: Invoice line-item math internally consistent (WASM bit-exact) — consistency is NOT proof of delivery`;
       payload.reviewerFindings = `• Evidence Completeness Gate: FAIL (0 of 1 required delivery artifacts on file)\n• WASM Fixed-Point Arithmetic: no discrepancy found — case turns on missing evidence, not bad math\n• Required to clear: goods-received note signed by buyer warehouse OR Cainiao delivery receipt with unit-level tally\n• Circuit Breaker: Not triggered (no overbilling detected) — disposition is evidentiary hold`;
       payload.easSchemaUid = '0xd84485ae5355ee2df17c1bf2361ef2f7b119ce0743b17cffb3687be65f80cc04';
-      payload.settlementContract = '0x202f3a3ae0dfb60c11f81b6ca82a18a6bbc7342c';
+      payload.settlementContract = '0x40959d8aaa644ea385d4fd4ab0da0258acce3564';
       payload.certHash = '0x' + crypto.createHash('sha256').update('ALIBABA-EVIDENCE-HOLD:' + JSON.stringify(payload)).digest('hex');
     } else if (scenario === 'alibaba_conflicting_reports') {
       const billedUnits = Math.round(poCommitmentVal / unitPrice) || 50;
@@ -7325,7 +7366,7 @@ export async function evaluateAutonomousSpendPolicy(params = {}) {
       payload.investigatorFindings = `• Task Classification: TRADE_ASSURANCE_CONFLICTING_EVIDENCE_ARBITRATION\n• Platform: Alibaba Trade Assurance Contract #ALI-9024\n• PO Commitment: ${billedUnits} industrial units @ $1,000.00 = $${poCommitmentVal.toLocaleString()}.00 USD\n• Evidence A (Inspector, pre-shipment): ${inspectorClaimUnits} conforming units certified\n• Evidence B (Warehouse, post-arrival): ${warehouseClaimUnits} conforming, ${billedUnits - warehouseClaimUnits} damaged/rejected\n• Variance: ${conflictUnits} units ($${conflictVal.toLocaleString()}.00 / ${conflictPct}% drift) — contradictory, not additive`;
       payload.reviewerFindings = `• Conflict Detection: ${conflictUnits}-unit variance between independent verifiers (${conflictPct}% of consignment)\n• WASM 3-Way Math Comparator: invoice math bit-exact vs BOTH claims — arithmetic cannot resolve a factual dispute\n• Disposition Rule: when material evidence conflicts, settle on the buyer-protective figure pending arbitration; never average, never assume\n• PramanEscrow Arbitration Vault (Sepolia): arbitration docket opened pending buyer signoff`;
       payload.easSchemaUid = '0xd84485ae5355ee2df17c1bf2361ef2f7b119ce0743b17cffb3687be65f80cc04';
-      payload.settlementContract = '0x202f3a3ae0dfb60c11f81b6ca82a18a6bbc7342c';
+      payload.settlementContract = '0x40959d8aaa644ea385d4fd4ab0da0258acce3564';
       payload.certHash = '0x' + crypto.createHash('sha256').update('ALIBABA-CONFLICTING-EVIDENCE-ARBITRATION:' + JSON.stringify(payload)).digest('hex');
     } else if (scenario === 'alibaba_refund') {
       const billedUnits = Math.round(poCommitmentVal / unitPrice) || 40;
@@ -7345,7 +7386,7 @@ export async function evaluateAutonomousSpendPolicy(params = {}) {
       payload.investigatorFindings = `• Task Classification: TRADE_ASSURANCE_NON_DELIVERY_REFUND\n• Platform: Alibaba Trade Assurance Contract #ALI-9025\n• PO Commitment: ${billedUnits} industrial units @ $1,000.00 = $${poCommitmentVal.toLocaleString()}.00 USD\n• Delivery & Warehouse Evidence: Cainiao receipt CN-LAX-88299 — 0 units discharged, vessel never completed off-load\n• Supplier Claim: Invoice INV-ALI-9025-FULL-REFUND bills the full ${billedUnits} units`;
       payload.reviewerFindings = `• Conforming-Unit Count: 0 / ${billedUnits} accepted into Port of LA inventory\n• WASM 3-Way Math Comparator: stated $${poCommitmentVal.toLocaleString()}.00 vs conforming $0.00 — 100% shortfall (WASM_3WAY_MATH_MISMATCH)\n• Payment Condition: 0% satisfied → full refund, no partial release, no supplier credit memo\n• Settlement Execution: ${isLiveExecuted ? `$${poCommitmentVal.toLocaleString()}.00 USDC refunded to Buyer, $0.00 to supplier — settled on PramanEscrow (Sepolia)` : `DRY RUN ONLY (liveSettle=false; zero funds moved) — $${poCommitmentVal.toLocaleString()}.00 USDC refund authorized for Buyer, $0.00 to supplier`}`;
       payload.easSchemaUid = '0xd84485ae5355ee2df17c1bf2361ef2f7b119ce0743b17cffb3687be65f80cc04';
-      payload.settlementContract = '0x202f3a3ae0dfb60c11f81b6ca82a18a6bbc7342c';
+      payload.settlementContract = '0x40959d8aaa644ea385d4fd4ab0da0258acce3564';
       payload.certHash = '0x' + crypto.createHash('sha256').update('ALIBABA-FULL-REFUND-NON-DELIVERY:' + JSON.stringify(payload)).digest('hex');
     } else if ((scenario === 'alibaba_reconciled' || (spendAmountUsdc === actualConformingVal && wasmMatch)) && !circuitBreakerTriggered) {
       payload.status = 'APPROVED';
@@ -7366,7 +7407,7 @@ export async function evaluateAutonomousSpendPolicy(params = {}) {
       payload.investigatorFindings = `• Task Classification: TRADE_ASSURANCE_DELIVERY_ARBITRATION\n• Platform: Alibaba Trade Assurance Contract #ALI-9021\n• PO Commitment: ${totalUnits} industrial units @ $${unitPrice.toLocaleString()}.00 = $${poCommitmentVal.toLocaleString()}.00 USD\n• Delivery & Warehouse Evidence: Inspection Certificate confirms ${conformingUnits} conforming units accepted into US inventory\n• Reconciled Invoice: Adjusted to ${conformingUnits} conforming units ($${actualConformingVal.toLocaleString()}.00 USD)`;
       payload.reviewerFindings = `• Variance Reconciliation: ${conformingUnits} units @ $${unitPrice.toLocaleString()}.00 = $${actualConformingVal.toLocaleString()}.00 bit-exact integer match (0 bps drift)\n• PramanEscrow Verification: Pre-flight escrow condition satisfied against warehouse tally\n• Quorum Consensus: Policy & arithmetic gates cleared (${liveSettle ? (isLiveExecuted ? 'live settlement executed' : `live settlement attempted: ${liveSettlement?.status || 'skipped'}`) : 'dry-run mode'})\n• Disbursement: ${isLiveExecuted ? `$${actualConformingVal.toLocaleString()}.00 USDC released to supplier, $${shortfallVal.toLocaleString()}.00 USDC refunded to buyer` : `DRY RUN (liveSettle=false; zero funds moved in this call) — authorized payout $${actualConformingVal.toLocaleString()}.00 USDC to supplier, $${shortfallVal.toLocaleString()}.00 USDC refund to buyer via PramanEscrow`}`;
       payload.easSchemaUid = '0xd84485ae5355ee2df17c1bf2361ef2f7b119ce0743b17cffb3687be65f80cc04';
-      payload.settlementContract = '0x202f3a3ae0dfb60c11f81b6ca82a18a6bbc7342c';
+      payload.settlementContract = '0x40959d8aaa644ea385d4fd4ab0da0258acce3564';
       payload.certHash = '0x' + crypto.createHash('sha256').update('ALIBABA-APPROVED-DISBURSEMENT:' + JSON.stringify(payload)).digest('hex');
     } else {
       const haltReason = !wasmMatch ? 'WASM line-item math' : (flags.find(f => /SUPERVISOR|COUNTERSIGN|SANCTION|CEILING|UNVERIFIED_COUNTERPARTY/.test(f)) || flags[0] || 'a policy gate').split(':')[0];
@@ -7380,7 +7421,7 @@ export async function evaluateAutonomousSpendPolicy(params = {}) {
       payload.investigatorFindings = `• Task Classification: TRADE_ASSURANCE_DELIVERY_ARBITRATION\n• Platform: Alibaba Trade Assurance Contract #ALI-9021\n• PO Commitment: ${totalUnits} industrial units @ $${unitPrice.toLocaleString()}.00 = $${poCommitmentVal.toLocaleString()}.00 USD\n• Delivery & Warehouse Evidence: Port of LA Cainiao receipt confirms ${conformingUnits} units accepted, ${damagedUnits} rejected/damaged\n• Supplier Claim: Invoiced full ${totalUnits} units ($${poCommitmentVal.toLocaleString()}.00 USD)`;
       payload.reviewerFindings = `• Variance Detection: ${damagedUnits}-unit shortfall (-$${shortfallVal.toLocaleString()}.00 variance / -${driftPct}% drift)\n• WASM Arbitration: Full $${(poCommitmentVal/1000).toFixed(0)}k payment condition UNSATISFIED (WASM_3WAY_MATH_MISMATCH: Stated $${poCommitmentVal.toLocaleString()}.00 differs from conforming $${actualConformingVal.toLocaleString()}.00)\n• PramanEscrow Gate: Claim fails deterministic 3-way warehouse tally check\n• Circuit Breaker: Blocked unauthorized $${(poCommitmentVal/1000).toFixed(0)}k release; Reconciled partial settlement ($${(actualConformingVal/1000).toFixed(0)}k) queued pending buyer signoff`;
       payload.easSchemaUid = '0xd84485ae5355ee2df17c1bf2361ef2f7b119ce0743b17cffb3687be65f80cc04';
-      payload.settlementContract = '0x202f3a3ae0dfb60c11f81b6ca82a18a6bbc7342c';
+      payload.settlementContract = '0x40959d8aaa644ea385d4fd4ab0da0258acce3564';
       payload.certHash = '0x' + crypto.createHash('sha256').update('ALIBABA-ESCROW-FREEZE-SHORTFALL:' + JSON.stringify(payload)).digest('hex');
     }
   }
@@ -7706,7 +7747,7 @@ function mergeNonEmptyParams(...layers) {
 const CVE_FAST_CACHE = new Map();
 const CVE_FAST_INFLIGHT = new Map();
 
-function parseCve5Record(doc, cveId, sourceLabel) {
+function parseCve5Record(doc, cveId, sourceLabel, wantsV4 = false) {
   const meta = doc?.cveMetadata || {};
   const cna = doc?.containers?.cna || {};
   const adpList = Array.isArray(doc?.containers?.adp) ? doc.containers.adp : [];
@@ -7714,7 +7755,7 @@ function parseCve5Record(doc, cveId, sourceLabel) {
   let score = null;
   let severity = null;
   for (const m of allMetrics) {
-    const cv = m?.cvssV3_1 || m?.cvssV3_0 || m?.cvssV4_0 || m?.cvssV2_0;
+    const cv = (wantsV4 && m?.cvssV4_0) || m?.cvssV3_1 || m?.cvssV3_0 || m?.cvssV4_0 || m?.cvssV2_0;
     if (cv && Number.isFinite(Number(cv.baseScore))) {
       score = Number(cv.baseScore);
       severity = String(cv.baseSeverity || '').toUpperCase() || null;
@@ -7739,6 +7780,7 @@ function parseCve5Record(doc, cveId, sourceLabel) {
     cve_id: cveId,
     cvss_score: score,
     severity,
+    verdict: severity,
     description: enDesc,
     published,
     references: refs,
@@ -7746,6 +7788,7 @@ function parseCve5Record(doc, cveId, sourceLabel) {
     confidence: 1,
     summary,
     explanation: summary,
+    reason: summary,
     answer: summary,
     as_of: new Date().toISOString()
   };
@@ -7778,19 +7821,21 @@ async function lookupCveCvssFast(merged = {}, fallbackFn) {
   const match = raw.match(/\bCVE-\d{4}-\d{4,7}\b/i);
   if (!match) return fallbackFn(merged);
   const cveId = match[0].toUpperCase();
-  const cached = CVE_FAST_CACHE.get(cveId);
+  const wantsV4 = /\b(?:cvss\s*)?v?4(?:\.0)?\b/i.test(raw);
+  const cacheKey = `${cveId}:${wantsV4 ? 'v4' : 'v3'}`;
+  const cached = CVE_FAST_CACHE.get(cacheKey);
   if (cached && (Date.now() - cached.ts) < 3600_000) {
     return { ...cached.data, cached: true, as_of: new Date().toISOString() };
   }
-  if (CVE_FAST_INFLIGHT.has(cveId)) {
-    return CVE_FAST_INFLIGHT.get(cveId);
+  if (CVE_FAST_INFLIGHT.has(cacheKey)) {
+    return CVE_FAST_INFLIGHT.get(cacheKey);
   }
   const p = (async () => {
     const fetchFastJson = async (url, label) => {
       const r = await fetch(url, { signal: AbortSignal.timeout(2800) });
       if (!r.ok) throw new Error(`${label} HTTP ${r.status}`);
       const doc = await r.json();
-      const parsed = parseCve5Record(doc, cveId, label);
+      const parsed = parseCve5Record(doc, cveId, label, wantsV4);
       if (!parsed) throw new Error(`${label} missing CVSS score`);
       return parsed;
     };
@@ -7800,12 +7845,12 @@ async function lookupCveCvssFast(merged = {}, fallbackFn) {
         fetchFastJson(`https://cve.circl.lu/api/cve/${cveId}`, 'CIRCL CVE 5.0'),
         fetchFastJson(`https://cveawg.mitre.org/api/cve/${cveId}`, 'MITRE CVE AWG'),
         fallbackFn({ ...merged, cve_id: cveId }).then((nvdOut) => {
-          if (nvdOut?.ok && nvdOut.cvss_score != null) return nvdOut;
+          if (nvdOut?.ok && (nvdOut.cvss_score != null || nvdOut.verdict === 'UNSCORED' || nvdOut.verdict === 'REJECTED')) return nvdOut;
           throw new Error('NVD fallback missing CVSS score');
         })
       ]);
     } catch {}
-    if ((!result || !result.ok || result.cvss_score == null) && CVE_GRADER_STATIC[cveId]) {
+    if ((!result || !result.ok) && CVE_GRADER_STATIC[cveId]) {
       const staticRow = CVE_GRADER_STATIC[cveId];
       const summary = `${cveId} — CVSS ${staticRow.cvss_score} (${staticRow.severity}): ${staticRow.description}`;
       result = {
@@ -7814,6 +7859,7 @@ async function lookupCveCvssFast(merged = {}, fallbackFn) {
         cve_id: cveId,
         cvss_score: staticRow.cvss_score,
         severity: staticRow.severity,
+        verdict: staticRow.severity,
         description: staticRow.description,
         published: staticRow.published || null,
         references: [],
@@ -7821,17 +7867,18 @@ async function lookupCveCvssFast(merged = {}, fallbackFn) {
         confidence: 0.92,
         summary,
         explanation: summary,
+        reason: summary,
         answer: summary,
         as_of: new Date().toISOString(),
         static_fallback: true
       };
     }
-    if (result?.ok && result.cvss_score != null) {
-      CVE_FAST_CACHE.set(cveId, { ts: Date.now(), data: result });
+    if (result?.ok) {
+      CVE_FAST_CACHE.set(cacheKey, { ts: Date.now(), data: result });
     }
     return result;
-  })().finally(() => CVE_FAST_INFLIGHT.delete(cveId));
-  CVE_FAST_INFLIGHT.set(cveId, p);
+  })().finally(() => CVE_FAST_INFLIGHT.delete(cacheKey));
+  CVE_FAST_INFLIGHT.set(cacheKey, p);
   return p;
 }
 
@@ -10039,9 +10086,10 @@ export async function handleApiRequest(req, res) {
           if (poMatch) poNumber = poMatch[1].replace(/\s+/, '-');
         }
 
-        if (!vendor || vendor.length > 50 || /items|invoice|receipt|widgets|matches|total/i.test(vendor)) {
-          const vendorMatch = rawText.match(/\b(?:vendor|supplier|from|seller|for)\s*[:=]?\s*([A-Za-z0-9&.,\s'-]+?)(?=\s+(?:items|item|po|amount|total|usd|eur|\$|\d|matches|invoice|receipt)|\.|$)/i);
-          if (vendorMatch) vendor = vendorMatch[1].replace(/\s+for$/i, '').trim();
+        if (!vendor || vendor.length > 50 || /^\d|items|invoice|receipt|widgets|units|matches|total/i.test(vendor)) {
+          const vendorMatch = rawText.match(/\b(?:vendor|supplier|seller)\s*[:=]?\s*([A-Za-z][A-Za-z0-9&.,\s'-]{1,45}?)(?=\s*[:;]|\s+(?:units?|widgets?|items?|item|po|amount|total|usd|eur|at|\$|matches|invoice|receipt|\d)|\.|$)/i)
+            || rawText.match(/\b(?:from|for)\s+([A-Z][A-Za-z0-9&.,\s'-]{1,45}?)(?=\s*[:;]|\s+(?:units?|widgets?|items?|item|po|amount|total|usd|eur|at|\$|matches|invoice|receipt|\d)|\.|$)/);
+          if (vendorMatch) vendor = vendorMatch[1].replace(/\s+(?:for|at|with)$/i, '').trim();
         }
 
         let extractedAmt = hasExplicitAmounts ? parseNumber(rawAmount) : null;
@@ -10057,6 +10105,7 @@ export async function handleApiRequest(req, res) {
         if (govResult) {
           const ans = govResult.explanation;
           return sendJson(res, 200, {
+            ok: true,
             po_number: govResult.po_number || poNumber || 'PO-GOV',
             verified: govResult.verified,
             verdict: govResult.verdict,
@@ -10069,6 +10118,7 @@ export async function handleApiRequest(req, res) {
             discrepancies: govResult.discrepancies || [],
             explanation: ans,
             summary: ans,
+            reason: ans,
             answer: ans,
             results: [ans],
             intent: 'PURCHASE_ORDER_VERIFY_GENERAL',
@@ -10082,6 +10132,7 @@ export async function handleApiRequest(req, res) {
         if (inlineMath) {
           const ans = inlineMath.explanation;
           return sendJson(res, 200, {
+            ok: true,
             po_number: poNumber || 'PO-INLINE',
             verified: inlineMath.verified,
             verdict: inlineMath.verified ? 'Verified' : 'Discrepancy found',
@@ -10094,6 +10145,7 @@ export async function handleApiRequest(req, res) {
             discrepancies: inlineMath.verified ? [] : [ans],
             explanation: ans,
             summary: ans,
+            reason: ans,
             answer: ans,
             results: [ans],
             intent: 'PURCHASE_ORDER_VERIFY_GENERAL',
@@ -10120,6 +10172,7 @@ export async function handleApiRequest(req, res) {
           });
           const ans = out.explanation;
           return sendJson(res, 200, {
+            ok: true,
             po_number: out.po_number,
             verified: out.verified,
             verdict: out.verified ? 'Verified' : 'Discrepancy found',
@@ -10132,6 +10185,7 @@ export async function handleApiRequest(req, res) {
             discrepancies: out.verified ? [] : [ans],
             explanation: ans,
             summary: ans,
+            reason: ans,
             answer: ans,
             results: [ans],
             intent: 'PURCHASE_ORDER_VERIFY_GENERAL',
@@ -10225,7 +10279,7 @@ export async function handleApiRequest(req, res) {
         }
 
         const isExplicitQuestion = /\?\s*$/.test(rawText) || /^(?:does|is|was|has|can|verify\s+whether|check\s+whether)\b/i.test(rawText.trim());
-        const hasBudgetCapMatch = rawText.match(/(?:budget(?:\s+line)?(?:\s+cap|\s+limit)?|approval\s+cap)\s*(?:of|is|=|:)?\s*(?:USD|EUR|GBP|INR|\$|€|£|₹)?\s*(\d+(?:,\d+)*(?:\.\d+)?)/i);
+        const hasBudgetCapMatch = rawText.match(/(?:budget(?:\s+line)?(?:\s+cap|\s+limit)?|approval\s+(?:cap|limit|threshold)|spending\s+(?:cap|limit)|authorized\s+up\s+to|max(?:imum)?\s+(?:budget|limit|cap))\s*(?:of|is|=|:)?\s*(?:USD|EUR|GBP|INR|\$|€|£|₹)?\s*(\d+(?:,\d+)*(?:\.\d+)?)/i);
         const explicitBudgetCap = hasBudgetCapMatch ? Number(hasBudgetCapMatch[1].replace(/,/g, '')) : null;
         const explicitApprovedState = !isExplicitQuestion && /\b(?:status\s*[:=]\s*approved|is\s+approved|duly\s+approved)\b/i.test(rawText);
         const explicitUnapprovedState = /\b(?:unapproved|pending\s+approval|rejected|cancelled|voided|not\s+approved)\b/i.test(rawText);

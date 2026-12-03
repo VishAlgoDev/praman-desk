@@ -1,16 +1,16 @@
 version: "1"
 kind: miner
-id: 6314 # Fourth Dec 2 re-pin (vendor-profile and PO calibration); live record in evidence/miner-registration-live.json
+id: 6314 # Dec 3 schema-parity & 28-intent hardening upgrade; live record in evidence/miner-registration-live.json
 slug: praman-compliance-miner
 protocol: generic
 name: Praman Desk Sovereign Compliance & Spend Guard Miner
 description: >-
   Deterministic B2B spend guard, invoice/PO reconciliation, KYB/GLEIF entity
-  verification, US Treasury OFAC SDN & Consolidated Non-SDN/CMIC, EU Consolidated and UN Security Council sanctions screening (27,000+ records),
+  verification, US Treasury OFAC SDN & Consolidated Non-SDN/CMIC, EU Consolidated and UN Security Council sanctions screening (20,023 runtime records),
   SEC/Federal Register monitoring, multi-chain token/liquidity/TX forensics, live crypto/FX/US equity/weather comparators,
   TLS/CVE/threat intelligence, maritime shipment delay modeling, and WASM contract auditing
   without paid API keys. Fails closed with confidence 0.0 when an upstream feed
-  is unreachable. Standard response keys: verdict, confidence, summary, as_of.
+  is unreachable. Standard response keys: verdict, confidence, reason, summary, answer, as_of.
 base_url: https://praman-desk.vercel.app
 
 auth:
@@ -716,10 +716,18 @@ endpoints:
             type: string
             intents: ["*"]
             description: "International Bank Account Number"
-          - name: question
+          - name: card_number
+            type: string
+            intents: ["*"]
+            description: "Full card PAN for Luhn + IIN check"
+          - name: query
             type: string
             intents: ["*"]
             description: "Verbatim payment method verification query"
+          - name: question
+            type: string
+            intents: ["*"]
+            description: "Verbatim payment method verification question"
           - name: prompt
             type: string
             intents: ["*"]
@@ -1086,18 +1094,18 @@ endpoints:
     external_path: /api/miner/gas-price
     method: GET
     intents: [GAS_PRICE_GENERAL]
-    description: Live EVM gas prices (slow/average/fast gwei) from Blockscout stats.
+    description: Live EVM gas prices (slow/average/fast gwei) from Blockscout + direct EVM RPC.
     params:
       query:
-        optional: [{ name: chain, type: string, intents: ["*"], description: "Chain (ethereum, sepolia, base, polygon)" }, { name: query, type: string, intents: ["*"], description: "NL query" }]
+        optional: [{ name: chain, type: string, intents: ["*"], description: "Chain (ethereum, sepolia, base, arbitrum, optimism, polygon)" }, { name: query, type: string, intents: ["*"], description: "NL query" }, { name: question, type: string, intents: ["*"], description: "Question alias" }, { name: prompt, type: string, intents: ["*"], description: "Prompt alias" }]
   - path: /api/miner/tvl-lookup
     external_path: /api/miner/tvl-lookup
     method: GET
     intents: [TVL_LOOKUP_GENERAL]
-    description: Protocol or chain TVL from DefiLlama.
+    description: Protocol or chain TVL from DefiLlama Protocols/Chains API and DexScreener.
     params:
       query:
-        optional: [{ name: protocol, type: string, intents: ["*"], description: "Protocol slug" }, { name: chain, type: string, intents: ["*"], description: "Chain name" }, { name: query, type: string, intents: ["*"], description: "NL query" }]
+        optional: [{ name: protocol, type: string, intents: ["*"], description: "Protocol slug" }, { name: chain, type: string, intents: ["*"], description: "Chain name" }, { name: query, type: string, intents: ["*"], description: "NL query" }, { name: question, type: string, intents: ["*"], description: "Question alias" }, { name: prompt, type: string, intents: ["*"], description: "Prompt alias" }]
   - path: /api/miner/crypto-yield
     external_path: /api/miner/crypto-yield
     method: GET
@@ -1110,10 +1118,10 @@ endpoints:
     external_path: /api/miner/asset-reserve
     method: GET
     intents: [ASSET_RESERVE_ATTESTATION_GENERAL]
-    description: Stablecoin reserve / backing telemetry via public market feeds.
+    description: Stablecoin reserve & circulating supply attestation via DefiLlama Stablecoins and ERC-20 totalSupply().
     params:
       query:
-        optional: [{ name: asset, type: string, intents: ["*"], description: "Asset symbol (USDC, USDT)" }, { name: query, type: string, intents: ["*"], description: "NL query" }]
+        optional: [{ name: asset, type: string, intents: ["*"], description: "Asset symbol (USDC, USDT, DAI, PYUSD)" }, { name: query, type: string, intents: ["*"], description: "NL query" }, { name: question, type: string, intents: ["*"], description: "Question alias" }, { name: prompt, type: string, intents: ["*"], description: "Prompt alias" }]
   - path: /api/miner/onchain-metric
     external_path: /api/miner/onchain-metric
     method: GET
@@ -1121,15 +1129,15 @@ endpoints:
     description: Verifies on-chain network metrics from Blockscout stats.
     params:
       query:
-        optional: [{ name: metric, type: string, intents: ["*"], description: "Metric name" }, { name: chain, type: string, intents: ["*"], description: "Chain" }, { name: address, type: string, intents: ["*"], description: "Contract or address" }, { name: block, type: string, intents: ["*"], description: "Block height or hash" }, { name: query, type: string, intents: ["*"], description: "NL query" }, { name: question, type: string, intents: ["*"], description: "Natural language" }]
+        optional: [{ name: metric, type: string, intents: ["*"], description: "Metric name" }, { name: chain, type: string, intents: ["*"], description: "Chain" }, { name: address, type: string, intents: ["*"], description: "Contract or address" }, { name: block, type: string, intents: ["*"], description: "Block height or hash" }, { name: query, type: string, intents: ["*"], description: "NL query" }, { name: question, type: string, intents: ["*"], description: "Natural language" }, { name: prompt, type: string, intents: ["*"], description: "Prompt alias" }]
   - path: /api/miner/crypto-transfer
     external_path: /api/miner/crypto-transfer
     method: GET
     intents: [CRYPTO_TRANSFER_VERIFY_GENERAL]
-    description: Confirms EVM/Solana transfer inclusion via public RPC.
+    description: Confirms EVM/Solana transfer inclusion, sender, recipient, value, and gas via public RPC.
     params:
       query:
-        optional: [{ name: tx_hash, type: string, intents: ["*"], description: "Transaction hash" }, { name: chain, type: string, intents: ["*"], description: "Chain" }, { name: query, type: string, intents: ["*"], description: "NL query" }]
+        optional: [{ name: tx_hash, type: string, intents: ["*"], description: "Transaction hash" }, { name: hash, type: string, intents: ["*"], description: "Hash alias" }, { name: chain, type: string, intents: ["*"], description: "Chain" }, { name: query, type: string, intents: ["*"], description: "NL query" }, { name: question, type: string, intents: ["*"], description: "Question alias" }, { name: prompt, type: string, intents: ["*"], description: "Prompt alias" }]
   - path: /api/miner/validator-performance
     external_path: /api/miner/validator-performance
     method: GET
@@ -1137,23 +1145,23 @@ endpoints:
     description: Ethereum validator balance and status from beaconcha.in.
     params:
       query:
-        optional: [{ name: validator_index, type: string, intents: ["*"], description: "Validator index" }, { name: validator, type: string, intents: ["*"], description: "Validator index alias" }, { name: query, type: string, intents: ["*"], description: "NL query" }, { name: prompt, type: string, intents: ["*"], description: "Prompt alias" }]
+        optional: [{ name: validator_index, type: string, intents: ["*"], description: "Validator index" }, { name: validator, type: string, intents: ["*"], description: "Validator index alias" }, { name: query, type: string, intents: ["*"], description: "NL query" }, { name: question, type: string, intents: ["*"], description: "Question alias" }, { name: prompt, type: string, intents: ["*"], description: "Prompt alias" }]
   - path: /api/miner/cross-chain-state
     external_path: /api/miner/cross-chain-state
     method: GET
     intents: [CROSS_CHAIN_STATE_VERIFY_GENERAL]
-    description: Bridge volume/state from DefiLlama bridges catalog.
+    description: Live cross-chain RPC finality & bridge fill telemetry via Across, Wormholescan, LayerZero Scan, and public EVM RPCs.
     params:
       query:
-        optional: [{ name: reference, type: string, intents: ["*"], description: "Reference state or block" }, { name: chains, type: string, intents: ["*"], description: "Comma-separated chains" }, { name: bridge, type: string, intents: ["*"], description: "Bridge protocol" }, { name: query, type: string, intents: ["*"], description: "NL query" }]
+        optional: [{ name: reference, type: string, intents: ["*"], description: "Reference state or block" }, { name: chains, type: string, intents: ["*"], description: "Comma-separated chains" }, { name: bridge, type: string, intents: ["*"], description: "Bridge protocol" }, { name: query, type: string, intents: ["*"], description: "NL query" }, { name: question, type: string, intents: ["*"], description: "Question alias" }, { name: prompt, type: string, intents: ["*"], description: "Prompt alias" }]
   - path: /api/miner/mining-hashprice
     external_path: /api/miner/mining-hashprice
     method: GET
     intents: [MINING_HASHPRICE_VERIFY_GENERAL]
-    description: Bitcoin network hashrate window from mempool.space.
+    description: Live Bitcoin mining hashprice ($/TH/s/day & $/PH/s/day) and network hashrate from mempool.space.
     params:
       query:
-        optional: [{ name: block_height, type: string, intents: ["*"], description: "BTC block height" }, { name: query, type: string, intents: ["*"], description: "NL query" }]
+        optional: [{ name: block_height, type: string, intents: ["*"], description: "BTC block height" }, { name: query, type: string, intents: ["*"], description: "NL query" }, { name: question, type: string, intents: ["*"], description: "Question alias" }, { name: prompt, type: string, intents: ["*"], description: "Prompt alias" }]
   - path: /api/miner/dns-lookup
     external_path: /api/miner/dns-lookup
     method: GET
@@ -1161,63 +1169,63 @@ endpoints:
     description: Public DNS record lookup via Google DNS-over-HTTPS.
     params:
       query:
-        optional: [{ name: name, type: string, intents: ["*"], description: "DNS name" }, { name: record_type, type: string, intents: ["*"], description: "Record type A/MX/TXT" }, { name: domain, type: string, intents: ["*"], description: "Domain name alias" }, { name: type, type: string, intents: ["*"], description: "Record type alias" }, { name: query, type: string, intents: ["*"], description: "NL query" }]
+        optional: [{ name: name, type: string, intents: ["*"], description: "DNS name" }, { name: record_type, type: string, intents: ["*"], description: "Record type A/MX/TXT" }, { name: domain, type: string, intents: ["*"], description: "Domain name alias" }, { name: type, type: string, intents: ["*"], description: "Record type alias" }, { name: query, type: string, intents: ["*"], description: "NL query" }, { name: question, type: string, intents: ["*"], description: "Question alias" }, { name: prompt, type: string, intents: ["*"], description: "Prompt alias" }]
   - path: /api/miner/email-security
     external_path: /api/miner/email-security
     method: GET
     intents: [EMAIL_SECURITY_GENERAL]
-    description: MX/SPF/DMARC posture audit for a domain.
+    description: MX/SPF/DMARC (_dmarc TXT) posture audit for a domain.
     params:
       query:
-        optional: [{ name: domain, type: string, intents: ["*"], description: "Domain" }, { name: email, type: string, intents: ["*"], description: "Email address" }, { name: record_type, type: string, intents: ["*"], description: "DNS record type for audit" }, { name: query, type: string, intents: ["*"], description: "NL query" }]
+        optional: [{ name: domain, type: string, intents: ["*"], description: "Domain" }, { name: email, type: string, intents: ["*"], description: "Email address" }, { name: record_type, type: string, intents: ["*"], description: "DNS record type for audit" }, { name: query, type: string, intents: ["*"], description: "NL query" }, { name: question, type: string, intents: ["*"], description: "Question alias" }, { name: prompt, type: string, intents: ["*"], description: "Prompt alias" }]
   - path: /api/miner/threat-ip
     external_path: /api/miner/threat-ip
     method: GET
     intents: [THREAT_IP_REPUTATION_GENERAL]
-    description: IPv4 abuse reputation via URLhaus and IP telemetry.
+    description: IPv4 abuse reputation via FeodoTracker, Shodan InternetDB, and IP telemetry.
     params:
       query:
-        optional: [{ name: ip, type: string, intents: ["*"], description: "IPv4 address" }, { name: query, type: string, intents: ["*"], description: "NL query" }]
+        optional: [{ name: ip, type: string, intents: ["*"], description: "IPv4 address" }, { name: query, type: string, intents: ["*"], description: "NL query" }, { name: question, type: string, intents: ["*"], description: "Question alias" }, { name: prompt, type: string, intents: ["*"], description: "Prompt alias" }]
   - path: /api/miner/url-safe
     external_path: /api/miner/url-safe
     method: GET
     intents: [URL_SAFE_GENERAL]
-    description: URL safety verdict (delegates to URL scan pipeline).
+    description: URL safety verdict (homoglyph, OpenPhish, FakeWatch, DNS & TLS checks).
     params:
       query:
-        optional: [{ name: url, type: string, intents: ["*"], description: "URL to scan" }, { name: query, type: string, intents: ["*"], description: "NL query" }]
+        optional: [{ name: url, type: string, intents: ["*"], description: "URL to scan" }, { name: query, type: string, intents: ["*"], description: "NL query" }, { name: question, type: string, intents: ["*"], description: "Question alias" }, { name: prompt, type: string, intents: ["*"], description: "Prompt alias" }]
   - path: /api/miner/malware-hash
     external_path: /api/miner/malware-hash
     method: GET
     intents: [MALWARE_DETECTION_HASH]
-    description: Malware payload hash listing via Abuse.ch URLhaus.
+    description: Malware payload hash listing verification.
     params:
       query:
-        optional: [{ name: indicator, type: string, intents: ["*"], description: "MD5/SHA-1/SHA-256 hash indicator" }, { name: hash, type: string, intents: ["*"], description: "MD5 or SHA-256" }, { name: query, type: string, intents: ["*"], description: "NL query" }]
+        optional: [{ name: indicator, type: string, intents: ["*"], description: "MD5/SHA-1/SHA-256 hash indicator" }, { name: hash, type: string, intents: ["*"], description: "MD5 or SHA-256" }, { name: query, type: string, intents: ["*"], description: "NL query" }, { name: question, type: string, intents: ["*"], description: "Question alias" }]
   - path: /api/miner/vuln-triage
     external_path: /api/miner/vuln-triage
     method: GET
     intents: [VULNERABILITY_TRIAGE_GENERAL]
-    description: CVE CVSS triage priority assignment.
+    description: CVE CVSS + CISA KEV + exploitability vulnerability triage priority assignment.
     params:
       query:
-        optional: [{ name: cve_id, type: string, intents: ["*"], description: "CVE identifier" }, { name: query, type: string, intents: ["*"], description: "NL query" }]
+        optional: [{ name: cve_id, type: string, intents: ["*"], description: "CVE identifier" }, { name: cve, type: string, intents: ["*"], description: "CVE alias" }, { name: findings, type: string, intents: ["*"], description: "Security findings text" }, { name: query, type: string, intents: ["*"], description: "NL query" }, { name: question, type: string, intents: ["*"], description: "Question alias" }, { name: prompt, type: string, intents: ["*"], description: "Prompt alias" }]
   - path: /api/miner/api-health
     external_path: /api/miner/api-health
     method: GET
     intents: [API_HEALTH_CHECK_GENERAL]
-    description: SSRF-safe HTTP health probe with latency.
+    description: SSRF-safe live HTTP health probe with redirect following and latency.
     params:
       query:
-        optional: [{ name: url, type: string, intents: ["*"], description: "HTTPS endpoint" }, { name: query, type: string, intents: ["*"], description: "NL query" }]
+        optional: [{ name: url, type: string, intents: ["*"], description: "HTTPS endpoint" }, { name: host, type: string, intents: ["*"], description: "Host alias" }, { name: query, type: string, intents: ["*"], description: "NL query" }, { name: question, type: string, intents: ["*"], description: "Question alias" }, { name: prompt, type: string, intents: ["*"], description: "Prompt alias" }]
   - path: /api/miner/server-uptime
     external_path: /api/miner/server-uptime
     method: GET
     intents: [SERVER_UPTIME_MONITOR_GENERAL]
-    description: SSRF-safe uptime probe for public hosts.
+    description: SSRF-safe HTTP/S uptime probe for public hosts and endpoints.
     params:
       query:
-        optional: [{ name: host, type: string, intents: ["*"], description: "Hostname" }, { name: query, type: string, intents: ["*"], description: "NL query" }]
+        optional: [{ name: host, type: string, intents: ["*"], description: "Hostname" }, { name: url, type: string, intents: ["*"], description: "Full URL" }, { name: query, type: string, intents: ["*"], description: "NL query" }, { name: question, type: string, intents: ["*"], description: "Question alias" }, { name: prompt, type: string, intents: ["*"], description: "Prompt alias" }]
   - path: /api/miner/weather-forecast
     external_path: /api/miner/weather-forecast
     method: GET
@@ -1595,11 +1603,77 @@ endpoints:
       query:
         optional: [{ name: fixture, type: string, intents: ["*"], description: "Match or team" }, { name: query, type: string, intents: ["*"], description: "NL query" }]
 
+input_schema:
+  type: object
+  description: >
+    Every endpoint accepts the verbatim natural-language question via `query`
+    (as well as `question` and `prompt` aliases) and also accepts typed domain
+    parameters (`domain`, `url`, `chain`, `address`, `tx_hash`, `protocol`,
+    `asset`, `cve_id`, `vendor`, `po_number`, `invoice`, `ledger`, etc.).
+  properties:
+    query:
+      type: string
+      description: Verbatim natural-language question or audit prompt. Accepted by every endpoint.
+    question:
+      type: string
+      description: Verbatim question alias accepted by every endpoint.
+    prompt:
+      type: string
+      description: Verbatim evaluation prompt alias.
+    chain:
+      type: string
+      description: Chain name or alias (ethereum, base, arbitrum, optimism, polygon, sepolia, solana).
+    domain:
+      type: string
+      description: Hostname or domain name for TLS, DNS, or email security checks.
+    url:
+      type: string
+      description: Public HTTP/HTTPS URL for URL safety, API health, or SLA probing.
+    protocol:
+      type: string
+      description: DeFi protocol or chain name for TVL lookup.
+    asset:
+      type: string
+      description: Token or stablecoin symbol (USDC, USDT, DAI, PYUSD, BTC, ETH).
+    cve_id:
+      type: string
+      description: CVE identifier (CVE-YYYY-NNNN).
+    vendor:
+      type: string
+      description: Legal counterparty or merchant name.
+
+output_schema:
+  type: object
+  description: >
+    Every endpoint returns standardized `verdict`, `confidence`, `reason`,
+    `summary`, `answer`, and `as_of` alongside endpoint-specific structured metrics.
+  properties:
+    ok:
+      type: boolean
+    intent:
+      type: string
+    verdict:
+      type: string
+      description: >
+        Categorical decision label mapped by semantics.signal_mapping.label_field.
+    confidence:
+      type: number
+      description: Confidence score in [0.0, 1.0]. Zero indicates fail-closed upstream/input error.
+    reason:
+      type: string
+      description: Concise factual explanation citing verifiable primary data.
+    summary:
+      type: string
+    answer:
+      type: string
+    as_of:
+      type: string
+
 semantics:
   signal_mapping:
     confidence_field: confidence
-    label_field: summary
-    reason_field: summary
+    label_field: verdict
+    reason_field: reason
   supported_intents:
     - PURCHASE_ORDER_VERIFY_GENERAL
     - INVOICE_LEDGER_RECONCILE_GENERAL
@@ -1695,7 +1769,7 @@ semantics:
 docs:
   repository: https://github.com/VishAlgoDev/praman-desk
 
-rate_limit_per_sec: 20
-cache_ttl_sec: 60
-circuit_threshold: 5
-circuit_cooldown_seconds: 30
+rate_limit_per_sec: 25
+cache_ttl_sec: 0
+circuit_threshold: 8
+circuit_cooldown_seconds: 15

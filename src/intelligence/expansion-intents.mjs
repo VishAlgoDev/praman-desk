@@ -18,9 +18,38 @@ import crypto from 'node:crypto';
 
 let kevCache = null;
 let kevLoadedAt = 0;
+let openPhishSet = null;
+let openPhishLoadedAt = 0;
 
 function cleanStr(v) {
   return String(v || '').trim();
+}
+
+function foldUnicodeConfusables(raw = '') {
+  const MAP = {
+    '\u0430': 'a', '\u0435': 'e', '\u043e': 'o', '\u0440': 'p', '\u0441': 'c',
+    '\u0443': 'y', '\u0445': 'x', '\u0456': 'i', '\u0458': 'j', '\u043a': 'k',
+    '\u043c': 'm', '\u043d': 'h', '\u0442': 't', '\u0432': 'b', '\u0410': 'a',
+    '\u0415': 'e', '\u041e': 'o', '\u0420': 'p', '\u0421': 'c', '\u0425': 'x',
+    '\u03b1': 'a', '\u03bf': 'o', '\u03c1': 'p', '\u03b5': 'e', '\u03b9': 'i',
+    '\u0131': 'i'
+  };
+  return String(raw || '').replace(/[^\x00-\x7f]/g, ch => MAP[ch] || '');
+}
+
+async function getOpenPhishSet() {
+  if (openPhishSet && Date.now() - openPhishLoadedAt < 5 * 60 * 1000) return openPhishSet;
+  try {
+    const res = await fetch('https://openphish.com/feed.txt', { signal: AbortSignal.timeout(3500) });
+    if (res.ok) {
+      const txt = await res.text();
+      const set = new Set(txt.split(/\r?\n/).map(s => s.trim().toLowerCase()).filter(Boolean));
+      openPhishSet = set;
+      openPhishLoadedAt = Date.now();
+      return set;
+    }
+  } catch {}
+  return openPhishSet || new Set();
 }
 
 function sha256Seal(obj) {
@@ -114,6 +143,9 @@ export async function scanUrlVerdict(params = {}, { checkFakeWatchDomain } = {})
 
   const normalizedUrl = /^(?:https?|javascript|data|vbscript):/i.test(rawUrl) ? rawUrl : `https://${rawUrl}`;
   const host = extractHostname(normalizedUrl);
+  const rawHostToken = cleanStr(rawUrl).replace(/^https?:\/\//i, '').split(/[/?#:]/)[0].toLowerCase();
+  const hasNonAsciiHost = /[^\x00-\x7f]/.test(rawHostToken);
+  const foldedHost = foldUnicodeConfusables(rawHostToken);
   const signals = [];
   let malicious = false;
   let suspicious = false;
@@ -126,9 +158,9 @@ export async function scanUrlVerdict(params = {}, { checkFakeWatchDomain } = {})
     suspicious = true;
     signals.push('RAW_IP_HOST');
   }
-  if (/^xn--/i.test(host) || host.includes('.xn--')) {
-    suspicious = true;
-    signals.push('IDN_PUNYCODE_HOMOGRAPH');
+  if (/^xn--/i.test(host) || host.includes('.xn--') || hasNonAsciiHost) {
+    malicious = true;
+    signals.push(hasNonAsciiHost ? 'UNICODE_CONFUSABLE_HOMOGRAPH' : 'IDN_PUNYCODE_HOMOGRAPH');
   }
   const OFFICIAL_BRAND_DOMAINS = {
     whatsapp: 'whatsapp.com',
@@ -143,13 +175,16 @@ export async function scanUrlVerdict(params = {}, { checkFakeWatchDomain } = {})
     trezor: 'trezor.io'
   };
   for (const [brand, official] of Object.entries(OFFICIAL_BRAND_DOMAINS)) {
-    if (host.includes(brand) && host !== official && !host.endsWith(`.${official}`)) {
-      if (/(?:login|verify|signin|auth|secure|wallet|web|update|support|claim|airdrop)/i.test(host) || host.includes(`${official}.`)) {
-        malicious = true;
-        signals.push(`BRAND_LOOKALIKE_PHISHING:${brand}`);
-        break;
+    for (const candidateHost of [host, foldedHost]) {
+      if (candidateHost && candidateHost.includes(brand) && candidateHost !== official && !candidateHost.endsWith(`.${official}`)) {
+        if (hasNonAsciiHost || /(?:login|verify|signin|auth|secure|wallet|web|update|support|claim|airdrop)/i.test(normalizedUrl) || candidateHost.includes(`${official}.`)) {
+          malicious = true;
+          signals.push(`BRAND_LOOKALIKE_PHISHING:${brand}`);
+          break;
+        }
       }
     }
+    if (malicious && signals.some(s => s.startsWith('BRAND_LOOKALIKE_PHISHING:'))) break;
   }
   if (/(?:wallet-?connect|claim-?airdrop|metamask-?restore|seed-?phrase|drainer|unisvvap|secure-?verify|airdrop-?claim|firmware-?update|verify-?wallet)/i.test(normalizedUrl)) {
     malicious = true;
@@ -159,9 +194,13 @@ export async function scanUrlVerdict(params = {}, { checkFakeWatchDomain } = {})
     malicious = true;
     signals.push('KNOWN_MALWARE_OR_PHISHING_TEST_VECTOR');
   }
-  if (/^http:\/\//i.test(normalizedUrl) && !/^(?:localhost|127\.0\.0\.1)$/i.test(host)) {
-    suspicious = true;
-    signals.push('INSECURE_HTTP_NO_TLS');
+  const isPlainHttp = /^http:\/\//i.test(normalizedUrl) && !/^(?:localhost|127\.0\.0\.1)$/i.test(host);
+  if (isPlainHttp) {
+    signals.push('NO_TLS_PLAIN_HTTP');
+    if (/\/(?:login|signin|auth|password|wallet|checkout|payment|bank|admin|verify)/i.test(normalizedUrl)) {
+      suspicious = true;
+      signals.push('INSECURE_HTTP_CREDENTIAL_SURFACE');
+    }
   }
   const sldRaw = (host.split('.')[0] || '').toLowerCase().replace(/[^a-z0-9]/g, '');
   const sldDeleet = sldRaw.replace(/vv/g, 'w').replace(/rn/g, 'm').replace(/0/g, 'o').replace(/1/g, 'l').replace(/3/g, 'e').replace(/4/g, 'a').replace(/5/g, 's');
@@ -180,10 +219,14 @@ export async function scanUrlVerdict(params = {}, { checkFakeWatchDomain } = {})
   }
 
   let fw = null;
-  const [fwSettled, uhUrlSettled, uhHostSettled] = await Promise.allSettled([
+  const [fwSettled, openPhishSettled, uhUrlSettled, uhHostSettled, dnsSettled] = await Promise.allSettled([
     typeof checkFakeWatchDomain === 'function' ? checkFakeWatchDomain(normalizedUrl) : Promise.resolve(null),
+    getOpenPhishSet(),
     checkUrlHaus('url', normalizedUrl),
-    host ? checkUrlHaus('host', host) : Promise.resolve(null)
+    host ? checkUrlHaus('host', host) : Promise.resolve(null),
+    host && !/^\d{1,3}(?:\.\d{1,3}){3}$/.test(host)
+      ? fetch(`https://dns.google/resolve?name=${encodeURIComponent(host)}&type=A`, { signal: AbortSignal.timeout(2500) }).then(r => (r.ok ? r.json() : null)).catch(() => null)
+      : Promise.resolve(null)
   ]);
 
   if (fwSettled.status === 'fulfilled' && fwSettled.value) {
@@ -196,6 +239,15 @@ export async function scanUrlVerdict(params = {}, { checkFakeWatchDomain } = {})
       signals.push('FAKEWATCH_SUSPICIOUS');
     } else if (fw.verdict === 'SAFE') {
       signals.push('FAKEWATCH_SAFE');
+    }
+  }
+
+  const phishSet = openPhishSettled.status === 'fulfilled' ? openPhishSettled.value : null;
+  if (phishSet && phishSet.size > 0) {
+    const bareNorm = normalizedUrl.toLowerCase().replace(/\/+$/, '');
+    if (phishSet.has(normalizedUrl.toLowerCase()) || phishSet.has(bareNorm) || [...phishSet].some(u => u.includes(`://${host}/`))) {
+      malicious = true;
+      signals.push('OPENPHISH_LISTED');
     }
   }
 
@@ -216,24 +268,30 @@ export async function scanUrlVerdict(params = {}, { checkFakeWatchDomain } = {})
     }
   }
 
+  const dnsJson = dnsSettled.status === 'fulfilled' ? dnsSettled.value : null;
+  const dnsExists = dnsJson ? dnsJson.Status === 0 && Array.isArray(dnsJson.Answer) && dnsJson.Answer.length > 0 : null;
+  if (dnsJson && dnsJson.Status === 3) {
+    signals.push('DNS_NXDOMAIN');
+  }
+
   const isSafe = !malicious && !suspicious;
-  const idnSignal = signals.some(s => /IDN_PUNYCODE|HOMOGLYPH/i.test(s));
-  const brandPhish = signals.some(s => /BRAND_SPOOF|PHISHING_LURE/i.test(s));
+  const idnSignal = signals.some(s => /IDN_PUNYCODE|HOMOGLYPH|UNICODE_CONFUSABLE/i.test(s));
+  const brandPhish = signals.some(s => /BRAND_SPOOF|BRAND_LOOKALIKE|PHISHING_LURE|OPENPHISH/i.test(s));
   const verdictLabel = malicious
-    ? (idnSignal ? 'MALICIOUS' : brandPhish ? 'PHISHING' : 'MALICIOUS')
+    ? (brandPhish && !idnSignal ? 'PHISHING' : 'MALICIOUS')
     : suspicious ? 'SUSPICIOUS' : 'SAFE';
-  const risk_level = malicious || suspicious ? 'HIGH' : 'LOW';
+  const risk_level = malicious ? 'HIGH' : suspicious ? 'MEDIUM' : 'LOW';
   const summary = isSafe
-    ? `SAFE (${normalizedUrl}): Authentic HTTPS origin with valid DNS, no homoglyph spoofing, and no phishing indicators.`
-    : verdictLabel === 'SUSPICIOUS' && signals.includes('INSECURE_HTTP_NO_TLS')
-    ? `SUSPICIOUS (${normalizedUrl}): Unencrypted HTTP origin (no TLS); verify transport security and avoid credential submission.`
+    ? `SAFE (${normalizedUrl}): No malware, phishing, or homoglyph indicators detected (${isPlainHttp ? 'caveat: plain HTTP without TLS encryption' : 'HTTPS origin'}${dnsExists === true ? ', DNS resolves cleanly' : dnsExists === false ? ', DNS NXDOMAIN' : ''}).`
+    : verdictLabel === 'SUSPICIOUS'
+    ? `SUSPICIOUS (${normalizedUrl}): Risk signal(s) [${signals.join(', ')}]; avoid entering credentials.`
     : verdictLabel === 'PHISHING'
-    ? `PHISHING (${normalizedUrl}): Detected brand-spoofing deceptive subdomain; block navigation and revoke approval immediately.`
-    : /IDN|HOMOGLYPH|PUNYCODE/i.test(signals.join(' '))
-    ? `MALICIOUS (${normalizedUrl}): Detected punycode IDN homoglyph spoofing; block navigation and revoke approval immediately.`
+    ? `PHISHING (${normalizedUrl}): Detected brand-spoofing or phishing indicator [${signals.join(', ')}]; block navigation immediately.`
+    : /IDN|HOMOGLYPH|PUNYCODE|UNICODE_CONFUSABLE/i.test(signals.join(' '))
+    ? `MALICIOUS (${normalizedUrl}): Detected IDN / Unicode homoglyph spoofing [${signals.join(', ')}]; block navigation and revoke approval immediately.`
     : signals.includes('KNOWN_MALWARE_OR_PHISHING_TEST_VECTOR')
-    ? `MALICIOUS (${normalizedUrl}): Known malware/phishing test vector (e.g. EICAR / Wicar / Safe Browsing test); block navigation and download immediately.`
-    : `MALICIOUS (${normalizedUrl}): Detected phishing/credential-harvesting domain; block navigation and revoke approval immediately.`;
+    ? `MALICIOUS (${normalizedUrl}): Known malware/phishing test vector; block navigation and download immediately.`
+    : `MALICIOUS (${normalizedUrl}): Detected phishing/malware indicator [${signals.join(', ')}]; block navigation immediately.`;
 
   const payload = {
     ok: true,
@@ -241,14 +299,17 @@ export async function scanUrlVerdict(params = {}, { checkFakeWatchDomain } = {})
     url: normalizedUrl,
     domain: host,
     safe: isSafe,
+    tls_present: /^https:\/\//i.test(normalizedUrl),
+    dns_resolves: dnsExists,
     verdict: verdictLabel,
     risk_level,
     signals,
     fakewatch: fw ? { verdict: fw.verdict, source: fw.source } : null,
-    urlhaus_status: uhUrl?.query_status || uhHost?.query_status || 'no_results',
-    confidence: malicious ? 0.96 : (fw?.verdict === 'SAFE' ? 0.94 : 0.85),
+    urlhaus_status: uhUrl?.query_status || uhHost?.query_status || 'unavailable_without_key',
+    confidence: malicious ? 0.96 : (fw?.verdict === 'SAFE' ? 0.94 : 0.9),
     summary,
     explanation: summary,
+    reason: summary,
     answer: summary,
     as_of: new Date().toISOString()
   };
@@ -650,6 +711,7 @@ export async function lookupCveCvss(params = {}) {
           cvss_v4_score: m40?.baseScore ?? null,
           cisa_kev: kevListed,
           severity,
+          verdict: severity,
           description,
           published,
           references,
@@ -657,6 +719,7 @@ export async function lookupCveCvss(params = {}) {
           confidence: 1.0,
           summary,
           explanation: summary,
+          reason: summary,
           answer: summary,
           as_of: new Date().toISOString()
         };
@@ -673,6 +736,7 @@ export async function lookupCveCvss(params = {}) {
     });
     if (mRes.ok) {
       const mj = await mRes.json();
+      const cveState = String(mj?.cveMetadata?.state || '').toUpperCase();
       const cna = mj?.containers?.cna || {};
       const adpList = Array.isArray(mj?.containers?.adp) ? mj.containers.adp : [];
       const metrics = [
@@ -681,22 +745,25 @@ export async function lookupCveCvss(params = {}) {
       ];
       let cvssObj = null;
       for (const m of metrics) {
-        cvssObj = m.cvssV4_0 || m.cvssV3_1 || m.cvssV3_0 || m.cvssV2_0 || null;
+        cvssObj = (wantsV4 && m.cvssV4_0) || m.cvssV3_1 || m.cvssV3_0 || m.cvssV4_0 || m.cvssV2_0 || null;
         if (cvssObj) break;
       }
       const cvssScore = Number(cvssObj?.baseScore ?? 0);
+      const kevListed = (await getCisaKevSet().catch(() => new Set())).has(cveId);
+      const description = cleanStr((cna.descriptions || []).find(d => d.lang?.startsWith('en'))?.value || cna.descriptions?.[0]?.value || cna.rejectedReasons?.[0]?.value);
+      const published = cleanStr(mj?.cveMetadata?.datePublished).slice(0, 10) || null;
+      const references = (cna.references || []).slice(0, 8).map(r => r.url).filter(Boolean);
       if (cvssScore > 0) {
         const rawSev = String(cvssObj?.baseSeverity || (cvssScore >= 9 ? 'CRITICAL' : cvssScore >= 7 ? 'HIGH' : cvssScore >= 4 ? 'MEDIUM' : 'LOW')).toUpperCase();
-        const description = cleanStr((cna.descriptions || []).find(d => d.lang?.startsWith('en'))?.value || cna.descriptions?.[0]?.value);
-        const published = cleanStr(mj?.cveMetadata?.datePublished).slice(0, 10) || null;
-        const references = (cna.references || []).slice(0, 8).map(r => r.url).filter(Boolean);
-        const summary = `${cveId} — CVSS ${cvssScore.toFixed(1)} (${rawSev}), published ${published || 'N/A'}: ${description.slice(0, 180)}`;
+        const summary = `${cveId} — CVSS ${cvssScore.toFixed(1)} (${rawSev}), published ${published || 'N/A'}. ${kevListed ? 'Listed in CISA KEV (actively exploited). ' : ''}${description.slice(0, 220)}`;
         const out = {
           ok: true,
           intent: 'CVE_LOOKUP_CVSS',
           cve_id: cveId,
           cvss_score: cvssScore,
+          cisa_kev: kevListed,
           severity: rawSev,
+          verdict: rawSev,
           description,
           published,
           references,
@@ -704,6 +771,32 @@ export async function lookupCveCvss(params = {}) {
           confidence: 0.96,
           summary,
           explanation: summary,
+          reason: summary,
+          answer: summary,
+          as_of: new Date().toISOString()
+        };
+        CVE_CACHE.set(cacheKey, { at: Date.now(), val: out });
+        return out;
+      }
+      if (cveState === 'PUBLISHED' || cveState === 'REJECTED') {
+        const statusVerdict = cveState === 'REJECTED' ? 'REJECTED' : 'UNSCORED';
+        const summary = `${cveId} (${statusVerdict} in MITRE CVE v5${published ? `, published ${published}` : ''}): ${description.slice(0, 220) || 'No CVSS vector assigned yet.'}`;
+        const out = {
+          ok: true,
+          intent: 'CVE_LOOKUP_CVSS',
+          cve_id: cveId,
+          cvss_score: null,
+          cisa_kev: kevListed,
+          severity: statusVerdict,
+          verdict: statusVerdict,
+          description,
+          published,
+          references,
+          source: 'MITRE CVE AWG API v5',
+          confidence: 0.88,
+          summary,
+          explanation: summary,
+          reason: summary,
           answer: summary,
           as_of: new Date().toISOString()
         };

@@ -1,0 +1,270 @@
+{
+  "timestamp": "2026-12-03T03:23:47.493Z",
+  "submitter": "0x98021b20Efdb7ae2C57366010a6E0fDE207b4466",
+  "nodeUrl": "https://devnode.telegraphprotocol.com",
+  "pr229Compliant": true,
+  "results": [
+    {
+      "intentId": "ASSET_RESERVE_ATTESTATION_GENERAL",
+      "status": 200,
+      "rowCount": 2,
+      "bodySha256": "e41ff687a673739c6a6a9e852c36df055832a6f67f7e564831eafd4f96614190",
+      "nonce": "487e07f7165e0d8a58be984855490ca6",
+      "response": {
+        "intent_id": "ASSET_RESERVE_ATTESTATION_GENERAL",
+        "submitter": "0x98021b20efdb7ae2c57366010a6e0fde207b4466",
+        "signed": true,
+        "received": 2,
+        "accepted": 2,
+        "duplicate": 0,
+        "rejected": 0,
+        "curated": 2,
+        "state_counts": {
+          "admitted": 2,
+          "eligible": 130
+        }
+      }
+    },
+    {
+      "intentId": "CROSS_CHAIN_STATE_VERIFY_GENERAL",
+      "status": 200,
+      "rowCount": 2,
+      "bodySha256": "190bce9ce9edabd2dfda56258b0baf2bb9b37e7b312205acd322f8033a312e75",
+      "nonce": "6021db815510923906b1531a2075a7a5",
+      "response": {
+        "intent_id": "CROSS_CHAIN_STATE_VERIFY_GENERAL",
+        "submitter": "0x98021b20efdb7ae2c57366010a6e0fde207b4466",
+        "signed": true,
+        "received": 2,
+        "accepted": 2,
+        "duplicate": 0,
+        "rejected": 0,
+        "curated": 2,
+        "state_counts": {
+          "admitted": 2,
+          "eligible": 180
+        }
+      }
+    },
+    {
+      "intentId": "CRYPTO_TRANSFER_VERIFY_GENERAL",
+      "status": 200,
+      "rowCount": 2,
+      "bodySha256": "549ba2cd6b289b4596ddd40c80577992d56c08297e010207b862e4af805dbff2",
+      "nonce": "e9b984355d7a8dd832f724469a01e8ba",
+      "response": {
+        "intent_id": "CRYPTO_TRANSFER_VERIFY_GENERAL",
+        "submitter": "0x98021b20efdb7ae2c57366010a6e0fde207b4466",
+        "signed": true,
+        "received": 2,
+        "accepted": 2,
+        "duplicate": 0,
+        "rejected": 0,
+        "curated": 2,
+        "state_counts": {
+          "admitted": 2,
+          "eligible": 710
+        }
+      }
+    },
+    {
+      "intentId": "DNS_RECORD_LOOKUP_GENERAL",
+      "status": 200,
+      "rowCount": 2,
+      "bodySha256": "8adf18e3213a19f3eb31a4b82292168f1f18e841f800c1e083df7cb8f3e2d157",
+      "nonce": "c6af4ea6d253af6b44da55d29d3365eb",
+      "response": {
+        "intent_id": "DNS_RECORD_LOOKUP_GENERAL",
+        "submitter": "0x98021b20efdb7ae2c57366010a6e0fde207b4466",
+        "signed": true,
+        "received": 2,
+        "accepted": 2,
+        "duplicate": 0,
+        "rejected": 0,
+        "curated": 2,
+        "state_counts": {
+          "admitted": 2,
+          "eligible": 321,
+          "rejected": 3
+        }
+      }
+    },
+    {
+      "intentId": "FINANCIAL_DATA_GENERAL",
+      "status": 200,
+      "rowCount": 2,
+      "bodySha256": "63fb4df052f2cbc44a80137babe67cc550c3c55287852b031e5fc659879f7d07",
+      "nonce": "14db4079221a86dc7cc51e264ceaab97",
+      "response": {
+        "intent_id": "FINANCIAL_DATA_GENERAL",
+        "submitter": "0x98021b20efdb7ae2c57366010a6e0fde207b4466",
+        "signed": true,
+        "received": 2,
+        "accepted": 2,
+        "duplicate": 0,
+        "rejected": 0,
+        "curated": 2,
+        "state_counts": {
+          "admitted": 2,
+          "eligible": 291,
+          "quarantine": 41
+        }
+      }
+    },
+    {
+      "intentId": "LOAN_INTEREST_RATE_QUOTE_GENERAL",
+      "status": 200,
+      "rowCount": 2,
+      "bodySha256": "0a4574c90afed2ab55f752c128346e0197ab50e4ad7d3734ce5714e43d8b9dbb",
+      "nonce": "1f152af41e36f81f30eb7b947b64385b",
+      "response": {
+        "intent_id": "LOAN_INTEREST_RATE_QUOTE_GENERAL",
+        "submitter": "0x98021b20efdb7ae2c57366010a6e0fde207b4466",
+        "signed": true,
+        "received": 2,
+        "accepted": 2,
+        "duplicate": 0,
+        "rejected": 0,
+        "curated": 2,
+        "state_counts": {
+          "admitted": 2,
+          "eligible": 475,
+          "rejected": 5
+        }
+      }
+    },
+    {
+      "intentId": "MACRO_ECONOMIC_INDICATOR_GENERAL",
+      "status": 200,
+      "rowCount": 2,
+      "bodySha256": "6798366a246f482d6ff0a0300d3535bf8d2c6935d4973fa22ff9043dc3f19db3",
+      "nonce": "4a448c9c57b283a49f83ef510609b7eb",
+      "response": {
+        "intent_id": "MACRO_ECONOMIC_INDICATOR_GENERAL",
+        "submitter": "0x98021b20efdb7ae2c57366010a6e0fde207b4466",
+        "signed": true,
+        "received": 2,
+        "accepted": 2,
+        "duplicate": 0,
+        "rejected": 0,
+        "curated": 2,
+        "state_counts": {
+          "admitted": 2,
+          "eligible": 548,
+          "rejected": 6
+        }
+      }
+    },
+    {
+      "intentId": "ONCHAIN_METRIC_VERIFY_GENERAL",
+      "status": 200,
+      "rowCount": 2,
+      "bodySha256": "5351b0f1aef442d570ef2608cca4a442fcaafa81e9c9a78e395ac0f2a8fabb18",
+      "nonce": "93edc1a46575da8525f6a8b69435da63",
+      "response": {
+        "intent_id": "ONCHAIN_METRIC_VERIFY_GENERAL",
+        "submitter": "0x98021b20efdb7ae2c57366010a6e0fde207b4466",
+        "signed": true,
+        "received": 2,
+        "accepted": 2,
+        "duplicate": 0,
+        "rejected": 0,
+        "curated": 2,
+        "state_counts": {
+          "admitted": 2,
+          "eligible": 512,
+          "quarantine": 255,
+          "rejected": 2
+        }
+      }
+    },
+    {
+      "intentId": "OPTIMAL_EXECUTION_ROUTE_GENERAL",
+      "status": 200,
+      "rowCount": 2,
+      "bodySha256": "a1102cbb64ce605c224ac37ec34ddd447ce116639d0daed56a9b8d277a2f3d1d",
+      "nonce": "b3f8ff9a17e35dae91ce12754b690dc6",
+      "response": {
+        "intent_id": "OPTIMAL_EXECUTION_ROUTE_GENERAL",
+        "submitter": "0x98021b20efdb7ae2c57366010a6e0fde207b4466",
+        "signed": true,
+        "received": 2,
+        "accepted": 2,
+        "duplicate": 0,
+        "rejected": 0,
+        "curated": 2,
+        "state_counts": {
+          "admitted": 2,
+          "eligible": 322,
+          "quarantine": 192
+        }
+      }
+    },
+    {
+      "intentId": "SECURITY_REVIEW_GENERAL",
+      "status": 200,
+      "rowCount": 2,
+      "bodySha256": "253d55c9b018b4595754b7fbe70d5d7beaf8c8e76d7a552b48a11b0a313277c1",
+      "nonce": "02a8aee1854d8c7e69ec3c42a8273a46",
+      "response": {
+        "intent_id": "SECURITY_REVIEW_GENERAL",
+        "submitter": "0x98021b20efdb7ae2c57366010a6e0fde207b4466",
+        "signed": true,
+        "received": 2,
+        "accepted": 2,
+        "duplicate": 0,
+        "rejected": 0,
+        "curated": 2,
+        "state_counts": {
+          "admitted": 2,
+          "eligible": 1379,
+          "rejected": 44
+        }
+      }
+    },
+    {
+      "intentId": "SERVER_UPTIME_MONITOR_GENERAL",
+      "status": 200,
+      "rowCount": 2,
+      "bodySha256": "feee163da463411ff754e28dfb2554432ff158b89bf41323ed5861a479cfbfc5",
+      "nonce": "a380d1b07aef300c7175859bdada3e69",
+      "response": {
+        "intent_id": "SERVER_UPTIME_MONITOR_GENERAL",
+        "submitter": "0x98021b20efdb7ae2c57366010a6e0fde207b4466",
+        "signed": true,
+        "received": 2,
+        "accepted": 2,
+        "duplicate": 0,
+        "rejected": 0,
+        "curated": 2,
+        "state_counts": {
+          "admitted": 2,
+          "eligible": 344
+        }
+      }
+    },
+    {
+      "intentId": "VULNERABILITY_TRIAGE_GENERAL",
+      "status": 200,
+      "rowCount": 2,
+      "bodySha256": "515b223c3e3726ded1b240ea281dc365be1a84c756d5f2b6747525f890e8cd8b",
+      "nonce": "9da6ef4feeb34840e80a8eef5d48a3f0",
+      "response": {
+        "intent_id": "VULNERABILITY_TRIAGE_GENERAL",
+        "submitter": "0x98021b20efdb7ae2c57366010a6e0fde207b4466",
+        "signed": true,
+        "received": 2,
+        "accepted": 2,
+        "duplicate": 0,
+        "rejected": 0,
+        "curated": 2,
+        "state_counts": {
+          "admitted": 2,
+          "eligible": 888,
+          "quarantine": 238,
+          "rejected": 12
+        }
+      }
+    }
+  ]
+}
