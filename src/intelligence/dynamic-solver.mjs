@@ -565,7 +565,8 @@ export function parseDynamicContractObligation(text) {
     pushClause(phrase);
   }
 
-  const hasExplicitBreach = /\b(?:failed\s+to\s+deliver|failed\s+to\s+pay|non[-\s]?payment|in\s+default|breach(?:ed)?\s+(?:clause|contract|obligation|warranty|agreement)|short[-\s]?shipped|missed\s+(?:the\s+)?deadline|paid\s+\d+\s+days\s+(?:late|after)|overdue\s+by\s+\d+\s+days|damaged\s+units?|defective\s+units?|non[-\s]?conforming|waive(?:s|d)?\s+statutory|prohibited\s+by\s+law|statutorily\s+void|below\s+(?:the\s+)?sla|outage\s+exceeded)\b/i.test(text);
+  const hasExplicitBreach = /\b(?:failed\s+to\s+deliver|failed\s+to\s+pay|has\s+not\s+(?:yet\s+)?paid|did\s+not\s+notify|refused\s+to\s+(?:issue|pay)|in\s+default|breach(?:ed)?\s+(?:clause|contract|obligation|warranty|agreement)|short[-\s]?shipped|missed\s+(?:the\s+)?deadline|paid\s+\d+\s+days\s+(?:late|after)|overdue\s+by\s+\d+\s+days|\d+\s+units?\s+(?:arrived\s+)?damaged|defective\s+units?|waive(?:s|d)?\s+statutory|prohibited\s+by\s+law|statutorily\s+void|below\s+(?:the\s+)?sla|outage\s+exceeded)\b/i.test(text)
+    || (/\bnon[-\s]?payment\b/i.test(text) && !/\b(?:for|upon|after|before|cure\s+(?:period|window)[^.]{0,30})\s+non[-\s]?payment\b/i.test(text));
   const hasExplicitComplianceEvent = /\b(?:delivered\s+on\s+time|paid\s+(?:within|on)\s+time|all\s+obligations?\s+(?:met|fulfilled|satisfied)|in\s+full\s+compliance|met\s+(?:the\s+)?sla|achieved\s+\d+(?:\.\d+)?%\s+uptime|confirmed\s+compliant|no\s+overdue)\b/i.test(text);
   const hasConditionalRisk = /\b(?:unlimited\s+liability|unilateral\s+(?:variation|change|termination(?:\s+without\s+cause)?)|no\s+liability\s+cap|ambiguous|uncapped|sole\s+discretion|without\s+prior\s+notice|auto(?:matically)?\s+renew(?:s|al)?\s+unless|waives?\s+all\s+claims|no\s+refund)\b/i.test(text);
 

@@ -185,9 +185,21 @@ const CRYPTO_ASSETS = {
   WIF: { id: 'dogwifcoin', paprika: null, binance: 'WIFUSDT', name: 'dogwifhat' }
 };
 
+const COINGECKO_SLUG_ALIASES = {
+  'bitcoin': 'BTC', 'ethereum': 'ETH', 'solana': 'SOL', 'ripple': 'XRP', 'cardano': 'ADA',
+  'dogecoin': 'DOGE', 'polkadot': 'DOT', 'chainlink': 'LINK', 'litecoin': 'LTC', 'uniswap': 'UNI',
+  'binancecoin': 'BNB', 'avalanche-2': 'AVAX', 'the-open-network': 'TON', 'toncoin': 'TON',
+  'internet-computer': 'ICP', 'staked-ether': 'ETH', 'lido-staked-ether': 'ETH',
+  'bitcoin-cash': 'BCH', 'wrapped-bitcoin': 'WBTC', 'usd-coin': 'USDC', 'tether': 'USDT',
+  'shiba-inu': 'SHIB', 'matic-network': 'MATIC', 'polygon-ecosystem-token': 'POL',
+  'render-token': 'RENDER', 'injective-protocol': 'INJ', 'hedera-hashgraph': 'HBAR',
+  'ethereum-classic': 'ETC', 'virtual-protocol': 'VIRTUAL', 'jupiter-exchange-solana': 'JUP',
+  'crypto-com-chain': 'CRO', 'dogwifcoin': 'WIF', 'dogwifhat': 'WIF', 'official-trump': 'TRUMP'
+};
+
 function parseCryptoTarget(params = {}) {
   const raw = String(
-    params.symbol || params.asset || params.token || params.coin || params.ticker || params.coin_id || params.currency || params.base || params.pair || params.address || params.input || extractQueryString(params)
+    params.symbol || params.asset || params.token || params.coin || params.ticker || params.coin_id || params.name || params.currency || params.base || params.pair || params.address || params.input || extractQueryString(params)
   ).trim();
   const evm = raw.match(/\b(0x[0-9a-fA-F]{40})\b/);
   if (evm) return { type: 'address', address: evm[1], raw };
@@ -201,6 +213,14 @@ function parseCryptoTarget(params = {}) {
   if (/\bshiba\s+inu\b/i.test(raw)) return { type: 'known', symbol: 'SHIB', ...CRYPTO_ASSETS.SHIB, raw };
   if (/\bethereum\s+classic\b/i.test(raw)) return { type: 'known', symbol: 'ETC', ...CRYPTO_ASSETS.ETC, raw };
   if (/\bbinance\s+coin\b/i.test(raw)) return { type: 'known', symbol: 'BNB', ...CRYPTO_ASSETS.BNB, raw };
+
+  const rawLower = raw.toLowerCase();
+  const sortedSlugs = Object.entries(COINGECKO_SLUG_ALIASES).sort((a, b) => b[0].length - a[0].length);
+  for (const [slug, sym] of sortedSlugs) {
+    if (rawLower === slug || new RegExp(`(?:^|\\s)${slug.replace(/-/g, '[-\\s]?')}(?:$|\\s|[?.!,])`, 'i').test(rawLower)) {
+      if (CRYPTO_ASSETS[sym]) return { type: 'known', symbol: sym, ...CRYPTO_ASSETS[sym], raw };
+    }
+  }
 
   const cleaned = raw
     .replace(/[/\-()[\]$#:="',.?!]+/g, ' ')
@@ -216,7 +236,7 @@ function parseCryptoTarget(params = {}) {
     }
   }
   const token = toks[0] || '';
-  return token ? { type: 'symbol', symbol: token, raw } : { type: 'empty', raw };
+  return token ? { type: 'symbol', symbol: token, searchName: cleaned, raw } : { type: 'empty', raw };
 }
 
 export async function lookupCryptoPrice(params = {}) {
@@ -367,7 +387,24 @@ export async function lookupCryptoPrice(params = {}) {
     const settled = await Promise.allSettled(fetchers);
     const quotes = settled.filter(s => s.status === 'fulfilled').map(s => s.value);
 
-    // Fallback resolver for unlisted symbols/names via CryptoCompare + CoinGecko search
+    // Fallback resolver for unlisted symbols/names via Kraken + CryptoCompare + exact CoinGecko search
+    if (!quotes.length) {
+      try {
+        const krPair = target.symbol === 'BTC' ? 'XBTUSD' : `${target.symbol}USD`;
+        const krRes = await fetch(`https://api.kraken.com/0/public/Ticker?pair=${encodeURIComponent(krPair)}`, {
+          headers: UA,
+          signal: AbortSignal.timeout(3000)
+        });
+        if (krRes.ok) {
+          const kj = await krRes.json();
+          const firstKey = kj?.result ? Object.keys(kj.result)[0] : null;
+          const p = firstKey ? Number(kj.result[firstKey]?.c?.[0]) : NaN;
+          if (Number.isFinite(p) && p > 0) {
+            quotes.push({ price: p, symbol: target.symbol, source: 'Kraken' });
+          }
+        }
+      } catch {}
+    }
     if (!quotes.length) {
       try {
         const ccRes = await fetch(`https://min-api.cryptocompare.com/data/price?fsym=${encodeURIComponent(target.symbol)}&tsyms=USD`, {
@@ -384,13 +421,19 @@ export async function lookupCryptoPrice(params = {}) {
     }
     if (!quotes.length && target.type === 'symbol') {
       try {
-        const sr = await fetch(`https://api.coingecko.com/api/v3/search?query=${encodeURIComponent(target.symbol)}`, {
+        const searchTerm = target.searchName || target.symbol;
+        const sr = await fetch(`https://api.coingecko.com/api/v3/search?query=${encodeURIComponent(searchTerm)}`, {
           headers: UA,
           signal: AbortSignal.timeout(3000)
         });
         if (sr.ok) {
           const sj = await sr.json();
-          const hit = (sj?.coins || []).find(c => String(c.symbol || '').toUpperCase() === target.symbol || String(c.name || '').toUpperCase() === target.symbol) || (sj?.coins || [])[0];
+          const qNorm = String(searchTerm).trim().toLowerCase();
+          const hit = (sj?.coins || []).find(c =>
+            String(c.symbol || '').toUpperCase() === target.symbol ||
+            String(c.name || '').toLowerCase() === qNorm ||
+            String(c.id || '').toLowerCase() === qNorm
+          );
           if (hit?.id && hit.market_cap_rank && hit.market_cap_rank <= 500) {
             const pr = await fetch(`https://api.coingecko.com/api/v3/simple/price?ids=${encodeURIComponent(hit.id)}&vs_currencies=usd&include_24hr_change=true&include_market_cap=true`, {
               headers: UA,
@@ -1032,7 +1075,7 @@ async function geocodeCity(name) {
   try {
     const res = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(name)}&count=10&language=en&format=json`, {
       headers: UA,
-      signal: AbortSignal.timeout(3500)
+      signal: AbortSignal.timeout(4500)
     });
     if (res.ok) {
       const geo = await res.json().catch(() => null);
@@ -1144,7 +1187,7 @@ export async function checkWeatherTemperature(params = {}) {
 
     const fcUrl = `https://api.open-meteo.com/v1/forecast?latitude=${top.latitude}&longitude=${top.longitude}&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,rain,weather_code,cloud_cover,wind_speed_10m,wind_direction_10m&timezone=${encodeURIComponent(top.timezone || 'auto')}`;
     const [fcRes, metar] = await Promise.all([
-      fetch(fcUrl, { headers: UA, signal: AbortSignal.timeout(3500) }).catch(() => null),
+      fetch(fcUrl, { headers: UA, signal: AbortSignal.timeout(4500) }).catch(() => null),
       nearestMetarObservation(top.latitude, top.longitude).catch(() => null)
     ]);
     const fc = fcRes?.ok ? await fcRes.json().catch(() => ({})) : {};

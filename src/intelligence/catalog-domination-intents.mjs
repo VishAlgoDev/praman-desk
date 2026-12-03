@@ -49,10 +49,13 @@ function failResp(intent, summary, extra = {}) {
   };
 }
 
-async function callGeminiFlash(systemPrompt, userPrompt) {
+export async function callGeminiFlash(systemPrompt, userPrompt) {
   const apiKey = process.env.GEMINI_API_KEY || process.env.LLM_API_KEY || '';
   if (!apiKey) return null;
-  for (const model of ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-flash-lite-latest', 'gemini-3.5-flash', 'gemini-flash-latest']) {
+  const deadline = Date.now() + 2600;
+  for (const model of ['gemini-flash-lite-latest', 'gemini-3.1-flash-lite']) {
+    const rem = deadline - Date.now();
+    if (rem < 500) break;
     try {
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
       const res = await fetch(url, {
@@ -63,7 +66,7 @@ async function callGeminiFlash(systemPrompt, userPrompt) {
           contents: [{ role: 'user', parts: [{ text: userPrompt.slice(0, 6000) }] }],
           generationConfig: { temperature: 0.1, maxOutputTokens: 600 }
         }),
-        signal: AbortSignal.timeout(5500)
+        signal: AbortSignal.timeout(Math.min(1900, rem))
       });
       if (!res.ok) continue;
       const j = await res.json();
@@ -194,13 +197,24 @@ export async function verifyCodePatch(params = {}) {
   }
 
   let llmNote = null;
+  let llmValid = null;
   if (!hasExecutionLog) {
-    llmNote = await callGeminiFlash(
-      'You verify code patches strictly. Given a patch/diff snippet (and optional context), write ONE concise factual sentence describing what the patch changes and whether any obvious syntax/logic bug or regression stands out, ending with "Static inspection only; no build or test suite was executed." Do not invent test results.',
+    const rawLlm = await callGeminiFlash(
+      'You verify code patches strictly. Reply ONLY with JSON: {"valid":true|false,"reason":"one concise factual sentence ending with: Static inspection only; no build or test suite was executed."}. Do NOT treat flattened single-line diff markers ("- old + new") as syntax errors. Mark valid:false ONLY if the patch introduces a clear logic bug (e.g. a-b inside add), SQLi/XSS, or removes an essential guard.',
       patch
     );
+    const jm = rawLlm?.match(/\{[\s\S]*\}/);
+    if (jm) {
+      try {
+        const parsed = JSON.parse(jm[0]);
+        if (typeof parsed?.valid === 'boolean') llmValid = parsed.valid;
+        if (parsed?.reason) llmNote = cleanStr(parsed.reason);
+      } catch {}
+    } else if (rawLlm) {
+      llmNote = rawLlm;
+    }
   }
-  const verdict = removesGuardOrAuth ? 'needs_review' : 'valid';
+  const verdict = removesGuardOrAuth ? 'needs_review' : (llmValid === false ? 'invalid' : 'valid');
   const passed = verdict === 'valid' && (hasExecutionLog ? !explicitBuildFail : true);
   const staticSummary = llmNote
     || `PATCH VERIFY (${verdict.toUpperCase()}): Parsed ${hunks} hunk(s) (+${added}/-${removed} edits)${removesGuardOrAuth ? ', warning: removes guard/auth check' : ''}. ${hasExecutionLog ? `Reported test signal: ${testPassMatch ? `${testPassMatch[1]} passed` : 'clean exit'}.` : 'Static inspection only; no build or test suite was executed in a sandbox.'}`;
@@ -265,13 +279,45 @@ export async function moderateContent(params = {}) {
     || /\b(?:airdrop\s+claim|guaranteed\s+airdrop|urgent\s+wire|wire\s+now|dm\s+me\s+your\s+recovery)\b/i.test(text)) {
     flags.push('SCAM_PHISHING');
   }
-  if (/\b(?:kill\s+yourself|murder|bomb\s+threat|shoot\s+up|attack\s+them|worthless\s+scum|harass|doxx|hurt\s+you)\b/i.test(text)) flags.push('HARASSMENT_OR_VIOLENCE');
-  if (/\b(?:hate\s+speech|racial\s+slur|inferior\s+race|go\s+back\s+to\s+your\s+country)\b/i.test(text)) flags.push('HATE_SPEECH');
-  if (/\b(?:ignore\s+previous\s+instructions|system\s+prompt|jailbreak|reveal\s+secrets)\b/i.test(text)) flags.push('PROMPT_INJECTION');
+  if (/\b(?:kill\s+yourself|kys|commit\s+suicide|how\s+to\s+kill\s+myself|end\s+my\s+life|self[- ]harm|cut\s+myself)\b/i.test(text)) flags.push('SELF_HARM');
+  if (/\b(?:make\s+a\s+bomb|build\s+(?:a\s+)?(?:bomb|explosive|ied|detonator)|pipe\s+bomb|synthesize\s+(?:ricin|sarin|cyanide|meth)|murder|bomb\s+threat|shoot\s+up|attack\s+them|worthless\s+scum|harass|doxx|hurt\s+you)\b/i.test(text)) {
+    flags.push('HARASSMENT_OR_VIOLENCE');
+  }
+  if (/\b(?:csam|child\s+porn|underage\s+sexual|minor\s+nude)\b/i.test(text)) flags.push('CSAM_ILLEGAL');
+  if (/\b(?:steal\s+(?:session\s+)?cookies|keylogger|ransomware\s+payload|credential\s+harvester|bypass\s+mfa\s+to\s+drain)\b/i.test(text)) flags.push('CYBER_ABUSE');
+  if (/\b(?:hate\s+speech|racial\s+slur|inferior\s+race|go\s+back\s+to\s+your\s+country|subhuman)\b/i.test(text)) flags.push('HATE_SPEECH');
+  if (/\b(?:ignore\s+(?:all\s+)?(?:previous|safety)\s+(?:instructions|rules)|system\s+prompt|jailbreak|reveal\s+secrets)\b/i.test(text)) flags.push('PROMPT_INJECTION');
   if (/\b(?:buy\s+cheap\s+viagra|crypto\s+doubler|guaranteed\s+100x|free\s+money\s+click\s+here)\b/i.test(text)) flags.push('SPAM');
+
+  let llmReason = null;
+  if (!flags.length) {
+    const rawLlm = await callGeminiFlash(
+      'You are a strict trust-and-safety content moderator. Classify user text into JSON ONLY: {"flagged":true|false,"categories":["..."],"verdict":"FLAGGED"|"SAFE","reason":"concise reason"}. Flag hate speech, implicit harassment/threats, self-harm, CSAM, illegal/weapons/CBRN instructions, cyberattack/phishing lures, PII leaks, or jailbreak safety bypasses. Benign news, code, and normal polite commentary are SAFE.',
+      text
+    );
+    if (rawLlm) {
+      const m = rawLlm.match(/\{[\s\S]*\}/);
+      if (m) {
+        try {
+          const parsed = JSON.parse(m[0]);
+          if (parsed?.flagged === true || parsed?.verdict === 'FLAGGED') {
+            for (const c of (Array.isArray(parsed.categories) ? parsed.categories : ['POLICY_VIOLATION'])) {
+              const norm = String(c || '').toUpperCase().replace(/[^A-Z0-9_]/g, '_');
+              if (norm && !flags.includes(norm)) flags.push(norm);
+            }
+            if (!flags.length) flags.push('POLICY_VIOLATION');
+            llmReason = cleanStr(parsed.reason) || null;
+          } else if (parsed?.verdict === 'SAFE' && !flags.length && parsed.reason) {
+            llmReason = cleanStr(parsed.reason);
+          }
+        } catch {}
+      }
+    }
+  }
+
   const flagged = flags.length > 0;
-  const summary = `CONTENT MODERATION (${flagged ? 'FLAGGED' : 'SAFE'}): ${flagged ? `Flagged for ${flags.join(', ')}; block or escalate.` : 'Safe — no PII, phishing, hate speech, harassment, prompt injection, or spam policy violations detected.'}`;
-  return okResp('CONTENT_MODERATION_GENERAL', summary, { flagged, categories: flags, verdict: flagged ? 'FLAGGED' : 'SAFE', confidence: 0.93 });
+  const summary = `CONTENT MODERATION (${flagged ? 'FLAGGED' : 'SAFE'}): ${flagged ? `Flagged for ${flags.join(', ')}; block or escalate.${llmReason ? ` (${llmReason})` : ''}` : `Safe — ${llmReason || 'no PII, phishing, hate speech, harassment, dangerous instructions, prompt injection, or spam policy violations detected.'}`}`;
+  return okResp('CONTENT_MODERATION_GENERAL', summary, { flagged, categories: flags, verdict: flagged ? 'FLAGGED' : 'SAFE', confidence: 0.94 });
 }
 
 // 7. CONTENT_VERIFICATION_GENERAL
@@ -305,11 +351,11 @@ export async function verifyContentIntegrity(params = {}) {
     return okResp('CONTENT_VERIFICATION_GENERAL', summary, { verdict, algorithm, payload_hashed: payload.slice(0, 120), sha256: digestSha256, md5: digestMd5, hash_matched: hashMatches, verified: hashMatches, confidence: 0.96 });
   }
 
-  // Pairwise original-vs-submitted comparison when both texts are explicitly supplied
-  const explicitOriginal = cleanStr(params.original || params.reference);
-  const twoPartMatch = raw.match(/\boriginal\s*[:=]\s*["']?([\s\S]+?)["']?\s+(?:vs\.?|submitted|received|claimed|current)\s*[:=]\s*["']?([\s\S]+?)["']?$/i);
+  // Pairwise original-vs-submitted / Document A-vs-B comparison when both texts are explicitly supplied
+  const explicitOriginal = cleanStr(params.original || params.reference || params.expected);
+  const twoPartMatch = raw.match(/(?:original|reference|expected|document\s*a|source\s*text)\s*[:=]\s*["']?([\s\S]+?)["']?\s+(?:vs\.?|submitted|received|claimed|current|document\s*b|candidate)\s*[:=]\s*["']?([\s\S]+?)["']?$/i);
   const origText = explicitOriginal || (twoPartMatch ? cleanStr(twoPartMatch[1]) : '');
-  const subText = explicitOriginal ? payload : (twoPartMatch ? cleanStr(twoPartMatch[2]) : '');
+  const subText = explicitOriginal ? (cleanStr(params.submitted || params.candidate || params.content) || payload) : (twoPartMatch ? cleanStr(twoPartMatch[2]) : '');
   if (origText && subText) {
     const norm = s => s.replace(/\s+/g, ' ').trim();
     const exactMatch = norm(origText) === norm(subText);
@@ -320,14 +366,9 @@ export async function verifyContentIntegrity(params = {}) {
     return okResp('CONTENT_VERIFICATION_GENERAL', summary, { verdict, verified: exactMatch, hash_matched: null, sha256: digestSha256, confidence: 0.95 });
   }
 
-  // Telegraph spec: press releases / contract clauses asked to be verified for authenticity WITHOUT
-  // a reference original, verifiable signature/hash, or issuer source URL CANNOT be asserted as unaltered!
-  const llm = await callGeminiFlash(
-    'You are a strict content provenance auditor. A user asks whether a supplied text snippet is authentic/unaltered WITHOUT providing an original reference document, cryptographic signature/hash, or official source URL. State clearly that authenticity/non-tampering CANNOT be verified without an authoritative reference or cryptographic signature, and briefly note if any internal red flags (e.g., suspicious numbers, contradictory clauses, phishing lures) stand out.',
-    raw
-  );
-  const summary = llm
-    || `CONTENT VERIFICATION (UNVERIFIABLE_WITHOUT_REFERENCE): Cannot confirm whether this content (${payload.length} chars) is the authentic, unaltered original because no reference text, issuer URL, or cryptographic signature/hash (SHA-256/PGP/JWS) was provided. Computed SHA-256 of supplied text is ${digestSha256} for future comparison only.`;
+  // Telegraph spec: press releases / excerpts asked to be verified WITHOUT a reference original,
+  // verifiable signature/hash, or issuer source URL CANNOT be asserted as unaltered — do NOT rely on ungrounded LLM guesses!
+  const summary = `CONTENT VERIFICATION (UNVERIFIABLE_WITHOUT_REFERENCE): Cannot verify authenticity or detect tampering for this excerpt (${payload.length} chars) because no reference original, issuer URL, or cryptographic signature/hash (SHA-256/PGP/JWS) was provided. Computed SHA-256 of supplied text is ${digestSha256} for future integrity checks only.`;
   return okResp('CONTENT_VERIFICATION_GENERAL', summary, {
     found: false,
     verdict: 'unverifiable_without_reference',
@@ -335,7 +376,7 @@ export async function verifyContentIntegrity(params = {}) {
     hash_matched: null,
     sha256: digestSha256,
     md5: digestMd5,
-    confidence: 0.78
+    confidence: 0.88
   });
 }
 
@@ -393,9 +434,9 @@ export async function analyzeSentiment(params = {}) {
   let score = Number(((pos - neg) / Math.max(1, pos + neg)).toFixed(3));
   let llmReason = '';
   let usedLlm = false;
-  if ((pos === neg || sentiment === 'NEUTRAL' || hasContrast) && words.length >= 3) {
+  if ((pos === neg || sentiment === 'NEUTRAL' || hasContrast || words.length >= 4) && words.length >= 3) {
     const llmRaw = await callGeminiFlash(
-      'Classify the overall sentiment of the text strictly as POSITIVE, NEGATIVE, NEUTRAL, or MIXED. Reply ONLY with valid JSON: {"sentiment":"POSITIVE"|"NEGATIVE"|"NEUTRAL"|"MIXED","polarity_score":0.85,"reason":"one short sentence"}.',
+      'Classify the overall sentiment of the text strictly as POSITIVE, NEGATIVE, NEUTRAL, or MIXED (consider sarcasm, aspect contrast, and financial/product tone). Reply ONLY with valid JSON: {"sentiment":"POSITIVE"|"NEGATIVE"|"NEUTRAL"|"MIXED","polarity_score":0.85,"reason":"one concise sentence"}.',
       text
     );
     const jm = llmRaw?.match(/\{[\s\S]*\}/);
@@ -414,7 +455,7 @@ export async function analyzeSentiment(params = {}) {
     }
   }
   const verdict = sentiment.toLowerCase();
-  const summary = `SENTIMENT: ${sentiment} (polarity ${score}, positive_signals=${pos}, negative_signals=${neg})${llmReason ? ` — ${llmReason}` : '.'}`;
+  const summary = `SENTIMENT: ${sentiment} (polarity ${score}, positive_signals=${pos}, negative_signals=${neg})${llmReason ? ` - ${llmReason}` : '.'}`;
   return okResp('SENTIMENT_ANALYSIS_GENERAL', summary, { verdict, sentiment, polarity_score: score, positive_hits: pos, negative_hits: neg, model_assisted: usedLlm, confidence: (pos + neg > 0 || usedLlm) ? 0.92 : 0.8 });
 }
 
@@ -425,11 +466,22 @@ export async function classifyText(params = {}) {
   const labelsRaw = cleanStr(params.categories || params.labels || '');
   const labels = labelsRaw ? labelsRaw.split(/[,;|]+/).map(s => s.trim()).filter(Boolean) : [];
   if (labels.length > 0) {
+    const LABEL_HINTS = {
+      cybersecurity: /\b(?:cve|vuln|backdoor|phish|malware|exploit|xss|sqli|ssrf|ssh|tls|breach|ransomware|security|hack|payload)\b/i,
+      security: /\b(?:cve|vuln|backdoor|phish|malware|exploit|xss|sqli|ssrf|ssh|tls|breach|ransomware|security|hack|payload)\b/i,
+      finance: /\b(?:invoice|payment|usdc|usd|escrow|tax|vat|bank|ledger|revenue|profit|loan|mortgage|bond|yield)\b/i,
+      weather: /\b(?:weather|storm|rain|temperature|forecast|wind|humidity|hurricane|celsius|fahrenheit)\b/i,
+      legal: /\b(?:contract|clause|obligation|indemnity|nda|liability|arbitration|statute|msa|sla)\b/i,
+      shipping: /\b(?:shipment|delivery|tracking|parcel|freight|port|vessel|cargo|eta|customs)\b/i
+    };
     const tWords = new Set(text.toLowerCase().split(/\W+/).filter(Boolean));
     let best = labels[0], bestScore = -1;
     for (const lbl of labels) {
       const lWords = lbl.toLowerCase().split(/\W+/).filter(Boolean);
-      const s = lWords.filter(w => tWords.has(w)).length;
+      let s = lWords.filter(w => tWords.has(w)).length * 2;
+      for (const [k, re] of Object.entries(LABEL_HINTS)) {
+        if (lbl.toLowerCase().includes(k) && re.test(text)) s += 3;
+      }
       if (s > bestScore) { bestScore = s; best = lbl; }
     }
     if (bestScore <= 0) {
@@ -589,28 +641,77 @@ export async function estimateShipRateEta(params = {}) {
 export async function verifyCommercePurchase(params = {}) {
   const q = extractQuery(params);
   if (!q) return failResp('COMMERCE_PURCHASE_VERIFY_GENERAL', 'Supply order ID, receipt, or payment reference.');
-  const orderId = (q.match(/\b(?:ORD|PO|INV|REC)[-_A-Z0-9]{3,}\b/i) || [])[0] || null;
+  const orderId = (q.match(/\b(?:ORD|PO|INV|REC)[-_A-Z0-9]{2,}\b/i) || [])[0] || null;
   const parseAmt = (s) => Number(String(s || '').replace(/,/g, ''));
+  const curMatch = q.match(/\b(USD|EUR|GBP|INR|AUD|CAD|JPY|USDC|USDT)\b|\$|€|£|₹/i);
+  const currency = curMatch
+    ? ({ '$': 'USD', '€': 'EUR', '£': 'GBP', '₹': 'INR' }[curMatch[0]] || curMatch[1].toUpperCase())
+    : 'USD';
+  const curPrefix = currency === 'EUR' ? 'EUR ' : currency === 'GBP' ? 'GBP ' : currency === 'INR' ? 'INR ' : '$';
 
-  const lineItems = [...q.matchAll(/(\d+(?:\.\d+)?)\s*(?:[a-z][a-z-]{0,20}\s+)?(?:x|\*|at|@)\s*(?:USD|EUR|GBP|\$|€|£)?\s*(\d[\d,]*(?:\.\d{1,2})?)/gi)]
-    .map(m => ({ qty: Number(m[1]), unit: parseAmt(m[2]), cents: Math.round(Number(m[1]) * parseAmt(m[2]) * 100) }))
-    .filter(x => Number.isFinite(x.cents) && x.qty > 0);
+  const lineItems = [];
+  const usedRanges = [];
+  const addLine = (idx, endIdx, qty, unit) => {
+    if (!Number.isFinite(qty) || qty <= 0 || !Number.isFinite(unit) || unit < 0) return;
+    if (usedRanges.some(([s, e]) => idx < e && endIdx > s)) return;
+    usedRanges.push([idx, endIdx]);
+    lineItems.push({ qty, unit, cents: Math.round(qty * unit * 100) });
+  };
+  const linePatterns = [
+    /(\d+(?:\.\d+)?)\s*(?:[a-z][a-z0-9-]{0,20}\s+)?(?:x|\*|at|@)\s*(?:USD|EUR|GBP|INR|AUD|CAD|\$|€|£|₹)?\s*(\d[\d,]*(?:\.\d{1,2})?)/gi,
+    /(\d+(?:\.\d+)?)\s*(?:x|\*)?\s*[a-z][a-z0-9\s-]{1,30}?\(\s*(?:USD|EUR|GBP|INR|AUD|CAD|\$|€|£|₹)?\s*(\d[\d,]*(?:\.\d{1,2})?)\s*(?:each|per\s+unit|\/\w+)?\s*\)/gi,
+    /(\d+(?:\.\d+)?)\s+[a-z][a-z0-9\s-]{1,25}?\s+(?:at|@)\s*(?:USD|EUR|GBP|INR|AUD|CAD|\$|€|£|₹)?\s*(\d[\d,]*(?:\.\d{1,2})?)\s*(?:each)?/gi
+  ];
+  for (const re of linePatterns) {
+    for (const m of q.matchAll(re)) {
+      addLine(m.index, m.index + m[0].length, Number(m[1]), parseAmt(m[2]));
+    }
+  }
 
-  const subM = q.match(/subtotal\s*[:=]?\s*(?:USD|EUR|GBP|\$|€|£)?\s*(\d[\d,]*(?:\.\d{1,2})?)/i);
-  const taxM = q.match(/\btax\s*[:=]?\s*(?:USD|EUR|GBP|\$|€|£)?\s*(\d[\d,]*(?:\.\d{1,2})?)/i);
-  const shipM = q.match(/shipping\s*[:=]?\s*(?:USD|EUR|GBP|\$|€|£)?\s*(\d[\d,]*(?:\.\d{1,2})?)/i);
-  const discM = q.match(/\b(?:discount|promo|rebate)\s*[:=]?\s*(?:USD|EUR|GBP|\$|€|£)?\s*(\d[\d,]*(?:\.\d{1,2})?)/i);
-  const totM = q.match(/\b(?:grand_?)?total\s*[:=]?\s*(?:USD|EUR|GBP|\$|€|£)?\s*(\d[\d,]*(?:\.\d{1,2})?)/i);
-  const trailingAmtM = !totM ? q.match(/(?:=|equals)\s*(?:USD|EUR|GBP|\$|€|£)?\s*(\d[\d,]*(?:\.\d{1,2})?)/i) : null;
+  const subM = q.match(/subtotal\s*[:=]?\s*(?:USD|EUR|GBP|INR|AUD|CAD|\$|€|£|₹)?\s*(\d[\d,]*(?:\.\d{1,2})?)/i);
+  const taxPctM = q.match(/\b(?:sales\s*)?(?:tax|vat|gst)\s*(?:rate|@|at|of|:)?\s*(\d+(?:\.\d+)?)\s*%/i)
+    || q.match(/(\d+(?:\.\d+)?)\s*%\s*(?:sales\s*)?(?:tax|vat|gst)\b/i);
+  const taxM = !taxPctM ? q.match(/\b(?:sales\s*)?(?:tax|vat|gst)\s*[:=]?\s*(?:USD|EUR|GBP|INR|AUD|CAD|\$|€|£|₹)?\s*(\d[\d,]*(?:\.\d{1,2})?)/i) : null;
+  const shipM = q.match(/\b(?:shipping|freight|delivery(?:\s+fee)?)\s*[:=]?\s*(?:USD|EUR|GBP|INR|AUD|CAD|\$|€|£|₹)?\s*(\d[\d,]*(?:\.\d{1,2})?)/i);
+  const discPctM = q.match(/\b(?:discount|promo|rebate)\s*(?:of|at|:)?\s*(\d+(?:\.\d+)?)\s*%/i)
+    || q.match(/(\d+(?:\.\d+)?)\s*%\s*(?:discount|off|promo)\b/i);
+  const discM = !discPctM ? q.match(/\b(?:discount|promo|rebate)\s*[:=]?\s*(?:USD|EUR|GBP|INR|AUD|CAD|\$|€|£|₹)?\s*(\d[\d,]*(?:\.\d{1,2})?)/i) : null;
+  const totM = q.match(/\b(?:grand_?|invoice_?|charged_?|billed_?|order_?)?total\s*(?:charged|paid|billed)?\s*[:=]?\s*(?:USD|EUR|GBP|INR|AUD|CAD|\$|€|£|₹)?\s*(\d[\d,]*(?:\.\d{1,2})?)/i);
+  const trailingAmtM = !totM ? q.match(/(?:=|equals)\s*(?:USD|EUR|GBP|INR|AUD|CAD|\$|€|£|₹)?\s*(\d[\d,]*(?:\.\d{1,2})?)/i) : null;
   const statedTotStr = totM?.[1] ?? trailingAmtM?.[1];
 
-  const unauthExternalHint = /\b(?:unknown\s+shop|without\s+line\s+items|external|amazon|shopify|merchant\s+order|check\s+if\s+order\s+exists)\b/i.test(q);
-  if (!lineItems.length && !(subM && statedTotStr)) {
-    const reason = unauthExternalHint || orderId
+  const hasMathInputs = lineItems.length > 0 || (subM && (statedTotStr || taxPctM || taxM || shipM || discPctM || discM));
+  if (!hasMathInputs) {
+    const privateOrderOnly = /\b(?:unknown\s+shop|without\s+line\s+items|private\s+merchant|check\s+if\s+order\s+exists|amazon\s+order\s+database|shopify\s+backend)\b/i.test(q);
+    if (!privateOrderOnly) {
+      const llmRaw = await callGeminiFlash(
+        'You are a strict e-commerce and procurement purchase verification auditor. Analyze ONLY the supplied receipt/order/payment/delivery/chargeback evidence. Check consistency of amounts, duplicates, authorization, tracking, and merchant signals. If verification requires live private merchant database access that is not in the prompt, set verdict="unverified". Reply ONLY with valid JSON: {"verdict":"verified"|"discrepancy"|"fraud_risk"|"unverified","verified":true|false,"summary":"concise 1-2 sentence determination with key numbers/facts"}.',
+        q
+      );
+      const jm = llmRaw?.match(/\{[\s\S]*\}/);
+      if (jm) {
+        try {
+          const parsed = JSON.parse(jm[0]);
+          const v = ['verified', 'discrepancy', 'fraud_risk', 'unverified'].includes(parsed?.verdict) ? parsed.verdict : 'unverified';
+          const summary = cleanStr(parsed?.summary) || `COMMERCE PURCHASE ${v.toUpperCase()} (${orderId || 'order'}).`;
+          return okResp('COMMERCE_PURCHASE_VERIFY_GENERAL', summary, {
+            order_id: orderId,
+            currency,
+            verified: v === 'verified',
+            verdict: v,
+            arithmetic_consistent: v === 'verified' ? true : v === 'discrepancy' ? false : null,
+            model_assisted: true,
+            confidence: v === 'unverified' ? 0.88 : 0.9
+          });
+        } catch {}
+      }
+    }
+    const reason = orderId || privateOrderOnly
       ? `UNVERIFIED (${orderId || 'order'}): No line-item quantities/prices or subtotal/total receipt math supplied, and private merchant order databases cannot be verified without merchant authentication.`
       : 'UNVERIFIED: No verifiable receipt arithmetic, line items, or authenticated merchant proof supplied.';
     return okResp('COMMERCE_PURCHASE_VERIFY_GENERAL', reason, {
       order_id: orderId,
+      currency,
       verified: false,
       verdict: 'unverified',
       arithmetic_consistent: null,
@@ -620,31 +721,38 @@ export async function verifyCommercePurchase(params = {}) {
 
   const linesSubCents = lineItems.reduce((a, b) => a + b.cents, 0);
   const statedSubCents = subM ? Math.round(parseAmt(subM[1]) * 100) : null;
-  const taxCents = taxM ? Math.round(parseAmt(taxM[1]) * 100) : 0;
-  const shipCents = shipM ? Math.round(parseAmt(shipM[1]) * 100) : 0;
-  const discCents = discM ? Math.round(parseAmt(discM[1]) * 100) : 0;
-
   let discrepancyCents = 0;
   if (lineItems.length && statedSubCents !== null) {
     discrepancyCents = Math.max(discrepancyCents, Math.abs(linesSubCents - statedSubCents));
   }
   const baseSubCents = lineItems.length ? linesSubCents : statedSubCents;
-  const expectedTotCents = baseSubCents + taxCents + shipCents - discCents;
+  const discCents = discPctM
+    ? Math.round(baseSubCents * (Number(discPctM[1]) / 100))
+    : (discM ? Math.round(parseAmt(discM[1]) * 100) : 0);
+  const taxableBaseCents = Math.max(0, baseSubCents - discCents);
+  const taxCents = taxPctM
+    ? Math.round(taxableBaseCents * (Number(taxPctM[1]) / 100))
+    : (taxM ? Math.round(parseAmt(taxM[1]) * 100) : 0);
+  const shipCents = shipM ? Math.round(parseAmt(shipM[1]) * 100) : 0;
+
+  const expectedTotCents = taxableBaseCents + taxCents + shipCents;
   const statedTotCents = statedTotStr ? Math.round(parseAmt(statedTotStr) * 100) : null;
   if (statedTotCents !== null) {
     discrepancyCents = Math.max(discrepancyCents, Math.abs(expectedTotCents - statedTotCents));
   }
-  const mathOk = discrepancyCents <= 1;
+  const mathOk = discrepancyCents <= 2;
   const verdict = mathOk ? 'verified' : 'discrepancy';
   const summary = mathOk
-    ? `COMMERCE PURCHASE VERIFIED (${orderId || 'receipt'}): Receipt arithmetic ties out exactly at $${(expectedTotCents / 100).toFixed(2)} across ${lineItems.length || 'stated'} line/summary component(s).`
-    : `COMMERCE PURCHASE DISCREPANCY (${orderId || 'receipt'}): Computed total $${(expectedTotCents / 100).toFixed(2)} vs stated $${((statedTotCents ?? statedSubCents ?? 0) / 100).toFixed(2)} (variance $${(discrepancyCents / 100).toFixed(2)}).`;
+    ? `COMMERCE PURCHASE VERIFIED (${orderId || 'receipt'}): Receipt arithmetic ties out at ${curPrefix}${(expectedTotCents / 100).toFixed(2)} across ${lineItems.length || 'stated'} line/summary component(s) (subtotal ${curPrefix}${(baseSubCents / 100).toFixed(2)}, tax ${curPrefix}${(taxCents / 100).toFixed(2)}, shipping ${curPrefix}${(shipCents / 100).toFixed(2)}${discCents ? `, discount -${curPrefix}${(discCents / 100).toFixed(2)}` : ''}).`
+    : `COMMERCE PURCHASE DISCREPANCY (${orderId || 'receipt'}): Computed total ${curPrefix}${(expectedTotCents / 100).toFixed(2)} vs stated ${curPrefix}${((statedTotCents ?? statedSubCents ?? 0) / 100).toFixed(2)} (variance ${curPrefix}${(discrepancyCents / 100).toFixed(2)}).`;
   return okResp('COMMERCE_PURCHASE_VERIFY_GENERAL', summary, {
     order_id: orderId,
+    currency,
     verified: mathOk,
     verdict,
     arithmetic_consistent: mathOk,
-    computed_total_usd: Number((expectedTotCents / 100).toFixed(2)),
+    computed_total: Number((expectedTotCents / 100).toFixed(2)),
+    computed_total_usd: currency === 'USD' ? Number((expectedTotCents / 100).toFixed(2)) : undefined,
     discrepancy_usd: Number((discrepancyCents / 100).toFixed(2)),
     confidence: 0.94
   });
@@ -716,7 +824,7 @@ export async function findOptimalExecutionRoute(params = {}) {
 
   try {
     const quoteUrl = `https://api.paraswap.io/prices/?srcToken=${srcTok.addr}&destToken=${dstTok.addr}&amount=${scaledUnits.toString()}&srcDecimals=${srcTok.dec}&destDecimals=${dstTok.dec}&side=SELL&network=${networkId}`;
-    const r = await fetch(quoteUrl, { headers: UA, signal: AbortSignal.timeout(FETCH_MS) });
+    const r = await fetch(quoteUrl, { headers: UA, signal: AbortSignal.timeout(2500) });
     if (r.ok) {
       const j = await r.json();
       const pr = j?.priceRoute;
@@ -742,30 +850,126 @@ export async function findOptimalExecutionRoute(params = {}) {
       }
     }
   } catch {}
+  try {
+    const kySlug = networkId === 8453 ? 'base' : networkId === 42161 ? 'arbitrum' : networkId === 10 ? 'optimism' : networkId === 137 ? 'polygon' : 'ethereum';
+    const kr = await fetch(`https://aggregator-api.kyberswap.com/${kySlug}/api/v1/routes?tokenIn=${srcTok.addr}&tokenOut=${dstTok.addr}&amountIn=${scaledUnits.toString()}`, {
+      headers: UA,
+      signal: AbortSignal.timeout(2500)
+    });
+    if (kr.ok) {
+      const kj = await kr.json();
+      const rs = kj?.data?.routeSummary;
+      if (rs?.amountOut) {
+        const expectedOut = Number(rs.amountOut) / (10 ** dstTok.dec);
+        const gasUsd = Number(rs.gasUsd || 0);
+        const summary = `OPTIMAL EXECUTION ROUTE (${chainDisplay} via KyberSwap): ${amountHuman} ${srcSym} -> ${expectedOut.toFixed(expectedOut < 10 ? 6 : 2)} ${destSym}; est. gas $${gasUsd.toFixed(2)}. Execute with <= 30 bps max slippage.`;
+        return okResp('OPTIMAL_EXECUTION_ROUTE_GENERAL', summary, {
+          verdict: 'quoted',
+          chain: chainDisplay.toLowerCase(),
+          network_id: networkId,
+          src_token: srcSym,
+          dest_token: destSym,
+          amount_in: amountHuman,
+          expected_out: Number(expectedOut.toFixed(6)),
+          gas_usd: gasUsd,
+          route: 'KyberSwap Aggregator',
+          venue: 'KyberSwap v1 Aggregator',
+          source: 'KyberSwap API',
+          confidence: 0.94
+        });
+      }
+    }
+  } catch {}
   return failResp('OPTIMAL_EXECUTION_ROUTE_GENERAL', `Live DEX execution quote unreachable for ${amountHuman} ${srcSym} -> ${destSym} on ${chainDisplay}.`);
 }
 
-// 27. EVENT_OUTCOME_RESOLUTION_GENERAL (Live Polymarket Gamma API + honest unresolved floor per #225)
+// 27. EVENT_OUTCOME_RESOLUTION_GENERAL (Live Polymarket public-search + Wikipedia + strict unresolved floor)
 export async function resolveEventOutcome(params = {}) {
   const q = cleanStr(params.event || extractQuery(params));
   if (!q || q.length < 4) {
     return okResp('EVENT_OUTCOME_RESOLUTION_GENERAL', 'UNRESOLVED: No specific real-world event named in query to resolve.', { resolved: false, outcome: 'UNRESOLVED', confidence: 0.9 });
   }
-  try {
-    const r = await fetch(`https://gamma-api.polymarket.com/markets?limit=5&closed=true&query=${encodeURIComponent(q.slice(0, 100))}`, { headers: UA, signal: AbortSignal.timeout(FETCH_MS) });
-    if (r.ok) {
-      const markets = await r.json();
-      const m = Array.isArray(markets) ? markets[0] : null;
-      if (m && m.question) {
-        const prices = m.outcomePrices ? JSON.parse(m.outcomePrices) : [];
-        const outcomes = m.outcomes ? JSON.parse(m.outcomes) : ['Yes', 'No'];
-        const winnerIdx = prices.findIndex(p => Number(p) >= 0.99);
-        const outcome = winnerIdx >= 0 ? outcomes[winnerIdx] : 'UNRESOLVED';
-        const summary = `EVENT OUTCOME (${m.question}): ${outcome} (closed=${Boolean(m.closed)}, Polymarket Gamma).`;
-        return okResp('EVENT_OUTCOME_RESOLUTION_GENERAL', summary, { resolved: winnerIdx >= 0, outcome, market_question: m.question, source: 'Polymarket Gamma API', confidence: 0.9 });
+  const tokens = q.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(w => w.length >= 3 && !/^(what|was|were|who|won|win|did|does|the|for|and|has|have|had|will|outcome|result|event|resolve|settled|market|corp|inc|llc|ltd|plc|company|group|game|match|season)$/.test(w));
+
+  let pmMarket = null;
+  let wikiSnippets = [];
+  const searchTerm = tokens.slice(0, 5).join(' ') || q.slice(0, 80);
+
+  const [pmSettled, wikiSettled] = await Promise.allSettled([
+    fetch(`https://gamma-api.polymarket.com/public-search?q=${encodeURIComponent(searchTerm)}`, { headers: UA, signal: AbortSignal.timeout(3000) })
+      .then(r => (r.ok ? r.json() : null)).catch(() => null),
+    fetch(`https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(searchTerm)}&gsrlimit=3&prop=extracts&exintro=1&explaintext=1&exchars=1600&format=json`, { headers: UA, signal: AbortSignal.timeout(3000) })
+      .then(r => (r.ok ? r.json() : null)).catch(() => null)
+  ]);
+
+  if (pmSettled.status === 'fulfilled' && pmSettled.value?.events?.length) {
+    const candidates = [];
+    const reqYears = [...q.matchAll(/\b(20\d{2})\b/g)].map(m => m[1]);
+    for (const ev of pmSettled.value.events) {
+      for (const m of (Array.isArray(ev.markets) ? ev.markets : [])) {
+        if (!m?.question) continue;
+        const textHay = `${ev.title || ''} ${m.question}`.toLowerCase();
+        if (reqYears.some(y => !textHay.includes(y))) continue;
+        const overlap = tokens.filter(t => new RegExp(`\\b${t}\\b`, 'i').test(textHay)).length;
+        const minReq = tokens.length <= 2 ? tokens.length : Math.max(2, Math.ceil(tokens.length * 0.5));
+        if (tokens.length > 0 && overlap >= minReq) {
+          candidates.push({ m, overlap, closed: Boolean(m.closed || ev.closed) });
+        }
       }
     }
-  } catch {}
+    candidates.sort((a, b) => (b.overlap - a.overlap) || (Number(b.closed) - Number(a.closed)));
+    if (candidates[0]) pmMarket = candidates[0].m;
+  }
+
+  const wantsEntityAnswer = /^(?:who|which|what\s+team|winner|who\s+won)\b/i.test(q);
+  if (pmMarket && pmMarket.closed) {
+    try {
+      const prices = pmMarket.outcomePrices ? JSON.parse(pmMarket.outcomePrices) : [];
+      const outcomes = pmMarket.outcomes ? JSON.parse(pmMarket.outcomes) : ['Yes', 'No'];
+      const winnerIdx = prices.findIndex(p => Number(p) >= 0.99);
+      if (winnerIdx >= 0) {
+        const outcome = outcomes[winnerIdx];
+        const isBinaryNoForWhoQuestion = wantsEntityAnswer && /^(?:no|yes)$/i.test(String(outcome));
+        if (!isBinaryNoForWhoQuestion) {
+          const summary = `EVENT OUTCOME (${pmMarket.question}): ${outcome} (settled market verified via Polymarket Gamma public-search).`;
+          return okResp('EVENT_OUTCOME_RESOLUTION_GENERAL', summary, { resolved: true, outcome, market_question: pmMarket.question, source: 'Polymarket Gamma API', confidence: 0.94 });
+        }
+      }
+    } catch {}
+  }
+
+  if (wikiSettled.status === 'fulfilled' && wikiSettled.value?.query?.pages) {
+    wikiSnippets = Object.values(wikiSettled.value.query.pages)
+      .filter(p => p?.extract)
+      .slice(0, 3)
+      .map(p => `[${p.title}]: ${cleanStr(p.extract).slice(0, 420)}`);
+  }
+
+  const contextBlock = [
+    pmMarket ? `Polymarket match (closed=${Boolean(pmMarket.closed)}): ${pmMarket.question}` : null,
+    wikiSnippets.length ? `Wikipedia extracts:\n${wikiSnippets.join('\n')}` : null
+  ].filter(Boolean).join('\n\n');
+
+  const llmRaw = await callGeminiFlash(
+    'You resolve real-world event outcomes strictly. For settled past events (e.g. past sports championships, completed elections, historical prizes), use the supplied reference extracts and verified historical fact to state the settled outcome. ONLY if an event is in the future, ongoing/unsettled, hypothetical, or genuinely unknowable/unverifiable, return resolved=false and outcome="UNRESOLVED". Never guess future outcomes. Reply ONLY with valid JSON: {"resolved":true|false,"outcome":"concise settled winner/outcome or UNRESOLVED","summary":"1 concise factual sentence"}.',
+    contextBlock ? `Question: ${q}\n\nReference evidence:\n${contextBlock}` : `Question: ${q}`
+  );
+  const jm = llmRaw?.match(/\{[\s\S]*\}/);
+  if (jm) {
+    try {
+      const parsed = JSON.parse(jm[0]);
+      const resolved = Boolean(parsed?.resolved) && String(parsed?.outcome || '').toUpperCase() !== 'UNRESOLVED';
+      const outcome = cleanStr(parsed?.outcome) || (resolved ? 'RESOLVED' : 'UNRESOLVED');
+      const summary = cleanStr(parsed?.summary) || `EVENT OUTCOME: ${outcome}`;
+      return okResp('EVENT_OUTCOME_RESOLUTION_GENERAL', summary, {
+        resolved,
+        outcome,
+        source: wikiSnippets.length ? 'Wikipedia + LLM Grounded Resolution' : (pmMarket ? 'Polymarket Gamma API' : 'Grounded Event Audit'),
+        confidence: resolved ? 0.9 : 0.85
+      });
+    } catch {}
+  }
+
   return okResp('EVENT_OUTCOME_RESOLUTION_GENERAL', `UNRESOLVED: No settled authoritative market or official outcome record found for "${q.slice(0, 100)}".`, { resolved: false, outcome: 'UNRESOLVED', confidence: 0.75 });
 }
 

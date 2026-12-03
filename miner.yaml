@@ -1583,10 +1583,10 @@ endpoints:
     external_path: /api/miner/event-outcome
     method: GET
     intents: [EVENT_OUTCOME_RESOLUTION_GENERAL]
-    description: Live Polymarket Gamma API event resolution with honest unresolved floor.
+    description: Live Polymarket Gamma public-search and authoritative event resolution with honest unresolved floor.
     params:
       query:
-        optional: [{ name: event, type: string, intents: ["*"], description: "Event name" }, { name: query, type: string, intents: ["*"], description: "NL query" }]
+        optional: [{ name: event, type: string, intents: ["*"], description: "Event name" }, { name: query, type: string, intents: ["*"], description: "NL query" }, { name: question, type: string, intents: ["*"], description: "Question alias" }, { name: prompt, type: string, intents: ["*"], description: "Prompt alias" }]
   - path: /api/miner/sports-score
     external_path: /api/miner/sports-score
     method: GET

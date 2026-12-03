@@ -161,18 +161,21 @@ function keyTerms(action) {
 function statusFacts(text) {
   const facts = [];
   const t = String(text);
-  const statusZone = (t.match(/\b(?:status|update|progress|as\s+of)\b[\s\S]*$/i) || [t])[0];
-  for (const s of statusZone.split(/[;.]\s+|,\s+(?=[a-z])/i)) {
+  const statusZone = (t.match(/\b(?:status|update|progress|as\s+of|performance\s*(?:record|facts?)?|facts(?:\s+as\s+of)?|inspection\s+report)\s*[:\s][\s\S]*$/i) || [t])[0];
+  for (const s of statusZone.split(/[;.]\s+(?=[A-Za-z0-9])|,\s+(?=[a-z])/i)) {
     const seg = s.trim();
     if (!seg) continue;
-    const neg = /\b(not\s+(?:yet\s+)?|never\s+|has\s+not\s+been\s+|have\s+not\s+been\s+|hasn't\s+|haven't\s+|outstanding|pending|unpaid|missed|still\s+due|remains?\s+(?:unpaid|outstanding|undelivered))/i.test(seg);
-    const done = /\b(delivered|completed|submitted|paid|received|accepted|shipped|installed|launched|released|achieved|signed|approved|went\s+live|handed\s+over|provided)\b/i.test(seg);
-    if (!neg && !done) continue;
+    const neg = /\b(not\s+(?:yet\s+)?|never\s+|did\s+not\s+|has\s+not\s+(?:yet\s+)?(?:been\s+)?|have\s+not\s+(?:yet\s+)?(?:been\s+)?|hasn't\s+|haven't\s+|refused\s+to|without\s+consent|unauthorized|outstanding|pending|unpaid|missed|late|damaged|rejected|still\s+due|remains?\s+(?:unpaid|outstanding|undelivered))\b/i.test(seg);
+    const done = /\b(delivered|completed|submitted|paid|received|accepted|shipped|installed|launched|released|achieved|signed|approved|went\s+live|handed\s+over|provided|announced|notified)\b/i.test(seg);
+    const slaHit = /\buptime\s+(?:was|of)\s+(\d+(?:\.\d+)?)\s*%/i.test(seg);
+    const leakHit = /\bshared\b[^.]{0,60}\bwithout\s+consent\b/i.test(seg);
+    if (!neg && !done && !slaHit && !leakHit) continue;
     // Use the date attached to the event, not a leading "as of" date.
-    const verbAt = seg.search(/\b(delivered|completed|submitted|paid|received|accepted|shipped|installed|launched|released|achieved|signed|approved|went\s+live|handed\s+over|provided)\b/i);
+    const verbAt = seg.search(/\b(delivered|completed|submitted|paid|received|accepted|shipped|installed|launched|released|achieved|signed|approved|went\s+live|handed\s+over|provided|announced|notified|shared|refused)\b/i);
     const ds = findDates(seg);
     const d = ds.find(x => verbAt >= 0 && x.index > verbAt) || ds.filter(x => !/as\s+(?:of|at)\s*$/i.test(seg.slice(Math.max(0, x.index - 7), x.index))).pop() || null;
-    facts.push({ text: seg, met: done && !neg, date: d ? d.date : null, terms: keyTerms(seg) });
+    const met = slaHit ? false : leakHit ? false : (done && !neg);
+    facts.push({ text: seg, met, breached: Boolean(neg || slaHit || leakHit), date: d ? d.date : null, terms: keyTerms(seg) });
   }
   return facts;
 }
@@ -197,7 +200,7 @@ export function auditContractObligations(rawText) {
   const roles = partyRoles(text);
   const asOf = asOfDate(text);
   const eff = effectiveDate(text);
-  const statusStart = text.search(/\b(?:status|update|progress)\s+(?:as\s+of|at|:)/i);
+  const statusStart = text.search(/\b(?:status\s+(?:as\s+of|at|:)|update\s*:|progress\s*:|performance\s*(?:record|facts?)?\s*:|facts(?:\s+as\s+of[^:]*)?\s*:|inspection\s+report\s*:)/i);
   const body = statusStart > 0 ? text.slice(0, statusStart) : text;
   const facts = statusFacts(statusStart > 0 ? text.slice(statusStart) : text);
 
@@ -287,9 +290,10 @@ export function auditContractObligations(rawText) {
 
   const verdict = overdue > 0 ? 'Non-compliant'
     : late > 0 ? 'Partially compliant'
-      : met > 0 && (pending > 0 || open > 0) ? 'Partially compliant'
-        : met > 0 && met === obligations.length ? 'Compliant'
-          : facts.length === 0 ? 'Unclear' : 'Partially compliant';
+      : met > 0 && (pending > 0 || open > 0 || obligations.some(o => o.status === 'not_met_no_deadline')) ? 'Partially compliant'
+        : obligations.some(o => o.status === 'not_met_no_deadline') ? 'Non-compliant'
+          : met > 0 && met === obligations.length ? 'Compliant'
+            : facts.length === 0 ? 'Unclear' : 'Partially compliant';
 
   const payments = obligations.filter(o => o.type === 'payment');
   const paymentTotal = payments.flatMap(o => o.amounts).reduce((acc, a) => { acc[a.currency] = (acc[a.currency] || 0) + a.amount; return acc; }, {});
@@ -339,6 +343,11 @@ export function auditMinimumCommitment(rawText) {
   const actuals = [];
   for (const m of t.matchAll(/(\d[\d,]*)\s*(?:units?\s+)?(?:in|during|for)\s+(Q[1-4](?:\s+\d{4})?|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*(?:\s+\d{4})?|(?:19|20)\d{2}|week\s+\d+|month\s+\d+)/gi)) {
     actuals.push({ period: m[2], qty: Number(m[1].replace(/,/g, '')) });
+  }
+  for (const m of t.matchAll(/\b(Q[1-4](?:\s+\d{4})?)\s+actual(?:\s+purchases?)?(?:\s*[:=]\s*|\s+)(\d[\d,]*)/gi)) {
+    if (!actuals.some(a => a.period.toLowerCase() === m[1].toLowerCase())) {
+      actuals.push({ period: m[1], qty: Number(m[2].replace(/,/g, '')) });
+    }
   }
   if (!actuals.length) return null;
   const noCarry = /\bno\s+carry[\s-]?(?:forward|over|back)\b|\bwithout\s+(?:a\s+)?carry/i.test(t);
