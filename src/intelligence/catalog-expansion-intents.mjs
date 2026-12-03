@@ -956,6 +956,15 @@ async function verifyAssetReserveAttestationBase(params = {}) {
 
 // --- 5. ONCHAIN_METRIC_VERIFY_GENERAL ---
 export async function verifyOnchainMetric(params = {}) {
+  const r = await verifyOnchainMetricInner(params);
+  if (r && r.ok && r.verdict === 'verified') {
+    const n = Number(r.value);
+    r.verdict = r.metric === 'balance' ? `${r.balance_eth} ETH` : Number.isFinite(n) ? `${String(r.metric || 'value').replace(/_/g, ' ')}: ${n.toLocaleString('en-US')}` : r.verdict;
+  }
+  return r;
+}
+
+async function verifyOnchainMetricInner(params = {}) {
   const q = extractQuery(params);
   const metricParam = cleanStr(params.metric).toLowerCase();
   const explicitChain = cleanStr(params.chain);
