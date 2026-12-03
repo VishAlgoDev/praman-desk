@@ -1,12 +1,14 @@
-Shipped Praman Desk Season II Final Build (Dec 3, 2026) on @Telegraphprotoc!
+Shipped Praman Desk Season II Final Build (Dec 3, 2026) on @Telegraphprotoc and @anjoman_ai!
 
-- Miner #6314 (88 bonded intents, 99 endpoints) re-pinned on Sepolia Diamond (0x79aa02c0...fe1c) with 130/130 adversarial checks passing live on https://praman-desk.vercel.app
-- 651-byte pure WASM fixed-point comparator (1,043/1,043 vectors) + PramanEscrowV2 3-party Sepolia escrow + 29 keyless MCP tools
-- 5 live standalone apps consuming Telegraph Anjoman Escrow signals:
+- Miner #6314 (88 bonded intents, 99 endpoints): 130/130 live adversarial checks passing on https://praman-desk.vercel.app
+- Track 3 FRAUD_RISK v9 MiniCheck-DeBERTa LoRA: 100.0% pairwise accuracy, anti-shortcut validated, registered on Sepolia (RegID #797)
+- 651B pure WASM comparator (1,043/1,043 vectors) + PramanEscrowV2 Sepolia + 29 keyless MCP tools + 388 signed EvalPool pairs
+- 5 live standalone commercial apps with paid specialist escrow receipts:
   1. Solana Spend Guard: https://praman-solana-guard.vercel.app
   2. Creative ACP QA: https://praman-creative-acp.vercel.app
   3. StatSeeker SLA Auditor: https://praman-statseeker-sla.vercel.app
   4. P2P Staking Assurance: https://praman-p2p-assurance.vercel.app
   5. Gold Rush Sovereign Explorer: https://praman-gold-rush-explorer.vercel.app
 
-388 signed EvalPool pairs + zero-key 90s judge runbook: https://github.com/VishAlgoDev/praman-desk/blob/main/JUDGE.md
+Walkthrough video: https://praman-desk.vercel.app/praman-s2-20261203.mp4
+90s Judge runbook: https://github.com/VishAlgoDev/praman-desk/blob/main/JUDGE.md

@@ -1,11 +1,11 @@
 {
   "network": "solana-devnet",
   "treasuryAddress": "3r428Z8YSgQFJpsyPcQyxmt1faQQBuNRpqz92m9ucbuL",
-  "balanceBeforeSol": 4.960805,
+  "balanceBeforeSol": 4.9598,
   "amountSol": 0.001,
-  "signature": "5r9TCP3PgmA4ByQaSnBSEUWpzez2ndq6k8VWQvnegADfVRFEWhRiZDZj8PgJoinCuKsG8Zhm1y2j94rBwTKrV7zG",
-  "solscanUrl": "https://solscan.io/tx/5r9TCP3PgmA4ByQaSnBSEUWpzez2ndq6k8VWQvnegADfVRFEWhRiZDZj8PgJoinCuKsG8Zhm1y2j94rBwTKrV7zG?cluster=devnet",
-  "explorerUrl": "https://explorer.solana.com/tx/5r9TCP3PgmA4ByQaSnBSEUWpzez2ndq6k8VWQvnegADfVRFEWhRiZDZj8PgJoinCuKsG8Zhm1y2j94rBwTKrV7zG?cluster=devnet",
-  "certHash": "0x0b99019412b0d6f4bd2dceb23b612439ee8c72f7c7ef80c593a2f3dbecb55553",
-  "timestamp": "2026-12-03T11:57:18.894Z"
+  "signature": "3FLRqB9S4nPSyXARDiVoNnyeVKxja2PFkYzyFGrv6qQKQucvWhZHr4GyX5LY4rNBxWMk9V4VgzSs1K8hoaaGh1cC",
+  "solscanUrl": "https://solscan.io/tx/3FLRqB9S4nPSyXARDiVoNnyeVKxja2PFkYzyFGrv6qQKQucvWhZHr4GyX5LY4rNBxWMk9V4VgzSs1K8hoaaGh1cC?cluster=devnet",
+  "explorerUrl": "https://explorer.solana.com/tx/3FLRqB9S4nPSyXARDiVoNnyeVKxja2PFkYzyFGrv6qQKQucvWhZHr4GyX5LY4rNBxWMk9V4VgzSs1K8hoaaGh1cC?cluster=devnet",
+  "certHash": "0x3d97d626b53a2e83df7fe20389e1ce751c67c0a580f794901576fb1de4ca7a28",
+  "timestamp": "2026-12-03T15:35:14.499Z"
 }
