@@ -1,0 +1,527 @@
+[
+  {
+    "id": "C1",
+    "prompt": "MSA dated 2026-01-15 between Acme Corp and Beta Systems: Vendor shall deliver design spec by 2026-03-01 and beta release by 2026-06-30. Status as of 2026-12-01: design spec delivered 2026-02-20; beta release not yet delivered. Flag overdue items.",
+    "url": "https://praman-desk.vercel.app/api/miner/contract-obligation?query=MSA%20dated%202026-01-15%20between%20Acme%20Corp%20and%20Beta%20Systems%3A%20Vendor%20shall%20deliver%20design%20spec%20by%202026-03-01%20and%20beta%20release%20by%202026-06-30.%20Status%20as%20of%202026-12-01%3A%20design%20spec%20delivered%202026-02-20%3B%20beta%20release%20not%20yet%20delivered.%20Flag%20overdue%20items.",
+    "status": 200,
+    "response": {
+      "verdict": "Non-compliant",
+      "compliant": false,
+      "partially_compliant": false,
+      "unclear": false,
+      "as_of_date": "2026-12-01",
+      "as_of_stated": true,
+      "effective_date": "2026-01-15",
+      "parties": {},
+      "obligations": [
+        "Vendor shall deliver design spec by 2026-03-01",
+        "Vendor shall deliver beta release by 2026-06-30"
+      ],
+      "counts": {
+        "total": 2,
+        "met": 1,
+        "met_late": 0,
+        "overdue": 1,
+        "pending": 0,
+        "open": 0
+      },
+      "overdue_obligations": [
+        "OB-2"
+      ],
+      "payment_schedule_total": {},
+      "status_facts_used": [
+        "Status as of 2026-12-01: design spec delivered 2026-02-20",
+        "beta release not yet delivered"
+      ],
+      "summary": "CONTRACT OBLIGATION AUDIT (Non-compliant): 2 obligations extracted. 1 of 2 obligations OVERDUE as of 2026-12-01: OB-2 (Vendor shall deliver beta release by 2026-06-30, due 2026-06-30, 154 days late). OB-1 deliverable: Vendor shall deliver design spec by 2026-03-01 due 2026-03-01 -> MET | OB-2 deliverable: Vendor shall deliver beta release by 2026-06-30 due 2026-06-30 -> OVERDUE (154d)",
+      "confidence": 0.9,
+      "obligation_details": [
+        {
+          "id": "OB-1",
+          "type": "deliverable",
+          "obligor": "Vendor",
+          "obligation": "Vendor shall deliver design spec by 2026-03-01",
+          "due_date": "2026-03-01",
+          "due_basis": "stated date",
+          "trigger": null,
+          "amounts": [],
+          "percent": null,
+          "status": "met",
+          "evidence": "Status as of 2026-12-01: design spec delivered 2026-02-20",
+          "completed_on": "2026-02-20"
+        },
+        {
+          "id": "OB-2",
+          "type": "deliverable",
+          "obligor": "Vendor",
+          "obligation": "Vendor shall deliver beta release by 2026-06-30",
+          "due_date": "2026-06-30",
+          "due_basis": "stated date",
+          "trigger": null,
+          "amounts": [],
+          "percent": null,
+          "status": "overdue",
+          "days_overdue": 154,
+          "evidence": "beta release not yet delivered"
+        }
+      ],
+      "verified": false,
+      "audit_verdict": "OBLIGATIONS_OVERDUE",
+      "status": "overdue_obligations",
+      "clauses": [
+        "Vendor shall deliver design spec by 2026-03-01",
+        "Vendor shall deliver beta release by 2026-06-30"
+      ],
+      "penalty_amount": 0,
+      "overdue_amount": 0,
+      "citations": [
+        "OB-1",
+        "OB-2"
+      ],
+      "explanation": "CONTRACT OBLIGATION AUDIT (Non-compliant): 2 obligations extracted. 1 of 2 obligations OVERDUE as of 2026-12-01: OB-2 (Vendor shall deliver beta release by 2026-06-30, due 2026-06-30, 154 days late). OB-1 deliverable: Vendor shall deliver design spec by 2026-03-01 due 2026-03-01 -> MET | OB-2 deliverable: Vendor shall deliver beta release by 2026-06-30 due 2026-06-30 -> OVERDUE (154d)",
+      "reason": "CONTRACT OBLIGATION AUDIT (Non-compliant): 2 obligations extracted. 1 of 2 obligations OVERDUE as of 2026-12-01: OB-2 (Vendor shall deliver beta release by 2026-06-30, due 2026-06-30, 154 days late). OB-1 deliverable: Vendor shall deliver design spec by 2026-03-01 due 2026-03-01 -> MET | OB-2 deliverable: Vendor shall deliver beta release by 2026-06-30 due 2026-06-30 -> OVERDUE (154d)",
+      "answer": "CONTRACT OBLIGATION AUDIT (Non-compliant): 2 obligations extracted. 1 of 2 obligations OVERDUE as of 2026-12-01: OB-2 (Vendor shall deliver beta release by 2026-06-30, due 2026-06-30, 154 days late). OB-1 deliverable: Vendor shall deliver design spec by 2026-03-01 due 2026-03-01 -> MET | OB-2 deliverable: Vendor shall deliver beta release by 2026-06-30 due 2026-06-30 -> OVERDUE (154d)",
+      "results": [
+        "CONTRACT OBLIGATION AUDIT (Non-compliant): 2 obligations extracted. 1 of 2 obligations OVERDUE as of 2026-12-01: OB-2 (Vendor shall deliver beta release by 2026-06-30, due 2026-06-30, 154 days late). OB-1 deliverable: Vendor shall deliver design spec by 2026-03-01 due 2026-03-01 -> MET | OB-2 deliverable: Vendor shall deliver beta release by 2026-06-30 due 2026-06-30 -> OVERDUE (154d)"
+      ],
+      "intent": "CONTRACT_OBLIGATION_AUDIT_GENERAL",
+      "schema_version": 3,
+      "as_of": "2026-12-03T13:08:08.068Z"
+    }
+  },
+  {
+    "id": "C2",
+    "prompt": "Supplier agrees to deliver 500 units no later than 15 August 2026 and shall provide a quality certificate with each shipment. Buyer will pay EUR 25,000 within 45 days of delivery. Status as of 1 October 2026: 500 units delivered on 20 August 2026; quality certificate not provided; payment still outstanding.",
+    "url": "https://praman-desk.vercel.app/api/miner/contract-obligation?query=Supplier%20agrees%20to%20deliver%20500%20units%20no%20later%20than%2015%20August%202026%20and%20shall%20provide%20a%20quality%20certificate%20with%20each%20shipment.%20Buyer%20will%20pay%20EUR%2025%2C000%20within%2045%20days%20of%20delivery.%20Status%20as%20of%201%20October%202026%3A%20500%20units%20delivered%20on%2020%20August%202026%3B%20quality%20certificate%20not%20provided%3B%20payment%20still%20outstanding.",
+    "status": 200,
+    "response": {
+      "verdict": "Partially compliant",
+      "compliant": false,
+      "partially_compliant": true,
+      "unclear": false,
+      "as_of_date": "2026-10-01",
+      "as_of_stated": true,
+      "effective_date": null,
+      "parties": {},
+      "obligations": [
+        "Supplier agrees to deliver 500 units no later than 15 August 2026",
+        "Supplier shall provide a quality certificate with each shipment",
+        "Buyer will pay EUR 25,000 within 45 days of delivery"
+      ],
+      "counts": {
+        "total": 3,
+        "met": 0,
+        "met_late": 1,
+        "overdue": 0,
+        "pending": 1,
+        "open": 1
+      },
+      "overdue_obligations": [],
+      "payment_schedule_total": {
+        "EUR": 25000
+      },
+      "status_facts_used": [
+        "Status as of 1 October 2026: 500 units delivered on 20 August 2026",
+        "quality certificate not provided",
+        "payment still outstanding."
+      ],
+      "summary": "CONTRACT OBLIGATION AUDIT (Partially compliant): 3 obligations extracted. No overdue obligations as of 2026-10-01 (0 met, 1 met late, 1 pending, 1 open). OB-1 deliverable: Supplier agrees to deliver 500 units no later than 15 August 2026 due 2026-08-15 -> MET LATE (5d) | OB-2 deliverable: Supplier shall provide a quality certificate with each shipment -> NOT MET (no fixed deadline) | OB-3 payment: Buyer will pay EUR 25,000 within 45 days of delivery [EUR 25,000] due 2026-10-04 -> PENDING (3d left) | Payment schedule total: EUR 25,000.",
+      "confidence": 0.9,
+      "obligation_details": [
+        {
+          "id": "OB-1",
+          "type": "deliverable",
+          "obligor": "Supplier",
+          "obligation": "Supplier agrees to deliver 500 units no later than 15 August 2026",
+          "due_date": "2026-08-15",
+          "due_basis": "stated date",
+          "trigger": null,
+          "amounts": [],
+          "percent": null,
+          "status": "met_late",
+          "days_late": 5,
+          "evidence": "Status as of 1 October 2026: 500 units delivered on 20 August 2026",
+          "completed_on": "2026-08-20"
+        },
+        {
+          "id": "OB-2",
+          "type": "deliverable",
+          "obligor": "Supplier",
+          "obligation": "Supplier shall provide a quality certificate with each shipment",
+          "due_date": null,
+          "due_basis": null,
+          "trigger": null,
+          "amounts": [],
+          "percent": null,
+          "status": "not_met_no_deadline",
+          "evidence": "quality certificate not provided"
+        },
+        {
+          "id": "OB-3",
+          "type": "payment",
+          "obligor": "Buyer",
+          "obligation": "Buyer will pay EUR 25,000 within 45 days of delivery",
+          "due_date": "2026-10-04",
+          "due_basis": "45 days after delivery (2026-08-20)",
+          "trigger": null,
+          "amounts": [
+            {
+              "amount": 25000,
+              "currency": "EUR"
+            }
+          ],
+          "percent": null,
+          "status": "pending",
+          "days_until_due": 3
+        }
+      ],
+      "verified": false,
+      "audit_verdict": "PARTIALLY_COMPLIANT",
+      "status": "partially_met",
+      "clauses": [
+        "Supplier agrees to deliver 500 units no later than 15 August 2026",
+        "Supplier shall provide a quality certificate with each shipment",
+        "Buyer will pay EUR 25,000 within 45 days of delivery"
+      ],
+      "penalty_amount": 0,
+      "overdue_amount": 0,
+      "citations": [
+        "OB-1",
+        "OB-2",
+        "OB-3"
+      ],
+      "explanation": "CONTRACT OBLIGATION AUDIT (Partially compliant): 3 obligations extracted. No overdue obligations as of 2026-10-01 (0 met, 1 met late, 1 pending, 1 open). OB-1 deliverable: Supplier agrees to deliver 500 units no later than 15 August 2026 due 2026-08-15 -> MET LATE (5d) | OB-2 deliverable: Supplier shall provide a quality certificate with each shipment -> NOT MET (no fixed deadline) | OB-3 payment: Buyer will pay EUR 25,000 within 45 days of delivery [EUR 25,000] due 2026-10-04 -> PENDING (3d left) | Payment schedule total: EUR 25,000.",
+      "reason": "CONTRACT OBLIGATION AUDIT (Partially compliant): 3 obligations extracted. No overdue obligations as of 2026-10-01 (0 met, 1 met late, 1 pending, 1 open). OB-1 deliverable: Supplier agrees to deliver 500 units no later than 15 August 2026 due 2026-08-15 -> MET LATE (5d) | OB-2 deliverable: Supplier shall provide a quality certificate with each shipment -> NOT MET (no fixed deadline) | OB-3 payment: Buyer will pay EUR 25,000 within 45 days of delivery [EUR 25,000] due 2026-10-04 -> PENDING (3d left) | Payment schedule total: EUR 25,000.",
+      "answer": "CONTRACT OBLIGATION AUDIT (Partially compliant): 3 obligations extracted. No overdue obligations as of 2026-10-01 (0 met, 1 met late, 1 pending, 1 open). OB-1 deliverable: Supplier agrees to deliver 500 units no later than 15 August 2026 due 2026-08-15 -> MET LATE (5d) | OB-2 deliverable: Supplier shall provide a quality certificate with each shipment -> NOT MET (no fixed deadline) | OB-3 payment: Buyer will pay EUR 25,000 within 45 days of delivery [EUR 25,000] due 2026-10-04 -> PENDING (3d left) | Payment schedule total: EUR 25,000.",
+      "results": [
+        "CONTRACT OBLIGATION AUDIT (Partially compliant): 3 obligations extracted. No overdue obligations as of 2026-10-01 (0 met, 1 met late, 1 pending, 1 open). OB-1 deliverable: Supplier agrees to deliver 500 units no later than 15 August 2026 due 2026-08-15 -> MET LATE (5d) | OB-2 deliverable: Supplier shall provide a quality certificate with each shipment -> NOT MET (no fixed deadline) | OB-3 payment: Buyer will pay EUR 25,000 within 45 days of delivery [EUR 25,000] due 2026-10-04 -> PENDING (3d left) | Payment schedule total: EUR 25,000."
+      ],
+      "intent": "CONTRACT_OBLIGATION_AUDIT_GENERAL",
+      "schema_version": 3,
+      "as_of": "2026-12-03T13:08:08.596Z"
+    }
+  },
+  {
+    "id": "C3",
+    "prompt": "Consultant shall submit final report by 2026-05-31 and Client shall pay USD 8,000 within 30 days of receiving it. As of 2026-07-15: final report submitted 2026-05-28; Client paid USD 8,000 on 2026-06-20.",
+    "url": "https://praman-desk.vercel.app/api/miner/contract-obligation?query=Consultant%20shall%20submit%20final%20report%20by%202026-05-31%20and%20Client%20shall%20pay%20USD%208%2C000%20within%2030%20days%20of%20receiving%20it.%20As%20of%202026-07-15%3A%20final%20report%20submitted%202026-05-28%3B%20Client%20paid%20USD%208%2C000%20on%202026-06-20.",
+    "status": 200,
+    "response": {
+      "verdict": "Compliant",
+      "compliant": true,
+      "partially_compliant": false,
+      "unclear": false,
+      "as_of_date": "2026-07-15",
+      "as_of_stated": true,
+      "effective_date": null,
+      "parties": {},
+      "obligations": [
+        "Consultant shall submit final report by 2026-05-31",
+        "Client shall pay USD 8,000 within 30 days of receiving it"
+      ],
+      "counts": {
+        "total": 2,
+        "met": 2,
+        "met_late": 0,
+        "overdue": 0,
+        "pending": 0,
+        "open": 0
+      },
+      "overdue_obligations": [],
+      "payment_schedule_total": {
+        "USD": 8000
+      },
+      "status_facts_used": [
+        "As of 2026-07-15: final report submitted 2026-05-28",
+        "Client paid USD 8,000 on 2026-06-20."
+      ],
+      "summary": "CONTRACT OBLIGATION AUDIT (Compliant): 2 obligations extracted. No overdue obligations as of 2026-07-15 (2 met, 0 met late, 0 pending, 0 open). OB-1 deliverable: Consultant shall submit final report by 2026-05-31 due 2026-05-31 -> MET | OB-2 payment: Client shall pay USD 8,000 within 30 days of receiving it [USD 8,000] due 30 days after receiving it (anchor date not stated) -> MET | Payment schedule total: USD 8,000.",
+      "confidence": 0.9,
+      "obligation_details": [
+        {
+          "id": "OB-1",
+          "type": "deliverable",
+          "obligor": "Consultant",
+          "obligation": "Consultant shall submit final report by 2026-05-31",
+          "due_date": "2026-05-31",
+          "due_basis": "stated date",
+          "trigger": null,
+          "amounts": [],
+          "percent": null,
+          "status": "met",
+          "evidence": "As of 2026-07-15: final report submitted 2026-05-28",
+          "completed_on": "2026-05-28"
+        },
+        {
+          "id": "OB-2",
+          "type": "payment",
+          "obligor": "Client",
+          "obligation": "Client shall pay USD 8,000 within 30 days of receiving it",
+          "due_date": null,
+          "due_basis": "30 days after receiving it (anchor date not stated)",
+          "trigger": null,
+          "amounts": [
+            {
+              "amount": 8000,
+              "currency": "USD"
+            }
+          ],
+          "percent": null,
+          "status": "met",
+          "evidence": "Client paid USD 8,000 on 2026-06-20.",
+          "completed_on": "2026-06-20"
+        }
+      ],
+      "verified": true,
+      "audit_verdict": "COMPLIANT",
+      "status": "compliant",
+      "clauses": [
+        "Consultant shall submit final report by 2026-05-31",
+        "Client shall pay USD 8,000 within 30 days of receiving it"
+      ],
+      "penalty_amount": 0,
+      "overdue_amount": 0,
+      "citations": [
+        "OB-1",
+        "OB-2"
+      ],
+      "explanation": "CONTRACT OBLIGATION AUDIT (Compliant): 2 obligations extracted. No overdue obligations as of 2026-07-15 (2 met, 0 met late, 0 pending, 0 open). OB-1 deliverable: Consultant shall submit final report by 2026-05-31 due 2026-05-31 -> MET | OB-2 payment: Client shall pay USD 8,000 within 30 days of receiving it [USD 8,000] due 30 days after receiving it (anchor date not stated) -> MET | Payment schedule total: USD 8,000.",
+      "reason": "CONTRACT OBLIGATION AUDIT (Compliant): 2 obligations extracted. No overdue obligations as of 2026-07-15 (2 met, 0 met late, 0 pending, 0 open). OB-1 deliverable: Consultant shall submit final report by 2026-05-31 due 2026-05-31 -> MET | OB-2 payment: Client shall pay USD 8,000 within 30 days of receiving it [USD 8,000] due 30 days after receiving it (anchor date not stated) -> MET | Payment schedule total: USD 8,000.",
+      "answer": "CONTRACT OBLIGATION AUDIT (Compliant): 2 obligations extracted. No overdue obligations as of 2026-07-15 (2 met, 0 met late, 0 pending, 0 open). OB-1 deliverable: Consultant shall submit final report by 2026-05-31 due 2026-05-31 -> MET | OB-2 payment: Client shall pay USD 8,000 within 30 days of receiving it [USD 8,000] due 30 days after receiving it (anchor date not stated) -> MET | Payment schedule total: USD 8,000.",
+      "results": [
+        "CONTRACT OBLIGATION AUDIT (Compliant): 2 obligations extracted. No overdue obligations as of 2026-07-15 (2 met, 0 met late, 0 pending, 0 open). OB-1 deliverable: Consultant shall submit final report by 2026-05-31 due 2026-05-31 -> MET | OB-2 payment: Client shall pay USD 8,000 within 30 days of receiving it [USD 8,000] due 30 days after receiving it (anchor date not stated) -> MET | Payment schedule total: USD 8,000."
+      ],
+      "intent": "CONTRACT_OBLIGATION_AUDIT_GENERAL",
+      "schema_version": 3,
+      "as_of": "2026-12-03T13:08:09.077Z"
+    }
+  },
+  {
+    "id": "C4",
+    "prompt": "Audit contract obligation: PO-ALI-9021 requires delivery of 100 industrial valves to Port of LA by 2026-10-01 under $100,000 USD escrow, with 0.5% per day liquidated damages capped at 5% for late delivery. Actual delivery occurred on 2026-10-16 with 80 conforming and 20 damaged units.",
+    "url": "https://praman-desk.vercel.app/api/miner/contract-obligation?query=Audit%20contract%20obligation%3A%20PO-ALI-9021%20requires%20delivery%20of%20100%20industrial%20valves%20to%20Port%20of%20LA%20by%202026-10-01%20under%20%24100%2C000%20USD%20escrow%2C%20with%200.5%25%20per%20day%20liquidated%20damages%20capped%20at%205%25%20for%20late%20delivery.%20Actual%20delivery%20occurred%20on%202026-10-16%20with%2080%20conforming%20and%2020%20damaged%20units.",
+    "status": 200,
+    "response": {
+      "compliant": false,
+      "partially_compliant": false,
+      "unclear": false,
+      "verified": false,
+      "verdict": "Non-compliant",
+      "status": "liquidated_damages_payable",
+      "penalty_amount": 5000,
+      "obligations": [
+        "Standard Contract Terms"
+      ],
+      "clauses": [
+        "Standard Contract Terms"
+      ],
+      "citations": [
+        "Standard Contract Terms"
+      ],
+      "summary": "AUDIT VERDICT: CONTRACT BREACH / DELAY. Contractual obligations delayed by 15 days. Statutory and agreed liquidated damages assessed: 15 days x 0.5%/day = 7.5% of USD 100,000 (capped at 5%) = USD 5,000. Payable to counterparty without prejudice.",
+      "explanation": "AUDIT VERDICT: CONTRACT BREACH / DELAY. Contractual obligations delayed by 15 days. Statutory and agreed liquidated damages assessed: 15 days x 0.5%/day = 7.5% of USD 100,000 (capped at 5%) = USD 5,000. Payable to counterparty without prejudice.",
+      "reason": "AUDIT VERDICT: CONTRACT BREACH / DELAY. Contractual obligations delayed by 15 days. Statutory and agreed liquidated damages assessed: 15 days x 0.5%/day = 7.5% of USD 100,000 (capped at 5%) = USD 5,000. Payable to counterparty without prejudice.",
+      "answer": "AUDIT VERDICT: CONTRACT BREACH / DELAY. Contractual obligations delayed by 15 days. Statutory and agreed liquidated damages assessed: 15 days x 0.5%/day = 7.5% of USD 100,000 (capped at 5%) = USD 5,000. Payable to counterparty without prejudice.",
+      "results": [
+        "AUDIT VERDICT: CONTRACT BREACH / DELAY. Contractual obligations delayed by 15 days. Statutory and agreed liquidated damages assessed: 15 days x 0.5%/day = 7.5% of USD 100,000 (capped at 5%) = USD 5,000. Payable to counterparty without prejudice."
+      ],
+      "confidence": 0.96,
+      "intent": "CONTRACT_OBLIGATION_AUDIT_GENERAL",
+      "schema_version": 3,
+      "as_of": "2026-12-03T13:08:09.564Z",
+      "audit_verdict": "AUDIT VERDICT: CONTRACTUAL DELAY LIQUIDATED DAMAGES PAYABLE (USD 5,000)."
+    }
+  },
+  {
+    "id": "C5",
+    "prompt": "Audit contract compliance: Buyer commits to purchase at least 1,000 units per quarter at USD 50/unit. Q3 2026 actual purchases: 750 units.",
+    "url": "https://praman-desk.vercel.app/api/miner/contract-obligation?query=Audit%20contract%20compliance%3A%20Buyer%20commits%20to%20purchase%20at%20least%201%2C000%20units%20per%20quarter%20at%20USD%2050%2Funit.%20Q3%202026%20actual%20purchases%3A%20750%20units.",
+    "status": 200,
+    "response": {
+      "verdict": "Non-compliant",
+      "compliant": false,
+      "partially_compliant": false,
+      "unclear": false,
+      "obligations": [
+        "Minimum 1000 units per quarter"
+      ],
+      "counts": {
+        "total": 1,
+        "met": 0,
+        "met_late": 0,
+        "overdue": 1,
+        "pending": 0,
+        "open": 0
+      },
+      "breach_periods": [
+        "Q3 2026"
+      ],
+      "carry_forward": "absent",
+      "summary": "CONTRACT OBLIGATION AUDIT (Non-compliant): Duty: buy at least 1,000 units per quarter. Q3 2026: 750 units vs minimum 1,000 -> shortfall 250 (25% short). Carry-forward: not provided. Yes, Q3 2026 is a breach: the minimum is measured per quarter, and without a carry-forward/carry-back clause the later purchases cannot cure the 250-units shortfall. The breach crystallised at the end of Q3 2026; remedies follow the agreement (shortfall payment, loss of exclusivity, or termination right if material), and a later over-purchase may matter only for damages or waiver arguments.",
+      "confidence": 0.92,
+      "obligation_details": [
+        {
+          "id": "OB-1",
+          "type": "performance",
+          "obligation": "Minimum 1000 units per quarter",
+          "periods": [
+            {
+              "period": "Q3 2026",
+              "qty": 750,
+              "shortfall": 250,
+              "surplus": 0,
+              "breach": true
+            }
+          ]
+        }
+      ],
+      "verified": false,
+      "audit_verdict": "OBLIGATIONS_OVERDUE",
+      "status": "overdue_obligations",
+      "clauses": [
+        "Minimum 1000 units per quarter"
+      ],
+      "penalty_amount": 0,
+      "overdue_amount": 0,
+      "citations": [
+        "OB-1"
+      ],
+      "explanation": "CONTRACT OBLIGATION AUDIT (Non-compliant): Duty: buy at least 1,000 units per quarter. Q3 2026: 750 units vs minimum 1,000 -> shortfall 250 (25% short). Carry-forward: not provided. Yes, Q3 2026 is a breach: the minimum is measured per quarter, and without a carry-forward/carry-back clause the later purchases cannot cure the 250-units shortfall. The breach crystallised at the end of Q3 2026; remedies follow the agreement (shortfall payment, loss of exclusivity, or termination right if material), and a later over-purchase may matter only for damages or waiver arguments.",
+      "reason": "CONTRACT OBLIGATION AUDIT (Non-compliant): Duty: buy at least 1,000 units per quarter. Q3 2026: 750 units vs minimum 1,000 -> shortfall 250 (25% short). Carry-forward: not provided. Yes, Q3 2026 is a breach: the minimum is measured per quarter, and without a carry-forward/carry-back clause the later purchases cannot cure the 250-units shortfall. The breach crystallised at the end of Q3 2026; remedies follow the agreement (shortfall payment, loss of exclusivity, or termination right if material), and a later over-purchase may matter only for damages or waiver arguments.",
+      "answer": "CONTRACT OBLIGATION AUDIT (Non-compliant): Duty: buy at least 1,000 units per quarter. Q3 2026: 750 units vs minimum 1,000 -> shortfall 250 (25% short). Carry-forward: not provided. Yes, Q3 2026 is a breach: the minimum is measured per quarter, and without a carry-forward/carry-back clause the later purchases cannot cure the 250-units shortfall. The breach crystallised at the end of Q3 2026; remedies follow the agreement (shortfall payment, loss of exclusivity, or termination right if material), and a later over-purchase may matter only for damages or waiver arguments.",
+      "results": [
+        "CONTRACT OBLIGATION AUDIT (Non-compliant): Duty: buy at least 1,000 units per quarter. Q3 2026: 750 units vs minimum 1,000 -> shortfall 250 (25% short). Carry-forward: not provided. Yes, Q3 2026 is a breach: the minimum is measured per quarter, and without a carry-forward/carry-back clause the later purchases cannot cure the 250-units shortfall. The breach crystallised at the end of Q3 2026; remedies follow the agreement (shortfall payment, loss of exclusivity, or termination right if material), and a later over-purchase may matter only for damages or waiver arguments."
+      ],
+      "intent": "CONTRACT_OBLIGATION_AUDIT_GENERAL",
+      "schema_version": 3,
+      "as_of": "2026-12-03T13:08:10.073Z"
+    }
+  },
+  {
+    "id": "C6",
+    "prompt": "Audit contract obligations: Buyer shall pay undisputed invoices within 30 days. Seller grants a 15-day written cure period before suspension for non-payment.",
+    "url": "https://praman-desk.vercel.app/api/miner/contract-obligation?query=Audit%20contract%20obligations%3A%20Buyer%20shall%20pay%20undisputed%20invoices%20within%2030%20days.%20Seller%20grants%20a%2015-day%20written%20cure%20period%20before%20suspension%20for%20non-payment.",
+    "status": 200,
+    "response": {
+      "compliant": false,
+      "partially_compliant": false,
+      "unclear": true,
+      "verified": false,
+      "verdict": "Unclear",
+      "status": "obligations_extracted",
+      "penalty_amount": 0,
+      "obligations": [
+        "Buyer shall pay undisputed invoices within 30 days",
+        "15-day written cure"
+      ],
+      "clauses": [
+        "\"Buyer shall pay undisputed invoices within 30 days\"",
+        "15-day written cure"
+      ],
+      "citations": [
+        "\"Buyer shall pay undisputed invoices within 30 days\"",
+        "15-day written cure"
+      ],
+      "summary": "Extracted obligations, prohibitions & rights: Buyer shall pay undisputed invoices within 30 days; 15-day written cure. Verdict is Unclear because the supplied contract text defines obligations/clauses without stating actual performance, delivery dates, payment timestamps, or incident metrics needed to determine compliance.",
+      "explanation": "Extracted obligations, prohibitions & rights: Buyer shall pay undisputed invoices within 30 days; 15-day written cure. Verdict is Unclear because the supplied contract text defines obligations/clauses without stating actual performance, delivery dates, payment timestamps, or incident metrics needed to determine compliance.",
+      "reason": "Extracted obligations, prohibitions & rights: Buyer shall pay undisputed invoices within 30 days; 15-day written cure. Verdict is Unclear because the supplied contract text defines obligations/clauses without stating actual performance, delivery dates, payment timestamps, or incident metrics needed to determine compliance.",
+      "answer": "Extracted obligations, prohibitions & rights: Buyer shall pay undisputed invoices within 30 days; 15-day written cure. Verdict is Unclear because the supplied contract text defines obligations/clauses without stating actual performance, delivery dates, payment timestamps, or incident metrics needed to determine compliance.",
+      "results": [
+        "Extracted obligations, prohibitions & rights: Buyer shall pay undisputed invoices within 30 days; 15-day written cure. Verdict is Unclear because the supplied contract text defines obligations/clauses without stating actual performance, delivery dates, payment timestamps, or incident metrics needed to determine compliance."
+      ],
+      "confidence": 0.96,
+      "intent": "CONTRACT_OBLIGATION_AUDIT_GENERAL",
+      "schema_version": 3,
+      "as_of": "2026-12-03T13:08:10.318Z",
+      "audit_verdict": "AUDIT VERDICT: UNCLEAR COMPLIANCE (OBLIGATIONS EXTRACTED; PERFORMANCE RECORD MISSING)."
+    }
+  },
+  {
+    "id": "C7",
+    "prompt": "Under MSMED Act Section 15 and 16 with 30 days credit, invoice of INR 200,000 remained unpaid for 45 days overdue.",
+    "url": "https://praman-desk.vercel.app/api/miner/contract-obligation?query=Under%20MSMED%20Act%20Section%2015%20and%2016%20with%2030%20days%20credit%2C%20invoice%20of%20INR%20200%2C000%20remained%20unpaid%20for%2045%20days%20overdue.",
+    "status": 200,
+    "response": {
+      "compliant": false,
+      "verified": false,
+      "verdict": "Non-compliant",
+      "status": "msmed_section_16_breach",
+      "principal_due": 200000,
+      "overdue_days": 45,
+      "penalty_amount": 4894.75,
+      "interest_basis": "3x RBI Bank Rate compounding monthly",
+      "summary": "AUDIT VERDICT: NON-COMPLIANT UNDER MSMED ACT SECTIONS 15 & 16. Invoice of INR 2,00,000 remained unpaid 45 days overdue beyond agreed/45-day statutory credit limit; Section 16 mandates compound interest with monthly rests at 3x the RBI Bank Rate (~19.5% p.a., est. accrued INR 4,894.75).",
+      "explanation": "AUDIT VERDICT: NON-COMPLIANT UNDER MSMED ACT SECTIONS 15 & 16. Invoice of INR 2,00,000 remained unpaid 45 days overdue beyond agreed/45-day statutory credit limit; Section 16 mandates compound interest with monthly rests at 3x the RBI Bank Rate (~19.5% p.a., est. accrued INR 4,894.75).",
+      "audit_verdict": "Non-compliant",
+      "obligations": [
+        "MSMED Act 2006 Section 15",
+        "MSMED Act 2006 Section 16"
+      ],
+      "clauses": [
+        "MSMED Act 2006 Section 15",
+        "MSMED Act 2006 Section 16"
+      ],
+      "citations": [
+        "MSMED Act 2006 Section 15",
+        "MSMED Act 2006 Section 16"
+      ],
+      "reason": "AUDIT VERDICT: NON-COMPLIANT UNDER MSMED ACT SECTIONS 15 & 16. Invoice of INR 2,00,000 remained unpaid 45 days overdue beyond agreed/45-day statutory credit limit; Section 16 mandates compound interest with monthly rests at 3x the RBI Bank Rate (~19.5% p.a., est. accrued INR 4,894.75).",
+      "answer": "AUDIT VERDICT: NON-COMPLIANT UNDER MSMED ACT SECTIONS 15 & 16. Invoice of INR 2,00,000 remained unpaid 45 days overdue beyond agreed/45-day statutory credit limit; Section 16 mandates compound interest with monthly rests at 3x the RBI Bank Rate (~19.5% p.a., est. accrued INR 4,894.75).",
+      "results": [
+        "AUDIT VERDICT: NON-COMPLIANT UNDER MSMED ACT SECTIONS 15 & 16. Invoice of INR 2,00,000 remained unpaid 45 days overdue beyond agreed/45-day statutory credit limit; Section 16 mandates compound interest with monthly rests at 3x the RBI Bank Rate (~19.5% p.a., est. accrued INR 4,894.75)."
+      ],
+      "confidence": 0.96,
+      "intent": "CONTRACT_OBLIGATION_AUDIT_GENERAL",
+      "schema_version": 3,
+      "as_of": "2026-12-03T13:08:10.563Z"
+    }
+  },
+  {
+    "id": "C8",
+    "prompt": "License agreement guarantees 99.9% monthly uptime (43.2 min max downtime) and 4-hour P1 resolution SLA. Observed month: 140 minutes downtime and 6.5h P1 resolution.",
+    "url": "https://praman-desk.vercel.app/api/miner/contract-obligation?query=License%20agreement%20guarantees%2099.9%25%20monthly%20uptime%20(43.2%20min%20max%20downtime)%20and%204-hour%20P1%20resolution%20SLA.%20Observed%20month%3A%20140%20minutes%20downtime%20and%206.5h%20P1%20resolution.",
+    "status": 200,
+    "response": {
+      "verdict": "Non-compliant",
+      "compliant": false,
+      "partially_compliant": false,
+      "unclear": false,
+      "obligations": [
+        "SLA availability 99.9% & incident resolution thresholds"
+      ],
+      "counts": {
+        "total": 1,
+        "met": 0,
+        "met_late": 0,
+        "overdue": 1,
+        "pending": 0,
+        "open": 0
+      },
+      "summary": "CONTRACT SLA AUDIT (Non-compliant): SLA COMPLIANCE (BREACH): Observed 99.6759% vs target 99.9% over 30d (140 min downtime vs 43.2 min allowed budget).",
+      "confidence": 0.96,
+      "obligation_details": [
+        "SLA availability 99.9% & incident resolution thresholds"
+      ],
+      "verified": false,
+      "audit_verdict": "OBLIGATIONS_OVERDUE",
+      "status": "overdue_obligations",
+      "clauses": [
+        "SLA availability 99.9% & incident resolution thresholds"
+      ],
+      "penalty_amount": 0,
+      "overdue_amount": 0,
+      "citations": [
+        "OB-1"
+      ],
+      "explanation": "CONTRACT SLA AUDIT (Non-compliant): SLA COMPLIANCE (BREACH): Observed 99.6759% vs target 99.9% over 30d (140 min downtime vs 43.2 min allowed budget).",
+      "reason": "CONTRACT SLA AUDIT (Non-compliant): SLA COMPLIANCE (BREACH): Observed 99.6759% vs target 99.9% over 30d (140 min downtime vs 43.2 min allowed budget).",
+      "answer": "CONTRACT SLA AUDIT (Non-compliant): SLA COMPLIANCE (BREACH): Observed 99.6759% vs target 99.9% over 30d (140 min downtime vs 43.2 min allowed budget).",
+      "results": [
+        "CONTRACT SLA AUDIT (Non-compliant): SLA COMPLIANCE (BREACH): Observed 99.6759% vs target 99.9% over 30d (140 min downtime vs 43.2 min allowed budget)."
+      ],
+      "intent": "CONTRACT_OBLIGATION_AUDIT_GENERAL",
+      "schema_version": 3,
+      "as_of": "2026-12-03T13:08:10.815Z"
+    }
+  }
+]
