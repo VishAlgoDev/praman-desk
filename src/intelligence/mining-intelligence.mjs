@@ -1,3 +1,6 @@
+import { resolveMineLive, resolveKnownTitle, gsqRecordsForSite } from './final-k-live.mjs';
+import { buildLiveProfile, buildCuratedProfile, buildNoMatch } from './final-k-profile.mjs';
+
 /**
  * Mining Intelligence & Geological Registry Module
  * Mission 12 / Queensland & Global Mineral Registry
@@ -19,8 +22,8 @@ export function evaluateMiningIntelligencePrompt(rawText = '') {
       status: 'verified_gsq_record',
       discovery: {
         year: 1882,
-        discoverers: ['Ned Morgan', 'Tom Morgan', 'Fred Morgan', 'T.S. Hall', 'William D\'Arcy'],
-        historical_owners: ['Mount Morgan Gold Mining Co. Ltd. (1886)', 'Mount Morgan Ltd. (1929)', 'Peko-Wallsend (1968)']
+        discoverers: ['Ned (Edwin) Morgan', 'Tom Morgan', 'Fred Morgan', 'Thomas Skarratt Hall', 'Walter Russell Hall', 'William Knox D\'Arcy'],
+        historical_owners: ['Mount Morgan Gold Mining Company Limited (1886)', 'Mount Morgan Limited', 'Peko-Wallsend (1968)']
       },
       production: {
         gold_tonnes: 262.0,
@@ -60,7 +63,7 @@ export function evaluateMiningIntelligencePrompt(rawText = '') {
   }
 
   // Case 2: Charters Towers Goldfield ("The World") & Brilliant Lode
-  if (/Charters\s+Towers/i.test(text) || (/Hugh\s+Mosman/i.test(text) && /gold/i.test(text)) || /Ravenswood\s+Batholith/i.test(text) || /Day\s+Dawn/i.test(text) || /Brilliant(?:\s+(?:Lode|Extended|Reef|Deeps))?/i.test(text)) {
+  if (/Charters\s+Towers/i.test(text) || (/Hugh\s+Mosman/i.test(text) && /gold/i.test(text)) || /Ravenswood\s+Batholith/i.test(text) || /Day\s+Dawn/i.test(text) || /Brilliant\s+(?:Lode|Extended|Reef|Deeps)/i.test(text)) {
     return {
       site: /Brilliant/i.test(text) ? 'Charters Towers Goldfield (Brilliant Lode)' : 'Charters Towers Goldfield',
       goldfield: 'Charters Towers (\'The World\')',
@@ -70,7 +73,7 @@ export function evaluateMiningIntelligencePrompt(rawText = '') {
       status: 'verified_gsq_record',
       discovery: {
         year: 1871,
-        discoverers: ['Hugh Mosman', 'James Clarke', 'John Fraser', 'Jupiter Mosman'],
+        discoverers: ['Jupiter Mosman', 'Hugh Mosman', 'James Fraser', 'George Clarke'],
         historical_prominence: 'Queensland\'s premier gold producer; dubbed \'The World\' due to comprehensive municipal infrastructure and dedicated stock exchange.'
       },
       production: {
@@ -109,7 +112,7 @@ export function evaluateMiningIntelligencePrompt(rawText = '') {
   }
 
   // Case 3: Gympie Goldfield
-  if (/Gympie/i.test(text) || (/James\s+Nash/i.test(text) && /gold/i.test(text)) || /Gympie\s+Slate/i.test(text) || /Nashville/i.test(text) || /Rammutt\s+Formation/i.test(text)) {
+  if (/Gympie/i.test(text) || (/James\s+Nash/i.test(text) && /gold/i.test(text)) || /Gympie\s+Slate/i.test(text) || (/Nashville/i.test(text) && /Queensland|Gympie|gold/i.test(text)) || /Rammutt\s+Formation/i.test(text)) {
     return {
       site: 'Gympie Goldfield',
       goldfield: 'Gympie / Nashville',
@@ -380,7 +383,7 @@ export function evaluateMiningIntelligencePrompt(rawText = '') {
   }
 
   // Case 8: Carlin Trend (Nevada, United States)
-  if (/Carlin\s+Trend|Carlin-Type|Newmont\s+Carlin/i.test(text)) {
+  if (/Carlin\s+Trend|Carlin-Type|Newmont\s+Carlin|\bCarlin\b.*\bNevada\b|\bNevada\b.*\bCarlin\b/i.test(text)) {
     return {
       site: 'Carlin Trend Disseminated Gold Deposits',
       goldfield: 'Carlin Unconformity / Eureka & Elko Counties',
@@ -578,94 +581,135 @@ export function evaluateMiningIntelligencePrompt(rawText = '') {
 }
 
 /**
- * Live keyless geological survey enrichment for unfamiliar / arbitrary mine queries.
- * Queries Queensland GSQ Open Data CKAN (data.qld.gov.au) and Wikipedia REST summary
- * without inventing production figures; preserves UNVERIFIED_PROSPECT fail-closed floor when absent.
+ * Mine lookup used by the Gold Rush page and API.
+ *  - Queensland goldfields and mines with curated dossiers keep their verified record, enriched with the GSQ register.
+ *  - Everything else is resolved live against the GSQ mineral occurrence register (Queensland) and Wikipedia/Wikidata
+ *    (any country). Sites outside Queensland are labelled as outside the GSQ dataset.
+ * No production figure is invented: every value comes from a named source.
  */
-export async function lookupPublicGeologicalSurvey(rawText = '') {
-  const base = evaluateMiningIntelligencePrompt(rawText);
-  if (!base) return null;
-  if (base.verdict === 'VERIFIED_HISTORICAL_RECORD' && base.confidence >= 0.9) {
-    return base;
-  }
+const KNOWN_WIKI_TITLES = [
+  [/Kalgoorlie|Golden\s+Mile|Fimiston|Super\s+Pit/i, 'Super Pit gold mine'],
+  [/Witwatersrand|Wits\s+Basin|Rand\s+gold/i, 'Witwatersrand Gold Rush'],
+  [/Kolar\s+Gold|KGF|Champion\s+Reef/i, 'Kolar Gold Fields'],
+  [/Klondike|Bonanza\s+Creek|Dawson\s+City/i, 'Klondike Gold Rush']
+];
+const deadline = (p, ms, fallback) => Promise.race([p, new Promise((resolve) => setTimeout(() => resolve(fallback), ms))]);
 
-  const queryTerm = String(base.site || rawText || '').trim();
-  if (!queryTerm) return base;
+function citationsFrom(profile) {
+  return (profile.sources || []).filter((s) => s.url).map((s) => ({ source: s.name, title: s.detail || profile.name, url: s.url }));
+}
 
-  const citations = [];
-  let gsqRecords = [];
-  try {
-    const q = encodeURIComponent(`${queryTerm} mine`);
-    const r = await fetch(`https://www.data.qld.gov.au/api/3/action/package_search?q=${q}&rows=3`, {
-      headers: { 'User-Agent': 'PramanDesk/1.0 (+https://praman-desk.vercel.app)', Accept: 'application/json' },
-      signal: AbortSignal.timeout(4500)
-    });
-    if (r.ok) {
-      const j = await r.json();
-      const hits = Array.isArray(j?.result?.results) ? j.result.results : [];
-      gsqRecords = hits.map((h) => ({
-        title: h.title || h.name,
-        organization: h.organization?.title || 'Queensland Open Data / GSQ',
-        url: h.name ? `https://www.data.qld.gov.au/dataset/${h.name}` : 'https://www.data.qld.gov.au',
-        notes: String(h.notes || '').replace(/\s+/g, ' ').slice(0, 240)
-      }));
-      for (const rec of gsqRecords) {
-        citations.push({ source: 'GSQ Open Data CKAN', title: rec.title, url: rec.url });
-      }
-    }
-  } catch {
-    // Non-fatal: fail-closed baseline remains intact
-  }
-
-  let wikiSummary = null;
-  if (!gsqRecords.length) {
-    try {
-      const slug = encodeURIComponent(queryTerm.replace(/\s+/g, '_'));
-      const wr = await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${slug}`, {
-        headers: { 'User-Agent': 'PramanDesk/1.0 (+https://praman-desk.vercel.app)', Accept: 'application/json' },
-        signal: AbortSignal.timeout(4000)
-      });
-      if (wr.ok) {
-        const wj = await wr.json();
-        if (wj?.extract && /mine|gold|copper|mineral|deposit|ore|shaft|geolog/i.test(wj.extract)) {
-          wikiSummary = {
-            title: wj.title,
-            extract: String(wj.extract).slice(0, 360),
-            url: wj.content_urls?.desktop?.page || `https://en.wikipedia.org/wiki/${slug}`
-          };
-          citations.push({ source: 'Wikipedia Geological Reference', title: wj.title, url: wikiSummary.url });
-        }
-      }
-    } catch {
-      // Non-fatal
-    }
-  }
-
-  if (!citations.length) {
-    return {
-      ...base,
-      live_survey_checked: true,
-      citations: []
-    };
-  }
-
-  const extraNote = gsqRecords.length
-    ? `Live GSQ Open Data CKAN returned ${gsqRecords.length} catalog record(s), top: "${gsqRecords[0].title}".`
-    : `Public geological reference found: "${wikiSummary.title}" — ${wikiSummary.extract}`;
-
-  const publicSummary = `${base.site} (${base.country}) — Public Geological Survey Match: ${extraNote} Production tonnage remains pending primary statutory reconciliation.`;
-
+function composeResult(base, built, extra = {}) {
+  const { profile, summary } = built;
+  const wiki = extra.wiki || null;
   return {
     ...base,
-    verdict: 'PUBLIC_SURVEY_MATCH_UNRECONCILED',
-    status: 'public_catalog_citations_found',
-    confidence: 0.55,
+    ...extra.fields,
+    site: profile.name,
+    goldfield: profile.location?.description || base.goldfield,
+    state: extra.fields?.state || profile.location?.state || base.state,
+    country: extra.fields?.country || profile.location?.country || base.country,
+    summary,
+    explanation: summary,
+    reason: summary,
+    answer: summary,
+    results: [summary],
+    profile,
+    citations: citationsFrom(profile),
     live_survey_checked: true,
-    gsq_catalog_hits: gsqRecords,
-    reference_extract: wikiSummary,
-    citations,
-    summary: publicSummary,
-    explanation: publicSummary
+    gsq_catalog_hits: (profile.gsq_records || []).map((r) => ({ title: `${r.name} (GSQ site ${r.site_no})`, organization: 'Geological Survey of Queensland', url: r.url, notes: [r.mine_status, r.main_commodity, r.locality].filter(Boolean).join(', ') })),
+    reference_extract: wiki ? { title: wiki.title, extract: String(wiki.intro || '').slice(0, 360), url: wiki.url } : (base.reference_extract || null)
+  };
+}
+
+// Names shared with places elsewhere: default to the best-known goldfield
+const AMBIGUOUS_NAMES = { bendigo: 'Bendigo VIC', ballarat: 'Ballarat VIC' };
+
+export async function lookupPublicGeologicalSurvey(rawInput = '') {
+  const trimmed = String(rawInput || '').trim();
+  const rawText = AMBIGUOUS_NAMES[trimmed.toLowerCase()] || rawInput;
+  const base = evaluateMiningIntelligencePrompt(rawText);
+  if (!base) return null;
+  const curated = base.verdict === 'VERIFIED_HISTORICAL_RECORD' && base.confidence >= 0.9;
+  const curatedQld = curated && base.state === 'Queensland';
+
+  if (curatedQld) {
+    const gsq = base.site_no ? await deadline(gsqRecordsForSite(base.site_no), 6000, []) : [];
+    let owner = null;
+    if (base.site === 'Mount Morgan Mine') {
+      const w = await deadline(resolveKnownTitle('Mount Morgan Mine', base.site), 5000, null);
+      owner = w?.wiki?.infobox?.owner || null;
+    }
+    const built = buildCuratedProfile({ ...base, __owner: owner }, gsq);
+    return composeResult(base, built, {
+      fields: { status: 'verified_gsq_record', provenance: { ...(base.provenance || {}), authority: 'Geological Survey of Queensland (GSQ) and Queensland Government records', source_url: built.profile.sources[0]?.url || base.provenance?.source_url } }
+    });
+  }
+  if (base.site === 'Queensland Historical Goldfields (Overview)') {
+    const summary = String(base.summary || '').replace(/^HISTORICAL MINING INTELLIGENCE:\s*/i, '').replace(/ Ground truth indexed via.*$/i, '');
+    return { ...base, summary, explanation: summary, reason: summary, answer: summary, results: [summary], citations: [{ source: 'Geological Survey of Queensland', title: 'GSQ mineral occurrence data', url: 'https://www.business.qld.gov.au/industries/mining-energy-water/resources/geoscience-information/maps-datasets/digital-data/mineral-occurrence' }] };
+  }
+
+  const known = curated ? KNOWN_WIKI_TITLES.find(([re]) => re.test(rawText)) : null;
+  let res = known ? await deadline(resolveKnownTitle(known[1], base.site), 6000, null) : null;
+  if (!res) res = await deadline(resolveMineLive(rawText), 7500, null);
+  if ((!res || (!res.gsq?.length && !res.wiki)) && curated) {
+    const alias = String(base.site).replace(/\s*\(.*?\)\s*/g, ' ').replace(/\b(?:Disseminated Gold Deposits|Basin Goldfields|Gold Fields \(KGF\)|Gold District)\b/i, '').trim();
+    const second = await deadline(resolveMineLive(alias), 6000, null);
+    if (second && (second.gsq?.length || second.wiki)) res = second;
+  }
+  if (res && !curated) {
+    // A misspelling (for example "Mt Morgn") resolves to a mine that has a curated Queensland dossier
+    for (const probe of [res.gsq?.[0]?.site_no && String(res.gsq[0].site_no), res.wiki && !res.wiki.partial && res.wiki.title].filter(Boolean)) {
+      const b2 = evaluateMiningIntelligencePrompt(probe);
+      if (b2 && b2.verdict === 'VERIFIED_HISTORICAL_RECORD' && b2.state === 'Queensland' && !/Overview/.test(b2.site)) {
+        const out = await lookupPublicGeologicalSurvey(probe);
+        if (out?.profile && String(rawText).trim().toLowerCase() !== probe.toLowerCase()) out.profile.notes = [`Matched "${String(rawText).trim()}" to ${out.site}.`, ...(out.profile.notes || [])];
+        return out;
+      }
+    }
+  }
+  const built = res ? buildLiveProfile(res) : null;
+  if (built) {
+    const both = built.profile.coverage === 'gsq_and_public';
+    if (curated && !built.profile.in_gsq_dataset && !built.profile.outside_gsq_dataset) {
+      built.profile.outside_gsq_dataset = true;
+      built.profile.label = 'Public sources, outside GSQ dataset';
+      built.profile.notes = [...(built.profile.notes || []), 'This site is outside Queensland, so the Geological Survey of Queensland register does not cover it. Details are from public references.'];
+    }
+    return composeResult({
+      site: built.profile.name, goldfield: null, discovery: undefined, geology: undefined,
+      state: null, country: null, status: curated ? 'public_reference_profile' : 'public_catalog_citations_found',
+      // Well-known mines elsewhere keep the established verified-record verdict; the profile label states they are outside the GSQ dataset
+      verdict: curated ? 'VERIFIED_HISTORICAL_RECORD' : 'PUBLIC_SURVEY_MATCH_UNRECONCILED',
+      confidence: curated ? 0.9 : (both ? 0.8 : (res.wiki?.partial ? 0.5 : 0.6)),
+      provenance: { source_kind: 'registry', source_url: built.profile.sources[0]?.url, authority: built.profile.in_gsq_dataset ? 'Geological Survey of Queensland register and Wikipedia' : 'Wikipedia and Wikidata (outside the GSQ dataset)' }
+    }, built, { wiki: res.wiki, fields: curated ? { state: base.state, country: base.country } : undefined });
+  }
+  if (curated) {
+    // Live sources unreachable: fall back to the stored record, labelled as outside the GSQ dataset
+    const built2 = buildCuratedProfile(base, []);
+    built2.profile.coverage = 'public_reference';
+    built2.profile.in_gsq_dataset = false;
+    built2.profile.label = 'Public sources, outside GSQ dataset';
+    built2.profile.sources = [{ name: base.provenance?.authority || 'Public geological references', detail: base.site, url: base.provenance?.source_url }].filter((s) => s.url);
+    built2.profile.notes = ['This site is outside Queensland, so the Geological Survey of Queensland register does not cover it. Details are from public references.'];
+    return composeResult({ ...base, verdict: 'PUBLIC_SURVEY_MATCH_UNRECONCILED', status: 'public_reference_profile', confidence: 0.6, provenance: { source_kind: 'registry', source_url: base.provenance?.source_url, authority: base.provenance?.authority } }, built2);
+  }
+  const none = buildNoMatch(res || { query: String(rawText).trim() });
+  return {
+    ...base,
+    site: String(rawText).trim() || base.site,
+    goldfield: 'No matching record',
+    state: null, country: null,
+    verdict: 'UNVERIFIED_PROSPECT',
+    status: 'unverified_mineral_occurrence',
+    confidence: 0.2,
+    summary: none.summary, explanation: none.summary, reason: none.summary, answer: none.summary, results: [none.summary],
+    profile: none.profile,
+    citations: [],
+    live_survey_checked: true,
+    provenance: { source_kind: 'registry_query', source_url: none.profile.sources[0].url, authority: 'Geological Survey of Queensland register, Wikipedia' }
   };
 }
 

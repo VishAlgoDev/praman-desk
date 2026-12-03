@@ -30,126 +30,53 @@
     .mono { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace; }
     .tabular { font-variant-numeric: tabular-nums; }
     .container { max-inline-size: 72rem; margin-inline: auto; padding: 1.25rem; }
-    header.topbar {
-      border-block-end: 1px solid var(--border);
-      background: var(--surface);
-    }
-    .topbar-inner {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 0.75rem;
-    }
+    header.topbar { border-block-end: 1px solid var(--border); background: var(--surface); }
+    .topbar-inner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; }
     .brand { display: flex; align-items: center; gap: 0.65rem; font-weight: 700; text-decoration: none; color: var(--text); }
     nav ul { list-style: none; display: flex; flex-wrap: wrap; gap: 1rem; margin: 0; padding: 0; }
     nav a { color: var(--muted); text-decoration: none; font-size: 0.92rem; }
     nav a:hover, nav a:focus-visible { color: var(--text); outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+    a { color: var(--info); }
     .hero { margin-block: 1.25rem; }
     .eyebrow { display: inline-block; font-size: 0.78rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--info); font-weight: 600; }
     h1 { margin: 0.35rem 0; font-size: clamp(1.5rem, 2.5vw, 2.1rem); }
-    .lead { color: var(--muted); margin: 0; max-inline-size: 62ch; }
-    .card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 1.25rem;
-      margin-block: 1rem;
-    }
-    .search-grid {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.75rem;
-      align-items: flex-end;
-    }
+    h2 { font-size: 1.05rem; margin: 1.4rem 0 0.5rem; }
+    .lead { color: var(--muted); margin: 0; max-inline-size: 66ch; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 1.25rem; margin-block: 1rem; }
+    .search-grid { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: flex-end; }
     .field { display: flex; flex-direction: column; gap: 0.35rem; flex: 1; min-inline-size: 16rem; }
     label { font-size: 0.85rem; font-weight: 600; color: var(--muted); }
     #gr-au-query { flex: 1; min-inline-size: 16rem; }
     input[type="search"] {
-      font: inherit;
-      font-size: max(1rem, 1em);
-      min-height: 48px;
-      padding: 0.65rem 0.85rem;
-      border-radius: 8px;
-      border: 1px solid #334155;
-      background: var(--bg);
-      color: var(--text);
+      font: inherit; font-size: max(1rem, 1em); min-height: 48px; padding: 0.65rem 0.85rem; border-radius: 8px;
+      border: 1px solid #334155; background: var(--bg); color: var(--text);
     }
-    input:focus-visible, button:focus-visible, a:focus-visible {
-      outline: 3px solid var(--accent);
-      outline-offset: 2px;
-    }
+    input:focus-visible, button:focus-visible, a:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
     .btn-row { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-block-start: 0.85rem; }
     button, .btn-link {
-      font: inherit;
-      font-size: 0.9rem;
-      font-weight: 600;
-      min-height: 44px;
-      padding: 0.5rem 0.9rem;
-      border-radius: 8px;
-      border: 1px solid #334155;
-      background: var(--surface-2);
-      color: var(--text);
-      cursor: pointer;
-      text-decoration: none;
-      display: inline-flex;
-      align-items: center;
-      gap: 0.4rem;
+      font: inherit; font-size: 0.9rem; font-weight: 600; min-height: 44px; padding: 0.5rem 0.9rem; border-radius: 8px;
+      border: 1px solid #334155; background: var(--surface-2); color: var(--text); cursor: pointer; text-decoration: none;
+      display: inline-flex; align-items: center; gap: 0.4rem;
     }
     button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
     button:disabled { opacity: 0.6; cursor: wait; }
-    .verdict-banner {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      align-items: center;
-      gap: 0.75rem;
-      padding-block-end: 0.75rem;
-      border-block-end: 1px solid var(--border);
-    }
-    .pill {
-      display: inline-block;
-      padding: 0.25rem 0.75rem;
-      border-radius: 999px;
-      font-size: 0.78rem;
-      font-weight: 700;
-      border: 1px solid currentColor;
-    }
+    .hint { display: block; font-size: 0.8rem; color: var(--muted); margin-top: 0.35rem; }
+    .verdict-banner { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.75rem; padding-block-end: 0.75rem; border-block-end: 1px solid var(--border); }
+    .pill { display: inline-block; padding: 0.25rem 0.75rem; border-radius: 999px; font-size: 0.78rem; font-weight: 700; border: 1px solid currentColor; }
     .pill.ok { color: var(--ok); }
     .pill.info { color: var(--info); }
     .pill.warn { color: var(--warn); }
-    .kv-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
-      gap: 0.85rem;
-      margin-block: 1rem;
-    }
+    .summary { margin-block: 0.9rem; max-inline-size: 80ch; }
+    .kv-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 0.85rem; margin-block: 1rem; }
     .kv-box { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 0.75rem; }
     .kv-box dt { font-size: 0.75rem; text-transform: uppercase; color: var(--muted); }
     .kv-box dd { margin: 0.25rem 0 0; font-weight: 600; overflow-wrap: anywhere; }
-    .table-wrapper {
-      overflow: auto;
-      max-inline-size: 100%;
-      container-type: inline-size;
-      margin-block-start: 1rem;
-      border: 1px solid var(--border);
-      border-radius: 8px;
-    }
+    ul.plain { margin: 0.3rem 0 0; padding-inline-start: 1.1rem; }
+    ul.plain li { margin-block: 0.3rem; max-inline-size: 85ch; }
+    .table-wrapper { overflow: auto; max-inline-size: 100%; container-type: inline-size; margin-block-start: 0.5rem; border: 1px solid var(--border); border-radius: 8px; }
     table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 0.9rem; }
-    caption { text-align: left; font-weight: 700; padding: 0.75rem; color: var(--text); }
-    thead th {
-      position: sticky;
-      inset-block-start: 0;
-      background: var(--surface-2);
-      text-align: left;
-      padding: 0.65rem 0.75rem;
-      border-block-end: 1px solid var(--border);
-    }
-    tbody th, tbody td {
-      padding: 0.65rem 0.75rem;
-      border-block-end: 1px solid var(--border);
-      vertical-align: top;
-    }
+    thead th { background: var(--surface-2); text-align: left; padding: 0.6rem 0.75rem; border-block-end: 1px solid var(--border); }
+    tbody th, tbody td { padding: 0.6rem 0.75rem; border-block-end: 1px solid var(--border); vertical-align: top; }
     tbody th { font-weight: 600; text-align: left; }
     @container (width < 580px) {
       table, thead, tbody, tr, th, td { display: block; }
@@ -157,10 +84,18 @@
       tbody tr { margin-block-end: 1rem; border: 1px solid var(--border); border-radius: 8px; padding: 0.5rem; }
       tbody td::before { content: attr(data-label) ": "; font-weight: 700; color: var(--muted); }
     }
+    .muted { color: var(--muted); }
+    .note { margin-block: 0.6rem; padding: 0.6rem 0.8rem; border-inline-start: 3px solid var(--info); background: var(--bg); border-radius: 4px; font-size: 0.9rem; }
+    .loading { display: flex; align-items: center; gap: 0.6rem; color: var(--muted); }
+    .spinner { inline-size: 14px; block-size: 14px; border: 2px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    @media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
     @media print {
-      header.topbar, search, .no-print { display: none !important; }
+      header.topbar, search, .no-print, #gr-au-card { display: none !important; }
       body { background: #fff; color: #000; }
       .card, .kv-box { border-color: #cbd5e1; background: #fff; color: #000; }
+      .muted, .kv-box dt { color: #475569; }
+      a { color: #1d4ed8; }
     }
   </style>
 </head>
@@ -180,9 +115,9 @@
 
   <main class="container">
     <section class="hero">
-      <span class="eyebrow">Mining site verification</span>
-      <h1>Verify a mine, goldfield or tenure</h1>
-      <p class="lead">Search a Queensland mine or goldfield by name or Geological Survey of Queensland (GSQ) site ID. Praman checks it against GSQ records and open survey catalogues, reconciles production figures, screens sanctions lists and produces a downloadable report. No account, wallet or API key is needed.</p>
+      <span class="eyebrow">Mining intelligence</span>
+      <h1>Look up any mine, goldfield or site number</h1>
+      <p class="lead">Search by mine name, town, or Geological Survey of Queensland (GSQ) site number. Each report combines the GSQ mineral occurrence register with public references, lists its sources, and downloads as JSON or Markdown. No account, wallet or API key is needed.</p>
     </section>
 
     <section class="card">
@@ -190,33 +125,36 @@
         <form id="gr-form" action="/gold-rush" method="GET">
           <div class="search-grid">
             <div class="field">
-              <label for="gr-query">Mine name, GSQ site ID, goldfield or mineral occurrence</label>
+              <label for="gr-query">Mine name, GSQ site number or goldfield</label>
               <input type="search" id="gr-query" name="siteNo" value="494270" required autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="search" aria-describedby="gr-hint">
             </div>
-            <button type="submit" id="gr-submit" class="primary">Run audit</button>
+            <button type="submit" id="gr-submit" class="primary">Search</button>
           </div>
-          <span id="gr-hint" style="display:block;font-size:0.8rem;color:var(--muted);margin-top:0.35rem">Full dossiers: Mount Morgan (494270), Tyrconnel (43836), Charters Towers, Palmer River, Ravenswood. Any other name returns matching public survey records and is marked as not yet reconciled.</span>
+          <span id="gr-hint" class="hint">Queensland sites are matched against the GSQ register (about 20,000 mines and occurrences). Mines elsewhere are matched against public references and labelled as outside the GSQ dataset. Common misspellings and "Mt" for Mount are handled.</span>
         </form>
       </search>
 
-      <div class="btn-row no-print">
+      <div class="btn-row no-print" aria-label="Example searches">
         <button type="button" data-preset="494270">Mount Morgan (494270)</button>
-        <button type="button" data-preset="43836">Tyrconnel (43836)</button>
         <button type="button" data-preset="Charters Towers">Charters Towers</button>
-        <button type="button" data-preset="Palmer River">Palmer River</button>
-        <button type="button" data-preset="Ravenswood">Ravenswood</button>
-        <button type="button" data-preset="Kidston Gold Mine">Kidston Gold Mine (survey match only)</button>
-        <button type="button" data-preset="999999">Unknown site 999999 (expected: unverified)</button>
+        <button type="button" data-preset="Kidston">Kidston</button>
+        <button type="button" data-preset="Mount Isa">Mount Isa</button>
+        <button type="button" data-preset="Ernest Henry">Ernest Henry</button>
+        <button type="button" data-preset="Cracow">Cracow</button>
+        <button type="button" data-preset="Kalgoorlie Super Pit">Kalgoorlie Super Pit (WA)</button>
+        <button type="button" data-preset="Bendigo VIC">Bendigo (VIC)</button>
+        <button type="button" data-preset="Carlin Nevada">Carlin (Nevada)</button>
+        <button type="button" data-preset="999999">Site 999999 (no record)</button>
       </div>
     </section>
 
     <section id="gr-result" class="card" role="status" aria-live="polite">
-      Loading dossier for 494270...
+      <div class="loading"><span class="spinner" aria-hidden="true"></span><span>Loading report...</span></div>
     </section>
 
-    <section class="card" aria-labelledby="gr-au-heading">
-      <h2 id="gr-au-heading" style="margin-top:0;font-size:1.1rem">Australian company check (ASIC register)</h2>
-      <p style="margin:0.25rem 0 0.85rem;color:var(--muted);font-size:0.9rem">Look up a tenure holder or operator by company name, ACN or ABN. Results come from the Australian ASIC company register and exclude foreign companies with the same name.</p>
+    <section class="card" id="gr-au-card" aria-labelledby="gr-au-heading">
+      <h2 id="gr-au-heading" style="margin-top:0">Australian company check (ASIC register)</h2>
+      <p class="muted" style="margin:0.25rem 0 0.85rem;font-size:0.9rem">Look up a tenure holder or operator by company name, ACN or ABN. Results come from the Australian ASIC company register and exclude foreign companies with the same name.</p>
       <form id="gr-au-form" class="search-grid" novalidate>
         <input id="gr-au-query" type="search" value="JUBILEE METALS LIMITED" placeholder="Company name, ACN or ABN" aria-label="Australian company name or ACN" required />
         <button id="gr-au-submit" type="submit">Check company</button>
@@ -231,173 +169,238 @@
       const input = document.getElementById("gr-query");
       const submitBtn = document.getElementById("gr-submit");
       const out = document.getElementById("gr-result");
-      let currentDossier = null;
-      let currentAggregate = null;
+      let current = null;
+      let runId = 0;
 
       const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+      const safeUrl = (u) => (/^https?:\/\//i.test(String(u || "")) ? String(u) : "");
+      const link = (u, text) => (safeUrl(u) ? `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(text || u)}</a>` : esc(text || ""));
+      const slugOf = (s) => String(s || "mine").toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "mine";
 
       function downloadFile(name, text, mime) {
         const blob = new Blob([text], { type: mime });
+        const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
-        a.href = URL.createObjectURL(blob);
+        a.href = url;
         a.download = name;
+        document.body.appendChild(a);
         a.click();
-        URL.revokeObjectURL(a.href);
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1500);
       }
 
-      function toMarkdown(d, agg) {
-        const a = d.audit || {};
-        const att = d.attestation || {};
-        const cites = Array.isArray(d.citations) && d.citations.length
-          ? d.citations.map((c) => `- [${c.source}] ${c.title}: ${c.url}`).join("\n")
-          : "- No survey catalogue records matched.";
-        const prov = d.provenance || {};
-        const miners = d.verified && Array.isArray(agg?.minerEvaluations) ? agg.minerEvaluations : [];
-        return [
-          `# Praman Gold Rush Report: ${d.siteName || d.siteNo}`,
-          `- **Verdict:** ${verdictLabel(d)}`,
-          `- **Site / Tenure:** ${d.siteNo} · ${d.tenure || "-"}`,
-          `- **Goldfield:** ${d.goldfield || "-"} (${d.jurisdiction || "-"})`,
-          `- **Confidence:** ${(Number(d.confidence || 0) * 100).toFixed(0)}%`,
-          `- **Reconciliation score:** ${Number(a.wasmScoreBps ?? 0)} bps`,
-          `- **Source:** ${prov.authority || "-"}${prov.source_url ? ` (${prov.source_url})` : ""}`,
-          `- **Attestation seal:** ${att.seal || "-"}`,
-          `- **Generated:** ${new Date().toISOString()}`,
-          "",
-          "## Summary",
-          d.summary || "",
-          "",
-          "## Survey records",
-          cites,
-          "",
-          "## Miner evaluations",
-          miners.length
-            ? miners.map((m) => `- ${m.minerId}: ${m.scoreBps ?? "-"} bps, ${m.accepted ? "accepted" : "rejected"}${m.findings?.productionClaim ? `, production ${m.findings.productionClaim}` : ""}`).join("\n")
-            : "- No miner evaluations returned for this site."
-        ].join("\n");
+      const verdictClass = (r) => (r.verdict === "VERIFIED_HISTORICAL_RECORD" && !(r.profile && r.profile.outside_gsq_dataset) ? "ok" : (r.verdict === "UNVERIFIED_PROSPECT" ? "warn" : "info"));
+      const fmtCoord = (loc) => (loc && loc.lat != null && loc.lon != null ? `${Number(loc.lat).toFixed(4)}, ${Number(loc.lon).toFixed(4)}` : "");
+
+      function facts(p) {
+        const loc = p.location || {};
+        const place = [loc.description, [loc.state, loc.country].filter(Boolean).join(", ")].filter(Boolean).join(" · ");
+        const rec = (p.gsq_records || [])[0];
+        const rows = [
+          ["Location", place],
+          ["Coordinates", loc.map_url ? `<a href="${esc(loc.map_url)}" target="_blank" rel="noopener" class="mono tabular">${esc(fmtCoord(loc))}</a> (map)` : ""],
+          ["Commodities", (p.commodities || []).map((c) => c.name).join(", ")],
+          ["Status", p.status],
+          ["Operator", p.operator],
+          ["Owner", p.owner],
+          ["Opened", p.opened],
+          ["Closed", p.closed],
+          ["Active years", p.active_years],
+          ["Deposit size (GSQ)", p.deposit_size],
+          ["Workings", p.workings],
+          ["GSQ site number", rec ? String(rec.site_no) : ""]
+        ].filter(([, v]) => v);
+        return rows.map(([k, v]) => `<div class="kv-box"><dt>${esc(k)}</dt><dd>${k === "Coordinates" ? v : esc(v)}</dd></div>`).join("");
       }
 
-      const VERDICT_LABELS = {
-        PRAMAN_VERIFIED: "Verified",
-        PUBLIC_SURVEY_MATCH_UNRECONCILED: "Survey match, not reconciled",
-        UNVERIFIED_PROSPECT: "Unverified"
-      };
-      const verdictLabel = (d) => VERDICT_LABELS[d.verdict] || d.verdict || "Unverified";
+      function listBlock(title, items) {
+        const xs = (items || []).filter(Boolean);
+        return xs.length ? `<h2>${esc(title)}</h2><ul class="plain">${xs.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : "";
+      }
+
+      function renderReport(r, q) {
+        const p = r.profile || {};
+        const prod = p.production || [];
+        const others = p.other_gsq_records || [];
+        const same = p.same_name_elsewhere || [];
+        const alts = p.alternatives || [];
+        const sources = p.sources || [];
+        const notes = p.notes || [];
+        const loc = p.location || {};
+        const sub = [[loc.state, loc.country].filter(Boolean).join(", "), p.label].filter(Boolean).join(" · ");
+        const noMatch = r.verdict === "UNVERIFIED_PROSPECT";
+
+        return `
+          <div class="verdict-banner">
+            <div>
+              <h2 style="margin:0;font-size:1.3rem">${esc(r.site || q)}</h2>
+              <div class="muted" style="font-size:0.85rem">${esc(sub)}</div>
+            </div>
+            <span class="pill ${verdictClass(r)}">${esc(noMatch ? "No record found" : (p.outside_gsq_dataset ? "Outside GSQ dataset" : (r.verdict === "VERIFIED_HISTORICAL_RECORD" ? "Verified record" : "Sourced profile")))}</span>
+          </div>
+          ${notes.map((n) => `<p class="note">${esc(n)}</p>`).join("")}
+          <p class="summary">${esc(r.summary || "")}</p>
+
+          <div class="btn-row no-print">
+            <button type="button" id="gr-dl-json">Download JSON</button>
+            <button type="button" id="gr-dl-md">Download Markdown report</button>
+            <button type="button" id="gr-print-btn">Print / Save PDF</button>
+            <a class="btn-link" href="/api/miner/gold-rush?query=${encodeURIComponent(q)}" target="_blank" rel="noopener">Raw JSON API</a>
+          </div>
+
+          ${noMatch ? "" : `<dl class="kv-grid">${facts(p)}</dl>`}
+
+          ${prod.length ? `<h2>Production and resource figures</h2>
+            <div tabindex="0" role="region" aria-label="Production figures" class="table-wrapper"><table>
+              <thead><tr><th>Item</th><th>Figure</th><th>Source</th></tr></thead>
+              <tbody>${prod.map((x) => `<tr><th scope="row">${esc(x.label)}</th><td data-label="Figure">${esc(x.value)}</td><td data-label="Source">${esc(x.source || "")}</td></tr>`).join("")}</tbody>
+            </table></div>` : ""}
+
+          ${listBlock("History", p.history)}
+          ${listBlock("Geology", p.geology)}
+
+          ${others.length ? `<h2>Other GSQ records with a similar name</h2>
+            <div tabindex="0" role="region" aria-label="Other GSQ records" class="table-wrapper"><table>
+              <thead><tr><th>Site</th><th>Name</th><th>Status</th><th>Commodity</th><th>Location</th></tr></thead>
+              <tbody>${others.map((x) => `<tr><th scope="row" class="mono">${esc(x.site_no)}</th><td data-label="Name">${esc(x.name)}</td><td data-label="Status">${esc(x.status || "")}</td><td data-label="Commodity">${esc(x.commodity || "")}</td><td data-label="Location">${esc(x.locality || "")}</td></tr>`).join("")}</tbody>
+            </table></div>
+            <div class="btn-row no-print">${others.slice(0, 4).map((x) => `<button type="button" data-preset="${esc(x.site_no)}">Open ${esc(x.name)} (${esc(x.site_no)})</button>`).join("")}</div>` : ""}
+
+          ${same.length ? `<p class="note">Queensland also has a site with this name: ${same.map((x) => `${esc(x.name)} (GSQ site ${esc(x.site_no)}${x.locality ? `, ${esc(x.locality)}` : ""})`).join("; ")}. <button type="button" data-preset="${esc(same[0].site_no)}">Open it</button></p>` : ""}
+
+          ${alts.length ? `<h2>Other possible matches</h2><ul class="plain">${alts.map((x) => `<li>${link(x.url, x.title)}${x.description ? ` <span class="muted">(${esc(x.description)})</span>` : ""} <button type="button" data-preset="${esc(x.title)}" class="no-print" style="min-height:32px;padding:0.15rem 0.6rem">Search this</button></li>`).join("")}</ul>` : ""}
+
+          ${noMatch && p.suggestion ? `<div class="btn-row no-print"><button type="button" data-preset="${esc(String(p.suggestion).replace(/ goldfields?$/i, ""))}">Search "${esc(String(p.suggestion).replace(/ goldfields?$/i, ""))}"</button></div>` : ""}
+
+          <div id="gr-check"></div>
+
+          ${sources.length ? `<h2>Sources</h2>
+            <div tabindex="0" role="region" aria-label="Sources" class="table-wrapper"><table>
+              <thead><tr><th>Source</th><th>Record</th><th>Link</th></tr></thead>
+              <tbody>${sources.map((s) => `<tr><th scope="row">${esc(s.name)}</th><td data-label="Record">${esc(s.detail || "")}</td><td data-label="Link">${link(s.url, s.url)}</td></tr>`).join("")}</tbody>
+            </table></div>
+            <p class="muted" style="font-size:0.8rem;margin-block-start:0.6rem">Retrieved ${esc(p.as_of ? new Date(p.as_of).toUTCString() : new Date().toUTCString())}. Wikipedia text is used under CC BY-SA.</p>` : ""}
+        `;
+      }
+
+      function toMarkdown(r, check) {
+        const p = r.profile || {};
+        const loc = p.location || {};
+        const L = [];
+        L.push(`# Gold Rush report: ${r.site}`);
+        L.push("");
+        L.push(`- **Coverage:** ${p.label || "-"}`);
+        L.push(`- **Record status:** ${r.verdict === "VERIFIED_HISTORICAL_RECORD" && !p.outside_gsq_dataset ? "Verified against GSQ and Queensland Government records" : (r.verdict === "UNVERIFIED_PROSPECT" ? "No record found" : "Sourced from public records")}`);
+        const place = [loc.description, loc.state, loc.country].filter(Boolean).join(", ");
+        if (place) L.push(`- **Location:** ${place}`);
+        if (loc.lat != null) L.push(`- **Coordinates:** ${Number(loc.lat).toFixed(4)}, ${Number(loc.lon).toFixed(4)} (${loc.map_url || ""})`);
+        if ((p.commodities || []).length) L.push(`- **Commodities:** ${p.commodities.map((c) => c.name).join(", ")}`);
+        for (const [k, v] of [["Status", p.status], ["Operator", p.operator], ["Owner", p.owner], ["Opened", p.opened], ["Closed", p.closed], ["Active years", p.active_years], ["Deposit size (GSQ)", p.deposit_size], ["Workings", p.workings]]) if (v) L.push(`- **${k}:** ${v}`);
+        if ((p.gsq_records || [])[0]) L.push(`- **GSQ site number:** ${p.gsq_records[0].site_no}`);
+        L.push(`- **Generated:** ${new Date().toISOString()}`);
+        L.push("", "## Summary", r.summary || "");
+        for (const n of (p.notes || [])) L.push("", n);
+        if ((p.production || []).length) { L.push("", "## Production and resource figures"); for (const x of p.production) L.push(`- ${x.label}: ${x.value} (${x.source || "source not stated"})`); }
+        if ((p.history || []).length) { L.push("", "## History"); for (const x of p.history) L.push(`- ${x}`); }
+        if ((p.geology || []).length) { L.push("", "## Geology"); for (const x of p.geology) L.push(`- ${x}`); }
+        if ((p.other_gsq_records || []).length) { L.push("", "## Other GSQ records with a similar name"); for (const x of p.other_gsq_records) L.push(`- ${x.site_no} ${x.name}: ${[x.status, x.commodity, x.locality].filter(Boolean).join(", ")}`); }
+        if (check && check.ok) { L.push("", "## Owner and operator checks"); for (const x of check.lines) L.push(`- ${x}`); }
+        L.push("", "## Sources");
+        for (const s of (p.sources || [])) L.push(`- ${s.name}${s.detail ? ` (${s.detail})` : ""}: ${s.url || "-"}`);
+        L.push("", "Wikipedia text is used under CC BY-SA.");
+        return L.join("\n");
+      }
 
       async function readJson(res) {
-        try { return await res.json(); } catch { return {}; }
+        try { return await res.json(); } catch { return null; }
       }
 
-      async function runAudit(query) {
+      function holderNames(p) {
+        const raw = [p.owner, p.operator].filter(Boolean).join(", ");
+        const names = raw.split(/,|;|\band\b/).map((x) => x.replace(/\(.*?\)/g, "").trim()).filter((x) => x.length > 2 && !/^(subsidiary of|private|public|unknown)/i.test(x));
+        return [...new Set(names)].slice(0, 2);
+      }
+
+      async function loadCheck(q, r, id) {
+        const box = document.getElementById("gr-check");
+        const p = r.profile || {};
+        const names = holderNames(p);
+        if (!box || !names.length) return;
+        box.innerHTML = `<h2>Owner and operator checks</h2><div class="loading"><span class="spinner" aria-hidden="true"></span><span>Screening ${esc(names.join(" and "))} against sanctions lists...</span></div>`;
+        const lines = [];
+        for (const n of names) {
+          try {
+            const res = await fetch(`/api/miner/sanctions-screen?name=${encodeURIComponent(n)}`);
+            const s = await readJson(res);
+            if (id !== runId) return;
+            if (s && s.screened !== false) lines.push(`${n}: ${s.matched || s.review_required ? "possible sanctions match, review required" : "no match on the OFAC, EU or UN sanctions lists"}`);
+          } catch { /* skip */ }
+        }
+        if (id !== runId) return;
+        if (!lines.length) { box.innerHTML = ""; return; }
+        current.check = { ok: true, lines };
+        box.innerHTML = `<h2>Owner and operator checks</h2><ul class="plain">${lines.map((x) => `<li>${esc(x)}</li>`).join("")}</ul><div class="btn-row no-print"><button type="button" id="gr-au-fill">Look up ${esc(names[0])} in the Australian company register</button></div>`;
+        document.getElementById("gr-au-fill")?.addEventListener("click", () => {
+          document.getElementById("gr-au-query").value = names[0];
+          document.getElementById("gr-au-form").requestSubmit();
+          document.getElementById("gr-au-card").scrollIntoView({ behavior: "smooth" });
+        });
+      }
+
+      async function runAudit(query, push) {
         const q = String(query || "").trim() || "494270";
+        const id = ++runId;
         submitBtn.disabled = true;
-        out.innerHTML = `<p>Checking <strong>${esc(q)}</strong> against GSQ records, open survey catalogues and sanctions lists...</p>`;
+        out.innerHTML = `<div class="loading"><span class="spinner" aria-hidden="true"></span><span>Searching the GSQ register and public references for <strong>${esc(q)}</strong>...</span></div>`;
         try {
-          const [dosRes, aggRes] = await Promise.all([
-            fetch(`/api/verify/mine-dossier?siteNo=${encodeURIComponent(q)}`),
-            fetch(`/api/gold-rush/aggregate?site=${encodeURIComponent(q)}`)
-          ]);
-          const d = await readJson(dosRes);
-          const agg = await readJson(aggRes);
-          if (!d || (!d.verdict && !d.siteName)) throw new Error(`The audit service returned HTTP ${dosRes.status} with no result. Try again in a moment.`);
-          currentDossier = d;
-          currentAggregate = agg;
+          const ctl = new AbortController();
+          const timer = setTimeout(() => ctl.abort(), 20000);
+          let res;
+          try { res = await fetch(`/api/miner/gold-rush?query=${encodeURIComponent(q)}`, { signal: ctl.signal }); } finally { clearTimeout(timer); }
+          const r = await readJson(res);
+          if (id !== runId) return;
+          if (!r || !r.verdict) throw new Error(res.ok ? "The service returned an empty result." : `The service returned HTTP ${res.status}.`);
+          if (!r.profile) r.profile = { name: r.site, label: "", location: {}, sources: (r.citations || []).map((c) => ({ name: c.source, detail: c.title, url: c.url })) };
+          current = { query: q, result: r, check: null };
+          out.innerHTML = renderReport(r, q);
 
-          const pillClass = d.verified ? "ok" : (d.verdict === "PUBLIC_SURVEY_MATCH_UNRECONCILED" ? "info" : "warn");
-          const a = d.audit || {};
-          const att = d.attestation || {};
-          const prov = d.provenance || {};
-          const prod = a.historicalProduction || {};
-          const cites = Array.isArray(d.citations) ? d.citations : [];
-          const miners = d.verified && Array.isArray(agg.minerEvaluations) ? agg.minerEvaluations : [];
-          const discrepancies = Array.isArray(agg.discrepancies) ? agg.discrepancies : [];
-          const sanctions = a.sanctionsScreening ? (a.sanctionsScreening.status || "Screened") : "Not screened (no record matched)";
-          const provLink = /^https?:\/\//i.test(String(prov.source_url || "")) ? `<a href="${esc(prov.source_url)}" target="_blank" rel="noopener">${esc(prov.authority || prov.source_url)}</a>` : esc(prov.authority || "-");
-
-          out.innerHTML = `
-            <div class="verdict-banner">
-              <div>
-                <h2 style="margin:0">${esc(d.siteName || q)}</h2>
-                <div class="mono" style="font-size:0.82rem;color:var(--muted)">${esc(d.goldfield || "-")} · ${esc(d.jurisdiction || "-")}</div>
-              </div>
-              <span class="pill ${pillClass}" title="${esc(d.verdict || "")}">${esc(verdictLabel(d))}</span>
-            </div>
-
-            <p style="margin-block:0.9rem">${esc(d.summary || "")}</p>
-
-            <div class="btn-row no-print">
-              <button type="button" id="gr-dl-json">Download JSON</button>
-              <button type="button" id="gr-dl-md">Download Markdown report</button>
-              <button type="button" id="gr-print-btn">Print / Save PDF</button>
-              <a class="btn-link" href="/api/verify/mine-dossier?siteNo=${encodeURIComponent(q)}" target="_blank" rel="noopener">Raw JSON API</a>
-            </div>
-
-            <dl class="kv-grid">
-              <div class="kv-box"><dt>Site / Tenure</dt><dd class="mono">${esc(d.siteNo)} · ${esc(d.tenure || "-")}</dd></div>
-              <div class="kv-box"><dt>Reconciliation score</dt><dd class="mono tabular">${Number(a.wasmScoreBps ?? 0).toLocaleString()} bps</dd></div>
-              <div class="kv-box"><dt>Confidence</dt><dd class="mono tabular">${(Number(d.confidence || 0) * 100).toFixed(0)}%</dd></div>
-              <div class="kv-box"><dt>Sanctions screen (OFAC)</dt><dd>${esc(sanctions)}</dd></div>
-              <div class="kv-box"><dt>Source</dt><dd>${provLink}</dd></div>
-              ${d.heritageRecord && !/NOT_FOUND/.test(d.heritageRecord) ? `<div class="kv-box"><dt>Heritage record</dt><dd>${esc(d.heritageRecord)}</dd></div>` : ""}
-              ${prod.gold_tonnes ? `<div class="kv-box"><dt>Recorded gold production</dt><dd class="mono tabular">${Number(prod.gold_tonnes).toLocaleString()} t${prod.span_years ? ` (${esc(prod.span_years)})` : ""}</dd></div>` : ""}
-              ${a.geology?.deposit_type ? `<div class="kv-box"><dt>Deposit type</dt><dd>${esc(a.geology.deposit_type)}</dd></div>` : ""}
-              <div class="kv-box"><dt>Attestation seal</dt><dd class="mono" style="font-size:0.78rem">${esc(att.seal || "-")}</dd></div>
-            </dl>
-
-            ${cites.length ? `
-              <div tabindex="0" role="region" aria-labelledby="gr-cites-cap" class="table-wrapper">
-                <table>
-                  <caption id="gr-cites-cap">Survey records found (${cites.length})</caption>
-                  <thead><tr><th>Source</th><th>Record</th><th>Link</th></tr></thead>
-                  <tbody>
-                    ${cites.map((c) => { const safeHref = /^https?:\/\//i.test(String(c.url || "")) ? esc(c.url) : "#"; return `<tr><th scope="row">${esc(c.source)}</th><td data-label="Title">${esc(c.title)}</td><td data-label="Link"><a href="${safeHref}" target="_blank" rel="noopener">${esc(c.url)}</a></td></tr>`; }).join("")}
-                  </tbody>
-                </table>
-              </div>` : ""}
-
-            ${miners.length ? `
-              <div tabindex="0" role="region" aria-labelledby="gr-agg-cap" class="table-wrapper">
-                <table>
-                  <caption id="gr-agg-cap">Miner evaluations (${Number(agg.acceptedMinersCount ?? 0)} of ${Number(agg.totalMinersQueried ?? miners.length)} accepted)</caption>
-                  <thead><tr><th>Miner</th><th>Score</th><th>Result</th><th>Findings</th></tr></thead>
-                  <tbody>
-                    ${miners.map((m) => { const f = m.findings || {}; const bits = [f.classification, f.productionClaim && `production ${f.productionClaim}`, f.year && `from ${f.year}`, f.authority].filter(Boolean); return `<tr><th scope="row" class="mono">${esc(m.minerId || "miner")}</th><td data-label="Score" class="mono tabular">${Number(m.scoreBps ?? 0).toLocaleString()} bps</td><td data-label="Result">${m.accepted ? "Accepted" : "Rejected"}${Array.isArray(m.flags) && m.flags.length ? ` (${esc(m.flags.join(", "))})` : ""}</td><td data-label="Findings">${esc(bits.join(" · ") || "-")}</td></tr>`; }).join("")}
-                  </tbody>
-                </table>
-              </div>` : ""}
-            ${discrepancies.length ? `<p style="margin-block-start:0.75rem;color:var(--warn)">Discrepancies between miners: ${esc(discrepancies.map((x) => typeof x === "string" ? x : JSON.stringify(x)).join("; "))}</p>` : ""}
-          `;
-
+          const slug = slugOf(r.site || q);
           document.getElementById("gr-dl-json")?.addEventListener("click", () => {
-            const slug = String(d.siteNo || "mine").replace(/[^a-zA-Z0-9_-]+/g, "-");
-            downloadFile(`praman-gold-rush-${slug}.json`, JSON.stringify({ dossier: d, aggregate: agg }, null, 2), "application/json");
+            const payload = { query: q, retrieved_at: new Date().toISOString(), verdict: r.verdict, site: r.site, summary: r.summary, confidence: r.confidence, profile: r.profile, citations: r.citations || [], independent_checks: current.check ? current.check.lines : null };
+            downloadFile(`gold-rush-${slug}.json`, JSON.stringify(payload, null, 2), "application/json");
           });
           document.getElementById("gr-dl-md")?.addEventListener("click", () => {
-            const slug = String(d.siteNo || "mine").replace(/[^a-zA-Z0-9_-]+/g, "-");
-            downloadFile(`praman-gold-rush-${slug}.md`, toMarkdown(d, agg), "text/markdown;charset=utf-8");
+            downloadFile(`gold-rush-${slug}.md`, toMarkdown(r, current.check), "text/markdown;charset=utf-8");
           });
           document.getElementById("gr-print-btn")?.addEventListener("click", () => window.print());
+          if (push) history.replaceState(null, "", `/gold-rush?siteNo=${encodeURIComponent(q)}`);
+          loadCheck(q, r, id);
         } catch (err) {
-          out.innerHTML = `<p>The audit could not be completed: ${esc(err.message)}</p>`;
+          if (id !== runId) return;
+          const msg = err && err.name === "AbortError" ? "The search took longer than 20 seconds." : (err && err.message) || "Unknown error.";
+          out.innerHTML = `<p>The search could not be completed. ${esc(msg)}</p><div class="btn-row"><button type="button" id="gr-retry">Try again</button></div>`;
+          document.getElementById("gr-retry")?.addEventListener("click", () => runAudit(q, false));
         } finally {
-          submitBtn.disabled = false;
+          if (id === runId) submitBtn.disabled = false;
         }
       }
 
       form.addEventListener("submit", (e) => {
         e.preventDefault();
-        runAudit(input.value);
+        runAudit(input.value, true);
       });
-      document.querySelectorAll("[data-preset]").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          input.value = btn.dataset.preset;
-          runAudit(btn.dataset.preset);
-        });
+      document.addEventListener("click", (e) => {
+        const btn = e.target.closest && e.target.closest("[data-preset]");
+        if (!btn) return;
+        input.value = btn.dataset.preset;
+        runAudit(btn.dataset.preset, true);
+        window.scrollTo({ top: 0, behavior: "smooth" });
       });
 
-      const initial = new URLSearchParams(location.search).get("siteNo") || "494270";
+      const params = new URLSearchParams(location.search);
+      const initial = params.get("siteNo") || params.get("q") || "494270";
       input.value = initial;
-      runAudit(initial);
+      runAudit(initial, false);
 
       const auForm = document.getElementById("gr-au-form");
       const auInput = document.getElementById("gr-au-query");
@@ -408,7 +411,7 @@
         const q = String(company || "").trim();
         if (!q) return;
         auBtn.disabled = true;
-        auOut.innerHTML = `<p>Searching the Australian company register for <strong>${esc(q)}</strong>...</p>`;
+        auOut.innerHTML = `<div class="loading"><span class="spinner" aria-hidden="true"></span><span>Searching the Australian company register for <strong>${esc(q)}</strong>...</span></div>`;
         try {
           const res = await fetch(`/api/miner/corporate-registry?company=${encodeURIComponent(q)}&country=AU`);
           const c = await res.json();
