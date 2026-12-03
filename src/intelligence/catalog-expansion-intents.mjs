@@ -2467,7 +2467,12 @@ export async function lookupMacroEconomicIndicator(params = {}) {
     if (isRate) fredSeries = 'ECBMRRFR';
   }
 
-  const wbUrl = `https://api.worldbank.org/v2/country/${encodeURIComponent(country)}/indicator/${encodeURIComponent(indicator)}?format=json&mrv=3`;
+  // FRED-style codes sent for non-US countries -> World Bank equivalents
+  const fredToWb = { UNRATE: 'SL.UEM.TOTL.ZS', UNEMPLOYMENT: 'SL.UEM.TOTL.ZS', CPI: 'FP.CPI.TOTL.ZG', CPIAUCSL: 'FP.CPI.TOTL.ZG', INFLATION: 'FP.CPI.TOTL.ZG', GDP: 'NY.GDP.MKTP.CD', GDPGROWTH: 'NY.GDP.MKTP.KD.ZG' };
+  if (country !== 'US' && fredToWb[indicator.toUpperCase()]) indicator = fredToWb[indicator.toUpperCase()];
+  const yearReq = (qRaw.match(/\b(19[6-9]\d|20[0-4]\d)\b/) || [])[1] || cleanStr(params.year);
+  if (yearReq && /^[A-Z]{2}\.[A-Z]/.test(indicator)) fredSeries = null;
+  const wbUrl = `https://api.worldbank.org/v2/country/${encodeURIComponent(country)}/indicator/${encodeURIComponent(indicator)}?format=json&${yearReq ? `date=${yearReq}` : 'mrv=3'}`;
   const [wbSettled, fredSettled] = await Promise.allSettled([
     fetch(wbUrl, { headers: UA, signal: AbortSignal.timeout(7000) }).then(async r => (r.ok ? r.json() : null)).catch(() => null),
     fredSeries ? fetchFredSeriesLatest(fredSeries) : Promise.resolve(null)
@@ -2486,11 +2491,17 @@ export async function lookupMacroEconomicIndicator(params = {}) {
       ? `% YoY (CPI index ${fredHit.rate}, obs ${fredHit.date})`
       : `(obs ${fredHit.date})`;
     const wbNote = latest?.value != null ? `; World Bank annual (${latest.date}): ${latest.value}` : '';
-    const summary = `MACRO (${country} ${fredHit.seriesId} via FRED): ${val} ${unitNote}${wbNote}.`;
+    const fredNames = { UNRATE: 'unemployment rate', CPIAUCSL: 'CPI inflation rate (year on year)', CPILFESL: 'core CPI inflation rate (year on year)', FEDFUNDS: 'effective federal funds rate', DGS10: '10-year Treasury yield', A191RL1Q225SBEA: 'real GDP growth rate (annualised, quarterly)', GDP: 'nominal GDP (billions of US$, SAAR)', ECBMRRFR: 'ECB main refinancing rate' };
+    const fName = fredNames[fredHit.seriesId];
+    const isPctSeries = fredHit.seriesId !== 'GDP';
+    const valStr = Number.isFinite(Number(val)) ? `${Number(Number(val).toFixed(2))}${isPctSeries ? '%' : ''}` : String(val);
+    const summary = fName
+      ? `The ${country === 'US' ? 'US' : country} ${fName} was ${valStr} as of ${fredHit.date} (FRED series ${fredHit.seriesId}${isCpiIndex ? `, CPI index ${fredHit.rate}` : ''}, Federal Reserve Bank of St. Louis).`
+      : `MACRO (${country} ${fredHit.seriesId} via FRED): ${val} ${unitNote}${wbNote}.`;
     return {
       ok: true,
       intent: 'MACRO_ECONOMIC_INDICATOR_GENERAL',
-      verdict: 'found',
+      verdict: valStr,
       country,
       indicator: fredHit.seriesId,
       value: val,
@@ -2509,11 +2520,15 @@ export async function lookupMacroEconomicIndicator(params = {}) {
   }
 
   if (latest?.value != null) {
-    const summary = `MACRO (${country} ${indicator}): ${latest.value} (${latest.date}) - ${latest.indicator?.value || indicator}.`;
+    const pct = /\.ZS$|\.ZG$|ZS$/.test(indicator);
+    const vNum = Number(latest.value);
+    const vStr = Number.isFinite(vNum) ? (pct ? `${Number(vNum.toFixed(2))}%` : vNum >= 1e9 ? `$${(vNum / 1e9).toFixed(2)} billion` : vNum.toLocaleString('en-US', { maximumFractionDigits: 2 })) : String(latest.value);
+    const cname = latest.country?.value || country;
+    const summary = `${cname}'s ${String(latest.indicator?.value || indicator).replace(/\s*\(.*?\)\s*$/, '').toLowerCase()} in ${latest.date} was ${vStr} (World Bank Open Data, indicator ${indicator}: ${latest.indicator?.value || indicator}).`;
     return {
       ok: true,
       intent: 'MACRO_ECONOMIC_INDICATOR_GENERAL',
-      verdict: 'found',
+      verdict: vStr,
       country,
       indicator,
       value: latest.value,

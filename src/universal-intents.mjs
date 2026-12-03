@@ -61,7 +61,14 @@ const RPC_ENDPOINTS = {
   avalanche: [
     'https://avalanche-c-chain-rpc.publicnode.com',
     'https://api.avax.network/ext/bc/C/rpc'
-  ]
+  ],
+  mantle: ['https://rpc.mantle.xyz', 'https://mantle-rpc.publicnode.com'],
+  linea: ['https://rpc.linea.build', 'https://linea-rpc.publicnode.com'],
+  scroll: ['https://rpc.scroll.io', 'https://scroll-rpc.publicnode.com'],
+  zksync: ['https://mainnet.era.zksync.io'],
+  gnosis: ['https://rpc.gnosischain.com', 'https://gnosis-rpc.publicnode.com'],
+  blast: ['https://rpc.blast.io', 'https://blast-rpc.publicnode.com'],
+  celo: ['https://forno.celo.org', 'https://celo-rpc.publicnode.com']
 };
 
 const SOLANA_RPC_ENDPOINTS = {
@@ -93,6 +100,8 @@ function normalizeChainName(rawChain = '', fallbackQuery = '') {
     '137': 'polygon', matic: 'polygon', poly: 'polygon', polygon: 'polygon', 'polygon mainnet': 'polygon', 'polygon pos': 'polygon', pol: 'polygon',
     '56': 'bsc', bsc: 'bsc', bnb: 'bsc', 'bnb chain': 'bsc', 'bnb-chain': 'bsc', 'bnb smart chain': 'bsc', 'binance smart chain': 'bsc',
     '43114': 'avalanche', avax: 'avalanche', avalanche: 'avalanche', 'avalanche c-chain': 'avalanche',
+    '5000': 'mantle', mantle: 'mantle', 'mantle network': 'mantle', '59144': 'linea', linea: 'linea', '534352': 'scroll', scroll: 'scroll',
+    '324': 'zksync', zksync: 'zksync', 'zksync era': 'zksync', '100': 'gnosis', gnosis: 'gnosis', xdai: 'gnosis', '81457': 'blast', blast: 'blast', '42220': 'celo', celo: 'celo',
     sol: 'solana', solana: 'solana', 'solana mainnet': 'solana', 'solana-mainnet': 'solana', 'mainnet-beta': 'solana',
     'solana-devnet': 'solana-devnet', 'solana devnet': 'solana-devnet', 'sol-devnet': 'solana-devnet', devnet: 'solana-devnet'
   };
@@ -108,6 +117,13 @@ function normalizeChainName(rawChain = '', fallbackQuery = '') {
   if (/polygon|\bmatic\b/i.test(q)) return 'polygon';
   if (/\bbsc\b|\bbnb\b/i.test(q)) return 'bsc';
   if (/avalanche|\bavax\b/i.test(q)) return 'avalanche';
+  if (/\bmantle\b/i.test(q)) return 'mantle';
+  if (/\blinea\b/i.test(q)) return 'linea';
+  if (/\bscroll\b/i.test(q)) return 'scroll';
+  if (/zksync/i.test(q)) return 'zksync';
+  if (/\bgnosis\b|\bxdai\b/i.test(q)) return 'gnosis';
+  if (/\bblast\b/i.test(q)) return 'blast';
+  if (/\bcelo\b/i.test(q)) return 'celo';
   if (/\bethereum\b/i.test(q)) return 'ethereum';
   return '';
 }
