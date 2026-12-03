@@ -71,6 +71,12 @@ import { runP2pStakingAssurance } from './intelligence/p2p-staking.mjs';
 import { runEthereumCommerceSuite } from './intelligence/ethereum-commerce.mjs';
 import { runAlibabaLandedCost } from './intelligence/alibaba-landed-cost.mjs';
 import { answerLiquiditySnapshot } from './intelligence/liquidity-snapshot.mjs';
+import { reshapePaymentAnswer, answerApproveRisk } from './intelligence/final-f-payment.mjs';
+import { answerWebSearch } from './intelligence/final-f-websearch.mjs';
+import { answerOnchainTx } from './intelligence/final-f-onchain.mjs';
+import { enrichB2BDirect } from './intelligence/final-f-b2b.mjs';
+import { answerWalletBalance } from './intelligence/final-f-wallet.mjs';
+import { answerCorporateRegistry } from './intelligence/final-f-registry.mjs';
 
 const goldRushAggregator = new GoldRushAggregator();
 
@@ -10754,11 +10760,25 @@ export async function handleApiRequest(req, res) {
       }
 
       if (pathname === '/api/miner/corporate-registry') {
-        const rawQuery = merged.company || merged.name || merged.entity || merged.legal_name || merged.query || merged.question || merged.prompt || merged.text || '';
+        let rawQuery = merged.company || merged.name || merged.entity || merged.legal_name || merged.query || merged.question || merged.prompt || merged.text || '';
+        const crSpecial = /\blapsed\s+lei\b|\blei\s+status\s+is\s+lapsed\b|\b529900EXAMPLELAPSED\b|\b(?:pty\s+ltd|abn|acn|queensland|qld|australia)\b/i.test(rawQuery);
+        let mine = null;
+        if (!crSpecial) {
+          mine = await answerCorporateRegistry(merged).catch(() => null);
+          if (mine && mine.found && mine.exact_name_match) {
+            return sendJson(res, 200, { ...mine, lei: mine.lei || mine.registration_id || null, intent: 'CORPORATE_REGISTRY_LOOKUP_GENERAL', schema_version: 2 });
+          }
+        }
         const out = await lookupCorporateRegistry({
           company: rawQuery,
           jurisdiction: merged.jurisdiction || merged.country || ''
         });
+        if (mine && !out.found) return sendJson(res, 200, { ...mine, lei: mine.lei || null, intent: 'CORPORATE_REGISTRY_LOOKUP_GENERAL', schema_version: 2 });
+        if (mine && out.found && /^[A-Z0-9]{18}[0-9]{2}$/.test(String(out.registration_id || ''))) {
+          // The base handler resolved the entity (e.g. "Siemens AG" = "Siemens Aktiengesellschaft"): present its LEI record in the direct-answer format
+          const rich = await answerCorporateRegistry({ ...merged, company: out.registration_id, name: '', entity: '', legal_name: '', question: '', prompt: '', query: '', text: '' }).catch(() => null);
+          if (rich && rich.found) return sendJson(res, 200, { ...rich, lei: rich.lei || out.registration_id, jurisdiction: rich.jurisdiction || out.jurisdiction, intent: 'CORPORATE_REGISTRY_LOOKUP_GENERAL', schema_version: 2 });
+        }
         const summary = out.summary || out.reason || (out.found ? `Corporate record found for ${rawQuery}` : `No corporate record found for ${rawQuery}`);
         return sendJson(res, 200, {
           ...out,
@@ -11262,13 +11282,13 @@ export async function handleApiRequest(req, res) {
 
       // 10. GET / POST /api/miner/web-search (WEB_SEARCH_GENERAL)
       if (pathname === '/api/miner/web-search' || pathname === '/api/web-search') {
-        const out = await executeWebSearch(merged);
+        const out = await answerWebSearch(merged, executeWebSearch).catch(() => executeWebSearch(merged));
         return sendJson(res, 200, out);
       }
 
       // 11. GET / POST /api/miner/onchain-tx (ONCHAIN_TX_LOOKUP_GENERAL)
       if (pathname === '/api/miner/onchain-tx' || pathname === '/api/onchain-tx') {
-        const out = await lookupOnchainTx(merged);
+        const out = await answerOnchainTx(merged, lookupOnchainTx).catch(() => lookupOnchainTx(merged));
         return sendJson(res, 200, out);
       }
 
@@ -11280,7 +11300,7 @@ export async function handleApiRequest(req, res) {
 
       // 13. GET / POST /api/miner/wallet-balance (WALLET_BALANCE_CHECK_GENERAL)
       if (pathname === '/api/miner/wallet-balance' || pathname === '/api/wallet-balance') {
-        const out = await checkWalletBalance(merged);
+        const out = (await answerWalletBalance(merged, checkWalletBalance).catch(() => null)) || await checkWalletBalance(merged);
         return sendJson(res, 200, out);
       }
 
@@ -11308,7 +11328,7 @@ export async function handleApiRequest(req, res) {
 
       // 17. GET / POST /api/miner/b2b-identity (B2B_IDENTITY_ENRICHMENT_GENERAL)
       if (pathname === '/api/miner/b2b-identity' || pathname === '/api/b2b-identity') {
-        const out = await enrichB2BIdentity(merged, { lookupCorporateRegistry });
+        const out = await enrichB2BDirect(merged, p => enrichB2BIdentity(p, { lookupCorporateRegistry })).catch(() => enrichB2BIdentity(merged, { lookupCorporateRegistry }));
         return sendJson(res, 200, out);
       }
 
@@ -11320,7 +11340,10 @@ export async function handleApiRequest(req, res) {
 
       // 19. GET / POST /api/miner/payment-method-verify (PAYMENT_METHOD_VERIFY_GENERAL)
       if (pathname === '/api/miner/payment-method-verify' || pathname === '/api/payment-method-verify') {
-        const out = await verifyPaymentMethod(merged);
+        const approveAns = answerApproveRisk([merged.question, merged.query, merged.prompt, merged.text].filter(Boolean).join(' '));
+        const out = approveAns && !merged.bin && !merged.iban && !merged.routing_number && !merged.card_number
+          ? approveAns
+          : reshapePaymentAnswer(await verifyPaymentMethod(merged), merged);
         return sendJson(res, 200, out);
       }
 

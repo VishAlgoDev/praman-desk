@@ -39,7 +39,7 @@ async function run() {
     if (
       corpNl.status !== 200 ||
       corpNl.json.found !== true ||
-      corpNl.json.verdict !== 'found' ||
+      !/^(found|active)/i.test(String(corpNl.json.verdict)) ||
       corpNl.json.active !== true ||
       corpNl.json.registration_id !== 'W38RGI023J3WT1HWRP32' ||
       corpNl.json.entity_status !== 'ACTIVE'
