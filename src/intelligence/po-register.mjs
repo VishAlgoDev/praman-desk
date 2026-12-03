@@ -9,9 +9,15 @@ export function verifyAgainstSuppliedRegister(text, { poNumber = '', vendor = ''
   const t = String(text || '').replace(/\s+/g, ' ');
   const rows = [...t.matchAll(/\bOrder\s+([A-Z0-9][A-Z0-9-]{3,})\s*;\s*supplier\s+([^;]+?)\s*;\s*(?:dated|date)\s+([0-9]{1,2}\/[0-9]{1,2}\/[0-9]{4}|\d{4}-\d{2}-\d{2})/gi)]
     .map(m => ({ order: m[1], supplier: m[2].trim(), date: m[3] }));
+  // Pipe-table rows: "ZZH743191 | GEORGE COX & SONS LTD | 15/07/2024"
+  if (!rows.length) {
+    for (const m of t.matchAll(/\b([A-Z]{2,}[A-Z0-9-]*\d{3,})\s*\|\s*([^|]+?)\s*\|\s*([0-9]{1,2}\/[0-9]{1,2}\/[0-9]{4}|\d{4}-\d{2}-\d{2})/g)) {
+      rows.push({ order: m[1], supplier: m[2].trim(), date: m[3] });
+    }
+  }
   if (!rows.length) return null;
-  const po = poNumber || (t.match(/\border\s+([A-Z0-9][A-Z0-9-]{3,})\s+belongs/i) || [])[1] || '';
-  const sup = vendor || (t.match(/\bsubmitted\s+supplier\s+(.+?)(?:\.\s|$)/i) || [])[1] || '';
+  const po = (t.match(/\border\s+([A-Z0-9][A-Z0-9-]{3,})\s*(?:belongs|,)/i) || [])[1] || poNumber || '';
+  const sup = (t.match(/\bsubmitted\s+supplier\s+(.+?)(?:\.\s|$)/i) || [])[1] || (t.match(/\bis\s+(?:vendor|supplier)\s+(.+?)\s+the\s+(?:published|recorded|listed)\s+supplier/i) || [])[1] || vendor || '';
   if (!po) return null;
   const row = rows.find(r => r.order.toUpperCase() === po.toUpperCase());
   const literal = row ? row.supplier === sup.trim() : false;
