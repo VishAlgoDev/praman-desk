@@ -1,12 +1,12 @@
 {
   "previousRegistrationId": "6314",
   "registrationId": "6314",
-  "txHash": "0x2184340312a122815af2a0993f549b2d0819dd6e9ed8d53b8facea5f893bf311",
-  "blockNumber": 12257265,
+  "txHash": "0x8f73fbb9ac95ae552a90ea19d7a35675c1cc88986f313a4a6a4acea560f0b84e",
+  "blockNumber": 12260779,
   "diamond": "0x72a70e949362670Bf8bceAd24eFC5b8f950aa08b",
   "miner": "0x98021b20Efdb7ae2C57366010a6E0fDE207b4466",
-  "yamlUrl": "https://raw.githubusercontent.com/VishAlgoDev/praman-desk/0b5115d/miner.yaml",
-  "yamlHash": "0xcaae28bf3a6d6722ed65d746a753fc761477527f43c8d82696bd994c01729f36",
+  "yamlUrl": "https://raw.githubusercontent.com/VishAlgoDev/praman-desk/33f2c3747669b1b804dc9d4737183545a7d980bc/miner.yaml",
+  "yamlHash": "0x9e3de824ca75cda967d37b7bd6cff69a76f8bcf30ba9e69aa4614fdc84332bbc",
   "supportedIntents": [
     "PURCHASE_ORDER_VERIFY_GENERAL",
     "INVOICE_LEDGER_RECONCILE_GENERAL",
@@ -97,5 +97,5 @@
     "OPTIMAL_EXECUTION_ROUTE_GENERAL",
     "EVENT_OUTCOME_RESOLUTION_GENERAL"
   ],
-  "updatedAt": "2026-12-02T14:33:27.729Z"
+  "updatedAt": "2026-12-03T03:45:26.555Z"
 }
