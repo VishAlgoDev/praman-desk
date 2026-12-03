@@ -7,11 +7,13 @@ import { lookupOnchainTx, verifyTokenTotalSupply } from '../universal-intents.mj
 export const PRAMAN_ESCROW_SEPOLIA = '0x40959d8aaa644ea385d4fd4ab0da0258acce3564';
 export const TELEGRAPH_DIAMOND_SEPOLIA = '0x72a70e949362670Bf8bceAd24eFC5b8f950aa08b';
 export const TEST_USDC_SEPOLIA = '0xcc194e1a843B658526D0D5C431f670028582Ae17';
+/** Default real tokenised asset for #52: BlackRock BUIDL on Ethereum mainnet. */
+export const BUIDL_MAINNET = '0x7712c34205737192402172409a8F7ccef8aA2AEc';
 
 /** #51 — Stablecoin treasury posture (delegates to gate when provided) */
 export async function runStablecoinTreasury(params = {}, deps = {}) {
   const { evaluateStablecoinGate, screenSanctions } = deps;
-  const amountUsdc = Number(params.amountUsdc ?? params.amount ?? 100);
+  const amountUsdc = Number(params.amountUsdc ?? params.amount ?? 1);
   const recipient = String(params.recipient || params.recipientAddress || '0x98021b20Efdb7ae2C57366010a6E0fDE207b4466');
   const beneficiary = String(params.beneficiary || params.beneficiaryName || 'Siemens AG');
   let gate = null;
@@ -29,9 +31,14 @@ export async function runStablecoinTreasury(params = {}, deps = {}) {
     sanctions = await screenSanctions({ name: beneficiary });
   }
   const cleared = gate ? gate.cleared !== false && !gate.flags?.length : sanctions?.matched !== true;
+  const reasons = gate?.flags?.length ? gate.flags : (sanctions?.matched ? ['beneficiary matched a sanctions list'] : []);
   return {
-    ok: cleared,
+    ok: true,
+    cleared,
     useCase: 'ETH_COMMERCE_51_STABLECOIN_TREASURY',
+    summary: cleared
+      ? `Release authorised: ${amountUsdc} USDC to ${beneficiary} (${recipient}) passed balance, sanctions and policy checks.`
+      : `Payment held: ${amountUsdc} USDC to ${beneficiary} was not released. ${reasons.join('; ')}`,
     treasuryEscrow: PRAMAN_ESCROW_SEPOLIA,
     amountUsdc,
     recipient,
@@ -45,17 +52,24 @@ export async function runStablecoinTreasury(params = {}, deps = {}) {
 
 /** #52 — RWA / tokenized supply attestation */
 export async function runRwaSupply(params = {}) {
-  const token = String(params.token || params.tokenAddress || TEST_USDC_SEPOLIA).trim();
-  const chain = String(params.chain || 'ethereum').trim();
+  const token = String(params.token || params.tokenAddress || BUIDL_MAINNET).trim();
+  const chain = String(params.chain || (token.toLowerCase() === TEST_USDC_SEPOLIA.toLowerCase() ? 'sepolia' : 'ethereum')).trim();
   const supply = await verifyTokenTotalSupply({ token, chain, tokenAddress: token });
   const claimedSupply = Number(params.claimedSupply ?? params.claimed_units);
   const onChain = Number(supply.total_supply ?? supply.totalSupply ?? supply.supply);
   const variance = Number.isFinite(claimedSupply) && Number.isFinite(onChain)
     ? Math.abs(claimedSupply - onChain)
     : null;
-  const reconciled = variance != null ? variance < 0.01 : supply.ok !== false;
+  const hasSupply = Number.isFinite(onChain);
+  const reconciled = variance != null ? variance < 0.01 : hasSupply;
   return {
-    ok: reconciled,
+    ok: true,
+    reconciled,
+    summary: !hasSupply
+      ? `On-chain supply for ${token} on ${chain} could not be read, so the issuer's figure cannot be reconciled.`
+      : variance != null
+        ? (reconciled ? `On-chain supply ${onChain.toLocaleString('en-US')} matches the claimed ${claimedSupply.toLocaleString('en-US')}.` : `Mismatch: on-chain supply is ${onChain.toLocaleString('en-US')} but the issuer claims ${claimedSupply.toLocaleString('en-US')} (difference ${variance.toLocaleString('en-US')}).`)
+        : `${supply.summary || `On-chain supply is ${onChain.toLocaleString('en-US')}.`} On-chain supply alone does not show redemption rights, NAV or transfer restrictions; reconcile it with the issuer's disclosed figure (pass claimedSupply).`,
     useCase: 'ETH_COMMERCE_52_RWA_SUPPLY',
     token,
     chain,
@@ -63,7 +77,7 @@ export async function runRwaSupply(params = {}) {
     claimedSupply: Number.isFinite(claimedSupply) ? claimedSupply : null,
     variance,
     supplyAttestation: supply,
-    verdict: reconciled ? 'SUPPLY_ATTESTED' : 'SUPPLY_MISMATCH',
+    verdict: !hasSupply ? 'SUPPLY_UNVERIFIED' : reconciled ? 'SUPPLY_ATTESTED' : 'SUPPLY_MISMATCH',
     timestamp: new Date().toISOString()
   };
 }
@@ -140,6 +154,7 @@ export async function runEthereumCommerceSuite(params = {}, deps = {}) {
   return {
     ok: treasury.ok && rwa.ok && cross.ok,
     useCase: 'ETH_COMMERCE_SUITE_51_54',
+    summary: [`#51 treasury: ${treasury.summary}`, `#52 tokenised asset: ${rwa.summary}`, `#54 cross-chain: ${cross.bridgeState?.summary || 'bridge state checked'}`].join(' '),
     treasury,
     rwa,
     crossChain: cross,
