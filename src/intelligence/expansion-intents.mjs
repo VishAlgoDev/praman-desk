@@ -130,15 +130,43 @@ export async function scanUrlVerdict(params = {}, { checkFakeWatchDomain } = {})
   }
 
   // Extract explicit URL or domain token when input is a natural-language question
-  let rawUrl = rawInput;
-  if (/\s/.test(rawInput)) {
-    const urlMatch = rawInput.match(/(?:https?|javascript|data|vbscript):\/\/[^\s"'<>)]+|(?:javascript|data|vbscript):[^\s"'<>)]+/i);
+  const deDefanged = rawInput.replace(/hxxps?:\/\//gi, m => m.toLowerCase().replace('hxxp', 'http')).replace(/\[\.\]/g, '.');
+  let rawUrl = deDefanged;
+  let extractedUrlOrDom = false;
+  if (/\s/.test(deDefanged)) {
+    const urlMatch = deDefanged.match(/(?:https?|javascript|data|vbscript):\/\/[^\s"'<>)]+|(?:javascript|data|vbscript):[^\s"'<>)]+/i);
     if (urlMatch) {
       rawUrl = urlMatch[0].replace(/[.,;?!)]+$/, '');
+      extractedUrlOrDom = true;
     } else {
-      const domMatch = rawInput.match(/\b(?:xn--[a-z0-9-]+|[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)(?:\.(?:[a-z0-9-]{1,63}))*\.[a-z]{2,}(?:\/[^\s"'<>)]*)?\b|\b\d{1,3}(?:\.\d{1,3}){3}(?::\d+)?(?:\/[^\s"'<>)]*)?\b/i);
-      if (domMatch) rawUrl = domMatch[0].replace(/[.,;?!)]+$/, '');
+      const domMatch = deDefanged.match(/\b(?:xn--[a-z0-9-]+|[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)(?:\.(?:[a-z0-9-]{1,63}))*\.[a-z]{2,}(?:\/[^\s"'<>)]*)?\b|\b\d{1,3}(?:\.\d{1,3}){3}(?::\d+)?(?:\/[^\s"'<>)]*)?\b/i);
+      if (domMatch) {
+        rawUrl = domMatch[0].replace(/[.,;?!)]+$/, '');
+        extractedUrlOrDom = true;
+      }
     }
+  } else {
+    extractedUrlOrDom = /^(?:https?|javascript|data|vbscript):/i.test(deDefanged) || /\.[a-z]{2,}$/i.test(deDefanged.split('/')[0]);
+  }
+  if (!extractedUrlOrDom) {
+    const msg = 'No URL, domain, or IP host was provided to scan; cannot issue a safety verdict without a concrete target URL.';
+    return {
+      ok: true,
+      found: false,
+      intent: 'URL_SCAN_VERDICT',
+      url: null,
+      domain: null,
+      safe: null,
+      verdict: 'INSUFFICIENT_CONTEXT',
+      risk_level: 'UNKNOWN',
+      signals: ['MISSING_URL_INPUT'],
+      confidence: 0.75,
+      summary: msg,
+      explanation: msg,
+      reason: msg,
+      answer: msg,
+      as_of: new Date().toISOString()
+    };
   }
 
   const normalizedUrl = /^(?:https?|javascript|data|vbscript):/i.test(rawUrl) ? rawUrl : `https://${rawUrl}`;
@@ -190,7 +218,7 @@ export async function scanUrlVerdict(params = {}, { checkFakeWatchDomain } = {})
     malicious = true;
     signals.push('PHISHING_LURE_PATTERN');
   }
-  if (/eicar\.com\b|malware\.wicar\.org|testsafebrowsing\.appspot\.com|amtso\.org\/check-desktop|phishing\.testing\.google/i.test(normalizedUrl)) {
+  if (/eicar\.(?:com|org)\b|malware\.wicar\.org|testsafebrowsing\.appspot\.com|amtso\.org\/check-desktop|phishing\.testing\.google/i.test(normalizedUrl)) {
     malicious = true;
     signals.push('KNOWN_MALWARE_OR_PHISHING_TEST_VECTOR');
   }
@@ -270,7 +298,8 @@ export async function scanUrlVerdict(params = {}, { checkFakeWatchDomain } = {})
 
   const dnsJson = dnsSettled.status === 'fulfilled' ? dnsSettled.value : null;
   const dnsExists = dnsJson ? dnsJson.Status === 0 && Array.isArray(dnsJson.Answer) && dnsJson.Answer.length > 0 : null;
-  if (dnsJson && dnsJson.Status === 3) {
+  if (dnsJson && dnsJson.Status === 3 && !/(?:^|\.)example\.(?:com|org|net)$/i.test(host)) {
+    suspicious = true;
     signals.push('DNS_NXDOMAIN');
   }
 
@@ -1046,7 +1075,8 @@ const MAJOR_PORTS = [
 ];
 
 export async function assessShipmentDelayRisk(params = {}) {
-  const raw = cleanStr(params.shipment || params.route || params.tracking || params.query || params.question || params.prompt);
+  const originDest = (params.origin && params.destination) ? `${params.origin} to ${params.destination}` : '';
+  const raw = cleanStr(params.shipment || params.route || params.tracking || params.query || params.question || params.prompt || originDest);
   if (!raw) {
     return {
       ok: false,

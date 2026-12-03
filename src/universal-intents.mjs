@@ -2077,22 +2077,31 @@ export async function arbitrateMultiMiner({ query, question, task, intent, miner
     .update(JSON.stringify({ prompt, targetIntent, collectedResponses, discrepancies, quorumMet }))
     .digest('hex');
 
+  const verdictStr = !quorumMet
+    ? 'INSUFFICIENT_QUORUM_SINGLE_SOURCE'
+    : consensus
+    ? 'CONSENSUS_VERIFIED'
+    : 'DISCREPANCY_FLAGGED_FOR_MANUAL_REVIEW';
+  const summary = `MULTI-MINER ARBITRATION (${verdictStr}): checked ${collectedResponses.length} provider(s), quorum_met=${quorumMet}, discrepancies=${discrepancies.length}.`;
+
   return {
     ok: true,
     task: prompt || 'Multi-miner consensus verification',
     intent: targetIntent,
+    verdict: verdictStr,
+    summary,
+    answer: summary,
+    reason: summary,
+    confidence: quorumMet ? 0.94 : 0.72,
     quorum_met: quorumMet,
     consensus,
     discrepancy_detected: discrepancies.length > 0,
     discrepancy_count: discrepancies.length,
     discrepancies,
-    arbitrated_verdict: !quorumMet
-      ? 'INSUFFICIENT_QUORUM_SINGLE_SOURCE'
-      : consensus
-      ? 'CONSENSUS_VERIFIED'
-      : 'DISCREPANCY_FLAGGED_FOR_MANUAL_REVIEW',
+    arbitrated_verdict: verdictStr,
     providers_checked: collectedResponses.map(r => ({ miner_id: r.miner_id, provider: r.provider })),
     sha256_receipt: `0x${sha256Receipt}`,
+    as_of: new Date().toISOString(),
     timestamp: new Date().toISOString()
   };
 }

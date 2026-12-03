@@ -468,8 +468,8 @@ export function parseDynamicContractObligation(text) {
     }
   }
 
-  const pctRateMatch = text.match(/(\d+(?:\.[0-9]+)?)\s*%\s*(?:of\s+Contract\s+Value\s+)?per\s*(?:completed\s+)?(week|month|day)/i);
-  const fixedRateMatch = text.match(/(?:INR|USD|EUR|GBP|\$|€|£|₹)\s*([0-9,]+(?:\.[0-9]+)?)\s*per\s*(?:completed\s+)?(week|month|day)/i);
+  const pctRateMatch = text.match(/(\d+(?:\.[0-9]+)?)\s*%\s*(?:of\s+Contract\s+Value\s+)?(?:per\s*(?:completed\s+)?(week|month|day)|(daily|weekly|monthly))/i);
+  const fixedRateMatch = text.match(/(?:INR|USD|EUR|GBP|\$|€|£|₹)\s*([0-9,]+(?:\.[0-9]+)?)\s*(?:per\s*(?:completed\s+)?(week|month|day)|(daily|weekly|monthly))/i);
   const interestRateMatch = text.match(/(\d+(?:\.[0-9]+)?)\s*%\s*(?:p\.a\.|per\s+annum|interest)/i);
 
   const capMatch = text.match(/capped\s+at\s+(\d+(?:\.[0-9]+)?)\s*%/i);
@@ -487,14 +487,18 @@ export function parseDynamicContractObligation(text) {
 
   if (contractValue > 0 && pctRateMatch && delayUnits > 0) {
     const ratePct = parseFloat(pctRateMatch[1]);
+    const unitRaw = String(pctRateMatch[2] || pctRateMatch[3] || 'day').toLowerCase();
+    const rateUnit = unitRaw.startsWith('week') ? 'week' : unitRaw.startsWith('month') ? 'month' : 'day';
     const rawPct = delayUnits * ratePct;
     const effectivePct = capPct > 0 ? Math.min(rawPct, capPct) : rawPct;
     penaltyAmount = Math.round((contractValue * (effectivePct / 100)) * 100) / 100;
-    calculationDetails = `${delayUnits} ${delayUnitType} x ${ratePct}%/${delayUnitType.slice(0, -1)} = ${rawPct}% of ${currency} ${contractValue.toLocaleString()}${capPct > 0 && rawPct > capPct ? ` (capped at ${capPct}%)` : ''} = ${currency} ${penaltyAmount.toLocaleString()}`;
+    calculationDetails = `${delayUnits} ${delayUnitType} x ${ratePct}%/${rateUnit} = ${rawPct}% of ${currency} ${contractValue.toLocaleString()}${capPct > 0 && rawPct > capPct ? ` (capped at ${capPct}%)` : ''} = ${currency} ${penaltyAmount.toLocaleString()}`;
   } else if (fixedRateMatch && delayUnits > 0) {
     const rateVal = parseFloat(fixedRateMatch[1].replace(/,/g, ''));
+    const unitRaw = String(fixedRateMatch[2] || fixedRateMatch[3] || 'day').toLowerCase();
+    const rateUnit = unitRaw.startsWith('week') ? 'week' : unitRaw.startsWith('month') ? 'month' : 'day';
     penaltyAmount = delayUnits * rateVal;
-    calculationDetails = `${delayUnits} ${delayUnitType} x ${currency} ${rateVal.toLocaleString()}/${delayUnitType.slice(0, -1)} = ${currency} ${penaltyAmount.toLocaleString()}`;
+    calculationDetails = `${delayUnits} ${delayUnitType} x ${currency} ${rateVal.toLocaleString()}/${rateUnit} = ${currency} ${penaltyAmount.toLocaleString()}`;
   } else if (contractValue > 0 && interestRateMatch && delayUnits > 0) {
     const intPct = parseFloat(interestRateMatch[1]);
     const months = delayUnitType.startsWith('month') ? delayUnits : (delayUnits * 7 / 30);
@@ -536,8 +540,8 @@ export function parseDynamicContractObligation(text) {
     .filter(s => s.length >= 6);
 
   const PARTY_ROLES = '(?:supplier|vendor|seller|contractor|provider|service\\s+provider|customer|buyer|client|company|platform|operator|licensor|licensee|landlord|lessor|tenant|lessee|employer|employee|borrower|lender|insurer|host|recipient|disclosing\\s+party|neither\\s+party|either\\s+party|each\\s+party|both\\s+parties|party|parties)';
-  const deonticSentenceRe = new RegExp(`\\b${PARTY_ROLES}\\s+(?:shall\\s+not|must\\s+not|may\\s+not|shall|must|agrees?\\s+to|is\\s+(?:obligated|required|prohibited|entitled)\\s+to|has\\s+the\\s+(?:right|obligation)\\s+to|warrants?\\s+(?:that|to)|covenants?\\s+to|may\\b)`, 'i');
-  const namedObligationRe = /\b[A-Z][A-Za-z0-9&.,\s-]{1,40}\s+(?:shall\s+not|must\s+not|shall|must|agrees?\s+to|is\s+(?:obligated|required|prohibited)\s+to|will\s+(?:deliver|pay|provide|notify|indemnify))\b/;
+  const deonticSentenceRe = new RegExp(`\\b${PARTY_ROLES}\\s+(?:shall\\s+not|must\\s+not|may\\s+not|shall|must|agreed?\\s+to|is\\s+(?:obligated|required|prohibited|entitled)\\s+to|has\\s+the\\s+(?:right|obligation)\\s+to|warrants?\\s+(?:that|to)|covenants?\\s+to|may\\b)`, 'i');
+  const namedObligationRe = /\b[A-Z][A-Za-z0-9&.,\s-]{1,40}\s+(?:shall\s+not|must\s+not|shall|must|agreed?\s+to|is\s+(?:obligated|required|prohibited)\s+to|will\s+(?:deliver|pay|provide|notify|indemnify))\b/;
 
   for (const sent of sentences) {
     if ((deonticSentenceRe.test(sent) || namedObligationRe.test(sent)) && sent.length <= 260) {

@@ -52,7 +52,7 @@ function failResp(intent, summary, extra = {}) {
 async function callGeminiFlash(systemPrompt, userPrompt) {
   const apiKey = process.env.GEMINI_API_KEY || process.env.LLM_API_KEY || '';
   if (!apiKey) return null;
-  for (const model of ['gemini-3-flash-preview', 'gemini-2.5-flash', 'gemini-2.5-flash-lite']) {
+  for (const model of ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-flash-lite-latest', 'gemini-3.5-flash', 'gemini-flash-latest']) {
     try {
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
       const res = await fetch(url, {
@@ -292,24 +292,51 @@ export async function verifyContentIntegrity(params = {}) {
   const digestSha256 = '0x' + crypto.createHash('sha256').update(payload, 'utf8').digest('hex');
   const digestMd5 = crypto.createHash('md5').update(payload, 'utf8').digest('hex');
 
-  let hashMatches = null;
-  let algorithm = 'SHA-256';
-  let computedShown = digestSha256;
-  if (expectedSha256) {
-    hashMatches = digestSha256.slice(2).toLowerCase() === expectedSha256.replace(/^0x/i, '').toLowerCase();
-  } else if (expectedMd5) {
-    algorithm = 'MD5';
-    computedShown = digestMd5;
-    hashMatches = digestMd5.toLowerCase() === expectedMd5.toLowerCase();
+  if (expectedSha256 || expectedMd5) {
+    const algorithm = expectedSha256 ? 'SHA-256' : 'MD5';
+    const computedShown = expectedSha256 ? digestSha256 : digestMd5;
+    const hashMatches = expectedSha256
+      ? digestSha256.slice(2).toLowerCase() === expectedSha256.replace(/^0x/i, '').toLowerCase()
+      : digestMd5.toLowerCase() === expectedMd5.toLowerCase();
+    const verdict = hashMatches ? 'verified' : 'tampered';
+    const summary = hashMatches
+      ? `CONTENT VERIFICATION (HASH_VERIFIED): Computed ${algorithm} of "${payload.slice(0, 60)}" (${computedShown}) matches expected digest exactly.`
+      : `CONTENT VERIFICATION (TAMPERED): Computed ${algorithm} of "${payload.slice(0, 60)}" is ${computedShown}, which does NOT match expected hash.`;
+    return okResp('CONTENT_VERIFICATION_GENERAL', summary, { verdict, algorithm, payload_hashed: payload.slice(0, 120), sha256: digestSha256, md5: digestMd5, hash_matched: hashMatches, verified: hashMatches, confidence: 0.96 });
   }
 
-  const verdict = hashMatches === true ? 'verified' : hashMatches === false ? 'tampered' : 'sealed';
-  const summary = hashMatches === false
-    ? `CONTENT VERIFICATION (TAMPERED): Computed ${algorithm} of "${payload.slice(0, 60)}" is ${computedShown}, which does NOT match expected hash.`
-    : hashMatches === true
-    ? `CONTENT VERIFICATION (HASH_VERIFIED): Computed ${algorithm} of "${payload.slice(0, 60)}" (${computedShown}) matches expected digest exactly.`
-    : `CONTENT VERIFICATION (INTEGRITY_SEALED): ${algorithm} ${computedShown} (${payload.length} chars).`;
-  return okResp('CONTENT_VERIFICATION_GENERAL', summary, { verdict, algorithm, payload_hashed: payload.slice(0, 120), sha256: digestSha256, md5: digestMd5, hash_matched: hashMatches, verified: hashMatches !== false, confidence: 0.96 });
+  // Pairwise original-vs-submitted comparison when both texts are explicitly supplied
+  const explicitOriginal = cleanStr(params.original || params.reference);
+  const twoPartMatch = raw.match(/\boriginal\s*[:=]\s*["']?([\s\S]+?)["']?\s+(?:vs\.?|submitted|received|claimed|current)\s*[:=]\s*["']?([\s\S]+?)["']?$/i);
+  const origText = explicitOriginal || (twoPartMatch ? cleanStr(twoPartMatch[1]) : '');
+  const subText = explicitOriginal ? payload : (twoPartMatch ? cleanStr(twoPartMatch[2]) : '');
+  if (origText && subText) {
+    const norm = s => s.replace(/\s+/g, ' ').trim();
+    const exactMatch = norm(origText) === norm(subText);
+    const verdict = exactMatch ? 'verified' : 'tampered';
+    const summary = exactMatch
+      ? `CONTENT VERIFICATION (ORIGINAL_MATCHES): Submitted text matches the reference text word-for-word (${norm(subText).length} chars, SHA-256 ${digestSha256}).`
+      : `CONTENT VERIFICATION (TAMPERED_OR_ALTERED): Submitted text differs from the supplied reference original (submitted length ${norm(subText).length} vs original ${norm(origText).length} chars).`;
+    return okResp('CONTENT_VERIFICATION_GENERAL', summary, { verdict, verified: exactMatch, hash_matched: null, sha256: digestSha256, confidence: 0.95 });
+  }
+
+  // Telegraph spec: press releases / contract clauses asked to be verified for authenticity WITHOUT
+  // a reference original, verifiable signature/hash, or issuer source URL CANNOT be asserted as unaltered!
+  const llm = await callGeminiFlash(
+    'You are a strict content provenance auditor. A user asks whether a supplied text snippet is authentic/unaltered WITHOUT providing an original reference document, cryptographic signature/hash, or official source URL. State clearly that authenticity/non-tampering CANNOT be verified without an authoritative reference or cryptographic signature, and briefly note if any internal red flags (e.g., suspicious numbers, contradictory clauses, phishing lures) stand out.',
+    raw
+  );
+  const summary = llm
+    || `CONTENT VERIFICATION (UNVERIFIABLE_WITHOUT_REFERENCE): Cannot confirm whether this content (${payload.length} chars) is the authentic, unaltered original because no reference text, issuer URL, or cryptographic signature/hash (SHA-256/PGP/JWS) was provided. Computed SHA-256 of supplied text is ${digestSha256} for future comparison only.`;
+  return okResp('CONTENT_VERIFICATION_GENERAL', summary, {
+    found: false,
+    verdict: 'unverifiable_without_reference',
+    verified: false,
+    hash_matched: null,
+    sha256: digestSha256,
+    md5: digestMd5,
+    confidence: 0.78
+  });
 }
 
 // 8. CUSTOMER_TICKET_RESOLUTION_GENERAL
@@ -342,8 +369,8 @@ export async function evaluateTaskExecutionQuality(params = {}) {
 }
 
 // 11. SENTIMENT_ANALYSIS_GENERAL
-const POS_WORDS = new Set('good great excellent amazing awesome love loved loving fast reliable happy satisfied clean accurate helpful best solid impressive bullish strong profit approved smooth intuitive responsive crisp seamless outstanding fantastic brilliant wonderful super superb enjoy enjoyed pleasing pleasant worth recommend recommended delighted thrilled upbeat optimistic resolved'.split(' '));
-const NEG_WORDS = new Set('bad terrible awful horrible hate hated slow broken unhappy frustrated buggy wrong useless worst scam fail failed failing bearish weak loss rejected crash crashed crashes crashing poor disappointing disappointed frustrating unusable painful sluggish messy laggy overpriced defective brokenly rude unhelpful scammy ignored ignore outage downtime unusable stuck missing'.split(' '));
+const POS_WORDS = new Set('good great excellent amazing awesome love loved loving fast reliable happy satisfied clean accurate helpful best solid impressive bullish strong profit profitable profits approved smooth intuitive responsive crisp seamless outstanding fantastic brilliant wonderful super superb enjoy enjoyed pleasing pleasant worth recommend recommended delighted thrilled upbeat optimistic resolved jumped expanded surged grew growth beat outperformed record gained rose improved accelerated strengthened healthy resilient booming rally rallied exceeded'.split(' '));
+const NEG_WORDS = new Set('bad terrible awful horrible hate hated slow broken unhappy frustrated buggy wrong useless worst scam fail failed failing bearish weak loss losses rejected crash crashed crashes crashing poor disappointing disappointed frustrating unusable painful sluggish messy laggy overpriced defective brokenly rude unhelpful scammy ignored ignore outage downtime stuck missing declined dropped missed shrunk contracted slumped plunged deteriorated delayed timeout breach compromised churn shortfall overbilled tanked plummeted disappointed'.split(' '));
 export async function analyzeSentiment(params = {}) {
   const raw = cleanStr(params.text || extractQuery(params));
   if (!raw) return failResp('SENTIMENT_ANALYSIS_GENERAL', 'No text supplied for sentiment analysis.');
@@ -354,7 +381,7 @@ export async function analyzeSentiment(params = {}) {
     const w = words[i];
     const negated = (i > 0 && /^(not|no|never|hardly|barely|isn't|wasn't|don't|didn't|won't|can't|couldn't)$/.test(words[i - 1]))
       || (i > 1 && /^(not|no|never)$/.test(words[i - 2]));
-    const weight = (i > 0 && /^(very|extremely|really|super|totally|completely|absolutely|keeps)$/.test(words[i - 1])) ? 1.5 : 1;
+    const weight = (i > 0 && /^(very|extremely|really|super|totally|completely|absolutely|keeps|significantly|sharply)$/.test(words[i - 1])) ? 1.5 : 1;
     if (POS_WORDS.has(w)) negated ? (neg += weight) : (pos += weight);
     if (NEG_WORDS.has(w)) negated ? (pos += weight) : (neg += weight);
   }
@@ -363,10 +390,32 @@ export async function analyzeSentiment(params = {}) {
   if (pos > 0 && neg > 0 && (hasContrast || Math.abs(pos - neg) <= 1)) {
     sentiment = 'MIXED';
   }
-  const score = Number(((pos - neg) / Math.max(1, pos + neg)).toFixed(3));
+  let score = Number(((pos - neg) / Math.max(1, pos + neg)).toFixed(3));
+  let llmReason = '';
+  let usedLlm = false;
+  if ((pos === neg || sentiment === 'NEUTRAL' || hasContrast) && words.length >= 3) {
+    const llmRaw = await callGeminiFlash(
+      'Classify the overall sentiment of the text strictly as POSITIVE, NEGATIVE, NEUTRAL, or MIXED. Reply ONLY with valid JSON: {"sentiment":"POSITIVE"|"NEGATIVE"|"NEUTRAL"|"MIXED","polarity_score":0.85,"reason":"one short sentence"}.',
+      text
+    );
+    const jm = llmRaw?.match(/\{[\s\S]*\}/);
+    if (jm) {
+      try {
+        const parsed = JSON.parse(jm[0]);
+        if (['POSITIVE', 'NEGATIVE', 'NEUTRAL', 'MIXED'].includes(parsed?.sentiment)) {
+          sentiment = parsed.sentiment;
+          if (Number.isFinite(Number(parsed.polarity_score))) {
+            score = Number(Math.max(-1, Math.min(1, Number(parsed.polarity_score))).toFixed(3));
+          }
+          llmReason = cleanStr(parsed.reason);
+          usedLlm = true;
+        }
+      } catch {}
+    }
+  }
   const verdict = sentiment.toLowerCase();
-  const summary = `SENTIMENT: ${sentiment} (polarity ${score}, positive_signals=${pos}, negative_signals=${neg}).`;
-  return okResp('SENTIMENT_ANALYSIS_GENERAL', summary, { verdict, sentiment, polarity_score: score, positive_hits: pos, negative_hits: neg, confidence: pos + neg > 0 ? 0.92 : 0.8 });
+  const summary = `SENTIMENT: ${sentiment} (polarity ${score}, positive_signals=${pos}, negative_signals=${neg})${llmReason ? ` — ${llmReason}` : '.'}`;
+  return okResp('SENTIMENT_ANALYSIS_GENERAL', summary, { verdict, sentiment, polarity_score: score, positive_hits: pos, negative_hits: neg, model_assisted: usedLlm, confidence: (pos + neg > 0 || usedLlm) ? 0.92 : 0.8 });
 }
 
 // 12. TEXT_CLASSIFICATION_GENERAL
@@ -462,10 +511,29 @@ export async function detectAiText(params = {}) {
   const text = cleanStr(params.text || extractQuery(params));
   if (!text || text.length < 30) return failResp('AI_TEXT_DETECTION_GENERAL', 'Supply at least 30 characters of text to analyze.');
   const m = computeStylometrics(text);
-  const aiLikelihood = Math.min(0.92, Math.max(0.12, (m.aiCliches * 0.16) + (m.sentenceStdDev < 4 && m.sentenceCount >= 3 ? 0.25 : 0) + (m.ttr < 0.55 ? 0.15 : 0) + 0.2));
-  const label = aiLikelihood >= 0.6 ? 'LIKELY_AI_ASSISTED' : aiLikelihood <= 0.35 ? 'LIKELY_HUMAN_WRITTEN' : 'MIXED_OR_INCONCLUSIVE';
-  const summary = `STYLOMETRIC AI-TEXT SIGNAL (${label}, score ${Math.round(aiLikelihood * 100)}%): words=${m.wordCount}, type-token-ratio=${m.ttr}, sentence-length-stddev=${m.sentenceStdDev}, common-LLM-markers=${m.aiCliches}. Stylometric heuristics are probabilistic, not cryptographic proof.`;
-  return okResp('AI_TEXT_DETECTION_GENERAL', summary, { classification: label, ai_probability: Number(aiLikelihood.toFixed(2)), stylometrics: m, confidence: 0.78 });
+  const bulletUniformity = (text.match(/(?:^|\n)\s*(?:[-*]|\d+\.)\s+\*\*[^*]+\*\*/g) || []).length >= 2 ? 0.2 : 0;
+  let aiLikelihood = Math.min(0.92, Math.max(0.12, (m.aiCliches * 0.14) + bulletUniformity + (m.sentenceStdDev < 4 && m.sentenceCount >= 3 ? 0.22 : 0) + (m.ttr < 0.55 ? 0.12 : 0) + 0.18));
+  let label = aiLikelihood >= 0.6 ? 'LIKELY_AI_ASSISTED' : aiLikelihood <= 0.35 ? 'LIKELY_HUMAN_WRITTEN' : 'MIXED_OR_INCONCLUSIVE';
+  const llm = await callGeminiFlash(
+    'Analyze whether this text is likely AI-generated, human-written, or mixed/inconclusive based strictly on stylometric uniformity, boilerplate phrasing, and specificity. Reply ONLY with JSON: {"label":"LIKELY_AI_ASSISTED"|"LIKELY_HUMAN_WRITTEN"|"MIXED_OR_INCONCLUSIVE","ai_probability":0.5,"note":"one concise factual sentence"}.',
+    text
+  );
+  let llmNote = '';
+  const jm = llm?.match(/\{[\s\S]*\}/);
+  if (jm) {
+    try {
+      const p = JSON.parse(jm[0]);
+      if (['LIKELY_AI_ASSISTED', 'LIKELY_HUMAN_WRITTEN', 'MIXED_OR_INCONCLUSIVE'].includes(p?.label)) {
+        label = p.label;
+        if (Number.isFinite(Number(p.ai_probability))) {
+          aiLikelihood = Number(((aiLikelihood + Math.max(0.05, Math.min(0.95, Number(p.ai_probability)))) / 2).toFixed(2));
+        }
+        llmNote = cleanStr(p.note);
+      }
+    } catch {}
+  }
+  const summary = `STYLOMETRIC AI-TEXT SIGNAL (${label}, score ${Math.round(aiLikelihood * 100)}%): words=${m.wordCount}, type-token-ratio=${m.ttr}, sentence-length-stddev=${m.sentenceStdDev}, common-LLM-markers=${m.aiCliches}.${llmNote ? ` ${llmNote}` : ''} Stylometric heuristics are probabilistic, not cryptographic proof.`;
+  return okResp('AI_TEXT_DETECTION_GENERAL', summary, { classification: label, verdict: label.toLowerCase(), ai_probability: Number(aiLikelihood.toFixed(2)), stylometrics: m, confidence: llmNote ? 0.84 : 0.78 });
 }
 
 export async function checkTextAuthenticity(params = {}) {

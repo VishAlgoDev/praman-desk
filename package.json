@@ -43,6 +43,7 @@
     "eval:generate": "node scripts/generate-eval-datasets.mjs",
     "eval:submit": "node scripts/submit-eval.mjs",
     "grader:battery": "node scripts/run-devnode-grader-battery.mjs",
+    "simulate:88": "node scripts/simulate-devnode-88-intents.mjs",
     "app:demo": "node compliance-auditor-app/audit-demo.mjs",
     "web": "node web/server.mjs",
     "start": "node web/server.mjs"

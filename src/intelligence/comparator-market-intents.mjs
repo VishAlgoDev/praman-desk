@@ -97,63 +97,125 @@ function roundNum(val, digits = 6) {
 const CRYPTO_ASSETS = {
   BTC: { id: 'bitcoin', paprika: 'btc-bitcoin', binance: 'BTCUSDT', name: 'Bitcoin' },
   BITCOIN: { id: 'bitcoin', paprika: 'btc-bitcoin', binance: 'BTCUSDT', symbol: 'BTC', name: 'Bitcoin' },
+  XBT: { id: 'bitcoin', paprika: 'btc-bitcoin', binance: 'BTCUSDT', symbol: 'BTC', name: 'Bitcoin' },
   ETH: { id: 'ethereum', paprika: 'eth-ethereum', binance: 'ETHUSDT', name: 'Ethereum' },
   ETHEREUM: { id: 'ethereum', paprika: 'eth-ethereum', binance: 'ETHUSDT', symbol: 'ETH', name: 'Ethereum' },
+  ETHER: { id: 'ethereum', paprika: 'eth-ethereum', binance: 'ETHUSDT', symbol: 'ETH', name: 'Ethereum' },
   SOL: { id: 'solana', paprika: 'sol-solana', binance: 'SOLUSDT', name: 'Solana' },
   SOLANA: { id: 'solana', paprika: 'sol-solana', binance: 'SOLUSDT', symbol: 'SOL', name: 'Solana' },
   USDC: { id: 'usd-coin', paprika: 'usdc-usd-coin', binance: null, name: 'USD Coin' },
   USDT: { id: 'tether', paprika: 'usdt-tether', binance: null, name: 'Tether' },
+  TETHER: { id: 'tether', paprika: 'usdt-tether', binance: null, symbol: 'USDT', name: 'Tether' },
+  DAI: { id: 'dai', paprika: 'dai-dai', binance: null, name: 'Dai' },
   BNB: { id: 'binancecoin', paprika: 'bnb-binance-coin', binance: 'BNBUSDT', name: 'BNB' },
   XRP: { id: 'ripple', paprika: 'xrp-xrp', binance: 'XRPUSDT', name: 'XRP' },
+  RIPPLE: { id: 'ripple', paprika: 'xrp-xrp', binance: 'XRPUSDT', symbol: 'XRP', name: 'XRP' },
   DOGE: { id: 'dogecoin', paprika: 'doge-dogecoin', binance: 'DOGEUSDT', name: 'Dogecoin' },
   DOGECOIN: { id: 'dogecoin', paprika: 'doge-dogecoin', binance: 'DOGEUSDT', symbol: 'DOGE', name: 'Dogecoin' },
   ADA: { id: 'cardano', paprika: 'ada-cardano', binance: 'ADAUSDT', name: 'Cardano' },
+  CARDANO: { id: 'cardano', paprika: 'ada-cardano', binance: 'ADAUSDT', symbol: 'ADA', name: 'Cardano' },
   AVAX: { id: 'avalanche-2', paprika: 'avax-avalanche', binance: 'AVAXUSDT', name: 'Avalanche' },
+  AVALANCHE: { id: 'avalanche-2', paprika: 'avax-avalanche', binance: 'AVAXUSDT', symbol: 'AVAX', name: 'Avalanche' },
   LINK: { id: 'chainlink', paprika: 'link-chainlink', binance: 'LINKUSDT', name: 'Chainlink' },
   CHAINLINK: { id: 'chainlink', paprika: 'link-chainlink', binance: 'LINKUSDT', symbol: 'LINK', name: 'Chainlink' },
   ARB: { id: 'arbitrum', paprika: 'arb-arbitrum', binance: 'ARBUSDT', name: 'Arbitrum' },
+  ARBITRUM: { id: 'arbitrum', paprika: 'arb-arbitrum', binance: 'ARBUSDT', symbol: 'ARB', name: 'Arbitrum' },
   OP: { id: 'optimism', paprika: 'op-optimism', binance: 'OPUSDT', name: 'Optimism' },
+  OPTIMISM: { id: 'optimism', paprika: 'op-optimism', binance: 'OPUSDT', symbol: 'OP', name: 'Optimism' },
   UNI: { id: 'uniswap', paprika: 'uni-uniswap', binance: 'UNIUSDT', name: 'Uniswap' },
+  UNISWAP: { id: 'uniswap', paprika: 'uni-uniswap', binance: 'UNIUSDT', symbol: 'UNI', name: 'Uniswap' },
   AAVE: { id: 'aave', paprika: 'aave-new', binance: 'AAVEUSDT', name: 'Aave' },
   ONDO: { id: 'ondo-finance', paprika: 'ondo-ondo-finance', binance: 'ONDOUSDT', name: 'Ondo' },
   SUI: { id: 'sui', paprika: 'sui-sui', binance: 'SUIUSDT', name: 'Sui' },
   TON: { id: 'the-open-network', paprika: 'ton-toncoin', binance: 'TONUSDT', name: 'Toncoin' },
+  TONCOIN: { id: 'the-open-network', paprika: 'ton-toncoin', binance: 'TONUSDT', symbol: 'TON', name: 'Toncoin' },
   MATIC: { id: 'matic-network', paprika: 'matic-polygon', binance: null, name: 'Polygon' },
+  POLYGON: { id: 'polygon-ecosystem-token', paprika: 'pol-polygon', binance: 'POLUSDT', symbol: 'POL', name: 'Polygon' },
   POL: { id: 'polygon-ecosystem-token', paprika: 'pol-polygon', binance: 'POLUSDT', name: 'POL' },
   PEPE: { id: 'pepe', paprika: 'pepe-pepe', binance: 'PEPEUSDT', name: 'Pepe' },
   WBTC: { id: 'wrapped-bitcoin', paprika: 'wbtc-wrapped-bitcoin', binance: 'WBTCUSDT', name: 'Wrapped Bitcoin' },
   WETH: { id: 'weth', paprika: 'weth-weth', binance: 'ETHUSDT', name: 'Wrapped Ether' },
   HYPE: { id: 'hyperliquid', paprika: null, binance: null, name: 'Hyperliquid' },
+  HYPERLIQUID: { id: 'hyperliquid', paprika: null, binance: null, symbol: 'HYPE', name: 'Hyperliquid' },
   BONK: { id: 'bonk', paprika: 'bonk-bonk', binance: 'BONKUSDT', name: 'Bonk' },
   DOT: { id: 'polkadot', paprika: 'dot-polkadot', binance: 'DOTUSDT', name: 'Polkadot' },
+  POLKADOT: { id: 'polkadot', paprika: 'dot-polkadot', binance: 'DOTUSDT', symbol: 'DOT', name: 'Polkadot' },
   NEAR: { id: 'near', paprika: 'near-near-protocol', binance: 'NEARUSDT', name: 'NEAR Protocol' },
   LTC: { id: 'litecoin', paprika: 'ltc-litecoin', binance: 'LTCUSDT', name: 'Litecoin' },
+  LITECOIN: { id: 'litecoin', paprika: 'ltc-litecoin', binance: 'LTCUSDT', symbol: 'LTC', name: 'Litecoin' },
   TRX: { id: 'tron', paprika: 'trx-tron', binance: 'TRXUSDT', name: 'TRON' },
-  SHIB: { id: 'shiba-inu', paprika: 'shib-shiba-inu', binance: 'SHIBUSDT', name: 'Shiba Inu' }
+  TRON: { id: 'tron', paprika: 'trx-tron', binance: 'TRXUSDT', symbol: 'TRX', name: 'TRON' },
+  SHIB: { id: 'shiba-inu', paprika: 'shib-shiba-inu', binance: 'SHIBUSDT', name: 'Shiba Inu' },
+  TAO: { id: 'bittensor', paprika: 'tao-bittensor', binance: 'TAOUSDT', name: 'Bittensor' },
+  BITTENSOR: { id: 'bittensor', paprika: 'tao-bittensor', binance: 'TAOUSDT', symbol: 'TAO', name: 'Bittensor' },
+  KAS: { id: 'kaspa', paprika: 'kas-kaspa', binance: null, name: 'Kaspa' },
+  KASPA: { id: 'kaspa', paprika: 'kas-kaspa', binance: null, symbol: 'KAS', name: 'Kaspa' },
+  XMR: { id: 'monero', paprika: 'xmr-monero', binance: null, name: 'Monero' },
+  MONERO: { id: 'monero', paprika: 'xmr-monero', binance: null, symbol: 'XMR', name: 'Monero' },
+  APT: { id: 'aptos', paprika: 'apt-aptos', binance: 'APTUSDT', name: 'Aptos' },
+  APTOS: { id: 'aptos', paprika: 'apt-aptos', binance: 'APTUSDT', symbol: 'APT', name: 'Aptos' },
+  ATOM: { id: 'cosmos', paprika: 'atom-cosmos', binance: 'ATOMUSDT', name: 'Cosmos' },
+  COSMOS: { id: 'cosmos', paprika: 'atom-cosmos', binance: 'ATOMUSDT', symbol: 'ATOM', name: 'Cosmos' },
+  RENDER: { id: 'render-token', paprika: 'rndr-render-token', binance: 'RENDERUSDT', name: 'Render' },
+  RNDR: { id: 'render-token', paprika: 'rndr-render-token', binance: 'RENDERUSDT', symbol: 'RENDER', name: 'Render' },
+  INJ: { id: 'injective-protocol', paprika: 'inj-injective-protocol', binance: 'INJUSDT', name: 'Injective' },
+  INJECTIVE: { id: 'injective-protocol', paprika: 'inj-injective-protocol', binance: 'INJUSDT', symbol: 'INJ', name: 'Injective' },
+  SEI: { id: 'sei-network', paprika: 'sei-sei', binance: 'SEIUSDT', name: 'Sei' },
+  TIA: { id: 'celestia', paprika: 'tia-celestia', binance: 'TIAUSDT', name: 'Celestia' },
+  CELESTIA: { id: 'celestia', paprika: 'tia-celestia', binance: 'TIAUSDT', symbol: 'TIA', name: 'Celestia' },
+  FET: { id: 'fetch-ai', paprika: 'fet-fetchai', binance: 'FETUSDT', name: 'Artificial Superintelligence Alliance' },
+  XLM: { id: 'stellar', paprika: 'xlm-stellar', binance: 'XLMUSDT', name: 'Stellar' },
+  STELLAR: { id: 'stellar', paprika: 'xlm-stellar', binance: 'XLMUSDT', symbol: 'XLM', name: 'Stellar' },
+  BCH: { id: 'bitcoin-cash', paprika: 'bch-bitcoin-cash', binance: 'BCHUSDT', name: 'Bitcoin Cash' },
+  ALGO: { id: 'algorand', paprika: 'algo-algorand', binance: 'ALGOUSDT', name: 'Algorand' },
+  HBAR: { id: 'hedera-hashgraph', paprika: 'hbar-hedera-hashgraph', binance: 'HBARUSDT', name: 'Hedera' },
+  HEDERA: { id: 'hedera-hashgraph', paprika: 'hbar-hedera-hashgraph', binance: 'HBARUSDT', symbol: 'HBAR', name: 'Hedera' },
+  FIL: { id: 'filecoin', paprika: 'fil-filecoin', binance: 'FILUSDT', name: 'Filecoin' },
+  MKR: { id: 'maker', paprika: 'mkr-maker', binance: 'MKRUSDT', name: 'Maker' },
+  LDO: { id: 'lido-dao', paprika: 'ldo-lido-dao', binance: 'LDOUSDT', name: 'Lido DAO' },
+  JUP: { id: 'jupiter-exchange-solana', paprika: 'jup-jupiter', binance: 'JUPUSDT', name: 'Jupiter' },
+  ENA: { id: 'ethena', paprika: 'ena-ethena', binance: 'ENAUSDT', name: 'Ethena' },
+  CRO: { id: 'crypto-com-chain', paprika: 'cro-cronos', binance: null, name: 'Cronos' },
+  MNT: { id: 'mantle', paprika: 'mnt-mantle', binance: null, name: 'Mantle' },
+  ETC: { id: 'ethereum-classic', paprika: 'etc-ethereum-classic', binance: 'ETCUSDT', name: 'Ethereum Classic' },
+  STX: { id: 'blockstack', paprika: 'stx-stacks', binance: 'STXUSDT', name: 'Stacks' },
+  ICP: { id: 'internet-computer', paprika: 'icp-internet-computer', binance: 'ICPUSDT', name: 'Internet Computer' },
+  PENDLE: { id: 'pendle', paprika: 'pendle-pendle', binance: 'PENDLEUSDT', name: 'Pendle' },
+  VIRTUAL: { id: 'virtual-protocol', paprika: null, binance: 'VIRTUALUSDT', name: 'Virtuals Protocol' },
+  WIF: { id: 'dogwifcoin', paprika: null, binance: 'WIFUSDT', name: 'dogwifhat' }
 };
 
 function parseCryptoTarget(params = {}) {
   const raw = String(
-    params.symbol || params.asset || params.token || params.coin || params.address || extractQueryString(params)
+    params.symbol || params.asset || params.token || params.coin || params.ticker || params.coin_id || params.currency || params.base || params.pair || params.address || params.input || extractQueryString(params)
   ).trim();
   const evm = raw.match(/\b(0x[0-9a-fA-F]{40})\b/);
   if (evm) return { type: 'address', address: evm[1], raw };
   const sol = raw.match(/\b([1-9A-HJ-NP-Za-km-z]{32,44})\b/);
   if (sol && !/^[a-z]+$/i.test(sol[1])) return { type: 'address', address: sol[1], raw };
 
+  if (/\busd\s+coin\b/i.test(raw)) return { type: 'known', symbol: 'USDC', ...CRYPTO_ASSETS.USDC, raw };
+  if (/\bwrapped\s+bitcoin\b/i.test(raw)) return { type: 'known', symbol: 'WBTC', ...CRYPTO_ASSETS.WBTC, raw };
+  if (/\bwrapped\s+ether\b/i.test(raw)) return { type: 'known', symbol: 'WETH', ...CRYPTO_ASSETS.WETH, raw };
+  if (/\bbitcoin\s+cash\b/i.test(raw)) return { type: 'known', symbol: 'BCH', ...CRYPTO_ASSETS.BCH, raw };
+  if (/\bshiba\s+inu\b/i.test(raw)) return { type: 'known', symbol: 'SHIB', ...CRYPTO_ASSETS.SHIB, raw };
+  if (/\bethereum\s+classic\b/i.test(raw)) return { type: 'known', symbol: 'ETC', ...CRYPTO_ASSETS.ETC, raw };
+  if (/\bbinance\s+coin\b/i.test(raw)) return { type: 'known', symbol: 'BNB', ...CRYPTO_ASSETS.BNB, raw };
+
   const cleaned = raw
-    .replace(/\b(what|is|the|current|live|spot|price|of|worth|trading|for|at|in|usd|dollar|dollars|how|much|token|coin|crypto|cryptocurrency)\b/gi, ' ')
-    .replace(/[?!.,'"]/g, ' ')
+    .replace(/[/\-()[\]$#:="',.?!]+/g, ' ')
+    .replace(/\b(what|is|the|current|live|spot|price|of|worth|trading|for|at|in|to|per|on|quote|rate|value|market|pair|check|get|fetch|find|show|tell|me|please|now|today|latest|usd|dollar|dollars|how|much|token|coin|crypto|cryptocurrency)\b/gi, ' ')
     .replace(/\s+/g, ' ')
     .trim();
 
-  for (const tok of cleaned.toUpperCase().split(/\s+/).filter(Boolean)) {
+  const toks = cleaned.toUpperCase().split(/\s+/).filter(t => t && !/^\d+(?:\.\d+)?$/.test(t));
+  for (const tok of toks) {
     if (CRYPTO_ASSETS[tok]) {
       const entry = CRYPTO_ASSETS[tok];
       return { type: 'known', symbol: entry.symbol || tok, ...entry, raw };
     }
   }
-  const token = (cleaned.split(/\s+/)[0] || '').toUpperCase();
+  const token = toks[0] || '';
   return token ? { type: 'symbol', symbol: token, raw } : { type: 'empty', raw };
 }
 
@@ -304,13 +366,73 @@ export async function lookupCryptoPrice(params = {}) {
 
     const settled = await Promise.allSettled(fetchers);
     const quotes = settled.filter(s => s.status === 'fulfilled').map(s => s.value);
+
+    // Fallback resolver for unlisted symbols/names via CryptoCompare + CoinGecko search
     if (!quotes.length) {
+      try {
+        const ccRes = await fetch(`https://min-api.cryptocompare.com/data/price?fsym=${encodeURIComponent(target.symbol)}&tsyms=USD`, {
+          headers: UA,
+          signal: AbortSignal.timeout(3000)
+        });
+        if (ccRes.ok) {
+          const cc = await ccRes.json();
+          if (Number.isFinite(Number(cc?.USD)) && Number(cc.USD) > 0) {
+            quotes.push({ price: Number(cc.USD), symbol: target.symbol, source: 'CryptoCompare' });
+          }
+        }
+      } catch {}
+    }
+    if (!quotes.length && target.type === 'symbol') {
+      try {
+        const sr = await fetch(`https://api.coingecko.com/api/v3/search?query=${encodeURIComponent(target.symbol)}`, {
+          headers: UA,
+          signal: AbortSignal.timeout(3000)
+        });
+        if (sr.ok) {
+          const sj = await sr.json();
+          const hit = (sj?.coins || []).find(c => String(c.symbol || '').toUpperCase() === target.symbol || String(c.name || '').toUpperCase() === target.symbol) || (sj?.coins || [])[0];
+          if (hit?.id && hit.market_cap_rank && hit.market_cap_rank <= 500) {
+            const pr = await fetch(`https://api.coingecko.com/api/v3/simple/price?ids=${encodeURIComponent(hit.id)}&vs_currencies=usd&include_24hr_change=true&include_market_cap=true`, {
+              headers: UA,
+              signal: AbortSignal.timeout(3000)
+            });
+            if (pr.ok) {
+              const pj = await pr.json();
+              const entry = pj?.[hit.id];
+              if (entry?.usd) {
+                target.symbol = String(hit.symbol || target.symbol).toUpperCase();
+                target.name = hit.name || target.name;
+                quotes.push({
+                  price: Number(entry.usd),
+                  change_24h_pct: Number(entry.usd_24h_change ?? 0),
+                  market_cap_usd: Number(entry.usd_market_cap ?? 0),
+                  symbol: target.symbol,
+                  source: 'CoinGecko Search'
+                });
+              }
+            }
+          }
+        }
+      } catch {}
+    }
+
+    if (!quotes.length) {
+      const msg = `NOT FOUND: No active USD spot quote found for "${target.raw || target.symbol}" across DefiLlama, CoinGecko, Coinbase, Binance, CoinPaprika, or CryptoCompare.`;
       return {
-        ok: false,
-        status: 'error',
+        ok: true,
+        found: false,
+        status: 'not_found',
+        verdict: 'not_found',
         intent: 'CRYPTO_PRICE_USD',
-        confidence: 0,
-        summary: `No live USD spot quote resolved for ${target.symbol}.`
+        query: target.raw || target.symbol,
+        symbol: target.symbol,
+        price: null,
+        price_usd: null,
+        confidence: 0.65,
+        answer: msg,
+        reason: msg,
+        summary: msg,
+        as_of: asOf
       };
     }
 
