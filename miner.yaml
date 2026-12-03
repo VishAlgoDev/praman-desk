@@ -1,6 +1,6 @@
 version: "1"
 kind: miner
-id: 6314 # Dec 3 schema-parity & 28-intent hardening upgrade; live record in evidence/miner-registration-live.json
+id: 6314 # Final Dec 3 re-pin (archive balance-at-block, weather forecast tolerance); live record in evidence/miner-registration-live.json
 slug: praman-compliance-miner
 protocol: generic
 name: Praman Desk Sovereign Compliance & Spend Guard Miner
