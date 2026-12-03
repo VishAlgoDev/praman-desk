@@ -1171,12 +1171,22 @@ export async function checkWeatherTemperature(params = {}) {
       if (matched.length) candidates = matched;
     }
     if (!candidates.length) {
+      const msg = `No place named "${loc}" was found in the Open-Meteo geocoding index of populated places, so there is no matching locality and no current weather to report. Check the spelling or add the region and country (for example "Springfield, Illinois, US").`;
       return {
-        ok: false,
-        status: 'error',
+        ok: true,
+        found: false,
+        status: 'not_found',
+        verdict: 'No matching place',
         intent: 'WEATHER_CHECK_TEMPERATURE',
-        confidence: 0,
-        summary: `Location "${loc}" could not be resolved.`
+        location: loc,
+        matches: [],
+        confidence: 0.8,
+        summary: msg,
+        answer: msg,
+        reason: msg,
+        explanation: msg,
+        source: 'Open-Meteo Geocoding API',
+        as_of: new Date().toISOString()
       };
     }
     candidates.sort((a, b) => Number(b.population || 0) - Number(a.population || 0));
