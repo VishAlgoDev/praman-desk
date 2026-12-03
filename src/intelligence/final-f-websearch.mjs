@@ -189,6 +189,7 @@ function shape(q, verdict, answer, sources, confidence, found) {
     results: [text],
     status: found ? 'ok' : 'not_found',
     llm_status: lastLlmStatus,
+    llm_pool_cooling: globalThis.__geminiPoolState ? [...globalThis.__geminiPoolState.entries()].filter(([, t]) => t > Date.now()).map(([m]) => m) : null,
     confidence
   };
 }
