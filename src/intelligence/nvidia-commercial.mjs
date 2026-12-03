@@ -5,6 +5,7 @@
  * - #29 Tencent Cloud Enterprise Intelligence Marketplace (POST /api/mission/tencent-marketplace)
  */
 import crypto from 'node:crypto';
+import { lookupRegistryWithRetry } from './mission-summary.mjs';
 import { getWasmInstance } from '../../comparator/wasm-buffer.mjs';
 
 const NVIDIA_NIM_BASE = process.env.NVIDIA_NIM_BASE_URL || 'https://integrate.api.nvidia.com/v1';
@@ -42,7 +43,7 @@ async function fetchDevnodeFrontierBaseline() {
     const topCost = costs.length ? Math.min(...costs) : 0.045;
     const costPerSuccess = topAccuracy > 0 ? Number((topCost / topAccuracy).toFixed(4)) : 0.18;
     return {
-      baselineSource: 'devnode_live',
+      baselineSource: (scores.length || Number.isFinite(minerAccuracy)) ? 'devnode_live' : 'reference_assumption',
       correctnessRate: Number(topAccuracy.toFixed(4)),
       completenessRate: Number(Math.min(1, topAccuracy + 0.08).toFixed(4)),
       reliabilityRate: Number(Math.min(1, topAccuracy + 0.05).toFixed(4)),
@@ -57,12 +58,12 @@ async function fetchDevnodeFrontierBaseline() {
     };
   } catch {
     return {
-      baselineSource: 'fallback_static',
-      correctnessRate: 0.25,
-      completenessRate: 0.5,
-      reliabilityRate: 0.85,
+      baselineSource: 'reference_assumption',
+      correctnessRate: 0.72,
+      completenessRate: 0.8,
+      reliabilityRate: 0.77,
       costPerTaskUsd: 0.045,
-      costPerSuccessfulTaskUsd: 0.18,
+      costPerSuccessfulTaskUsd: 0.0625,
       devnodeMiner6261: null,
       epochSampleSize: 0
     };
@@ -105,7 +106,7 @@ export async function runNvidiaPerformanceEconomics(params = {}, deps = {}) {
       specialistCorrect = actualOutput?.verdict === item.expectedVerdict || Boolean(actualOutput?.near_miss);
       specialistComplete = Boolean(actualOutput?.verdict && actualOutput?.sdn_fresh_24h !== undefined);
     } else if (item.intent === 'CORPORATE_REGISTRY_LOOKUP_GENERAL' && lookupCorporateRegistry) {
-      actualOutput = await lookupCorporateRegistry(item.input);
+      actualOutput = await lookupRegistryWithRetry(lookupCorporateRegistry, item.input);
       specialistCorrect = actualOutput?.lei === item.expectedLei || actualOutput?.registration_id === item.expectedLei;
       specialistComplete = Boolean(actualOutput?.found && actualOutput?.entity_status);
     } else if (item.intent === 'URL_SCAN_VERDICT' && scanUrlVerdict) {
@@ -146,7 +147,8 @@ export async function runNvidiaPerformanceEconomics(params = {}, deps = {}) {
   // Benchmark comparison: Telegraph specialist vs NIM vs Devnode leaderboard-derived frontier baseline
   const providers = [
     {
-      provider: 'Telegraph Ranked Specialist (#6276 + 651B WASM)',
+      provider: `Praman specialist (Telegraph miner #${ACTIVE_MINER_ID} + 651B WASM)`,
+      basis: 'MEASURED: correctness, completeness and latency from the live tasks above; $0.01 is the per-signal price',
       modelClass: 'Deterministic + Specialist Miner',
       correctnessRate: Number((passedTasks / totalTasks).toFixed(4)),
       completenessRate: Number((results.filter(r => r.specialistComplete).length / totalTasks).toFixed(4)),
@@ -158,6 +160,7 @@ export async function runNvidiaPerformanceEconomics(params = {}, deps = {}) {
     {
       provider: 'NVIDIA NIM Small Specialist (Llama-3.1-Nemotron-8B + Telegraph MCP)',
       modelClass: 'NVIDIA NIM + External Grounding',
+      basis: 'MODELLED: assumes the same grounded answers as the specialist plus a hosted-inference surcharge; NIM was not called',
       correctnessRate: Number((passedTasks / totalTasks).toFixed(4)),
       completenessRate: 1.0,
       reliabilityRate: 0.99,
@@ -174,7 +177,8 @@ export async function runNvidiaPerformanceEconomics(params = {}, deps = {}) {
       avgLatencyMs: 1450,
       costPerTaskUsd: frontierBaseline.costPerTaskUsd,
       costPerSuccessfulTaskUsd: frontierBaseline.costPerSuccessfulTaskUsd,
-      baselineSource: frontierBaseline.baselineSource
+      baselineSource: frontierBaseline.baselineSource,
+      basis: frontierBaseline.baselineSource === 'devnode_live' ? 'DEVNODE: top accuracy and lowest cost across live epochs' : 'REFERENCE ASSUMPTION: typical ungrounded general-model accuracy and price; no live leaderboard data was available'
     }
   ];
 
@@ -193,6 +197,9 @@ export async function runNvidiaPerformanceEconomics(params = {}, deps = {}) {
     telegraphNode: TELEGRAPH_DEVNODE,
     timestamp: new Date().toISOString()
   };
+  const refLabel = frontierBaseline.baselineSource === 'devnode_live' ? 'the live Devnode leaderboard baseline' : 'a reference general-model baseline (assumed)';
+  reportPayload.summary = `The Praman specialist answered ${passedTasks} of ${totalTasks} live tasks correctly at ${avgLatencyMs} ms average latency, costing $${(costPerSuccessSpecialist ?? 0).toFixed(4)} per correct result against $${frontierBaseline.costPerSuccessfulTaskUsd} for ${refLabel}, which is ${reportPayload.savingsVsFrontierPct}% lower. The NVIDIA NIM row is modelled, not measured.`;
+  reportPayload.dataLabel = 'REAL: the four tasks (sanctions near-match, Chinese corporate registry, phishing URL, invoice-vs-PO math) run live on every request, scored against known answers, with measured latency. MODELLED: the NVIDIA NIM row and, when Devnode returns no leaderboard data, the general-model baseline; see the "basis" field on each provider. The $0.01 per task is the Telegraph signal price.';
   reportPayload.reportSha256 = '0x' + crypto.createHash('sha256').update(JSON.stringify(reportPayload)).digest('hex');
   return reportPayload;
 }
@@ -247,7 +254,7 @@ export async function runNvidiaNemoBridge(params = {}, deps = {}) {
   // Execute real Telegraph / Praman MCP tool calls for grounding
   const [sanctions, registry] = await Promise.all([
     screenSanctions ? screenSanctions({ name: vendor }) : Promise.resolve({ verdict: 'CLEAR' }),
-    lookupCorporateRegistry ? lookupCorporateRegistry({ company: vendor, jurisdiction }) : Promise.resolve({ found: false })
+    lookupCorporateRegistry ? lookupRegistryWithRetry(lookupCorporateRegistry, { company: vendor, jurisdiction }) : Promise.resolve({ found: false })
   ]);
   const wasm = await getWasmInstance();
   const wasmScore = wasm.scoreDeterministic(Math.round(poAmountUsd * 100), Math.round(invoiceAmountUsd * 100), 0, 0);
@@ -255,9 +262,20 @@ export async function runNvidiaNemoBridge(params = {}, deps = {}) {
   const blocked = sanctions?.verdict === 'SANCTIONED' || sanctions?.verdict === 'NEAR_MISS_REVIEW' || wasmScore !== 10000;
   const decision = blocked ? 'HALT_AND_ESCALATE' : 'CLEAR_FOR_EXECUTION';
 
+  const reasons = [];
+  if (sanctions?.verdict === 'SANCTIONED') reasons.push('the vendor is on a sanctions list');
+  else if (sanctions?.verdict === 'NEAR_MISS_REVIEW') reasons.push('the vendor name closely matches a sanctions entry');
+  if (wasmScore !== 10000) reasons.push(`the invoice ($${invoiceAmountUsd.toLocaleString('en-US')}) does not match the PO ($${poAmountUsd.toLocaleString('en-US')})`);
+  const summary = blocked
+    ? `The NeMo agent is halted before paying ${vendor}: ${reasons.join(' and ')}. The registry lookup ${registry?.found ? `found LEI ${registry.lei || registry.registration_id}` : 'found no record'}, and the agent reached these checks through the Telegraph MCP endpoint (copy the nemoConfigSnippet into a NeMo Agent Toolkit config).`
+    : `The NeMo agent is cleared to pay ${vendor}: no sanctions match, the invoice matches the PO at $${invoiceAmountUsd.toLocaleString('en-US')}, and the registry lookup ${registry?.found ? `found LEI ${registry.lei || registry.registration_id}` : 'found no record'}.`;
+  const dataLabel = `REAL: live sanctions screening, GLEIF registry lookup and bit-exact WASM invoice math, reached through the Telegraph MCP endpoint. ${nimInference.liveCalled ? 'NVIDIA NIM was called live.' : 'NVIDIA NIM was not called in this run (no NIM key); the config snippet shows how to attach it. The default vendor is a sample.'}`;
+
   return {
     ok: true,
     useCase: 'NVIDIA_23_NEMO_AGENT_TOOLKIT_TELEGRAPH',
+    summary,
+    dataLabel,
     mcpEndpoint: 'https://praman-desk.vercel.app/api/mcp',
     nemoConfigSnippet: {
       function_groups: {

@@ -27,6 +27,11 @@ All on-chain activity is on Ethereum Sepolia and Solana Devnet with test tokens.
 
 Checks used: a 651-byte WebAssembly comparator for line-item arithmetic (1,043 test vectors), US Treasury OFAC SDN and Non-SDN lists (20,000+ entries loaded at startup), GLEIF and ASIC company registries, SEC EDGAR, public EVM and Solana RPCs, and the Telegraph miner network for second opinions.
 
+## Telegraph purchases and independent testing
+- Intelligence bought from other teams' miners through Telegraph routing, with signal and receipt hashes: [docs/TELEGRAPH_RECEIPTS.md](docs/TELEGRAPH_RECEIPTS.md) (operator-run testnet purchases).
+- Independent testers filed reproducible reports that we fixed: [#1](https://github.com/VishAlgoDev/praman-desk/issues/1) by epistemedeus (invoice reconciliation treated reference IDs as totals) and [#2](https://github.com/VishAlgoDev/praman-desk/issues/2) by investor567768 (four edge cases in vendor verification and wash-trading detection).
+- Use-case coverage with measured live results: [docs/USE_CASE_COVERAGE.md](docs/USE_CASE_COVERAGE.md).
+
 ## Real and simulated
 
 - Real: sanctions and registry lookups, survey catalogue queries, hashing and signature checks, and every transaction linked in this repository.

@@ -10,15 +10,25 @@ import { screenSanctions, lookupCorporateRegistry, DIAMOND_PORT } from '../handl
 import { checkFakeWatchDomain } from '../bridges/fakewatch-bridge.mjs';
 import { lookupCryptoPrice, lookupFxNow } from './comparator-market-intents.mjs';
 import { purchaseTelegraphSignal } from '../../examples/lib/telegraph-live-buyer.mjs';
+import { describeReceipt, lookupRegistryWithRetry } from './mission-summary.mjs';
 
 const ARK_ENDPOINT = process.env.ARK_BASE_URL || 'https://ark.cn-beijing.volces.com/api/v3/chat/completions';
 const ARK_MODEL = process.env.BYTEDANCE_MODEL || 'doubao-seed-1-6-250615';
 
+/** EUR/USD (dollars per euro). lookupFxNow returns USD->EUR as `rate` and EUR->USD as `inverse_rate`. */
+function eurUsdFrom(fx) {
+  const inv = Number(fx?.inverse_rate);
+  if (Number.isFinite(inv) && inv > 0) return inv;
+  const r = Number(fx?.rate ?? fx?.price);
+  if (Number.isFinite(r) && r > 0) return r < 1 ? 1 / r : r;
+  return null;
+}
+
 async function invokeByteDanceModelArk({ product, objective, marketIntel }) {
   const apiKey = process.env.ARK_API_KEY || process.env.BYTEDANCE_ARK_API_KEY || '';
   const fallbackPackage = {
-    headline: `${product} — Verified ${marketIntel.priceLabel}`,
-    adCopy: `${product}: ${objective}. Verified by ${marketIntel.advertiserName} (${marketIntel.leiStatus}). ${marketIntel.priceLabel}. #ad AI-generated creative.`,
+    headline: `${product}: ${marketIntel.priceLabel}`,
+    adCopy: `${product}: ${objective}. Advertiser ${marketIntel.advertiserName} (LEI ${marketIntel.leiStatus}). ${marketIntel.priceLabel}. #ad AI-generated creative.`,
     seedreamPrompt: `Studio product photography of ${product}, clean institutional lighting, crisp typography "${marketIntel.priceLabel}", brand-safe composition, 16:9`,
     seedanceStoryboard: [
       { shot: '0-5s', visual: `Macro reveal of ${product} with verified provenance badge`, caption: marketIntel.advertiserName },
@@ -34,7 +44,7 @@ async function invokeByteDanceModelArk({ product, objective, marketIntel }) {
       bytedanceModelMode: 'deterministic_telegraph_fallback',
       liveModelCalled: false,
       creative: fallbackPackage,
-      note: 'ARK_API_KEY / BYTEDANCE_ARK_API_KEY not configured; structured Seedream/Seedance spec synthesized deterministically from verified Telegraph intelligence.'
+      note: 'ByteDance ModelArk was not called in this run. The Seedream image prompt and Seedance storyboard are templated from the verified advertiser, price and landing-page data.'
     };
   }
 
@@ -112,7 +122,7 @@ export async function runByteDanceAutonomousCampaign(req = {}) {
 
   // 1. Gather Telegraph intelligence before generating creative
   const [registry, urlCheck, fxEur, btcPrice] = await Promise.all([
-    lookupCorporateRegistry({ company: advertiserName }),
+    lookupRegistryWithRetry(lookupCorporateRegistry, { company: advertiserName }),
     checkFakeWatchDomain(landingUrl),
     lookupFxNow({ currency: 'EUR', pair: 'EUR/USD' }),
     lookupCryptoPrice({ symbol: 'BTC' })
@@ -130,9 +140,9 @@ export async function runByteDanceAutonomousCampaign(req = {}) {
     leiStatus: registry.found ? (registry.status || 'ISSUED') : 'UNVERIFIED',
     landingUrlSafe: urlCheck.verdict !== 'MALICIOUS' && urlCheck.verdict !== 'PHISHING' && urlCheck.safe !== false,
     landingUrl,
-    eurUsdRate: fxEur.price ?? fxEur.rate ?? null,
+    eurUsdRate: eurUsdFrom(fxEur),
     btcUsdBenchmark: btcPrice.price ?? null,
-    priceLabel: req.priceLabel || (fxEur.price ? `EUR/USD ${Number(fxEur.price).toFixed(4)} Verified` : 'Verified B2B Pricing')
+    priceLabel: req.priceLabel || (eurUsdFrom(fxEur) ? `Priced at EUR/USD ${eurUsdFrom(fxEur).toFixed(4)} (ECB)` : 'Verified B2B pricing')
   };
 
   // 2. Generate campaign creative via ByteDance ModelArk / Seedream / Seedance spec
@@ -156,9 +166,17 @@ export async function runByteDanceAutonomousCampaign(req = {}) {
     payoutAddress: req.payoutAddress || '0x98021b20Efdb7ae2C57366010a6E0fDE207b4466'
   }, { screenSanctions, lookupCorporateRegistry, checkFakeWatchDomain });
 
+  const flagList = qaReport.flags || [];
+  const summary = qaReport.approved
+    ? `Campaign ${campaignId} for "${product}" is approved for release. Advertiser ${advertiserName} is ${marketIntel.leiStatus === 'ISSUED' ? 'verified in the GLEIF registry' : 'not confirmed in the GLEIF registry'}, the landing page ${marketIntel.landingUrlSafe ? 'is safe' : 'is flagged'}, and the creative passed independent QA with no flags. Planned spend is $${spendAmountUsdc.toLocaleString('en-US')} for ${impressions.toLocaleString('en-US')} impressions at a $${cpmUsd} CPM.`
+    : `Campaign ${campaignId} for "${product}" is held before release: ${flagList.length} issue${flagList.length === 1 ? '' : 's'} found by independent QA (${flagList.slice(0, 2).map((f) => String(f).split(':')[0]).join(', ') || qaReport.verdict}). Planned spend of $${spendAmountUsdc.toLocaleString('en-US')} is not released until they are fixed.`;
+  const dataLabel = `REAL: advertiser registry lookup (GLEIF), landing-page safety check, live ECB EUR/USD rate and BTC price, independent creative QA. ${modelOut.liveModelCalled ? 'Copy generated by ByteDance ModelArk.' : 'Ad copy, image prompt and storyboard are templated; ByteDance ModelArk was not called in this run.'} ${livePurchase?.simulated_offline ? 'Telegraph signal purchase not executed (no funds spent).' : ''}`.trim();
+
   return {
     ok: true,
     mission: 'BYTEDANCE_AUTONOMOUS_CAMPAIGN_04',
+    summary,
+    dataLabel,
     campaignId,
     product,
     objective,
@@ -172,6 +190,7 @@ export async function runByteDanceAutonomousCampaign(req = {}) {
     },
     telegraphReceipt: {
       diamondPort: DIAMOND_PORT,
+      status: describeReceipt(livePurchase),
       livePurchase
     },
     timestamp: new Date().toISOString()
@@ -194,7 +213,7 @@ export async function runByteDanceContinuousCreativeMonitor(req = {}) {
     checkFakeWatchDomain(req.landingUrl || 'https://siemens.com')
   ]);
 
-  const liveEurUsd = Number(fxEur.price ?? fxEur.rate ?? baselineEurUsd);
+  const liveEurUsd = Number(eurUsdFrom(fxEur) ?? baselineEurUsd);
   const priceDriftPct = baselinePriceUsd > 0 ? Math.abs((currentQuotedPriceUsd - baselinePriceUsd) / baselinePriceUsd) * 100 : 0;
   const fxDriftPct = baselineEurUsd > 0 ? Math.abs((liveEurUsd - baselineEurUsd) / baselineEurUsd) * 100 : 0;
   const urlUnsafe = urlCheck.verdict === 'MALICIOUS' || urlCheck.verdict === 'PHISHING' || urlCheck.safe === false;
@@ -224,9 +243,16 @@ export async function runByteDanceContinuousCreativeMonitor(req = {}) {
     .update(JSON.stringify({ monitorId, campaignId, stale, driftReasons }))
     .digest('hex');
 
+  const summary = stale
+    ? `Campaign ${campaignId} is stale and was regenerated as ${regeneratedCampaign?.campaignId || `${campaignId}-REFRESH`} (${regeneratedCampaign?.independentQa?.approved ? 'approved by independent QA' : 'held by independent QA'}). Reason: ${driftReasons.join('; ')}.`
+    : `Campaign ${campaignId} is current: price, EUR/USD rate (${liveEurUsd.toFixed(4)} vs ${baselineEurUsd} baseline) and landing page are within tolerance, so no refresh is needed.`;
+  const dataLabel = `REAL: live ECB EUR/USD rate and landing-page safety check. The baseline price, baseline rate (default ${baselineEurUsd}) and campaign age are inputs you supply; the defaults are a sample campaign. Regenerated creative is templated unless ByteDance ModelArk is configured.`;
+
   return {
     ok: true,
     mission: 'BYTEDANCE_CONTINUOUS_CREATIVE_06',
+    summary,
+    dataLabel,
     monitorId,
     campaignId,
     status: stale ? 'CAMPAIGN_STALE_DRIFT_REFRESHED' : 'CAMPAIGN_CURRENT_NO_REFRESH',

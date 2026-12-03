@@ -13,6 +13,7 @@ import {
 } from '../handlers.mjs';
 import { verifySslCertificate } from './expansion-intents.mjs';
 import { purchaseTelegraphSignal } from '../../examples/lib/telegraph-live-buyer.mjs';
+import { describeReceipt, lookupRegistryWithRetry } from './mission-summary.mjs';
 
 const HUNYUAN_ENDPOINT = process.env.HUNYUAN_BASE_URL || 'https://api.hunyuan.cloud.tencent.com/v1/chat/completions';
 const HUNYUAN_MODEL = process.env.HUNYUAN_MODEL || 'hunyuan-turbos-latest';
@@ -20,7 +21,11 @@ const HUNYUAN_MODEL = process.env.HUNYUAN_MODEL || 'hunyuan-turbos-latest';
 /**
  * Call Tencent Hunyuan if `HUNYUAN_API_KEY` is configured; otherwise return an honest deterministic fallback marker.
  */
-export async function invokeHunyuanBrief({ systemPrompt, userPrompt, adpSessionId = null }) {
+export async function invokeHunyuanBrief(input, extra = {}) {
+  const opts = typeof input === 'string'
+    ? { systemPrompt: 'You are a Tencent Cloud enterprise risk analyst. Answer strictly from verified evidence.', userPrompt: input, adpSessionId: extra?.adpSessionId || null }
+    : (input || {});
+  const { systemPrompt, userPrompt, adpSessionId = null } = opts;
   const apiKey = process.env.HUNYUAN_API_KEY || process.env.TENCENT_HUNYUAN_API_KEY || '';
   if (!apiKey) {
     return {
@@ -30,7 +35,7 @@ export async function invokeHunyuanBrief({ systemPrompt, userPrompt, adpSessionI
       adpSessionId,
       liveModelCalled: false,
       summary: null,
-      note: 'HUNYUAN_API_KEY not configured in runtime; decision derived strictly from deterministic Telegraph evidence.'
+      note: 'Tencent Hunyuan was not called in this run. The decision is rule-based on verified Telegraph evidence.'
     };
   }
 
@@ -114,7 +119,7 @@ export async function runTencentContinuousMonitor(config = {}) {
     if (!name) continue;
 
     const sanctions = await screenSanctions({ name });
-    const registry = await lookupCorporateRegistry({ company: name });
+    const registry = await lookupRegistryWithRetry(lookupCorporateRegistry, { company: name });
     const ssl = item.domain ? await verifySslCertificate({ domain: item.domain }) : null;
 
     const liveSignal = await purchaseTelegraphSignal({
@@ -126,11 +131,13 @@ export async function runTencentContinuousMonitor(config = {}) {
       entity: name,
       intent: 'SANCTIONS_SCREENING_MATCH_GENERAL',
       diamondPort: DIAMOND_PORT,
+      status: describeReceipt(liveSignal),
       livePurchase: liveSignal
     });
 
     const isSanctioned = Boolean(sanctions.matched || (sanctions.match_count ?? 0) > 0);
-    const leiLapsed = !registry.found || registry.status === 'LAPSED';
+    const registryStatus = registry.registration_status || registry.status || registry.entity_status || null;
+    const leiLapsed = !registry.found || registryStatus === 'LAPSED';
     const sslBad = Boolean(ssl && ssl.certificate_valid === false);
 
     let severity = 'LOW';
@@ -147,7 +154,7 @@ export async function runTencentContinuousMonitor(config = {}) {
       severity = 'HIGH';
       action = 'ESCALATE_COMPLIANCE_REVIEW';
       materialChange = true;
-      reasons.push(`GLEIF LEI status drifted from ISSUED to ${registry.status || 'NOT_FOUND'}`);
+      reasons.push(`GLEIF LEI status drifted from ISSUED to ${registryStatus || 'NOT_FOUND'}`);
     } else if (sslBad) {
       severity = 'MEDIUM';
       action = 'HOLD_API_WEBHOOK_AND_ROTATE_ENDPOINT';
@@ -161,7 +168,7 @@ export async function runTencentContinuousMonitor(config = {}) {
       domain: item.domain || null,
       sanctionsMatched: isSanctioned,
       gleifFound: Boolean(registry.found),
-      gleifStatus: registry.status || 'UNKNOWN',
+      gleifStatus: registryStatus || (registry.found ? 'REGISTERED' : 'NOT_FOUND'),
       sslValid: ssl ? Boolean(ssl.certificate_valid) : null,
       materialChange,
       severity,
@@ -190,9 +197,18 @@ export async function runTencentContinuousMonitor(config = {}) {
     .update(JSON.stringify({ monitorId, events, recommendations }))
     .digest('hex');
 
+  const flagged = events.filter((e) => e.materialChange);
+  const clean = events.length - flagged.length;
+  const summary = flagged.length
+    ? `${flagged.length} of ${events.length} monitored counterparties need action. ${flagged.map((e) => `${e.entity}: ${e.reasons.join('; ')}, so ${e.recommendedAction.toLowerCase().replace(/_/g, ' ')}`).join('. ')}. ${clean} other${clean === 1 ? '' : 's'} showed no change.`
+    : `All ${events.length} monitored counterparties are unchanged: no sanctions match, LEI registration current and TLS certificates valid.`;
+  const dataLabel = `REAL: live OFAC/EU/UN sanctions screening, GLEIF registry lookups and TLS certificate checks run on each request. ${entities === config.entities ? 'Entities were supplied by the caller.' : 'SAMPLE entities: Siemens AG (expected clear) and Bank Rossiya (a sanctioned bank, included to show a hold); pass "entities" to monitor your own.'} ${hunyuan.liveModelCalled ? 'Tencent Hunyuan wrote the narrative.' : 'Decisions are rule-based; no Tencent Hunyuan model call in this run.'} No Telegraph purchase is made in this run (no funds spent).`;
+
   return {
     ok: true,
     mission: 'TENCENT_CONTINUOUS_INTELLIGENCE_02',
+    summary,
+    dataLabel,
     monitorId,
     adpIntegration: {
       adpSessionId,
