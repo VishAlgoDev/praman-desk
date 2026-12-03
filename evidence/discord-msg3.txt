@@ -1,0 +1,11 @@
+Pairs (3/3) for @Go Hard Sensei :
+
+**C7** (`Non-compliant`, `compliant=false`)
+Prompt: `Under MSMED Act Section 15 and 16 with 30 days credit, invoice of INR 200,000 remained unpaid for 45 days overdue.`
+Output: AUDIT VERDICT: NON-COMPLIANT UNDER MSMED ACT SECTIONS 15 & 16. Invoice of INR 2,00,000 remained unpaid 45 days overdue beyond agreed/45-day statutory credit limit; Section 16 mandates c
+
+**C8** (`Non-compliant`, `compliant=false`)
+Prompt: `License agreement guarantees 99.9% monthly uptime (43.2 min max downtime) and 4-hour P1 resolution SLA. Observed month: 140 minutes downtime and 6.5h P1 resolution.`
+Output: CONTRACT SLA AUDIT (Non-compliant): SLA COMPLIANCE (BREACH): Observed 99.6759% vs target 99.9% over 30d (140 min downtime vs 43.2 min allowed budget).
+
+All 8 verified live HTTP 200 on `https://praman-desk.vercel.app/api/miner/contract-obligation`. Full archive: https://github.com/VishAlgoDev/praman-desk/blob/main/evidence/go-hard-sensei-8-cases.json

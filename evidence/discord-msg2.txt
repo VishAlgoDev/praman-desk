@@ -1,0 +1,13 @@
+Pairs (2/3) for @Go Hard Sensei :
+
+**C4** (`Non-compliant`, `compliant=false`)
+Prompt: `Audit contract obligation: PO-ALI-9021 requires delivery of 100 industrial valves to Port of LA by 2026-10-01 under $100,000 USD escrow, with 0.5% per day liquidated damages capped at 5% for late delivery. Actual delivery occurred on 2026-10-16 with 80 conforming and 20 damaged units.`
+Output: AUDIT VERDICT: CONTRACT BREACH / DELAY. Contractual obligations delayed by 15 days. Statutory and agreed liquidated damages assessed: 15 days x 0.5%/day = 7.5% of USD 100,000 (capped at
+
+**C5** (`Non-compliant`, `compliant=false`)
+Prompt: `Audit contract compliance: Buyer commits to purchase at least 1,000 units per quarter at USD 50/unit. Q3 2026 actual purchases: 750 units.`
+Output: CONTRACT OBLIGATION AUDIT (Non-compliant): Duty: buy at least 1,000 units per quarter. Q3 2026: 750 units vs minimum 1,000 -> shortfall 250 (25% short). Carry-forward: not provided. Yes
+
+**C6** (`Unclear`, `compliant=false`)
+Prompt: `Audit contract obligations: Buyer shall pay undisputed invoices within 30 days. Seller grants a 15-day written cure period before suspension for non-payment.`
+Output: Extracted obligations, prohibitions & rights: Buyer shall pay undisputed invoices within 30 days; 15-day written cure. Verdict is Unclear because the supplied contract text defines obli

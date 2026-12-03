@@ -3,7 +3,7 @@
 **The Autonomous Pre-Payment Spend Firewall for AI Agents, DAOs & Treasuries**
 
 [![Live Hosted App](https://img.shields.io/badge/Live%20Firewall-praman--desk.vercel.app-0284c7?style=for-the-badge&logo=vercel)](https://praman-desk.vercel.app)
-[![Active Sepolia Diamond](https://img.shields.io/badge/Devnode%20Miner-%236314%20(35%20bonded%20%2F%2066%20HTTP)-10b981?style=for-the-badge&logo=ethereum)](https://devnode.telegraphprotocol.com/api/miners/6314)
+[![Active Sepolia Diamond](https://img.shields.io/badge/Devnode%20Miner-%236314%20(88%20bonded%20%2F%2099%20HTTP)-10b981?style=for-the-badge&logo=ethereum)](https://devnode.telegraphprotocol.com/api/miners/6314)
 [![Sepolia EAS Attested](https://img.shields.io/badge/Sepolia%20EAS-UID%200x33d85bed...-8b5cf6?style=for-the-badge&logo=ethereum)](https://sepolia.easscan.org/attestation/view/0x33d85bed90eb3164c5124a7c26ca79be386003205265044d1425cea9b714e115)
 [![WASM Comparator](https://img.shields.io/badge/WASM%20Engine-651%20Bytes%20Pure%20Binary-f59e0b?style=for-the-badge)](https://praman-desk.vercel.app/comparator.wasm)
 [![MCP Server](https://img.shields.io/badge/MCP-29%20Tools%20Streamable%20HTTP-6366f1?style=for-the-badge)](https://github.com/VishAlgoDev/praman-desk#10-second-developer-quickstart)
@@ -52,7 +52,13 @@ npm run comparator:test
 - **NPM / GitHub SDK Integration:** `npm install praman-sdk` or import from `packages/praman-sdk` (`index.js`, `solana.js`, `praman.py`)
 - **Minds (`hellominds.ai`) Mind & Bazaar Skill:** [Praman.Spend.Guard](https://hellominds.ai/profile/minds/47b85842-f36b-1410-8467-00039ce7df11) (`Mind ID: 47b85842-f36b-1410-8467-00039ce7df11`) & published Bazaar Skill `Praman_Spend_Guard` (`5BD48D42-F36B-1410-8467-00039CE7DF11`) • [Two-Mind Local Spec](examples/minds-spend-guard/)
 - **Counterfactual Policy Benchmark:** [With vs Without Telegraph ($79,373 Averted in Deterministic Counterfactual Simulation)](docs/WITH_VS_WITHOUT_TELEGRAPH_REPORT.md)
-- **Active Telegraph Miner Coordinates:** Sepolia Diamond Registration (**Devnode `#6314`**, **`88` bonded** intents / **`90` YAML `supported_intents`** across **`99` endpoints** in `miner.yaml`) on [`0x72a70e949362670Bf8bceAd24eFC5b8f950aa08b`](https://sepolia.etherscan.io/address/0x72a70e949362670Bf8bceAd24eFC5b8f950aa08b)
+- **Active Telegraph Miner Coordinates:** Sepolia Diamond Registration (**Devnode `#6314`**, **`88` bonded** intents / **`90` YAML `supported_intents`** across **`99` endpoints** in `miner.yaml`, Sepolia pin tx [`0x79aa02c0...fe1c`](https://sepolia.etherscan.io/tx/0x79aa02c06682632a166f896e978011447152500312b585c4ceb01ccf7349fe1c) Block `12263180`) on [`0x72a70e949362670Bf8bceAd24eFC5b8f950aa08b`](https://sepolia.etherscan.io/address/0x72a70e949362670Bf8bceAd24eFC5b8f950aa08b)
+- **Standalone Track 3 Ecosystem Apps (Separate Repos, Live Vercel Deployments & Paid Anjoman Escrow Receipts):**
+  - [`praman-solana-guard`](https://github.com/VishAlgoDev/praman-solana-guard) ([Live App](https://praman-solana-guard.vercel.app)): Pre-signature Solana Legacy & v0 firewall, 20,022 OFAC SDN/CMIC in-RAM, Token-2022 TLV Freeze/PermanentDelegate/TransferHook guards, live `SANCTIONS_SCREENING_MATCH_GENERAL` Escrow receipt.
+  - [`praman-creative-acp`](https://github.com/VishAlgoDev/praman-creative-acp) ([Live App](https://praman-creative-acp.vercel.app)): ByteDance #5 Creative QA & Virtuals ACP v2 evaluator, 651B WASM determinism, live `CONTRACT_OBLIGATION_AUDIT_GENERAL` Escrow receipt.
+  - [`praman-statseeker-sla`](https://github.com/VishAlgoDev/praman-statseeker-sla) ([Live App](https://praman-statseeker-sla.vercel.app)): StatSeeker #39-#44 Retail Network & Cold-Chain SLA auditor, live DoH & Open-Meteo telemetry, 651B WASM credit engine, live `DNS_RECORD_LOOKUP_GENERAL` Escrow receipt.
+  - [`praman-p2p-assurance`](https://github.com/VishAlgoDev/praman-p2p-assurance) ([Live App](https://praman-p2p-assurance.vercel.app)): P2P Staking & Multi-RPC Head Quorum verifier (#45-#49), live `VALIDATOR_PERFORMANCE_VERIFY_GENERAL` Escrow receipt.
+  - [`praman-gold-rush-explorer`](https://github.com/VishAlgoDev/praman-gold-rush-explorer) ([Live App](https://praman-gold-rush-explorer.vercel.app)): Queensland GSQ / Global Mining Dossier verifier (`#494270`, `#43836`), 651B WASM Multi-Miner Arbitrator, live `MINING_INTELLIGENCE_GENERAL` Escrow receipt.
 - **Verified Live Specialist Signals:**
   - `INVOICE_LEDGER_RECONCILE_GENERAL`, `CONTRACT_OBLIGATION_AUDIT_GENERAL`, `PURCHASE_ORDER_VERIFY_GENERAL`, `VENDOR_VERIFY_GENERAL`, `DOCUMENT_AUTHENTICITY_GENERAL` (651-byte pure WebAssembly fixed-point arithmetic + SHA-256)
   - `CORPORATE_REGISTRY_LOOKUP_GENERAL` (Live GLEIF Global LEI Index across 200+ jurisdictions)

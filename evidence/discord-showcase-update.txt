@@ -1,0 +1,10 @@
+**Praman Desk Season II Final Update (Dec 3, 2026)**
+
+- **Miner #6314 (`praman-compliance-miner`, 88 bonded / 99 HTTP routes):** Re-pinned on Sepolia Diamond (`0x79aa02c06682632a166f896e978011447152500312b585c4ceb01ccf7349fe1c`, Block `12263180`), all 17 earlier Devnode rejections root-caused and patched (`ND-60`/`ND-61`), verified `130/130` live on `https://praman-desk.vercel.app`.
+- **5 Standalone Track 3 Apps with Real Paid Anjoman Escrow Calls (`POST /engine/ask`):**
+  1. `praman-solana-guard` (`https://praman-solana-guard.vercel.app`, `https://github.com/VishAlgoDev/praman-solana-guard`): Legacy + v0 pre-signature firewall, 20,022 OFAC SDN/CMIC in RAM, Token-2022 TLV Freeze/PermanentDelegate/TransferHook guards, live `SANCTIONS_SCREENING_MATCH_GENERAL` Escrow receipt.
+  2. `praman-creative-acp` (`https://praman-creative-acp.vercel.app`, `https://github.com/VishAlgoDev/praman-creative-acp`): ByteDance #5 Creative QA & Virtuals ACP v2 evaluator, live `CONTRACT_OBLIGATION_AUDIT_GENERAL` Escrow receipt.
+  3. `praman-statseeker-sla` (`https://praman-statseeker-sla.vercel.app`, `https://github.com/VishAlgoDev/praman-statseeker-sla`): StatSeeker #39-#44 Retail Network & Cold-Chain SLA auditor + 651B WASM credit engine, live `DNS_RECORD_LOOKUP_GENERAL` Escrow receipt.
+  4. `praman-p2p-assurance` (`https://praman-p2p-assurance.vercel.app`, `https://github.com/VishAlgoDev/praman-p2p-assurance`): P2P Staking & Multi-RPC quorum verifier (#45-#49), live `VALIDATOR_PERFORMANCE_VERIFY_GENERAL` Escrow receipt.
+  5. `praman-gold-rush-explorer` (`https://praman-gold-rush-explorer.vercel.app`, `https://github.com/VishAlgoDev/praman-gold-rush-explorer`): Queensland GSQ (`#494270`, `#43836`) & Global Mining Dossier verifier + 651B WASM Multi-Miner Arbitrator, live `MINING_INTELLIGENCE_GENERAL` Escrow receipt.
+- **Core Receipts:** 651B WASM (`1,043/1,043`), PramanEscrowV2 Sepolia (`0x4095...3564`), 388 signed EvalPool pairs, 29 keyless MCP tools (`/api/mcp`). Judge 90s runbook: https://github.com/VishAlgoDev/praman-desk/blob/main/JUDGE.md
