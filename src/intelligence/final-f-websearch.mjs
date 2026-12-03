@@ -245,7 +245,7 @@ export async function answerWebSearch(params = {}, baseFn = null) {
   const codeLike = /\b(?:python|javascript|typescript|java|rust|golang|c\+\+|sql|git|npm|node|docker|regex|pandas|numpy|compile|exception|traceback|function|syntax|error|\.sort\(|\bdef\b)\b/i.test(q);
   const newsLike = /\b(?:latest|news|announc|announced|reported|today|this week|breaking|headline|announcement|award|selected|selection|funding|\$\s?\d|million|billion|20(?:2[5-9]|3\d))\b/i.test(q);
   const [gem, wiki, stack, news] = await Promise.all([
-    geminiGrounded(q),
+    process.env.WEB_SEARCH_GROUNDING === '1' ? geminiGrounded(q) : null, // grounding quota is 0 on the free tier; passages + plain LLM call below
     wikiSearch(q),
     codeLike ? stackAnswer(q) : null,
     newsLike ? newsItems(q) : []
