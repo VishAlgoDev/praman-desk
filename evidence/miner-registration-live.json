@@ -1,13 +1,19 @@
 {
   "previousRegistrationId": "6314",
   "registrationId": "6314",
-  "txHash": "0x4fe1b9ce27f89a57aab823c1e3543398ecb6e19776d39e1f0b284cccdb37989e",
-  "blockNumber": 12264539,
+  "txHash": "0x5ecbe77b44f2b9661c51992c361c5243672b4695b847523260c2f3f9d81a07ce",
+  "blockNumber": 12264839,
   "diamond": "0x72a70e949362670Bf8bceAd24eFC5b8f950aa08b",
   "miner": "0x98021b20Efdb7ae2C57366010a6E0fDE207b4466",
-  "yamlUrl": "https://raw.githubusercontent.com/VishAlgoDev/praman-desk/3d416651938fa1b67843e8246c95f7f2c4b65e50/miner.yaml",
-  "yamlHash": "0xe49ead8cf854a25fef811246289bc5d66ddfe80ff42e0fb5ca8f47a15a8d628d",
+  "yamlUrl": "https://raw.githubusercontent.com/VishAlgoDev/praman-desk/6f59dd5c76f434746c021befe2b5b030ff477cfc/miner.yaml",
+  "yamlHash": "0x88b75002cc12bb19552200b9b71f439933f0ae06894b30a13f80aeba9e57b831",
   "supportedIntents": [
+    "GAME_RESULT_GENERAL",
+    "AI_TEXT_DETECTION_GENERAL",
+    "PRODUCT_AUTHENTICITY_GENERAL",
+    "TEXT_SUMMARIZATION_GENERAL",
+    "MEDIA_AUTHENTICITY_CHECK_GENERAL",
+    "FARE_RULE_VERIFY_GENERAL",
     "PURCHASE_ORDER_VERIFY_GENERAL",
     "INVOICE_LEDGER_RECONCILE_GENERAL",
     "VENDOR_VERIFY_GENERAL",
@@ -97,5 +103,5 @@
     "OPTIMAL_EXECUTION_ROUTE_GENERAL",
     "EVENT_OUTCOME_RESOLUTION_GENERAL"
   ],
-  "updatedAt": "2026-12-03T18:07:29.157Z"
+  "updatedAt": "2026-12-03T19:15:15.914Z"
 }

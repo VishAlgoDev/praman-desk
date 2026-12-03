@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 /**
  * Update active Sepolia miner registration (Diamond reg #6135) with pinned miner.yaml from GitHub.
  * Uses production DIAMOND_PORT — NOT legacy 0x3624... contract.
@@ -24,7 +25,7 @@ const DRY_RUN = process.argv.includes('--dry-run');
 const MACHINA = '0xd68305cA83C7AF42A4F720144E7416fB53F8AaF4';
 const TEST_USDC = '0xcc194e1a843B658526D0D5C431f670028582Ae17';
 
-const SUPPORTED_INTENTS = [
+const SUPPORTED_INTENTS_FALLBACK = [
   'PURCHASE_ORDER_VERIFY_GENERAL',
   'INVOICE_LEDGER_RECONCILE_GENERAL',
   'VENDOR_VERIFY_GENERAL',
@@ -115,6 +116,20 @@ const SUPPORTED_INTENTS = [
   'EVENT_OUTCOME_RESOLUTION_GENERAL'
   // MINING_INTELLIGENCE_GENERAL & MULTI_MINER_DISCREPANCY_ARBITRATION: HTTP/miner.yaml only
 ];
+// Bonded intent list = miner.yaml semantics.supported_intents (keeps on-chain bond in sync with the pinned YAML).
+const SUPPORTED_INTENTS = (() => {
+  try {
+    const t = readFileSync(new URL('../miner.yaml', import.meta.url), 'utf8').split(/\r?\n/);
+    const k = t.findIndex(l => /^  supported_intents:/.test(l));
+    const out = [];
+    for (let n = k + 1; k >= 0 && n < t.length; n++) {
+      const m = t[n].match(/^    -\s+([A-Z0-9_]+)\s*$/);
+      if (m) out.push(m[1]); else if (t[n].trim()) break;
+    }
+    const notInRegistry = new Set(['MINING_INTELLIGENCE_GENERAL', 'MULTI_MINER_DISCREPANCY_ARBITRATION']);
+    return out.length ? [...new Set(out)].filter(x => !notInRegistry.has(x)) : SUPPORTED_INTENTS_FALLBACK;
+  } catch { return SUPPORTED_INTENTS_FALLBACK; }
+})();
 
 const erc20Abi = parseAbi([
   'function balanceOf(address account) external view returns (uint256)',
@@ -189,6 +204,18 @@ async function main() {
       args: [DIAMOND_PORT, neededUsdcAllowance]
     });
     await client.waitForTransactionReceipt({ hash: approveUsdcTx });
+  }
+
+  if (process.argv.includes('--probe-intents')) {
+    // Find which YAML intents the on-chain registry accepts (it reverts with "unsupported intent").
+    const base = SUPPORTED_INTENTS_FALLBACK.filter(x => SUPPORTED_INTENTS.includes(x));
+    for (const cand of SUPPORTED_INTENTS.filter(x => !base.includes(x))) {
+      try {
+        await client.simulateContract({ account: address, address: DIAMOND_PORT, abi: diamondAbi, functionName: 'updateMiner', args: [PREVIOUS_REGISTRATION_ID, PINNED_URL, yamlHash, address, 10000n, [...base, cand]] });
+        console.log('ACCEPTED', cand);
+      } catch (e) { console.log('REJECTED', cand, (e.shortMessage || e.message).split('\n').slice(-1)[0]); }
+    }
+    return;
   }
 
   let simulatedNewRegId = null;
