@@ -29,6 +29,7 @@ import { scenarioEmailAnswer as l1ScenarioEmail, dnsQuestionAnswer as l1DnsQuest
 import { enrichGasAnswer as l1EnrichGas } from './final-l1-gas.mjs';
 import { reserveSufficiencyAnswer as l1ReserveAnswer, sufficiencyDisclaimer as l1ReserveDisclaimer } from './final-l1-reserve.mjs';
 import { l1ExtractKeywords, l1ExtractEntities } from './final-l1-extract.mjs';
+import { answerCryptoYield } from './final-p-yield.mjs';
 
 const UA = { 'User-Agent': 'PramanDesk/1.0 (+https://praman-desk.vercel.app)' };
 const FETCH_MS = 4500;
@@ -729,6 +730,10 @@ let yieldsCacheAt = 0;
 
 // --- 3. CRYPTO_YIELD_RATE_GENERAL ---
 export async function lookupCryptoYieldRate(params = {}) {
+  try {
+    const strict = await answerCryptoYield(params);
+    if (strict) return strict;
+  } catch {}
   const chain = cleanStr(params.chain || 'ethereum').toLowerCase();
   const pool = cleanStr(params.pool || params.symbol || params.project || extractQuery(params));
   try {
