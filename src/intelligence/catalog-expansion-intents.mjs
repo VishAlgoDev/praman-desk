@@ -970,6 +970,12 @@ async function verifyOnchainMetricInner(params = {}) {
   const explicitChain = cleanStr(params.chain);
   const chain = explicitChain ? extractChainFromText(explicitChain, explicitChain.toLowerCase()) : extractChainFromText(q, 'ethereum');
 
+  // Multi-chain native / ERC-20 balance of an address at a block.
+  {
+    const { balanceAtBlock } = await import('./final-onchain-balance.mjs');
+    const bal = await balanceAtBlock(params, q).catch(() => null);
+    if (bal) return bal;
+  }
   // Historical native balance of an EVM address at a block (archive node eth_getBalance).
   const balAddr = (cleanStr(params.address) || (q.match(/\b0x[a-fA-F0-9]{40}\b/) || [])[0] || '');
   const balBlockRaw = cleanStr(params.block || params.block_number) || ((q.match(/\bblock\s*(?:#|number|height)?\s*([\d,]{3,})/i) || [])[1] || '');
@@ -2502,13 +2508,25 @@ export async function lookupMacroEconomicIndicator(params = {}) {
   }
 
   // FRED-style codes sent for non-US countries -> World Bank equivalents
-  const fredToWb = { UNRATE: 'SL.UEM.TOTL.ZS', UNEMPLOYMENT: 'SL.UEM.TOTL.ZS', CPI: 'FP.CPI.TOTL.ZG', CPIAUCSL: 'FP.CPI.TOTL.ZG', INFLATION: 'FP.CPI.TOTL.ZG', GDP: 'NY.GDP.MKTP.CD', GDPGROWTH: 'NY.GDP.MKTP.KD.ZG' };
+  const fredToWb = { UNRATE: 'SL.UEM.TOTL.ZS', UNR: 'SL.UEM.TOTL.ZS', UNEMP: 'SL.UEM.TOTL.ZS', UNEMPLOYMENT: 'SL.UEM.TOTL.ZS', CPI: 'FP.CPI.TOTL.ZG', CPIAUCSL: 'FP.CPI.TOTL.ZG', INFLATION: 'FP.CPI.TOTL.ZG', GDP: 'NY.GDP.MKTP.CD', GDPGROWTH: 'NY.GDP.MKTP.KD.ZG' };
   if (country !== 'US' && fredToWb[indicator.toUpperCase()]) indicator = fredToWb[indicator.toUpperCase()];
   const yearReq = (qRaw.match(/\b(19[6-9]\d|20[0-4]\d)\b/) || [])[1] || cleanStr(params.year);
   if (yearReq && /^[A-Z]{2}\.[A-Z]/.test(indicator)) fredSeries = null;
   const wbUrl = `https://api.worldbank.org/v2/country/${encodeURIComponent(country)}/indicator/${encodeURIComponent(indicator)}?format=json&${yearReq ? `date=${yearReq}` : 'mrv=3'}`;
   const [wbSettled, fredSettled] = await Promise.allSettled([
-    fetch(wbUrl, { headers: UA, signal: AbortSignal.timeout(7000) }).then(async r => (r.ok ? r.json() : null)).catch(() => null),
+    (async () => {
+      // World Bank API rejects bursts from shared cloud IPs intermittently: retry, then try the mirror host.
+      for (const [u, wait] of [[wbUrl, 0], [wbUrl, 350], [wbUrl.replace('https://api.worldbank.org/v2/', 'https://api.worldbank.org/v2/en/'), 700]]) {
+        if (wait) await new Promise(res => setTimeout(res, wait));
+        try {
+          const r = await fetch(u, { headers: UA, signal: AbortSignal.timeout(3000) });
+          if (!r.ok) continue;
+          const jj = await r.json();
+          if (Array.isArray(jj?.[1])) return jj;
+        } catch { /* retry */ }
+      }
+      return null;
+    })(),
     fredSeries ? fetchFredSeriesLatest(fredSeries) : Promise.resolve(null)
   ]);
 
