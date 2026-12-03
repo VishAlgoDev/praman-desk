@@ -27,7 +27,20 @@ const ROOT = path.resolve(__dirname, '..');
 const TASKS_PATH = path.join(__dirname, 'tasks.json');
 const RESULTS_PATH = path.join(__dirname, 'empirical-results.json');
 const REPORT_PATH = path.join(ROOT, 'docs', 'WITH_VS_WITHOUT_TELEGRAPH_REPORT.md');
-const PORT = Number(process.env.BENCH_PORT || 3466);
+const PORT = Number(process.env.BENCH_PORT || process.env.PORT || 3466);
+// --only <taskId[,taskId]> runs a subset and does not overwrite the published results or report.
+const ONLY_ARG = (() => {
+  const i = process.argv.indexOf('--only');
+  return i >= 0 ? String(process.argv[i + 1] || '').split(',').filter(Boolean) : null;
+})();
+const DUMP_RAW = process.argv.includes('--dump-raw');
+// --arms A,B,C limits which arms run (default all). Partial runs never overwrite published files.
+const ARMS_ARG = (() => {
+  const i = process.argv.indexOf('--arms');
+  return i >= 0 ? String(process.argv[i + 1] || '').toUpperCase().split(',').filter(Boolean) : null;
+})();
+const PARTIAL_RUN = Boolean(ONLY_ARG || ARMS_ARG);
+const armEnabled = k => !ARMS_ARG || ARMS_ARG.includes(k);
 const BASE = `http://127.0.0.1:${PORT}`;
 const ETH_RPC = process.env.BENCH_ETH_RPC || 'https://eth.drpc.org';
 const TIMEOUT_MS = 90000;
@@ -250,12 +263,16 @@ const LLM_PROVIDERS = [
       const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
         method: 'POST',
         headers: { 'x-goog-api-key': key, 'content-type': 'application/json' },
-        body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { temperature: 0, maxOutputTokens: 2048 } }),
+        body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { temperature: 0, maxOutputTokens: 2048, ...(process.env.GEMINI_THINKING_LEVEL ? { thinkingConfig: { thinkingLevel: process.env.GEMINI_THINKING_LEVEL } } : {}) } }),
         signal: AbortSignal.timeout(TIMEOUT_MS)
       });
-      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      if (!r.ok) {
+        const body = (await r.text().catch(() => '')).replace(/\s+/g, ' ');
+        const daily = /per day limit exceeded|Please retry in \d+h/i.test(body);
+        throw new Error(`HTTP ${r.status}${daily ? ' daily free-tier quota exhausted (PerDayPerProjectPerModel-FreeTier)' : ''}`);
+      }
       const j = await r.json();
-      return (j.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('');
+      return (j.candidates?.[0]?.content?.parts || []).filter(p => !p.thought).map(p => p.text || '').join('');
     }
   },
   {
@@ -276,7 +293,7 @@ async function withRetry(fn) {
       last = e;
       const msg = String(e.message);
       if (!/HTTP (?:429|5\d\d)|timeout|aborted/i.test(msg)) throw e;
-      if (/PerDayPerProjectPerModel-FreeTier|retryDelay["']?:\s*["']?(?:[1-9]\d{3,})s/i.test(msg)) throw e;
+      if (/daily free-tier quota exhausted|PerDayPerProjectPerModel-FreeTier|retryDelay["']?:\s*["']?(?:[1-9]\d{3,})s/i.test(msg)) throw e;
       const waitMs = Math.min(60000, 6000 * (i + 1));
       await new Promise(r => setTimeout(r, waitMs));
     }
@@ -294,11 +311,22 @@ async function runArmA(tasks, keys, labelSynonyms) {
     };
   }
   // Pick the first provider that answers the first task; reuse that answer so no call is repeated.
+  // Candidate (provider, model) pairs in order. GEMINI_BASELINE_FALLBACK_MODELS (comma list) are tried
+  // only if the first model cannot answer task 1; the whole arm then uses ONE model, chosen up front.
+  const candidates = [];
+  for (const p of available) {
+    candidates.push(p);
+    if (p.name === 'gemini') {
+      for (const m of String(process.env.GEMINI_BASELINE_FALLBACK_MODELS || '').split(',').map(s => s.trim()).filter(Boolean)) {
+        candidates.push({ ...p, model: m });
+      }
+    }
+  }
   const failures = [];
   let chosen = null;
   let firstText = null;
   let firstLatency = null;
-  for (const p of available) {
+  for (const p of candidates) {
     const t0 = performance.now();
     try {
       firstText = await withRetry(() => p.call(p.model, keys[p.key], tasks[0].prompt));
@@ -310,7 +338,7 @@ async function runArmA(tasks, keys, labelSynonyms) {
     }
   }
   if (!chosen) {
-    return { status: 'not_run', reason: `Keys are set but every provider call failed (${failures.join('; ')}).`, rows: null };
+    return { status: 'not_run', reason: `Keys are set but every provider call failed (${failures.join('; ')}).`, failed_attempts: failures, rows: null };
   }
   const rows = [];
   const pacingMs = Number(process.env.BENCH_LLM_PACE_MS || (chosen.name === 'gemini' ? 4200 : 1500));
@@ -333,10 +361,49 @@ async function runArmA(tasks, keys, labelSynonyms) {
       rows.push({ status: 'error', answer: null, raw: null, pass: false, latency_ms: null, error: err.message });
     }
   }
-  return { status: 'ran', provider: chosen.name, model: chosen.model, reason: null, rows };
+  return { status: 'ran', provider: chosen.name, model: chosen.model, thinking_level: chosen.name === 'gemini' ? (process.env.GEMINI_THINKING_LEVEL || null) : null, reason: null, failed_attempts: failures, rows };
 }
 
 // ─── Arm B: raw Telegraph ranked route (paid, opt-in) ───────────────────────
+
+// The Devnode intents take their own parameter names (checked against GET /engine/v1/intents/<INTENT>).
+// The free-text task question is passed through unchanged under the name the intent expects.
+const TELEGRAPH_QUESTION_PARAM = {
+  '/api/miner/token-supply': 'token',
+  '/api/miner/contract-obligation': 'contract',
+  '/api/miner/wash-trading': 'subject'
+};
+
+function telegraphParams(t) {
+  const name = TELEGRAPH_QUESTION_PARAM[t.endpoint];
+  if (!name || t.params.question == null) return t.params;
+  const { question, ...rest } = t.params;
+  return { ...rest, [name]: question };
+}
+
+// Devnode answers carry the miner's structured fields in `result` (and the same fields as
+// `findings.items`). The old extractor looked for `response[check.field]` at the top level, which
+// is never set, so every paid answer was graded as null. Read the miner's own fields instead.
+function telegraphFields(resp) {
+  const items = Object.fromEntries((resp?.findings?.items || []).map(i => [i.name, i.value]));
+  const result = resp?.result && typeof resp.result === 'object' && !Array.isArray(resp.result) ? resp.result : {};
+  const merged = { ...items, ...result };
+  const out = { ...merged };
+  if (typeof merged.verdict !== 'string') {
+    if (typeof merged.matched === 'boolean') out.verdict = merged.matched ? 'SANCTIONED' : 'CLEAR';
+    else if (typeof merged.reconciled === 'boolean') out.verdict = merged.reconciled ? 'reconciled' : 'discrepancy_detected';
+  }
+  const text = [merged.answer, merged.summary, merged.explanation, typeof resp?.result === 'string' ? resp.result : '']
+    .filter(x => typeof x === 'string' && x).join(' ');
+  return { fields: out, text };
+}
+
+function gradeTelegraph(check, resp, labelSynonyms) {
+  const { fields, text } = telegraphFields(resp);
+  const g = gradeResponse(check, fields);
+  if (g.answer == null && check.type === 'label' && text) return gradeText(check, text, labelSynonyms);
+  return g;
+}
 
 async function runArmB(tasks, labelSynonyms) {
   if (process.env.TELEGRAPH_LIVE !== '1') {
@@ -349,20 +416,55 @@ async function runArmB(tasks, labelSynonyms) {
   const { purchaseTelegraphSignal } = await import(pathToFileURL(path.join(ROOT, 'examples', 'lib', 'telegraph-live-buyer.mjs')).href);
   const rows = [];
   for (const t of tasks) {
-    const t0 = performance.now();
+    let t0 = performance.now();
     try {
-      const r = await purchaseTelegraphSignal({
-        intent: INTENT_BY_ENDPOINT[t.endpoint],
-        params: t.params,
-        live: true,
-        timeoutMs: TIMEOUT_MS
-      });
+      // Retry only failures that happen before payment is signed (gateway 5xx or timeout on the unpaid
+      // first request). A paid call is never retried, so no task is paid for twice.
+      let r;
+      for (let attempt = 0; attempt < 5; attempt++) {
+        t0 = performance.now(); // latency is the final attempt only
+        r = await purchaseTelegraphSignal({
+          intent: INTENT_BY_ENDPOINT[t.endpoint],
+          params: telegraphParams(t),
+          live: true,
+          timeoutMs: TIMEOUT_MS
+        });
+        const prePayment = (r.mode === 'LIVE_HTTP_ERROR' && r.status >= 500) || r.mode === 'LIVE_NETWORK_TIMEOUT';
+        if (!prePayment) break;
+        await new Promise(res => setTimeout(res, 5000 * (attempt + 1)));
+      }
       const latency = Math.round(performance.now() - t0);
+      if (DUMP_RAW) {
+        const { findings, reasoning, ...rest } = r.response ?? r;
+        const items = Object.fromEntries((findings?.items || []).map(i => [i.name, i.value]));
+        console.log(`--- raw Devnode response for ${t.id} (http ${r.status}, mode ${r.mode}) ---\n${JSON.stringify({ ...rest, findings_items: items }, null, 1)}`);
+      }
       if (!r.ok || !r.response) {
-        rows.push({ status: 'error', answer: null, raw: null, pass: false, latency_ms: latency, error: r.error || r.mode });
+        const body = r.response && (r.response.error || r.response.message)
+          ? `${r.response.error || ''}: ${r.response.message || ''}`.slice(0, 300)
+          : null;
+        rows.push({
+          status: 'error', answer: null, raw: null, pass: false, latency_ms: latency,
+          error: `${r.mode}${r.status ? ` http ${r.status}` : ''}${body ? ` ${body}` : r.error ? ` ${String(r.error).slice(0, 120)}` : ''}`
+        });
         continue;
       }
-      rows.push({ status: 'ok', ...gradeResponse(t.check, r.response), latency_ms: latency, cost_usdc: r.costUsdc ?? null });
+      const resp = r.response;
+      rows.push({
+        status: 'ok',
+        ...gradeTelegraph(t.check, resp, labelSynonyms),
+        latency_ms: latency,
+        cost_usdc: r.costUsdc ?? null,
+        telegraph: {
+          miner_id: resp.miner_id ?? null,
+          miner_name: resp.miner_name ?? null,
+          served_rank: resp.served_rank ?? null,
+          intent: resp.intent ?? null,
+          field_status: resp.field_status ?? null,
+          signal_hash: resp.signal_hash ?? null,
+          result: resp.result ?? null
+        }
+      });
     } catch (err) {
       rows.push({ status: 'error', answer: null, raw: null, pass: false, latency_ms: null, error: err.message });
     }
@@ -377,11 +479,16 @@ function summarizeArm(arm, rowsByTask) {
   const rows = rowsByTask;
   const answered = rows.filter(r => r.status === 'ok');
   const correct = rows.filter(r => r.pass).length;
+  const cost = rows.reduce((s, r) => s + (Number.isFinite(r.cost_usdc) ? r.cost_usdc : 0), 0);
   return {
     status: arm.status,
     reason: null,
     provider: arm.provider ?? null,
     model: arm.model ?? null,
+    ...(arm.thinking_level ? { thinking_level: arm.thinking_level } : {}),
+    ...(arm.carried_forward_from ? { carried_forward_from: arm.carried_forward_from } : {}),
+    ...(arm.failed_attempts?.length ? { failed_attempts_this_run: arm.failed_attempts } : {}),
+    ...(cost > 0 ? { cost_usdc_total: Math.round(cost * 1e6) / 1e6 } : {}),
     tasks_attempted: rows.length,
     tasks_answered: answered.length,
     correct,
@@ -422,6 +529,43 @@ function renderReport(doc) {
       }).join('\n')
     : '- None. Praman Desk passed all 24 tasks in this run.';
   const notRun = ['A', 'B'].filter(k => arms[k].status !== 'ran').map(k => `- **Arm ${k}**: ${arms[k].reason}`);
+
+  const missList = (k, who) => {
+    const rows = doc.rows[k];
+    if (!rows) return '- Arm not run.';
+    const m = tasks.map((t, i) => ({ t, r: rows[i] })).filter(x => !x.r.pass);
+    if (!m.length) return `- None. ${who} passed all ${tasks.length} tasks.`;
+    return m.map(({ t, r }) => {
+      const miner = r.telegraph?.miner_name ? ` [served by ${String(r.telegraph.miner_name).replace(/[^\x20-\x7E]+/g, '-').slice(0, 40)}]` : '';
+      const got = r.status === 'error' ? `returned an error: ${String(r.error).replace(/\s+/g, ' ').slice(0, 220)}` : `answered ${r.answer}${miner}`;
+      return `- **${t.id}** (${t.category}): expected ${t.check.value}. ${who} ${got}.`;
+    }).join('\n');
+  };
+  const A = arms.A;
+  const B = arms.B;
+  const aNote = A.status !== 'ran' ? 'Arm A did not run.' : [
+    `Model: \`${A.model}\` (${A.provider})${A.thinking_level ? `, thinking level \`${A.thinking_level}\`` : ''}. ${A.tasks_answered} of ${A.tasks_attempted} tasks answered.`,
+    A.carried_forward_from
+      ? `**This is not a fresh run.** The requested models could not be called today (see below), so the arm A answers come from the earlier real run at ${A.carried_forward_from}, graded with the same checks. Tasks that errored in that run were asked again today with the same model${doc.rows.A.some(r => r.re_asked_at) ? ` (${doc.rows.A.filter(r => r.re_asked_at).length} re-asked, thinking level \`${process.env.GEMINI_THINKING_LEVEL || 'provider default'}\`)` : ''}.`
+      : ''
+  ].filter(Boolean).join(' ');
+  const aFailed = (A.failed_attempts_this_run || []).length
+    ? `\nModel calls that failed in this run (each recorded, none silently replaced):\n${A.failed_attempts_this_run.map(f => `- ${f}`).join('\n')}\n`
+    : '';
+  const bRows = doc.rows.B || [];
+  const bErr = bRows.filter(r => r.status === 'error').length;
+  const bMiners = [...new Set(bRows.map(r => r.telegraph?.miner_name).filter(Boolean).map(n => String(n).replace(/[^\x20-\x7E]+/g, '-')))];
+  const bNote = B.status !== 'ran' ? 'Arm B did not run.' : [
+    `Each task was one paid call to Telegraph Devnode \`/engine/v1/ask\` with the task's intent, signed against the testnet escrow (about 0.01 test-USDC each).`,
+    `Answers are read from the miner's own structured fields (\`result\`: \`matched\`, \`reconciled\`, \`cvss_score\`, \`total_supply\`, \`verdict\`), then graded by the same check as the other arms.`,
+    `${B.tasks_answered} of ${B.tasks_attempted} calls returned an answer; ${bErr} returned an error. Test-USDC authorised on answered calls: ${B.cost_usdc_total ?? 0}.`,
+    bMiners.length ? `Miners that served answers: ${bMiners.join(', ')}.` : ''
+  ].filter(Boolean).join(' ');
+  const bMissCats = {};
+  if (doc.rows.B) tasks.forEach((t, i) => { if (!doc.rows.B[i].pass) (bMissCats[t.category] ||= []).push(t.id); });
+  const bMissText = Object.keys(bMissCats).length
+    ? Object.entries(bMissCats).map(([cat, ids]) => `${cat}: ${ids.join(', ')}`).join('; ')
+    : 'none';
   const catRows = Object.entries(categories).map(([cat, v]) => `| ${cat} | ${v.C ?? '-'} | ${v.A ?? '-'} | ${v.B ?? '-'} |`).join('\n');
 
   return `# With vs Without Telegraph: Empirical Counterfactual Benchmark
@@ -456,9 +600,35 @@ Accuracy is correct answers divided by all attempted tasks. Errors count as miss
 |---|---|---|---|
 ${catRows}
 
-## Praman Desk misses
+## Arm details
+
+**Arm A (bare LLM).** ${aNote}
+${aFailed}
+**Arm B (raw Telegraph route).** ${bNote}
+
+**Arm C (Praman Desk).** Local server answering over HTTP on the same machine, so its latency has no payment or network round trip to Telegraph.
+
+## Reading the numbers
+
+Arm B's earlier result of 0 correct was a bug in this script, not 24 wrong answers from Telegraph. The old extractor looked for the answer at the top level of the Devnode response (for example \`verdict\`), but Devnode returns the miner's fields inside \`result\`. Every answer was read as empty and graded wrong. It also sent \`question\` to three intents that expect \`token\`, \`contract\` or \`subject\`, which Devnode rejects. Both are fixed in this run, and the raw answers are stored per task in \`benchmark/empirical-results.json\`.
+
+Arm B missed on: ${bMissText}. The per-task reasons are listed below. Telegraph answers come from independent miners whose coverage varies between calls, and a miner can return an answer that differs from the ground truth (for example a list lookup that finds no match). The reason for each miss in this run is recorded in the arm B misses list. The \`TOKEN_TOTAL_SUPPLY_VERIFY_GENERAL\` intent returns the current supply, while the ground truth here is the supply at block 26,000,000, so it can only match for tokens whose supply has not changed.
+
+What routing through Telegraph adds: live data a model cannot know (current sanctions lists, CVSS scores, on-chain supply), a signed receipt (\`signal_hash\`) for every answer, and a price of about 0.01 test-USDC per call. Where it lost: it was slower (seconds per paid call against milliseconds locally), it returned gateway and no-miner errors on some earlier test calls, and its answer is only as good as the miner that served it. The arm B score measures one ranked miner per call with no second opinion, so it should be read as the raw route's reliability, not as the value of Telegraph's network.
+
+Caveats: 24 tasks is a small sample. The tasks were written by the Praman Desk team and arm C was developed against them, so arm C's score may be optimistic. Telegraph miner availability changed between calls during testing (gateway 502, 503 and 409 responses were observed), so a re-run can give different arm B numbers. Arm A latency includes model thinking time.
+
+## Arm C (Praman Desk) misses
 
 ${missLines}
+
+## Arm B (raw Telegraph) misses
+
+${missList('B', 'Telegraph raw route')}
+
+## Arm A (bare LLM) misses
+
+${missList('A', 'The model')}
 
 ## Arms not run
 
@@ -494,21 +664,60 @@ async function main() {
   const tasks = doc.tasks;
   if (tasks.length !== 24) throw new Error(`Expected 24 tasks, found ${tasks.length}`);
   if (new Set(tasks.map(t => t.id)).size !== tasks.length) throw new Error('Task ids must be unique');
+  if (ONLY_ARG) {
+    const subset = tasks.filter(t => ONLY_ARG.includes(t.id));
+    if (!subset.length) throw new Error(`--only matched no task ids: ${ONLY_ARG.join(',')}`);
+    tasks.splice(0, tasks.length, ...subset);
+  }
   const labelSynonyms = doc.label_synonyms;
   const keys = readLlmKeys();
+  const prevResults = fs.existsSync(RESULTS_PATH) ? JSON.parse(fs.readFileSync(RESULTS_PATH, 'utf8')) : null;
 
   await fillErc20Truths(tasks);
 
-  const server = await startServer();
+  const server = armEnabled('C') ? await startServer() : { child: null, mode: 'not_started' };
   let rowsC;
   let armA;
   let armB;
   try {
-    rowsC = await runArmC(tasks, labelSynonyms);
-    armA = await runArmA(tasks, keys, labelSynonyms);
-    armB = await runArmB(tasks, labelSynonyms);
+    const skipped = k => ({ status: 'not_run', reason: `Arm ${k} skipped by --arms.`, rows: null });
+    rowsC = armEnabled('C') ? await runArmC(tasks, labelSynonyms) : tasks.map(() => ({ status: 'error', answer: null, raw: null, pass: false, latency_ms: null, error: 'arm C skipped by --arms' }));
+    armA = armEnabled('A') ? await runArmA(tasks, keys, labelSynonyms) : skipped('A');
+    armB = armEnabled('B') ? await runArmB(tasks, labelSynonyms) : skipped('B');
   } finally {
     if (server.child) server.child.kill();
+  }
+
+  // If arm A cannot run today (e.g. free-tier daily quota exhausted), keep the last real arm A
+  // measurement and label it with its original date and model. Nothing is invented or re-graded.
+  if (!PARTIAL_RUN && armA.status === 'not_run' && prevResults?.arms?.A?.status === 'ran') {
+    const prevRows = tasks.map(t => prevResults.tasks.find(x => x.id === t.id)?.arms?.A);
+    if (prevRows.every(Boolean)) {
+      armA = {
+        status: 'ran',
+        provider: prevResults.arms.A.provider,
+        model: prevResults.arms.A.model,
+        reason: null,
+        carried_forward_from: prevResults.arms.A.carried_forward_from || prevResults.generatedAt,
+        failed_attempts: armA.failed_attempts || [armA.reason],
+        rows: prevRows
+      };
+      // Re-ask only the tasks that errored last time (provider rate limit), with the same model.
+      const prov = LLM_PROVIDERS.find(p => p.name === armA.provider && keys[p.key]);
+      if (prov) {
+        for (let i = 0; i < tasks.length; i++) {
+          if (armA.rows[i].status === 'ok') continue;
+          try {
+            await new Promise(r => setTimeout(r, 4500));
+            const t0 = performance.now();
+            const text = await withRetry(() => prov.call(armA.model, keys[prov.key], tasks[i].prompt));
+            armA.rows[i] = { status: 'ok', ...gradeText(tasks[i].check, text, labelSynonyms), latency_ms: Math.round(performance.now() - t0), re_asked_at: new Date().toISOString(), thinking_level: process.env.GEMINI_THINKING_LEVEL || 'provider default' };
+          } catch (err) {
+            armA.rows[i] = { ...armA.rows[i], re_ask_error: err.message };
+          }
+        }
+      }
+    }
   }
 
   const rowsA = armA.rows;
@@ -545,6 +754,14 @@ async function main() {
       }
     }))
   };
+  if (PARTIAL_RUN) {
+    for (const k of ['A', 'B', 'C']) {
+      if (!armEnabled(k)) continue;
+      const rows = { A: rowsA, B: rowsB, C: rowsC }[k];
+      console.log(`Arm ${k} (partial run, nothing written):`, JSON.stringify(rows ?? armSummaries[k].reason, null, 2));
+    }
+    return;
+  }
   fs.writeFileSync(RESULTS_PATH, JSON.stringify(results, null, 2) + '\n', 'utf8');
 
   const reportDoc = {

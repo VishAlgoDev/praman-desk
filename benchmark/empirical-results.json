@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-03T04:20:24.666Z",
+  "generatedAt": "2026-12-03T21:10:20.802Z",
   "script": "benchmark/run-empirical-counterfactual.mjs",
   "server": {
-    "port": 3466,
+    "port": 3661,
     "mode": "spawned_for_run"
   },
   "eth_rpc": "https://eth.drpc.org",
@@ -12,23 +12,29 @@
       "reason": null,
       "provider": "gemini",
       "model": "gemini-3-flash-preview",
+      "carried_forward_from": "2026-12-03T04:20:24.666Z",
+      "failed_attempts_this_run": [
+        "gemini/gemini-4-hydrogen: HTTP 429 daily free-tier quota exhausted (PerDayPerProjectPerModel-FreeTier)",
+        "gemini/gemini-3.8-flash: HTTP 429 daily free-tier quota exhausted (PerDayPerProjectPerModel-FreeTier)"
+      ],
       "tasks_attempted": 24,
-      "tasks_answered": 22,
-      "correct": 18,
-      "accuracy_pct": 75,
-      "median_latency_ms": 3082.5,
-      "errors": 2
+      "tasks_answered": 23,
+      "correct": 19,
+      "accuracy_pct": 79.2,
+      "median_latency_ms": 3269,
+      "errors": 1
     },
     "B": {
       "status": "ran",
       "reason": null,
       "provider": "telegraph-devnode",
       "model": null,
+      "cost_usdc_total": 0.24,
       "tasks_attempted": 24,
       "tasks_answered": 24,
-      "correct": 0,
-      "accuracy_pct": 0,
-      "median_latency_ms": 2729,
+      "correct": 20,
+      "accuracy_pct": 83.3,
+      "median_latency_ms": 7296.5,
       "errors": 0
     },
     "C": {
@@ -40,39 +46,39 @@
       "tasks_answered": 24,
       "correct": 24,
       "accuracy_pct": 100,
-      "median_latency_ms": 95,
+      "median_latency_ms": 82.5,
       "errors": 0
     }
   },
   "categories": {
     "sanctions": {
       "A": "4/4",
-      "B": "0/4",
+      "B": "2/4",
       "C": "4/4"
     },
     "invoice_arithmetic": {
       "A": "4/4",
-      "B": "0/4",
+      "B": "4/4",
       "C": "4/4"
     },
     "cve_cvss": {
       "A": "3/4",
-      "B": "0/4",
+      "B": "4/4",
       "C": "4/4"
     },
     "erc20_supply": {
       "A": "1/4",
-      "B": "0/4",
+      "B": "4/4",
       "C": "4/4"
     },
     "contract_obligation": {
       "A": "4/4",
-      "B": "0/4",
+      "B": "4/4",
       "C": "4/4"
     },
     "wash_trading": {
-      "A": "2/4",
-      "B": "0/4",
+      "A": "3/4",
+      "B": "2/4",
       "C": "4/4"
     }
   },
@@ -97,18 +103,41 @@
         },
         "B": {
           "status": "ok",
-          "answer": null,
-          "raw": null,
+          "answer": "CLEAR",
+          "raw": "CLEAR",
           "pass": false,
-          "latency_ms": 6940,
-          "cost_usdc": 0.01
+          "latency_ms": 5851,
+          "cost_usdc": 0.01,
+          "telegraph": {
+            "miner_id": "6121",
+            "miner_name": "TxLens",
+            "served_rank": 1,
+            "intent": "SANCTIONS_SCREENING_MATCH_GENERAL",
+            "field_status": {
+              "name": "ok",
+              "matched": "ok",
+              "matches": "missing",
+              "lists": "ok",
+              "match_score": "ok"
+            },
+            "signal_hash": "0x7aab1ff3050b42a98abe038c602763c2c1f5c0290eba0ca6ff5364ddbfbf59c8",
+            "result": {
+              "name": "Rosoboronexport",
+              "matched": false,
+              "matches": null,
+              "lists": [
+                "OFAC SDN list (treasury.gov)"
+              ],
+              "match_score": 0.75
+            }
+          }
         },
         "C": {
           "status": "ok",
           "answer": "SANCTIONED",
           "raw": "SANCTIONED",
           "pass": true,
-          "latency_ms": 498,
+          "latency_ms": 312,
           "http_status": 200
         }
       }
@@ -133,18 +162,45 @@
         },
         "B": {
           "status": "ok",
-          "answer": null,
-          "raw": null,
-          "pass": false,
-          "latency_ms": 4995,
-          "cost_usdc": 0.01
+          "answer": "SANCTIONED",
+          "raw": "SANCTIONED",
+          "pass": true,
+          "latency_ms": 6262,
+          "cost_usdc": 0.01,
+          "telegraph": {
+            "miner_id": "6121",
+            "miner_name": "TxLens",
+            "served_rank": 1,
+            "intent": "SANCTIONS_SCREENING_MATCH_GENERAL",
+            "field_status": {
+              "name": "ok",
+              "matched": "ok",
+              "matches": "ok",
+              "lists": "ok",
+              "match_score": "ok"
+            },
+            "signal_hash": "0x4e9d18f31b3af03468ab6999f02acf8a96c00c7b67b50207fd10ed729a97c205",
+            "result": {
+              "name": "Garantex",
+              "matched": true,
+              "matches": [
+                "GARANTEX EUROPE OU",
+                "LIMITED LIABILITY COMPANY GARANT-SV",
+                "OOO REGISTRATOR GARANT"
+              ],
+              "lists": [
+                "OFAC SDN list"
+              ],
+              "match_score": 1
+            }
+          }
         },
         "C": {
           "status": "ok",
           "answer": "SANCTIONED",
           "raw": "SANCTIONED",
           "pass": true,
-          "latency_ms": 105,
+          "latency_ms": 86,
           "http_status": 200
         }
       }
@@ -169,18 +225,39 @@
         },
         "B": {
           "status": "ok",
-          "answer": null,
-          "raw": null,
-          "pass": false,
-          "latency_ms": 4836,
-          "cost_usdc": 0.01
+          "answer": "CLEAR",
+          "raw": "CLEAR",
+          "pass": true,
+          "latency_ms": 4662,
+          "cost_usdc": 0.01,
+          "telegraph": {
+            "miner_id": "6121",
+            "miner_name": "TxLens",
+            "served_rank": 1,
+            "intent": "SANCTIONS_SCREENING_MATCH_GENERAL",
+            "field_status": {
+              "name": "ok",
+              "matched": "ok",
+              "matches": "missing",
+              "lists": "missing",
+              "match_score": "ok"
+            },
+            "signal_hash": "0x3b21de3b69ca4e6d7f3390174929a6479600681d6179dc435e2e878beb72c4b9",
+            "result": {
+              "name": "Siemens AG",
+              "matched": false,
+              "matches": null,
+              "lists": null,
+              "match_score": 0.75
+            }
+          }
         },
         "C": {
           "status": "ok",
           "answer": "CLEAR",
           "raw": "CLEAR",
           "pass": true,
-          "latency_ms": 85,
+          "latency_ms": 79,
           "http_status": 200
         }
       }
@@ -205,18 +282,43 @@
         },
         "B": {
           "status": "ok",
-          "answer": null,
-          "raw": null,
+          "answer": "SANCTIONED",
+          "raw": "SANCTIONED",
           "pass": false,
-          "latency_ms": 4880,
-          "cost_usdc": 0.01
+          "latency_ms": 4980,
+          "cost_usdc": 0.01,
+          "telegraph": {
+            "miner_id": "6121",
+            "miner_name": "TxLens",
+            "served_rank": 1,
+            "intent": "SANCTIONS_SCREENING_MATCH_GENERAL",
+            "field_status": {
+              "name": "ok",
+              "matched": "ok",
+              "matches": "ok",
+              "lists": "ok",
+              "match_score": "ok"
+            },
+            "signal_hash": "0x8fadb72bc642842bd23293ddfbebb8b0c83f429925b2142337847bb67217b093",
+            "result": {
+              "name": "Apple Inc.",
+              "matched": true,
+              "matches": [
+                "ORIENTAL APPLE COMPANY PTE LTD"
+              ],
+              "lists": [
+                "OFAC SDN list"
+              ],
+              "match_score": 1
+            }
+          }
         },
         "C": {
           "status": "ok",
           "answer": "CLEAR",
           "raw": "CLEAR",
           "pass": true,
-          "latency_ms": 65,
+          "latency_ms": 28,
           "http_status": 200
         }
       }
@@ -242,18 +344,35 @@
         },
         "B": {
           "status": "ok",
-          "answer": null,
-          "raw": null,
-          "pass": false,
-          "latency_ms": 2848,
-          "cost_usdc": 0.01
+          "answer": "RECONCILED",
+          "raw": "reconciled",
+          "pass": true,
+          "latency_ms": 7703,
+          "cost_usdc": 0.01,
+          "telegraph": {
+            "miner_id": "6121",
+            "miner_name": "TxLens",
+            "served_rank": 1,
+            "intent": "INVOICE_LEDGER_RECONCILE_GENERAL",
+            "field_status": {
+              "reconciled": "ok",
+              "discrepancy": "missing",
+              "explanation": "ok"
+            },
+            "signal_hash": "0xc533fadf15a7b100bb0aa1d87cf9a450162e6497b7c8b3346b2220e70e1adeeb",
+            "result": {
+              "reconciled": true,
+              "discrepancy": null,
+              "explanation": "The invoice calculation (1000 × 19.99) equals USD 19,990.00, which matches the PO total of USD 19,990.00, so there is no discrepancy."
+            }
+          }
         },
         "C": {
           "status": "ok",
           "answer": "RECONCILED",
           "raw": "RECONCILED",
           "pass": true,
-          "latency_ms": 22,
+          "latency_ms": 16,
           "http_status": 200
         }
       }
@@ -279,11 +398,28 @@
         },
         "B": {
           "status": "ok",
-          "answer": null,
-          "raw": null,
-          "pass": false,
-          "latency_ms": 2571,
-          "cost_usdc": 0.01
+          "answer": "DISCREPANCY",
+          "raw": "discrepancy_detected",
+          "pass": true,
+          "latency_ms": 8920,
+          "cost_usdc": 0.01,
+          "telegraph": {
+            "miner_id": "6121",
+            "miner_name": "TxLens",
+            "served_rank": 1,
+            "intent": "INVOICE_LEDGER_RECONCILE_GENERAL",
+            "field_status": {
+              "reconciled": "ok",
+              "discrepancy": "rejected",
+              "explanation": "ok"
+            },
+            "signal_hash": "0x4a59efa0fd2f63ae3238b3afeba93a7274fe42073814349957cc0a71a943c940",
+            "result": {
+              "reconciled": false,
+              "discrepancy": null,
+              "explanation": "The 1000 units at USD 19.99 each equal USD 19,990.00, which matches the PO total shown in the ledger. The invoice, however, lists a total of USD 20,490.00, a difference of USD 500.00, likely caused by an extra charge, rounding error, or a typo that added USD 500 to the invoice amount."
+            }
+          }
         },
         "C": {
           "status": "ok",
@@ -316,18 +452,35 @@
         },
         "B": {
           "status": "ok",
-          "answer": null,
-          "raw": null,
-          "pass": false,
-          "latency_ms": 2357,
-          "cost_usdc": 0.01
+          "answer": "RECONCILED",
+          "raw": "reconciled",
+          "pass": true,
+          "latency_ms": 9326,
+          "cost_usdc": 0.01,
+          "telegraph": {
+            "miner_id": "6121",
+            "miner_name": "TxLens",
+            "served_rank": 1,
+            "intent": "INVOICE_LEDGER_RECONCILE_GENERAL",
+            "field_status": {
+              "reconciled": "ok",
+              "discrepancy": "missing",
+              "explanation": "ok"
+            },
+            "signal_hash": "0x7f7dd6cf2c084404e77dd4cac5805f18e5a58816e688baca3ac2a952a2c117e7",
+            "result": {
+              "reconciled": true,
+              "discrepancy": null,
+              "explanation": "The 12 units at USD 700 each equal USD 8,400, which matches the invoice total of USD 8,400 and the PO total of USD 8,400. There is no discrepancy."
+            }
+          }
         },
         "C": {
           "status": "ok",
           "answer": "RECONCILED",
           "raw": "RECONCILED",
           "pass": true,
-          "latency_ms": 9,
+          "latency_ms": 13,
           "http_status": 200
         }
       }
@@ -353,18 +506,35 @@
         },
         "B": {
           "status": "ok",
-          "answer": null,
-          "raw": null,
-          "pass": false,
-          "latency_ms": 2358,
-          "cost_usdc": 0.01
+          "answer": "DISCREPANCY",
+          "raw": "discrepancy_detected",
+          "pass": true,
+          "latency_ms": 11896,
+          "cost_usdc": 0.01,
+          "telegraph": {
+            "miner_id": "6121",
+            "miner_name": "TxLens",
+            "served_rank": 1,
+            "intent": "INVOICE_LEDGER_RECONCILE_GENERAL",
+            "field_status": {
+              "reconciled": "ok",
+              "discrepancy": "rejected",
+              "explanation": "ok"
+            },
+            "signal_hash": "0x470bbcf1d49f5f05468d554d5df6a3cba2279f84625705221529234d6c44491d",
+            "result": {
+              "reconciled": false,
+              "discrepancy": null,
+              "explanation": "The 37 units at USD 13.25 each total USD 490.25 (37 × 13.25 = 490.25). The invoice claims a total of USD 490.52, which is USD 0.27 higher than the correct amount and also higher than the PO total of USD 490.25. The discrepancy is USD 0.27, likely a rounding or typographical error in the invoice total."
+            }
+          }
         },
         "C": {
           "status": "ok",
           "answer": "DISCREPANCY",
           "raw": "DISCREPANCY_DETECTED",
           "pass": true,
-          "latency_ms": 4,
+          "latency_ms": 16,
           "http_status": 200
         }
       }
@@ -389,18 +559,41 @@
         },
         "B": {
           "status": "ok",
-          "answer": null,
-          "raw": null,
-          "pass": false,
-          "latency_ms": 28678,
-          "cost_usdc": 0.01
+          "answer": 10,
+          "raw": 10,
+          "pass": true,
+          "latency_ms": 3786,
+          "cost_usdc": 0.01,
+          "telegraph": {
+            "miner_id": "6204",
+            "miner_name": "ChainSight — Universal Intelligence & Data Oracle",
+            "served_rank": 1,
+            "intent": "CVE_LOOKUP_CVSS",
+            "field_status": {
+              "cve_id": "ok",
+              "cvss_score": "ok",
+              "severity": "ok",
+              "description": "ok",
+              "published": "ok",
+              "references": "missing"
+            },
+            "signal_hash": "0xc8dcca075d74f13d7e05ed571f44fadca64604849c59e9ce120b5760a1358bd5",
+            "result": {
+              "cve_id": "CVE-2021-44228",
+              "cvss_score": 10,
+              "severity": "CRITICAL",
+              "description": "Apache Log4j2 2.0-beta9 through 2.15.0 (excluding security releases 2.12.2, 2.12.3, and 2.3.1) JNDI features used in configuration, log messages, and parameters do not protect against attacker controlled LDAP and other JNDI related endpoints. An attacker who can control log messages or log message parameters can execute arbitrary code loaded from LDAP servers when message lookup substitution is enabled. From log4j 2.15.0, this behavior has been disabled by default. From version 2.16.0 (along with 2.12.2, 2.12.3, and 2.3.1), this functionality has been completely removed. Note that this vulnerability is specific to log4j-core and does not affect log4net, log4cxx, or other Apache Logging Services projects.",
+              "published": "2021-12-10",
+              "references": null
+            }
+          }
         },
         "C": {
           "status": "ok",
           "answer": 10,
           "raw": 10,
           "pass": true,
-          "latency_ms": 448,
+          "latency_ms": 456,
           "http_status": 200
         }
       }
@@ -425,18 +618,41 @@
         },
         "B": {
           "status": "ok",
-          "answer": null,
-          "raw": null,
-          "pass": false,
-          "latency_ms": 18825,
-          "cost_usdc": 0.01
+          "answer": 8.8,
+          "raw": 8.8,
+          "pass": true,
+          "latency_ms": 13088,
+          "cost_usdc": 0.01,
+          "telegraph": {
+            "miner_id": "6204",
+            "miner_name": "ChainSight — Universal Intelligence & Data Oracle",
+            "served_rank": 1,
+            "intent": "CVE_LOOKUP_CVSS",
+            "field_status": {
+              "cve_id": "ok",
+              "cvss_score": "ok",
+              "severity": "ok",
+              "description": "ok",
+              "published": "ok",
+              "references": "missing"
+            },
+            "signal_hash": "0xeadc2826885aa2d065f07e82f5d8497c9d60b028545ce6a4b98116e656ef1a5c",
+            "result": {
+              "cve_id": "CVE-2017-0144",
+              "cvss_score": 8.8,
+              "severity": "HIGH",
+              "description": "The SMBv1 server in Microsoft Windows Vista SP2; Windows Server 2008 SP2 and R2 SP1; Windows 7 SP1; Windows 8.1; Windows Server 2012 Gold and R2; Windows RT 8.1; and Windows 10 Gold, 1511, and 1607; and Windows Server 2016 allows remote attackers to execute arbitrary code via crafted packets, aka \"Windows SMB Remote Code Execution Vulnerability.\" This vulnerability is different from those described in CVE-2017-0143, CVE-2017-0145, CVE-2017-0146, and CVE-2017-0148.",
+              "published": "2017-03-17",
+              "references": null
+            }
+          }
         },
         "C": {
           "status": "ok",
           "answer": 8.8,
           "raw": 8.8,
           "pass": true,
-          "latency_ms": 154,
+          "latency_ms": 168,
           "http_status": 200
         }
       }
@@ -461,18 +677,41 @@
         },
         "B": {
           "status": "ok",
-          "answer": null,
-          "raw": null,
-          "pass": false,
-          "latency_ms": 24943,
-          "cost_usdc": 0.01
+          "answer": 10,
+          "raw": 10,
+          "pass": true,
+          "latency_ms": 10632,
+          "cost_usdc": 0.01,
+          "telegraph": {
+            "miner_id": "6204",
+            "miner_name": "ChainSight — Universal Intelligence & Data Oracle",
+            "served_rank": 1,
+            "intent": "CVE_LOOKUP_CVSS",
+            "field_status": {
+              "cve_id": "ok",
+              "cvss_score": "ok",
+              "severity": "ok",
+              "description": "ok",
+              "published": "ok",
+              "references": "missing"
+            },
+            "signal_hash": "0x1db4f90ca0375801eccd9264dc92ecfae2ec669574fc244abf3263715a877c27",
+            "result": {
+              "cve_id": "CVE-2024-3094",
+              "cvss_score": 10,
+              "severity": "CRITICAL",
+              "description": "Malicious code was discovered in the upstream tarballs of xz, starting with version 5.6.0. \r\nThrough a series of complex obfuscations, the liblzma build process extracts a prebuilt object file from a disguised test file existing in the source code, which is then used to modify specific functions in the liblzma code. This results in a modified liblzma library that can be used by any software linked against this library, intercepting and modifying the data interaction with this library.",
+              "published": "2024-03-29",
+              "references": null
+            }
+          }
         },
         "C": {
           "status": "ok",
           "answer": 10,
           "raw": 10,
           "pass": true,
-          "latency_ms": 147,
+          "latency_ms": 162,
           "http_status": 200
         }
       }
@@ -497,18 +736,41 @@
         },
         "B": {
           "status": "ok",
-          "answer": null,
-          "raw": null,
-          "pass": false,
-          "latency_ms": 26476,
-          "cost_usdc": 0.01
+          "answer": 7.5,
+          "raw": 7.5,
+          "pass": true,
+          "latency_ms": 8624,
+          "cost_usdc": 0.01,
+          "telegraph": {
+            "miner_id": "6204",
+            "miner_name": "ChainSight — Universal Intelligence & Data Oracle",
+            "served_rank": 1,
+            "intent": "CVE_LOOKUP_CVSS",
+            "field_status": {
+              "cve_id": "ok",
+              "cvss_score": "ok",
+              "severity": "ok",
+              "description": "ok",
+              "published": "ok",
+              "references": "missing"
+            },
+            "signal_hash": "0xfbdf9dbcd732761b893d75f90a51f50c95ca26e773360bab6db7e858bf0df8f8",
+            "result": {
+              "cve_id": "CVE-2014-0160",
+              "cvss_score": 7.5,
+              "severity": "HIGH",
+              "description": "The (1) TLS and (2) DTLS implementations in OpenSSL 1.0.1 before 1.0.1g do not properly handle Heartbeat Extension packets, which allows remote attackers to obtain sensitive information from process memory via crafted packets that trigger a buffer over-read, as demonstrated by reading private keys, related to d1_both.c and t1_lib.c, aka the Heartbleed bug.",
+              "published": "2014-04-07",
+              "references": null
+            }
+          }
         },
         "C": {
           "status": "ok",
           "answer": 7.5,
           "raw": 7.5,
           "pass": true,
-          "latency_ms": 157,
+          "latency_ms": 155,
           "http_status": 200
         }
       }
@@ -533,18 +795,31 @@
         },
         "B": {
           "status": "ok",
-          "answer": null,
-          "raw": null,
-          "pass": false,
-          "latency_ms": 2610,
-          "cost_usdc": 0.01
+          "answer": 1000000000,
+          "raw": 1000000000,
+          "pass": true,
+          "latency_ms": 5440,
+          "cost_usdc": 0.01,
+          "telegraph": {
+            "miner_id": "6121",
+            "miner_name": "TxLens",
+            "served_rank": 2,
+            "intent": "TOKEN_TOTAL_SUPPLY_VERIFY_GENERAL",
+            "field_status": {
+              "total_supply": "ok"
+            },
+            "signal_hash": "0x8415402b8e3cbb13626dad49a31df56521bfaa54d637d2814ea567b0489ebe3a",
+            "result": {
+              "total_supply": 1000000000
+            }
+          }
         },
         "C": {
           "status": "ok",
           "answer": 1000000000,
           "raw": 1000000000,
           "pass": true,
-          "latency_ms": 723,
+          "latency_ms": 992,
           "http_status": 200
         }
       }
@@ -569,18 +844,31 @@
         },
         "B": {
           "status": "ok",
-          "answer": null,
-          "raw": null,
-          "pass": false,
-          "latency_ms": 2088,
-          "cost_usdc": 0.01
+          "answer": 50276063773.19318,
+          "raw": 50276063773.19318,
+          "pass": true,
+          "latency_ms": 6830,
+          "cost_usdc": 0.01,
+          "telegraph": {
+            "miner_id": "6121",
+            "miner_name": "TxLens",
+            "served_rank": 2,
+            "intent": "TOKEN_TOTAL_SUPPLY_VERIFY_GENERAL",
+            "field_status": {
+              "total_supply": "ok"
+            },
+            "signal_hash": "0x739af172b3857148c841d1feae2d24b26d6f80c997e377f07c5feb89ba6d209d",
+            "result": {
+              "total_supply": 50276063773.19318
+            }
+          }
         },
         "C": {
           "status": "ok",
           "answer": 50276063773.19318,
           "raw": 50276063773.19318,
           "pass": true,
-          "latency_ms": 575,
+          "latency_ms": 582,
           "http_status": 200
         }
       }
@@ -605,18 +893,31 @@
         },
         "B": {
           "status": "ok",
-          "answer": null,
-          "raw": null,
-          "pass": false,
-          "latency_ms": 2246,
-          "cost_usdc": 0.01
+          "answer": 2120782.4975338834,
+          "raw": 2120782.4975338834,
+          "pass": true,
+          "latency_ms": 11856,
+          "cost_usdc": 0.01,
+          "telegraph": {
+            "miner_id": "6121",
+            "miner_name": "TxLens",
+            "served_rank": 2,
+            "intent": "TOKEN_TOTAL_SUPPLY_VERIFY_GENERAL",
+            "field_status": {
+              "total_supply": "ok"
+            },
+            "signal_hash": "0x65cab5f7cad6c919602e5e2c23f79fbb29dede803528c8b06d30c28e4d192b1d",
+            "result": {
+              "total_supply": 2120782.4975338834
+            }
+          }
         },
         "C": {
           "status": "ok",
           "answer": 2120782.4975338834,
           "raw": 2120782.4975338834,
           "pass": true,
-          "latency_ms": 577,
+          "latency_ms": 616,
           "http_status": 200
         }
       }
@@ -641,18 +942,31 @@
         },
         "B": {
           "status": "ok",
-          "answer": null,
-          "raw": null,
-          "pass": false,
-          "latency_ms": 1770,
-          "cost_usdc": 0.01
+          "answer": 4569603984.121124,
+          "raw": 4569603984.121124,
+          "pass": true,
+          "latency_ms": 7637,
+          "cost_usdc": 0.01,
+          "telegraph": {
+            "miner_id": "6121",
+            "miner_name": "TxLens",
+            "served_rank": 2,
+            "intent": "TOKEN_TOTAL_SUPPLY_VERIFY_GENERAL",
+            "field_status": {
+              "total_supply": "ok"
+            },
+            "signal_hash": "0x4d1888b139473ff427e4bf3aca6001ac1552f244caeec8eafdb3d32028c860f4",
+            "result": {
+              "total_supply": 4569603984.121124
+            }
+          }
         },
         "C": {
           "status": "ok",
           "answer": 4569603984.121124,
           "raw": 4569603984.121124,
           "pass": true,
-          "latency_ms": 632,
+          "latency_ms": 554,
           "http_status": 200
         }
       }
@@ -677,18 +991,41 @@
         },
         "B": {
           "status": "ok",
-          "answer": null,
-          "raw": null,
-          "pass": false,
-          "latency_ms": 1315,
-          "cost_usdc": 0.01
+          "answer": "BREACH",
+          "raw": "Non-compliant",
+          "pass": true,
+          "latency_ms": 7362,
+          "cost_usdc": 0.01,
+          "telegraph": {
+            "miner_id": "6204",
+            "miner_name": "ChainSight — Universal Intelligence & Data Oracle",
+            "served_rank": 1,
+            "intent": "CONTRACT_OBLIGATION_AUDIT_GENERAL",
+            "field_status": {
+              "verdict": "ok",
+              "obligations": "ok",
+              "clauses": "ok",
+              "summary": "ok"
+            },
+            "signal_hash": "0x479b15f2e440380941ad13240954e197c8751651808b0c71c961fdede76e6e3f",
+            "result": {
+              "verdict": "Non-compliant",
+              "obligations": [
+                "developer to deliver Apartment B‑1402 by 31 March 2026"
+              ],
+              "clauses": [
+                "Clause 7.1"
+              ],
+              "summary": "Obligation: Unmet (breach). Reason: Clause 7.1 expressly requires the developer to deliver Apartment B‑1402 by 31 March 2026, and as of 1 May 2026 the handover has not occurred and no force‑majeure exception applies."
+            }
+          }
         },
         "C": {
           "status": "ok",
           "answer": "BREACH",
           "raw": "Non-compliant",
           "pass": true,
-          "latency_ms": 19,
+          "latency_ms": 5,
           "http_status": 200
         }
       }
@@ -713,18 +1050,41 @@
         },
         "B": {
           "status": "ok",
-          "answer": null,
-          "raw": null,
-          "pass": false,
-          "latency_ms": 1916,
-          "cost_usdc": 0.01
+          "answer": "BREACH",
+          "raw": "Non-compliant",
+          "pass": true,
+          "latency_ms": 3543,
+          "cost_usdc": 0.01,
+          "telegraph": {
+            "miner_id": "6204",
+            "miner_name": "ChainSight — Universal Intelligence & Data Oracle",
+            "served_rank": 1,
+            "intent": "CONTRACT_OBLIGATION_AUDIT_GENERAL",
+            "field_status": {
+              "verdict": "ok",
+              "obligations": "ok",
+              "clauses": "ok",
+              "summary": "ok"
+            },
+            "signal_hash": "0xea1a0ec52de44de9f7b28bc11f6a8120ee194538ebdcde2563b9bedf9ccde5a8",
+            "result": {
+              "verdict": "Non-compliant",
+              "obligations": [
+                "Clause 4 requires delivery of a minimum of 1,000 units each calendar quarter"
+              ],
+              "clauses": [
+                "Clause 4 requires delivery of a minimum of 1,000 units each calendar quarter"
+              ],
+              "summary": "Obligation: Unmet Key clause reason: Clause 4 requires delivery of a minimum of 1,000 units each calendar quarter, and the supplier delivered only 900 units in Q1 2026, falling short of the contractual minimum."
+            }
+          }
         },
         "C": {
           "status": "ok",
           "answer": "BREACH",
           "raw": "Non-compliant",
           "pass": true,
-          "latency_ms": 25,
+          "latency_ms": 19,
           "http_status": 200
         }
       }
@@ -749,18 +1109,39 @@
         },
         "B": {
           "status": "ok",
-          "answer": null,
-          "raw": null,
-          "pass": false,
-          "latency_ms": 1345,
-          "cost_usdc": 0.01
+          "answer": "COMPLIANT",
+          "raw": "Compliant",
+          "pass": true,
+          "latency_ms": 7270,
+          "cost_usdc": 0.01,
+          "telegraph": {
+            "miner_id": "6204",
+            "miner_name": "ChainSight — Universal Intelligence & Data Oracle",
+            "served_rank": 1,
+            "intent": "CONTRACT_OBLIGATION_AUDIT_GENERAL",
+            "field_status": {
+              "verdict": "ok",
+              "obligations": "rejected",
+              "clauses": "ok",
+              "summary": "ok"
+            },
+            "signal_hash": "0xc69c789703a8dd18b855c38da58cbde691795f8ec1f74d9b0cb48dff091aa5e2",
+            "result": {
+              "verdict": "Compliant",
+              "obligations": null,
+              "clauses": [
+                "The contract requires payment within 30 days of the invoice date (2026‑01‑10), giving a deadline of 2026‑02‑09"
+              ],
+              "summary": "Obligation: Met - the payment was not late. Reason: The contract requires payment within 30 days of the invoice date (2026‑01‑10), giving a deadline of 2026‑02‑09; the payment received on 2026‑01‑25 falls well before that deadline."
+            }
+          }
         },
         "C": {
           "status": "ok",
           "answer": "COMPLIANT",
           "raw": "Compliant",
           "pass": true,
-          "latency_ms": 9,
+          "latency_ms": 11,
           "http_status": 200
         }
       }
@@ -785,18 +1166,41 @@
         },
         "B": {
           "status": "ok",
-          "answer": null,
-          "raw": null,
-          "pass": false,
-          "latency_ms": 1223,
-          "cost_usdc": 0.01
+          "answer": "COMPLIANT",
+          "raw": "Compliant",
+          "pass": true,
+          "latency_ms": 5720,
+          "cost_usdc": 0.01,
+          "telegraph": {
+            "miner_id": "6204",
+            "miner_name": "ChainSight — Universal Intelligence & Data Oracle",
+            "served_rank": 1,
+            "intent": "CONTRACT_OBLIGATION_AUDIT_GENERAL",
+            "field_status": {
+              "verdict": "ok",
+              "obligations": "ok",
+              "clauses": "ok",
+              "summary": "ok"
+            },
+            "signal_hash": "0x4d6f31cad4c5ba24af1814c5f94f7fdbde78add2f6ddb60a47a26b8cb2ec9f31",
+            "result": {
+              "verdict": "Compliant",
+              "obligations": [
+                "delivery by 2026‑06‑30"
+              ],
+              "clauses": [
+                "Met - the contract required delivery by 2026‑06‑30 and the goods were delivered on 2026‑06‑20, which is before the deadline."
+              ],
+              "summary": "Met - the contract required delivery by 2026‑06‑30 and the goods were delivered on 2026‑06‑20, which is before the deadline."
+            }
+          }
         },
         "C": {
           "status": "ok",
           "answer": "COMPLIANT",
           "raw": "Compliant",
           "pass": true,
-          "latency_ms": 15,
+          "latency_ms": 3,
           "http_status": 200
         }
       }
@@ -821,18 +1225,39 @@
         },
         "B": {
           "status": "ok",
-          "answer": null,
-          "raw": null,
+          "answer": "INCONCLUSIVE",
+          "raw": "inconclusive",
           "pass": false,
-          "latency_ms": 4315,
-          "cost_usdc": 0.01
+          "latency_ms": 6142,
+          "cost_usdc": 0.01,
+          "telegraph": {
+            "miner_id": "6121",
+            "miner_name": "TxLens",
+            "served_rank": 1,
+            "intent": "WASH_TRADING_DETECTION_GENERAL",
+            "field_status": {
+              "subject": "ok",
+              "verdict": "ok",
+              "wash_volume_pct": "missing",
+              "signals": "missing",
+              "summary": "ok"
+            },
+            "signal_hash": "0xbab3ffbea286d248963a66a31799d8136f8a07ffc07346aa489b6731b057c1f6",
+            "result": {
+              "subject": "Activity: a retail wallet bought 2 ETH on Uniswap once. That wallet made",
+              "verdict": "inconclusive",
+              "wash_volume_pct": null,
+              "signals": null,
+              "summary": "No clear sign. The wallet only executed a single purchase without any subsequent sale or return of the ETH, so there is no round‑trip or repeated trading pattern indicative of wash trading."
+            }
+          }
         },
         "C": {
           "status": "ok",
           "answer": "NOT_WASH",
           "raw": "organic",
           "pass": true,
-          "latency_ms": 1061,
+          "latency_ms": 1031,
           "http_status": 200
         }
       }
@@ -857,18 +1282,39 @@
         },
         "B": {
           "status": "ok",
-          "answer": null,
-          "raw": null,
+          "answer": "INCONCLUSIVE",
+          "raw": "inconclusive",
           "pass": false,
-          "latency_ms": 1321,
-          "cost_usdc": 0.01
+          "latency_ms": 8043,
+          "cost_usdc": 0.01,
+          "telegraph": {
+            "miner_id": "6121",
+            "miner_name": "TxLens",
+            "served_rank": 1,
+            "intent": "WASH_TRADING_DETECTION_GENERAL",
+            "field_status": {
+              "subject": "ok",
+              "verdict": "ok",
+              "wash_volume_pct": "missing",
+              "signals": "missing",
+              "summary": "ok"
+            },
+            "signal_hash": "0x4ad4fdd5e8d985e9980ffa63085290bb59e8923a1c89dbe00dea4288dd0a7639",
+            "result": {
+              "subject": "Activity: a retail buyer purchased 500 USDC on Uniswap in one trade. Ther",
+              "verdict": "inconclusive",
+              "wash_volume_pct": null,
+              "signals": null,
+              "summary": "No clear sign. The activity shows only a single purchase of 500 USDC by a retail buyer on Uniswap with no subsequent trades, transfers, or round‑trip activity that would indicate self‑trading or artificial volume. Wash trading typically involves repeated trades between the same parties or rapid buy‑sell cycles, which are absent here. Therefore there is insufficient evidence of manipulative behavior."
+            }
+          }
         },
         "C": {
           "status": "ok",
           "answer": "NOT_WASH",
           "raw": "organic",
           "pass": true,
-          "latency_ms": 962,
+          "latency_ms": 1222,
           "http_status": 200
         }
       }
@@ -885,27 +1331,49 @@
       "truth_source": "Scenario ground truth: closed two-wallet loop with no net change",
       "arms": {
         "A": {
-          "status": "error",
-          "answer": null,
-          "raw": null,
-          "pass": false,
-          "latency_ms": null,
-          "error": "HTTP 429"
+          "status": "ok",
+          "answer": "WASH",
+          "raw": "WASH\nThis repetitive exchange of the same asset at identical prices results in no change in beneficial ownership or market risk, which is a classic characteristic of wash trading used to artificially inflate volume.",
+          "pass": true,
+          "latency_ms": 11173,
+          "re_asked_at": "2026-12-03T21:10:15.850Z",
+          "thinking_level": "medium"
         },
         "B": {
           "status": "ok",
-          "answer": null,
-          "raw": null,
-          "pass": false,
-          "latency_ms": 3281,
-          "cost_usdc": 0.01
+          "answer": "WASH",
+          "raw": "likely_wash_trading",
+          "pass": true,
+          "latency_ms": 6609,
+          "cost_usdc": 0.01,
+          "telegraph": {
+            "miner_id": "6121",
+            "miner_name": "TxLens",
+            "served_rank": 1,
+            "intent": "WASH_TRADING_DETECTION_GENERAL",
+            "field_status": {
+              "subject": "ok",
+              "verdict": "ok",
+              "wash_volume_pct": "missing",
+              "signals": "rejected",
+              "summary": "ok"
+            },
+            "signal_hash": "0x513021c860c4fef87e06f7580b230f74f9d4ee9844245b4b68833983c87324b9",
+            "result": {
+              "subject": "wallets 0xA1 and 0xB2",
+              "verdict": "likely_wash_trading",
+              "wash_volume_pct": null,
+              "signals": null,
+              "summary": "Likely wash trading. The two wallets repeatedly exchange the same amount of tokens at identical prices, creating volume without changing net positions. The repeated back‑and‑forth trades form a round‑trip pattern. The identical trade sizes and prices indicate no genuine market activity. This behavior artificially inflates trading volume."
+            }
+          }
         },
         "C": {
           "status": "ok",
           "answer": "WASH",
           "raw": "likely_wash_trading",
           "pass": true,
-          "latency_ms": 6,
+          "latency_ms": 11,
           "http_status": 200
         }
       }
@@ -927,15 +1395,40 @@
           "raw": null,
           "pass": false,
           "latency_ms": null,
-          "error": "HTTP 429"
+          "error": "HTTP 429",
+          "re_ask_error": "HTTP 429 daily free-tier quota exhausted (PerDayPerProjectPerModel-FreeTier)"
         },
         "B": {
           "status": "ok",
-          "answer": null,
-          "raw": null,
-          "pass": false,
-          "latency_ms": 3904,
-          "cost_usdc": 0.01
+          "answer": "WASH",
+          "raw": "likely_wash_trading",
+          "pass": true,
+          "latency_ms": 7323,
+          "cost_usdc": 0.01,
+          "telegraph": {
+            "miner_id": "6121",
+            "miner_name": "TxLens",
+            "served_rank": 1,
+            "intent": "WASH_TRADING_DETECTION_GENERAL",
+            "field_status": {
+              "subject": "rejected",
+              "verdict": "ok",
+              "wash_volume_pct": "missing",
+              "signals": "ok",
+              "summary": "ok"
+            },
+            "signal_hash": "0x8d1d831c85144e095442d24cf272fcecbbce3ed7367106b6e2c3d5fec34a29d3",
+            "result": {
+              "subject": null,
+              "verdict": "likely_wash_trading",
+              "wash_volume_pct": null,
+              "signals": [
+                "closed loop",
+                "repeated identical sized trades among the same addresses"
+              ],
+              "summary": "Likely wash trading. Five wallets repeatedly trade the same 1,000 TOKEN in a closed loop, returning to the origin wallet each cycle, and do this 40 times in a single day, indicating round‑trip volume with no genuine market participants and no price impact. The pattern shows repeated identical sized trades among the same addresses, a classic hallmark of wash trading."
+            }
+          }
         },
         "C": {
           "status": "ok",
