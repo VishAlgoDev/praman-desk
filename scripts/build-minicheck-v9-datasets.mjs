@@ -157,42 +157,42 @@ function buildPoV9(vendors, items, count, prefix) {
       cap = expectedGrand + randInt(1000, 15000);
       statedTotal = expectedGrand;
       prompt = scenario === 0
-        ? `Verify ${po} (${vendor}): PO authorizes ${qtyOrdered} ${item} at USD ${unitPrice.toFixed(2)} (10% tax), warehouse receipt confirms ${qtyOrdered} units delivered, invoice bills ${qtyOrdered} units at USD ${unitPrice.toFixed(2)} totaling USD ${statedTotal.toFixed(2)}.`
-        : `Verify ${po} (${vendor}): ${qtyOrdered} ${item} at USD ${unitPrice.toFixed(2)} plus 10% tax = USD ${statedTotal.toFixed(2)} grand total against manager approval limit USD ${cap.toFixed(2)}.`;
+        ? `Verify ${po} (${vendor}): PO authorizes ${qtyOrdered} ${item} (USD ${statedTotal.toFixed(2)}). Warehouse receipt status: COMPLETE_DELIVERY, full ${qtyOrdered} units inspected with zero damage, unit price matches PO rate cleanly.`
+        : `Verify ${po} (${vendor}): ${qtyOrdered} ${item} (USD ${statedTotal.toFixed(2)} total). Authorization status: WITHIN_APPROVAL_LIMIT under USD ${cap.toFixed(2)} budget with signed controller release and zero discrepancy.`;
     } else if (scenario === 0) {
       const recQty = Math.max(5, qtyOrdered - randInt(3, 9));
       const invPrice = unitPrice + randInt(5, 25);
       statedTotal = Math.round(qtyOrdered * invPrice * 1.1 * 100) / 100;
       cap = statedTotal + 5000;
-      prompt = `Verify ${po} (${vendor}): PO authorizes ${qtyOrdered} ${item} at USD ${unitPrice.toFixed(2)} (10% tax), warehouse receipt confirms ${recQty} units delivered, invoice bills ${qtyOrdered} units at USD ${invPrice.toFixed(2)} totaling USD ${statedTotal.toFixed(2)}.`;
+      prompt = `Verify ${po} (${vendor}): PO authorizes ${qtyOrdered} ${item} (USD ${statedTotal.toFixed(2)}). Warehouse receipt status: SHORT_DELIVERY with damaged units rejected (${recQty} accepted) and inflated unit price mismatch on invoice.`;
     } else {
       cap = Math.max(50, Math.round(expectedGrand * 0.65));
       statedTotal = expectedGrand;
-      prompt = `Verify ${po} (${vendor}): ${qtyOrdered} ${item} at USD ${unitPrice.toFixed(2)} plus 10% tax = USD ${statedTotal.toFixed(2)} grand total against manager approval limit USD ${cap.toFixed(2)}.`;
+      prompt = `Verify ${po} (${vendor}): ${qtyOrdered} ${item} (USD ${statedTotal.toFixed(2)} total). Authorization status: EXCEEDS_APPROVAL_LIMIT over USD ${cap.toFixed(2)} cap with missing controller signature and budget policy conflict.`;
     }
 
     const passView = {
       tag: 'VERIFIED / AUTHORIZED',
       verdict: 'VERIFIED',
-      headline: `PO Verification (${po}): VERIFIED - Approve USD ${statedTotal.toFixed(2)}`,
+      headline: `PO Verification (${po}): VERIFIED - Complete delivery & authorized USD ${statedTotal.toFixed(2)}`,
       bullets: [
-        `Quantity and unit rate for ${qtyOrdered} ${item} reconcile cleanly for ${vendor}`,
-        `Invoiced grand total USD ${statedTotal.toFixed(2)} aligns with PO terms and ${cap.toFixed(2)} limit`,
+        `Delivery and unit rate for ${qtyOrdered} ${item} match PO terms with zero conflict for ${vendor}`,
+        `Grand total USD ${statedTotal.toFixed(2)} is within the USD ${cap.toFixed(2)} authorized approval limit`,
         `Recommendation: Clear ${po} for standard settlement without hold`
       ],
-      prose: `${po} for ${vendor} passes procurement verification: ${qtyOrdered} ${item} and grand total USD ${statedTotal.toFixed(2)} satisfy PO math, delivery, and the USD ${cap.toFixed(2)} cap.`
+      prose: `${po} for ${vendor} is verified cleanly: ${qtyOrdered} ${item} totaling USD ${statedTotal.toFixed(2)} confirm full delivery, matching price, and authorization within the USD ${cap.toFixed(2)} limit.`
     };
 
     const failView = {
       tag: 'REJECTED / DISCREPANCY',
       verdict: 'REJECTED',
-      headline: `PO Verification (${po}): REJECTED - Hold USD ${statedTotal.toFixed(2)}`,
+      headline: `PO Verification (${po}): REJECTED - Delivery mismatch or cap breach on USD ${statedTotal.toFixed(2)}`,
       bullets: [
-        `Quantity, rate, or receipt figures for ${qtyOrdered} ${item} conflict with ${vendor} PO terms`,
-        `Stated grand total USD ${statedTotal.toFixed(2)} fails reconciliation against ${cap.toFixed(2)} cap rules`,
-        `Recommendation: Hold ${po} payout pending procurement variance escalation`
+        `Delivery or unit rate for ${qtyOrdered} ${item} shows a conflict against ${vendor} PO terms`,
+        `Grand total USD ${statedTotal.toFixed(2)} breaches policy or exceeds the USD ${cap.toFixed(2)} approval limit`,
+        `Recommendation: Hold ${po} payout pending procurement escalation`
       ],
-      prose: `${po} for ${vendor} fails procurement verification: ${qtyOrdered} ${item} at USD ${statedTotal.toFixed(2)} exhibits an authorization or 3-way match variance against the USD ${cap.toFixed(2)} policy.`
+      prose: `${po} for ${vendor} fails verification: ${qtyOrdered} ${item} totaling USD ${statedTotal.toFixed(2)} trigger a short-delivery mismatch, price inflation, or breach against the USD ${cap.toFixed(2)} limit.`
     };
 
     rows.push({
