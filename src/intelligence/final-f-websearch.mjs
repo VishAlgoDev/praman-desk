@@ -139,9 +139,10 @@ async function resolveRedirect(u) {
   } catch { return u; }
 }
 
+let lastLlmStatus = 'not_called';
 async function geminiGrounded(q) {
   const key = process.env.GEMINI_API_KEY || process.env.LLM_API_KEY;
-  if (!key) return null;
+  if (!key) { lastLlmStatus = 'no_key'; return null; }
   try {
     const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent?key=${encodeURIComponent(key)}`, {
       method: 'POST',
@@ -154,6 +155,7 @@ async function geminiGrounded(q) {
       }),
       signal: AbortSignal.timeout(5200)
     });
+    lastLlmStatus = res.ok ? 'http_200' : `http_${res.status}`;
     if (!res.ok) return null;
     const j = await res.json();
     const cand = j?.candidates?.[0];
@@ -186,6 +188,7 @@ function shape(q, verdict, answer, sources, confidence, found) {
     brief: String(answer).replace(/\s+/g, ' ').slice(0, 80),
     results: [text],
     status: found ? 'ok' : 'not_found',
+    llm_status: lastLlmStatus,
     confidence
   };
 }
