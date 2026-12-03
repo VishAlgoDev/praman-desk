@@ -426,6 +426,32 @@ async function handleGameResult(params) {
   const intent = 'GAME_RESULT_GENERAL';
   const q = promptOf(params) || [pick(params, 'team'), pick(params, 'opponent')].filter(Boolean).join(' vs ');
   if (!q) return failClosed(intent, 'No fixture supplied. Name the teams or competition (for example "Who won the Lakers vs Celtics game last night?").');
+  const olId = q.match(/OpenLigaDB\s+(?:(?:match|record|game|fixture|id)\s*)*#?(\d{3,9})/i);
+  if (olId) {
+    const j = await getJson(`https://api.openligadb.de/getmatchdata/${olId[1]}`, 3500);
+    const res = j && j.matchIsFinished ? ((j.matchResults || []).find((r) => r.resultTypeID === 2) || (j.matchResults || []).slice(-1)[0]) : null;
+    if (res && Number.isFinite(Number(res.pointsTeam1)) && Number.isFinite(Number(res.pointsTeam2))) {
+      const s1 = Number(res.pointsTeam1);
+      const s2 = Number(res.pointsTeam2);
+      const t1 = j.team1?.teamName;
+      const t2 = j.team2?.teamName;
+      const win = s1 === s2 ? null : s1 > s2 ? t1 : t2;
+      const og = {
+        home: { team: t1, score: s1 },
+        away: { team: t2, score: s2 },
+        winner: win,
+        loser: win ? (win === t1 ? t2 : t1) : null,
+        draw: s1 === s2,
+        winnerScore: win ? Math.max(s1, s2) : null,
+        loserScore: win ? Math.min(s1, s2) : null,
+        date: cleanStr(j.matchDateTimeUTC || j.matchDateTime).slice(0, 10),
+        league: j.leagueName,
+        venue: ''
+      };
+      const src = `OpenLigaDB match ${olId[1]}`;
+      return pack(intent, og.draw ? 'Draw' : `${win} won`, 0.97, gameAnswer(og, src), { ...flatGame(og), source: src, finished: true });
+    }
+  }
   const clock = makeClock();
   const now = new Date();
   const qLower = q.toLowerCase().replace(/[’`]/g, "'");

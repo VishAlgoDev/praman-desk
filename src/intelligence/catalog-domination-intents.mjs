@@ -17,6 +17,7 @@ import { evaluateOutputDeterministic, buildJudgePrompt } from './final-h-llmeval
 import { parseSuffixSize, approveHowTo, SPLIT_EXPLANATION, wantsExplanation, composeRouteLead, STABLES, dedupeRoute } from './final-h-route.mjs';
 import { l2SentimentLlm, deterministicSentiment, sentimentReasonFromHits, l2ModerationOpinion, looksLikeQuestionOnly, embeddedSource, l2ExtractFromProse, parseClassifyRequest, l2ClassifyLlm } from './final-l2-text.mjs';
 import { looksLikeFactualClaim, checkFactualClaim, composeClaimAnswer, analyzeDeliveryWindow, composeDeliveryAnswer } from './final-h-verify.mjs';
+import { oEventOutcome, oCodePatch, oContentVerify } from './final-o-intents.mjs';
 
 const UA = { 'User-Agent': 'PramanDesk/2.0 (+https://praman-desk.vercel.app)' };
 const FETCH_MS = 4500;
@@ -174,6 +175,10 @@ export async function reviewCode(params = {}) {
 
 // 3. CODE_PATCH_VERIFY_GENERAL
 export async function verifyCodePatch(params = {}) {
+  try {
+    const o = await oCodePatch(params);
+    if (o) return o;
+  } catch {}
   const rawPatch = cleanStr(params.patch || params.diff || params.code || extractQuery(params));
   if (!rawPatch) {
     const msg = 'No patch diff, source code, or sandbox test log was supplied to verify.';
@@ -424,6 +429,12 @@ function parseClaimText(t) {
 export async function verifyContentIntegrity(params = {}) {
   const raw = cleanStr(params.content || extractQuery(params));
   if (!raw) return failResp('CONTENT_VERIFICATION_GENERAL', 'No content supplied.');
+  if (!/\b(?:sha-?256|md5)\b|\b[a-f0-9]{64}\b/i.test(raw)) {
+    try {
+      const o = await oContentVerify(params);
+      if (o) return o;
+    } catch {}
+  }
   let payload = cleanStr(params.content);
   if (!payload) {
     const quotedMatch = raw.match(/(?:sha-?256|md5|hash|digest)\s+(?:of|for)\s+"([^"]+)"/i)
@@ -1099,6 +1110,10 @@ export async function resolveEventOutcome(params = {}) {
     return okResp('EVENT_OUTCOME_RESOLUTION_GENERAL', 'UNRESOLVED: No specific real-world event named in query to resolve.', { verdict: 'Unresolved', resolved: false, outcome: 'UNRESOLVED', confidence: 0.9 });
   }
   const fullQ = [cleanStr(params.query || params.question || params.prompt), cleanStr(params.event)].filter(Boolean).join(' ');
+  try {
+    const o = await oEventOutcome(params);
+    if (o) return o;
+  } catch {}
   try {
     const tennis = await resolveTennisDrawQuestion(cleanStr(params.event) && /\b20\d{2}\b/.test(params.event) ? `${params.event} ${cleanStr(params.query || params.question)}` : fullQ || q);
     if (tennis) {
