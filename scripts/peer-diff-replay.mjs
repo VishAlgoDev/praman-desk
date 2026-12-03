@@ -22,7 +22,9 @@ for (let i = 0; i < yaml.length; i++) {
   const m = yaml[i].match(/^  - path:\s*(\S+)/);
   if (m) cur = m[1];
   const n = yaml[i].match(/^      - ([A-Z0-9_]+)\s*$/);
-  if (cur && n && /^    intents:/.test(yaml[i - 1] || '')) pathIntent[cur] = n[1];
+  if (cur && n && /^    intents:/.test(yaml[i - 1] || '')) pathIntent[cur] ??= n[1];
+  const inl = yaml[i].match(/^    intents:\s*\[\s*([A-Z0-9_]+)/);
+  if (cur && inl) pathIntent[cur] ??= inl[1];
 }
 
 const rows = fs.readFileSync('scratch/grader-calls.jsonl', 'utf8').split(/\n/).filter(Boolean).map(l => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean);
