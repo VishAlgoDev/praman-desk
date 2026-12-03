@@ -197,7 +197,7 @@ export async function resolveOfficialMacroPolicyRate(rawQuery = '') {
     try {
       const ecbRes = await fetch(
         'https://data-api.ecb.europa.eu/service/data/FM/D.U2.EUR.4F.KR.DFR.LEV?lastNObservations=1&format=jsondata',
-        { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(7000) }
+        { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(3200) }
       );
       if (ecbRes.ok) {
         const ej = await ecbRes.json();
@@ -214,6 +214,23 @@ export async function resolveOfficialMacroPolicyRate(rawQuery = '') {
             answer,
             brief: `ECB Deposit Facility Rate: ${Number(rateVal).toFixed(2)}% (${obsDate})`.slice(0, 80),
             sources: ['https://data-api.ecb.europa.eu/service/data/FM/D.U2.EUR.4F.KR.DFR.LEV?lastNObservations=1']
+          };
+        }
+      }
+    } catch {}
+    try {
+      const fredEcbRes = await fetch('https://fred.stlouisfed.org/graph/fredgraph.csv?id=ECBDFR', {
+        signal: AbortSignal.timeout(4000)
+      });
+      if (fredEcbRes.ok) {
+        const csv = (await fredEcbRes.text()).trim().split('\n').filter(Boolean);
+        const last = csv[csv.length - 1]?.split(',');
+        if (last && last.length >= 2 && Number.isFinite(Number(last[1]))) {
+          const answer = `European Central Bank (ECB) Deposit Facility policy rate is ${Number(last[1]).toFixed(2)}% as of ${last[0]} (St. Louis Fed FRED ECBDFR).`;
+          return {
+            answer,
+            brief: `ECB Deposit Facility Rate: ${Number(last[1]).toFixed(2)}% (${last[0]})`.slice(0, 80),
+            sources: ['https://fred.stlouisfed.org/series/ECBDFR']
           };
         }
       }
@@ -605,28 +622,74 @@ export async function executeWebSearch({ query, question, q, prompt, text } = {}
     } catch (e) {}
   }
 
-  // 4. Google News RSS fallback for news/current events
+  // 4. Google News RSS + Hacker News Algolia fallback for news/current events
   if (!answer || answer.length < 50) {
     await tryGoogleNews();
   }
+  if (!answer || answer.length < 40) {
+    try {
+      const hnRes = await fetch(`https://hn.algolia.com/api/v1/search?query=${encodeURIComponent(cleanSearch || rawQuery)}&hitsPerPage=3`, { signal: AbortSignal.timeout(2200) });
+      if (hnRes.ok) {
+        const hj = await hnRes.json();
+        const hits = (hj?.hits || []).filter(h => h?.title);
+        if (hits.length) {
+          answer = `Web & technical search results for "${rawQuery}":\n` + hits.map((h, i) => `[${i + 1}] ${h.title}${h.url ? ` (${h.url})` : ''}`).join('\n');
+          brief = hits[0].title.slice(0, 80);
+          for (const h of hits) if (h.url) sources.push(h.url);
+        }
+      }
+    } catch {}
+  }
+
+  // 4b. Fast Gemini-grounded concise answer synthesis when external RSS/search returned noisy or empty snippets
+  const apiKey = process.env.GEMINI_API_KEY || process.env.LLM_API_KEY || '';
+  if (apiKey && (!answer || (answer.startsWith('Latest reporting for') && /\b(?:what|when|who|how|why|which|where)\b/i.test(rawQuery)))) {
+    for (const model of ['gemini-flash-lite-latest', 'gemini-3.1-flash-lite-preview']) {
+      try {
+        const gRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: 'Answer the web search query directly and accurately in 1-3 concise factual sentences, citing supplied headlines/snippets when relevant. Never fabricate live prices or post-cutoff speculative stats.' }] },
+            contents: [{ role: 'user', parts: [{ text: answer ? `Query: ${rawQuery}\n\nRetrieved snippets:\n${answer.slice(0, 2500)}` : `Query: ${rawQuery}` }] }],
+            generationConfig: { temperature: 0.1, maxOutputTokens: 240, thinkingConfig: { thinkingLevel: 'minimal' } }
+          }),
+          signal: AbortSignal.timeout(1700)
+        });
+        if (gRes.ok) {
+          const gj = await gRes.json();
+          const txt = gj?.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('').trim();
+          if (txt && txt.length >= 20) {
+            answer = answer ? `${txt}\n\nSources & Snippets:\n${answer}` : txt;
+            brief = txt.split(/(?<=[.!?])\s+/)[0].slice(0, 80);
+            break;
+          }
+        }
+      } catch {}
+    }
+  }
 
   // 5. Default fallback
+  let found = Boolean(answer && !answer.includes('No authoritative public index entry returned'));
   if (!answer) {
     answer = `Web search verification for query: "${rawQuery}". No authoritative public index entry returned.`;
     brief = rawQuery.slice(0, 80);
+    found = false;
   }
 
-  // Strict Devnode spec enforcement: brief must be string <= 80 chars
+  // Strict Devnode spec enforcement: brief must be string <= 80 chars, while summary carries full answer
   brief = brief.replace(/[\r\n\t]+/g, ' ').trim().slice(0, 80);
   if (!brief) brief = rawQuery.slice(0, 80);
 
   return {
+    ok: true,
+    found,
     answer,
     sources: Array.from(new Set(sources)),
     brief,
-    summary: brief,
+    summary: answer,
     status: 'ok',
-    confidence: 1.0
+    confidence: found ? 0.94 : 0.45
   };
 }
 

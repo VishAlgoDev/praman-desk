@@ -659,15 +659,33 @@ export async function lookupTvl(params = {}) {
   }
 }
 
+let yieldsCache = null;
+let yieldsCacheAt = 0;
+
 // --- 3. CRYPTO_YIELD_RATE_GENERAL ---
 export async function lookupCryptoYieldRate(params = {}) {
   const chain = cleanStr(params.chain || 'ethereum').toLowerCase();
   const pool = cleanStr(params.pool || params.symbol || params.project || extractQuery(params));
   try {
-    const res = await fetch('https://yields.llama.fi/pools', { headers: UA, signal: AbortSignal.timeout(FETCH_MS) });
-    if (!res.ok) return fail('CRYPTO_YIELD_RATE_GENERAL', 'DefiLlama yields feed unreachable.');
-    const j = await res.json();
-    const pools = j?.data || j?.pools || [];
+    let pools = yieldsCache && Date.now() - yieldsCacheAt < 5 * 60_000 ? yieldsCache : null;
+    if (!pools) {
+      for (const tMs of [4500, 6000]) {
+        try {
+          const res = await fetch('https://yields.llama.fi/pools', { headers: UA, signal: AbortSignal.timeout(tMs) });
+          if (res.ok) {
+            const j = await res.json();
+            const arr = j?.data || j?.pools || [];
+            if (arr.length) {
+              pools = arr;
+              yieldsCache = arr;
+              yieldsCacheAt = Date.now();
+              break;
+            }
+          }
+        } catch {}
+      }
+    }
+    if (!pools?.length) return fail('CRYPTO_YIELD_RATE_GENERAL', 'DefiLlama yields feed unreachable.');
     let match = pools.find(p => pool && String(p.symbol || '').toLowerCase() === pool.toLowerCase());
     if (!match && pool) {
       match = pools.find(p => String(p.project || '').toLowerCase().includes(pool.toLowerCase()));
@@ -1331,31 +1349,44 @@ export async function lookupDnsRecords(params = {}) {
 // --- 11. EMAIL_SECURITY_GENERAL ---
 export async function assessEmailSecurity(params = {}) {
   const rawQuery = extractQuery(params);
-  const inlineRecordMode = /(?:v=spf1|v=DMARC1|Authentication-Results:|DKIM-Signature:|Return-Path:\s*\S+[\s\S]*From:\s*\S+)/i.test(rawQuery);
-  if (inlineRecordMode && !cleanStr(params.domain)) {
+  const inlineRecordMode = /(?:v=spf1|v=DMARC1|Authentication-Results:|DKIM-Signature:|Return-Path:\s*\S+[\s\S]*From:\s*\S+|\b\d+\s+DNS\s+lookups|\bpct\s*=\s*\d+|\b(?:adkim|aspf)\s*=\s*[sr]|\bspf=(?:pass|fail|softfail)\b[\s\S]*\bdkim=(?:pass|fail)\b)/i.test(rawQuery);
+  if (inlineRecordMode && (!cleanStr(params.domain) || /\b\d+\s+DNS\s+lookups|\b(?:v=spf1|v=DMARC1|Authentication-Results:|spf=(?:pass|fail)|dkim=(?:pass|fail))\b/i.test(rawQuery))) {
     const spfMatch = rawQuery.match(/v=spf1[^\n\r;"]*/i);
     const dmarcMatch = rawQuery.match(/v=DMARC1[^\n\r"]*/i);
     const spfRecord = spfMatch ? spfMatch[0].trim() : null;
     const dmarcRecord = dmarcMatch ? dmarcMatch[0].trim() : null;
-    const dmarcPolicy = (String(dmarcRecord || '').match(/\bp=(reject|quarantine|none)\b/i) || [])[1]?.toLowerCase() || null;
-    const authFail = /Authentication-Results:[^\n]*(?:spf=(?:fail|softfail)|dkim=fail|dmarc=fail)/i.test(rawQuery);
-    const fromDom = (rawQuery.match(/^From:\s*[^\n]*@([a-z0-9.-]+\.[a-z]{2,})/im) || [])[1]?.toLowerCase() || '';
-    const rpDom = (rawQuery.match(/^Return-Path:\s*[^\n]*@([a-z0-9.-]+\.[a-z]{2,})/im) || [])[1]?.toLowerCase() || '';
-    const alignedMismatch = Boolean(fromDom && rpDom && fromDom !== rpDom && !rpDom.endsWith(`.${fromDom}`) && !fromDom.endsWith(`.${rpDom}`));
+    const dmarcPolicy = (String(dmarcRecord || rawQuery).match(/\bp=(reject|quarantine|none)\b/i) || [])[1]?.toLowerCase() || null;
+    const spfLookupsM = rawQuery.match(/\b(\d+)\s+(?:DNS\s+)?lookups\b/i);
+    const spfLookups = spfLookupsM ? Number(spfLookupsM[1]) : null;
+    const pctM = rawQuery.match(/\bpct\s*=\s*(\d{1,3})\b/i);
+    const dmarcPct = pctM ? Number(pctM[1]) : 100;
+    const spfPassed = /\bspf=pass\b/i.test(rawQuery);
+    const dkimPassed = /\bdkim=pass\b/i.test(rawQuery);
+    const spfFailed = /\bspf=(?:fail|softfail|permerror)\b/i.test(rawQuery);
+    const dkimFailed = /\bdkim=fail\b/i.test(rawQuery);
+    const dmarcExplicitPass = /\bdmarc=pass\b/i.test(rawQuery);
+    const dmarcExplicitFail = /\bdmarc=fail\b/i.test(rawQuery);
+    const authFail = dmarcExplicitFail || (spfFailed && dkimFailed) || ((spfFailed || dkimFailed) && !(spfPassed || dkimPassed) && !dmarcExplicitPass);
+    const fromDom = (rawQuery.match(/From:\s*[^\n]*@([a-z0-9.-]+\.[a-z]{2,})/i) || [])[1]?.toLowerCase() || '';
+    const rpDom = (rawQuery.match(/Return-Path:\s*[^\n]*@([a-z0-9.-]+\.[a-z]{2,})/i) || [])[1]?.toLowerCase() || '';
+    const alignedMismatch = Boolean(fromDom && rpDom && fromDom !== rpDom && !rpDom.endsWith(`.${fromDom}`) && !fromDom.endsWith(`.${rpDom}`) && !dkimPassed);
     const signals = [];
     if (spfRecord && /\+all\b/i.test(spfRecord)) signals.push('PERMISSIVE_SPF_ALL');
     if (spfRecord && /\?all\b/i.test(spfRecord)) signals.push('NEUTRAL_SPF_ALL');
+    if (spfLookups !== null && spfLookups > 10) signals.push(`SPF_PERMERROR_OVER_10_LOOKUPS (${spfLookups}>10 RFC 7208 limit)`);
     if (dmarcRecord && dmarcPolicy === 'none') signals.push('DMARC_MONITOR_ONLY_NONE');
-    if (!dmarcRecord && /v=spf1/i.test(rawQuery) && !/Authentication-Results:/i.test(rawQuery)) signals.push('NO_DMARC_IN_SNIPPET');
+    if (dmarcPct < 100) signals.push(`PARTIAL_DMARC_ENFORCEMENT_PCT_${dmarcPct}`);
+    if (!dmarcRecord && (spfRecord || spfLookups !== null) && !/Authentication-Results:/i.test(rawQuery) && !dmarcPolicy) signals.push('NO_DMARC_IN_SNIPPET');
     if (authFail) signals.push('AUTH_RESULTS_FAILED');
     if (alignedMismatch) signals.push(`SPF_RETURN_PATH_MISMATCH (${fromDom} vs ${rpDom})`);
-    const hasDmarc = Boolean(dmarcRecord) || /dmarc=pass/i.test(rawQuery);
-    const hasSpf = Boolean(spfRecord) || /spf=pass/i.test(rawQuery);
-    const secure = !signals.length && hasSpf && (hasDmarc || /dkim=pass/i.test(rawQuery));
-    const verdict = authFail || alignedMismatch || signals.includes('PERMISSIVE_SPF_ALL')
+    const hasDmarc = Boolean(dmarcRecord) || dmarcExplicitPass || Boolean(dmarcPolicy);
+    const hasSpf = Boolean(spfRecord) || spfPassed || spfLookups !== null;
+    const dmarcOrAuthPasses = dmarcExplicitPass || (dkimPassed && !alignedMismatch && !dmarcExplicitFail);
+    const secure = !signals.length && ((hasSpf && hasDmarc && dmarcPolicy !== 'none') || dmarcOrAuthPasses);
+    const verdict = authFail || alignedMismatch || signals.includes('PERMISSIVE_SPF_ALL') || signals.some(s => s.startsWith('SPF_PERMERROR'))
       ? 'HARDENING_NEEDED'
       : secure ? 'BASELINE_OK' : 'PARTIAL_HARDENING_NEEDED';
-    const summary = `EMAIL SECURITY (Inline Audit): SPF=${spfRecord ? 'present' : 'absent'}, DMARC=${dmarcRecord ? `p=${dmarcPolicy || 'unknown'}` : 'absent'}; verdict ${verdict}${signals.length ? ` [${signals.join(', ')}]` : ''}.`;
+    const summary = `EMAIL SECURITY (Inline Audit): SPF=${spfRecord ? 'present' : spfLookups !== null ? `${spfLookups} lookups` : spfPassed ? 'pass' : spfFailed ? 'fail' : 'absent'}, DMARC=${dmarcRecord || dmarcPolicy ? `p=${dmarcPolicy || 'unknown'} (pct=${dmarcPct}%)` : dmarcExplicitPass ? 'pass' : 'absent'}${dkimPassed ? ', DKIM=pass (satisfies RFC 7489 aligned auth even if forwarded SPF fails)' : ''}; verdict ${verdict}${signals.length ? ` [${signals.join(', ')}]` : ''}.`;
     return {
       ok: true,
       intent: 'EMAIL_SECURITY_GENERAL',
@@ -1564,17 +1595,25 @@ export async function triageVulnerability(params = {}) {
   const kevMention = /\b(?:actively\s+exploited|in\s+the\s+wild|kev|exploit\s+available|rce|remote\s+code\s+execution|unauthenticated)\b/i.test(raw);
 
   if (cves.length > 0) {
+    const clauses = raw.split(/(?:\n+|;\s+|\bvs\.?\b|\band\s+(?=CVE-))/i);
     const resolved = await Promise.all(cves.slice(0, 8).map(async (id) => {
       const out = await lookupCveCvss({ cve_id: id, query: id }).catch(() => null);
       const base = Number(out?.cvss_score ?? 0);
       const kev = Boolean(out?.cisa_kev);
-      const score = base + (kev ? 4.0 : 0) + (internetFacing ? 1.5 : 0);
-      const priority = kev || base >= 9 ? 'P0_CRITICAL' : base >= 7 ? 'P1_HIGH' : base >= 4 ? 'P2_MEDIUM' : 'P3_LOW';
-      return { cve: id, cvss: base, severity: out?.severity || 'UNKNOWN', cisa_kev: kev, priority, triage_score: Number(score.toFixed(2)) };
+      const localClause = clauses.find(c => c.toUpperCase().includes(id)) || raw;
+      const localPublic = /\b(?:internet[- ]?facing|public|external|edge|dmz|gateway|bastion|unauthenticated|remote|exposed)\b/i.test(localClause);
+      const localMitigated = /\b(?:mitigated|waf|air[- ]?gapped|internal[- ]only|localhost|disabled|patched|isolated|behind\s+vpn)\b/i.test(localClause);
+      const epssM = localClause.match(/epss\s*[:=]?\s*(0?\.\d+|\d+(?:\.\d+)?%)/i);
+      const epss = epssM ? (epssM[1].endsWith('%') ? Number(epssM[1].slice(0, -1)) / 100 : Number(epssM[1])) : null;
+      const score = base + (kev ? 4.0 : 0) + (localPublic ? 2.5 : 0) - (localMitigated ? 3.5 : 0) + (epss !== null ? epss * 3.0 : 0);
+      const priority = (!localMitigated && (kev || base >= 9 || (localPublic && base >= 7.5)))
+        ? 'P0_CRITICAL'
+        : (base >= 7 && !localMitigated) || localPublic ? 'P1_HIGH' : base >= 4 ? 'P2_MEDIUM' : 'P3_LOW';
+      return { cve: id, cvss: base, severity: out?.severity || 'UNKNOWN', cisa_kev: kev, epss, exposed: localPublic, mitigated: localMitigated, priority, triage_score: Number(score.toFixed(2)) };
     }));
     resolved.sort((a, b) => b.triage_score - a.triage_score);
-    const rankedStr = resolved.map((r, i) => `#${i + 1} ${r.cve} (${r.priority}, CVSS ${r.cvss}${r.cisa_kev ? ', CISA KEV' : ''})`).join('; ');
-    const summary = `VULN TRIAGE RANKING (${internetFacing ? 'internet-facing/critical asset' : 'standard asset'}): ${rankedStr}. Remediate CISA KEV and CVSS >= 9.0 P0_CRITICAL findings immediately.`;
+    const rankedStr = resolved.map((r, i) => `#${i + 1} ${r.cve} (${r.priority}, CVSS ${r.cvss}${r.cisa_kev ? ', CISA KEV' : ''}${r.exposed ? ', internet-exposed' : ''}${r.mitigated ? ', mitigated/isolated' : ''})`).join('; ');
+    const summary = `VULN TRIAGE RANKING: ${rankedStr}. Prioritize actively exploited (KEV) and internet-exposed unmitigated findings ahead of mitigated/internal issues.`;
     return {
       ok: true,
       intent: 'VULNERABILITY_TRIAGE_GENERAL',
@@ -1590,20 +1629,27 @@ export async function triageVulnerability(params = {}) {
     };
   }
 
-  // Non-CVE finding ranking by exploitability + asset exposure
-  const lines = raw.split(/[;\n]+/).map(s => s.trim()).filter(Boolean);
+  // Non-CVE finding ranking by exploitability + asset exposure (with fast LLM tie-breaker for mixed descriptions)
+  const lines = raw.split(/[;\n]+|(?:\s+(?:vs\.?|compared\s+to)\s+)|(?=(?:^|\s)\d+[.)]\s+)/i).map(s => s.trim()).filter(s => s.length >= 4);
   const scored = (lines.length ? lines : [raw]).map((item) => {
     let s = 0;
-    if (/\b(?:rce|remote code|auth bypass|sql injection|sqli|ssrf|deserialization|arbitrary file|unauthenticated)\b/i.test(item)) s += 50;
-    if (/\b(?:critical|high|cvss\s*(?:9|10)|kev|exploited)\b/i.test(item)) s += 30;
-    if (/\b(?:internet|public|payment|admin|prod|production|bastion)\b/i.test(item) || internetFacing) s += 15;
+    if (/\b(?:rce|remote code|auth bypass|sql injection|sqli|ssrf|deserialization|arbitrary file|unauthenticated|command injection|privilege escalation)\b/i.test(item)) s += 50;
+    if (/\b(?:critical|high|cvss\s*(?:9|10)|kev|actively\s+exploited|public\s+exploit)\b/i.test(item)) s += 30;
+    if (/\b(?:internet|public|external|payment|admin|prod|production|bastion|exposed)\b/i.test(item)) s += 20;
     if (/\b(?:xss|csrf|idor|cors|medium)\b/i.test(item)) s += 15;
-    if (/\b(?:low|info|informational|header|internal)\b/i.test(item)) s += 5;
-    if (kevMention) s += 10;
-    const priority = s >= 70 ? 'P0_CRITICAL' : s >= 45 ? 'P1_HIGH' : s >= 20 ? 'P2_MEDIUM' : 'P3_LOW';
+    if (/\b(?:low|info|informational|header|staging|dev\b|internal|isolated|air[- ]?gapped|mitigated|waf|behind\s+vpn|authenticated\s+admin)\b/i.test(item)) s -= 20;
+    const priority = s >= 70 ? 'P0_CRITICAL' : s >= 40 ? 'P1_HIGH' : s >= 15 ? 'P2_MEDIUM' : 'P3_LOW';
     return { finding: item.slice(0, 140), score: s, priority };
   }).sort((a, b) => b.score - a.score);
-  const summary = `VULN TRIAGE RANKING (${scored.length} finding(s)): ${scored.slice(0, 4).map((x, i) => `#${i + 1} [${x.priority}] ${x.finding}`).join(' | ')}. Prioritize internet-facing, unauthenticated RCE/injection, and actively exploited issues first.`;
+  let llmTriageNote = '';
+  if (raw.length >= 35) {
+    const llmRaw = await callGeminiFlash(
+      'Prioritize these security findings strictly from P0 (most urgent: unauthenticated internet-facing RCE/KEV/auth-bypass) down to P3 (low/mitigated/internal). Reply in <=2 concise sentences stating the exact remediation order.',
+      raw
+    );
+    if (llmRaw) llmTriageNote = ` Synthesis: ${llmRaw}`;
+  }
+  const summary = `VULN TRIAGE RANKING (${scored.length} finding(s)): ${scored.slice(0, 4).map((x, i) => `#${i + 1} [${x.priority}] ${x.finding}`).join(' | ')}.${llmTriageNote || ' Prioritize internet-facing, unauthenticated RCE/injection, and actively exploited issues first.'}`;
   return {
     ok: true,
     intent: 'VULNERABILITY_TRIAGE_GENERAL',
@@ -2534,8 +2580,8 @@ export async function searchAcademic(params = {}) {
 async function verifyFactWithLlm(claim, evidenceText) {
   const apiKey = process.env.GEMINI_API_KEY || process.env.LLM_API_KEY || '';
   if (!apiKey) return null;
-  const deadline = Date.now() + 2200;
-  for (const model of ['gemini-flash-lite-latest', 'gemini-3.1-flash-lite']) {
+  const deadline = Date.now() + 5800;
+  for (const model of ['gemini-flash-lite-latest', 'gemini-3.1-flash-lite-preview', 'gemini-flash-lite-latest']) {
     const rem = deadline - Date.now();
     if (rem < 500) break;
     try {
@@ -2544,10 +2590,10 @@ async function verifyFactWithLlm(claim, evidenceText) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: 'You are a strict fact-checker. Given a claim and Wikipedia reference excerpts, reply ONLY with JSON: {"verdict":"SUPPORTED"|"REFUTED"|"UNVERIFIED","reason":"one concise factual sentence"}. If the excerpts OR well-established encyclopedic/scientific facts clearly confirm the claim (such as water boiling at 100 C at 1 atm or Everest > K2), return SUPPORTED; if clearly contradicted, return REFUTED; only return UNVERIFIED if genuinely unknowable, speculative, or fabricated.' }] },
-          contents: [{ role: 'user', parts: [{ text: `Claim: ${claim}\n\nEvidence:\n${evidenceText.slice(0, 3500)}` }] }],
-          generationConfig: { temperature: 0, maxOutputTokens: 200 }
+          contents: [{ role: 'user', parts: [{ text: `Claim: ${claim}\n\nEvidence:\n${evidenceText.slice(0, 1800)}` }] }],
+          generationConfig: { temperature: 0, maxOutputTokens: 140, thinkingConfig: { thinkingLevel: 'minimal' } }
         }),
-        signal: AbortSignal.timeout(Math.min(1800, rem))
+        signal: AbortSignal.timeout(Math.min(4200, rem))
       });
       if (!r.ok) continue;
       const j = await r.json();
@@ -2613,7 +2659,8 @@ export async function runFactCheck(params = {}) {
       const matchedWords = claimWords.filter(w => extLc.includes(w) || extLc.includes(w.slice(0, -1)));
       const overlapRatio = claimWords.length ? matchedWords.length / claimWords.length : 0;
       const explicitNeg = /\b(?:urban\s+myth|popular\s+myth|debunked|hoax|factually\s+false|proven\s+false|no\s+credible\s+evidence)\b/i.test(extLc) && !/\b(?:myth|false|hoax)\b/i.test(claim);
-      verdict = explicitNeg ? 'REFUTED' : overlapRatio >= 0.45 ? 'SUPPORTED' : 'UNVERIFIED';
+      const isComparativeOrAbsolute = /\b(?:taller|shorter|higher|lower|larger|bigger|smaller|older|younger|faster|slower|heavier|lighter|more|less|fewer|most|least|largest|highest|oldest|only|never|always|first|longest|greater|deeper|wider)\b/i.test(claim);
+      verdict = explicitNeg ? 'REFUTED' : (!isComparativeOrAbsolute && overlapRatio >= 0.45) ? 'SUPPORTED' : 'UNVERIFIED';
       reasonDetail = `${top.title} - ${top.extract.slice(0, 260)}`;
     }
     const summary = `FACT CHECK (${verdict}): ${reasonDetail}`;
@@ -2736,8 +2783,8 @@ const ENTITY_SKIP = new Set(['The', 'This', 'That', 'These', 'Please', 'Extract'
 async function extractEntitiesWithLlm(text) {
   const apiKey = process.env.GEMINI_API_KEY || process.env.LLM_API_KEY || '';
   if (!apiKey || text.length < 15) return null;
-  const deadline = Date.now() + 2200;
-  for (const model of ['gemini-flash-lite-latest', 'gemini-3.1-flash-lite']) {
+  const deadline = Date.now() + 3200;
+  for (const model of ['gemini-flash-lite-latest', 'gemini-3.1-flash-lite-preview']) {
     const rem = deadline - Date.now();
     if (rem < 500) break;
     try {
@@ -2747,9 +2794,9 @@ async function extractEntitiesWithLlm(text) {
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: 'Extract named entities directly mentioned in the text. Return ONLY JSON: {"organizations":[],"people":[],"locations":[]}.' }] },
           contents: [{ role: 'user', parts: [{ text: text.slice(0, 3500) }] }],
-          generationConfig: { temperature: 0, maxOutputTokens: 220 }
+          generationConfig: { temperature: 0, maxOutputTokens: 220, thinkingConfig: { thinkingLevel: 'minimal' } }
         }),
-        signal: AbortSignal.timeout(Math.min(1800, rem))
+        signal: AbortSignal.timeout(Math.min(2900, rem))
       });
       if (!r.ok) continue;
       const j = await r.json();
@@ -2804,8 +2851,8 @@ const STOP = new Set(
 async function extractKeywordsWithLlm(text, topK) {
   const apiKey = process.env.GEMINI_API_KEY || process.env.LLM_API_KEY || '';
   if (!apiKey || text.length < 18) return null;
-  const deadline = Date.now() + 2200;
-  for (const model of ['gemini-flash-lite-latest', 'gemini-3.1-flash-lite']) {
+  const deadline = Date.now() + 3200;
+  for (const model of ['gemini-flash-lite-latest', 'gemini-3.1-flash-lite-preview']) {
     const rem = deadline - Date.now();
     if (rem < 500) break;
     try {
@@ -2815,9 +2862,9 @@ async function extractKeywordsWithLlm(text, topK) {
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: `Extract ${topK} representative topical keywords and noun-phrase keyphrases directly from the user's text (exclude generic verbs like introduces/cut/uses). Return ONLY a JSON object: {"keywords":["term1","term2"]}.` }] },
           contents: [{ role: 'user', parts: [{ text: text.slice(0, 4500) }] }],
-          generationConfig: { temperature: 0, maxOutputTokens: 250 }
+          generationConfig: { temperature: 0, maxOutputTokens: 250, thinkingConfig: { thinkingLevel: 'minimal' } }
         }),
-        signal: AbortSignal.timeout(Math.min(1800, rem))
+        signal: AbortSignal.timeout(Math.min(2900, rem))
       });
       if (!r.ok) continue;
       const j = await r.json();
@@ -3508,8 +3555,8 @@ export async function reviewSecurity(params = {}) {
   if (!findings.length) {
     const apiKey = process.env.GEMINI_API_KEY || process.env.LLM_API_KEY || '';
     if (apiKey) {
-      const revDeadline = Date.now() + 2200;
-      for (const model of ['gemini-flash-lite-latest', 'gemini-3.1-flash-lite']) {
+      const revDeadline = Date.now() + 3200;
+      for (const model of ['gemini-flash-lite-latest', 'gemini-3.1-flash-lite-preview']) {
         const rem = revDeadline - Date.now();
         if (rem < 500) break;
         try {
@@ -3519,9 +3566,9 @@ export async function reviewSecurity(params = {}) {
             body: JSON.stringify({
               systemInstruction: { parts: [{ text: 'Review the supplied code/config for concrete security vulnerabilities (auth bypass, SSRF, injection, misconfig, CVEs) with severities CRITICAL/HIGH/MEDIUM/LOW. If clean, say CLEAN. Reply in <=2 concise sentences.' }] },
               contents: [{ role: 'user', parts: [{ text: code.slice(0, 4500) }] }],
-              generationConfig: { temperature: 0, maxOutputTokens: 220 }
+              generationConfig: { temperature: 0, maxOutputTokens: 220, thinkingConfig: { thinkingLevel: 'minimal' } }
             }),
-            signal: AbortSignal.timeout(Math.min(1800, rem))
+            signal: AbortSignal.timeout(Math.min(2900, rem))
           });
           if (!gRes.ok) continue;
           const gj = await gRes.json();

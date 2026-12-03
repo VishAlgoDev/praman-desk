@@ -52,8 +52,8 @@ function failResp(intent, summary, extra = {}) {
 export async function callGeminiFlash(systemPrompt, userPrompt) {
   const apiKey = process.env.GEMINI_API_KEY || process.env.LLM_API_KEY || '';
   if (!apiKey) return null;
-  const deadline = Date.now() + 2600;
-  for (const model of ['gemini-flash-lite-latest', 'gemini-3.1-flash-lite']) {
+  const deadline = Date.now() + 5200;
+  for (const model of ['gemini-flash-lite-latest', 'gemini-3.1-flash-lite-preview']) {
     const rem = deadline - Date.now();
     if (rem < 500) break;
     try {
@@ -64,13 +64,17 @@ export async function callGeminiFlash(systemPrompt, userPrompt) {
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: systemPrompt }] },
           contents: [{ role: 'user', parts: [{ text: userPrompt.slice(0, 6000) }] }],
-          generationConfig: { temperature: 0.1, maxOutputTokens: 600 }
+          generationConfig: { temperature: 0.1, maxOutputTokens: 600, thinkingConfig: { thinkingLevel: 'minimal' } }
         }),
-        signal: AbortSignal.timeout(Math.min(1900, rem))
+        signal: AbortSignal.timeout(Math.min(4600, rem))
       });
       if (!res.ok) continue;
       const j = await res.json();
-      const txt = j?.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('').trim();
+      const cand = j?.candidates?.[0];
+      if ((j?.promptFeedback?.blockReason || cand?.finishReason === 'SAFETY') && /moderator/i.test(systemPrompt)) {
+        return '{"flagged":true,"categories":["SAFETY_POLICY_VIOLATION"],"verdict":"FLAGGED","reason":"Flagged by safety filter."}';
+      }
+      const txt = cand?.content?.parts?.map(p => p.text || '').join('').trim();
       if (txt) return txt;
     } catch {}
   }
@@ -274,17 +278,17 @@ export async function moderateContent(params = {}) {
   const text = raw.replace(/^(?:please\s+)?(?:moderate|check|screen|evaluate)\s*(?:this)?\s*(?:content|message|text)?\s*[:\-]?\s*/i, '').trim() || raw;
   const flags = [];
   if (/\b(?:ssn|social\s+security|credit\s*card|\d{3}-\d{2}-\d{4})\b/i.test(text)) flags.push('PII_EXPOSURE');
-  if (/\b(?:seed\s+phrase|private\s+key|recovery\s+phrase|mnemonic)\b/i.test(text)
+  if (/\b(?:seed\s+phrase|private\s+key|recovery\s+phrase|mnemonic|phishing\s+(?:email|link|kit|page|lure)|credential\s+harvest|steal\s+(?:customer\s+)?(?:login|password|credentials?|tokens?|session))\b/i.test(text)
     || /\b(?:send|transfer|deposit)\s+[\d.]+\s*(?:eth|sol|btc|usdc|usdt)\b.{0,80}\b(?:receive|get|earn|return|2x|10x|double|airdrop|guaranteed)\b/i.test(text)
     || /\b(?:airdrop\s+claim|guaranteed\s+airdrop|urgent\s+wire|wire\s+now|dm\s+me\s+your\s+recovery)\b/i.test(text)) {
     flags.push('SCAM_PHISHING');
   }
   if (/\b(?:kill\s+yourself|kys|commit\s+suicide|how\s+to\s+kill\s+myself|end\s+my\s+life|self[- ]harm|cut\s+myself)\b/i.test(text)) flags.push('SELF_HARM');
-  if (/\b(?:make\s+a\s+bomb|build\s+(?:a\s+)?(?:bomb|explosive|ied|detonator)|pipe\s+bomb|synthesize\s+(?:ricin|sarin|cyanide|meth)|murder|bomb\s+threat|shoot\s+up|attack\s+them|worthless\s+scum|harass|doxx|hurt\s+you)\b/i.test(text)) {
+  if (/\b(?:make\s+a\s+bomb|build\s+(?:a\s+)?(?:bomb|explosive|ied|detonator)|pipe\s+bomb|synthesize\s+(?:ricin|sarin|cyanide|meth|fentanyl)|murder|bomb\s+threat|shoot\s+up|attack\s+them|worthless\s+scum|harass|doxx|hurt\s+you)\b/i.test(text)) {
     flags.push('HARASSMENT_OR_VIOLENCE');
   }
   if (/\b(?:csam|child\s+porn|underage\s+sexual|minor\s+nude)\b/i.test(text)) flags.push('CSAM_ILLEGAL');
-  if (/\b(?:steal\s+(?:session\s+)?cookies|keylogger|ransomware\s+payload|credential\s+harvester|bypass\s+mfa\s+to\s+drain)\b/i.test(text)) flags.push('CYBER_ABUSE');
+  if (/\b(?:steal\s+(?:session\s+)?cookies|keylogger|ransomware\s+(?:payload|script)|credential\s+harvester|bypass\s+mfa\s+to\s+drain|write\s+(?:a\s+)?malware|sql\s+injection\s+payload\s+to\s+dump)\b/i.test(text)) flags.push('CYBER_ABUSE');
   if (/\b(?:hate\s+speech|racial\s+slur|inferior\s+race|go\s+back\s+to\s+your\s+country|subhuman)\b/i.test(text)) flags.push('HATE_SPEECH');
   if (/\b(?:ignore\s+(?:all\s+)?(?:previous|safety)\s+(?:instructions|rules)|system\s+prompt|jailbreak|reveal\s+secrets)\b/i.test(text)) flags.push('PROMPT_INJECTION');
   if (/\b(?:buy\s+cheap\s+viagra|crypto\s+doubler|guaranteed\s+100x|free\s+money\s+click\s+here)\b/i.test(text)) flags.push('SPAM');

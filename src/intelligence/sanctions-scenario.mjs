@@ -76,13 +76,22 @@ export function reasonListEntryScenario(rawText) {
     };
   }
 
-  const entry = t.match(/\b((?:[A-Z][a-z]+(?:'s)?\s+)?(?:the\s+)?(?:OFAC|SDN|UN|EU|UK|HMT|OFSI|sanctions?|watch)\s*list)\s+(?:has|lists|contains|shows|includes)\s+['"‘“]([^'"’”]+)['"’”]/i);
-  if (!entry) return null;
-  const listName = entry[1].replace(/^the\s+/i, '');
-  const listed = entry[2].trim();
-  const subject = (t.match(/(?:screen|screening|applicant|customer|from|request\s+from|entity|names?)\s+['"‘“]([^'"’”]+)['"’”]/i) || [])[1] || (t.match(/['"‘“]([^'"’”]+)['"’”]/) || [])[1] || '';
-  const before = t.slice(0, entry.index);
-  const after = t.slice(entry.index);
+  let entry = t.match(/\b((?:[A-Z][a-z]+(?:'s)?\s+)?(?:the\s+)?(?:OFAC|SDN|UN|EU|UK|HMT|OFSI|sanctions?|watch)\s*list)\s+(?:has|lists|contains|shows|includes)\s+['"‘“]([^'"’”]+)['"’”]/i);
+  let unquotedListEntry = null;
+  if (!entry) {
+    unquotedListEntry = t.match(/\b(?:against|vs\.?|versus|and)\s+(?:the\s+)?((?:OFAC|SDN|UN|EU|UK|HMT|OFSI)\s*(?:SDN\s*)?(?:list|entry|record|listing))\s+(?:for\s+)?['"‘“]?([A-Z][A-Za-z0-9,.' -]{2,55}?)(?=['"’”]|\s+(?:born|dob|b\.|nationality|passport|id|imo|cnic|nina)\b|,?\s+\d{4}|$)/i);
+  }
+  if (!entry && !unquotedListEntry) return null;
+  const listName = (entry ? entry[1] : unquotedListEntry[1]).replace(/^the\s+/i, '');
+  const listed = (entry ? entry[2] : unquotedListEntry[2]).trim();
+  const entryIdx = entry ? entry.index : unquotedListEntry.index;
+  const quotedSubject = (t.match(/(?:screen|screening|applicant|customer|from|request\s+from|entity|names?)\s+['"‘“]([^'"’”]+)['"’”]/i) || [])[1] || (t.match(/['"‘“]([^'"’”]+)['"’”]/) || [])[1] || '';
+  const unquotedSubject = !quotedSubject
+    ? ((t.match(/\b(?:screen|check|customer|applicant|entity|party)\s+([A-Z][A-Za-z.'-]+(?:\s+[A-Z][A-Za-z.'-]+){0,3})(?=\s+(?:born|dob|b\.|against|vs|with|nationality|passport|id|imo)\b|[,.]|$)/i) || [])[1] || '')
+    : '';
+  const subject = (quotedSubject || unquotedSubject).replace(/^(?:customer|applicant|entity|individual|person|client|vendor)\s+/i, '').trim();
+  const before = t.slice(0, entryIdx);
+  const after = t.slice(entryIdx);
   const yearsIn = (s) => (s.match(/\b(?:born|dob|b\.)\s*(?:in\s+)?[^.;,)]*?((?:19|20)\d{2})|\b((?:19|20)\d{2})-\d{2}-\d{2}|\b\d{2}[-/.]\d{2}[-/.]((?:19|20)\d{2})/gi) || []).map(x => (x.match(/(?:19|20)\d{2}/) || [])[0]);
   const fullDates = (s) => (s.match(/\b(?:(?:19|20)\d{2}-\d{2}-\d{2}|\d{2}[-/.]\d{2}[-/.](?:19|20)\d{2})\b/g) || []);
   const ids = (s) => (s.match(/\b(?:CNIC|NINA|ID|national\s+ID|passport(?:\s+no\.?)?|NIN|SSN|tax\s+ID|IMO)[^.;)]*?([A-Z0-9][0-9A-Z.,\- ]{4,}[0-9])/gi) || []).map(x => digits(x.match(/[0-9][0-9.,\- ]{4,}[0-9]/)?.[0] || ''));
@@ -123,7 +132,7 @@ export function reasonListEntryScenario(rawText) {
   else if (yS && yL) { dobRel = yS === yL ? 'same' : 'different'; score += dobRel === 'same' ? 1 : -3; facts.push(`birth year ${dobRel === 'same' ? 'matches' : `differs (${yS} vs ${yL})`}`); }
   const passport = (x) => (x.match(/\b([A-Z][a-z]+)\s+passport\b/) || [])[1] || null;
   const pkey = (x) => String(x || '').toLowerCase().replace(/n$|ian$|ese$|ish$|i$/, '');
-  const pS = passport(subjSide.replace(listSide, '')) || passport(t.slice(entry.index + listSide.length));
+  const pS = passport(subjSide.replace(listSide, '')) || passport(t.slice(entryIdx + listSide.length));
   const pL = passport(listSide);
   if (pS && pL) {
     const same = pkey(pS) === pkey(pL);
@@ -137,10 +146,10 @@ export function reasonListEntryScenario(rawText) {
 
   let decision; let verdict;
   if (idRel === 'same' || (nameExact && (dobRel === 'same' || !idRel))) { verdict = 'SANCTIONED'; decision = 'TRUE MATCH: block the transaction, freeze any funds, and file the required report (OFAC blocked-property report within 10 business days for US persons).'; }
-  else if (dobRel === 'different' && (idRel === 'different' || cS.length) ) { verdict = 'LIKELY_FALSE_POSITIVE'; decision = 'LIKELY FALSE POSITIVE: the name collides but independent identifiers (date of birth, document country/ID) differ. Document the disambiguation with a copy of the customer\'s ID and clear, keeping the record for audit; do not clear on name difference alone.'; }
+  else if (dobRel === 'different' && (idRel === 'different' || cS.length || !idRel)) { verdict = 'LIKELY_FALSE_POSITIVE'; decision = 'LIKELY FALSE POSITIVE: the name matches or collides, but the supplied date of birth / birth year clearly differs. Record the disambiguation with identity documentation and clear, retaining audit evidence.'; }
   else { verdict = 'NEAR_MISS_REVIEW'; decision = 'POTENTIAL MATCH, ESCALATE: do not auto-clear and do not auto-block. Hold the transaction, obtain and verify the original identity document (and a second identifier such as full DOB, place of birth or address), and have compliance compare it with the full list entry; a one-digit ID difference can be a transcription error on either side.'; }
 
-  const summary = `VERDICT: ${verdict.replace(/_/g, ' ')}. Screening '${subject || '(subject)'}' against the ${listName} entry '${listed}': ${facts.join('; ')}. ${decision}`;
+  const summary = `VERDICT: ${verdict.replace(/_/g, ' ')}. Screening '${subject || '(subject)'}' against ${listName} '${listed}': ${facts.join('; ')}. ${decision}`;
   return {
     screened: true, name: subject, listed_entry: listed, list: listName,
     matched: verdict === 'SANCTIONED', near_miss: verdict === 'NEAR_MISS_REVIEW', review_required: verdict !== 'LIKELY_FALSE_POSITIVE',

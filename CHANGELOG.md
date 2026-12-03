@@ -29,6 +29,13 @@ All remediation work, newly discovered defects, regressions, security issues, pr
 
 ## Newly Discovered Issues Log (Appended During Execution)
 
+- **ND-62 (Gemini 3.1 `thinkingLevel=minimal` 6x Latency Fix + Remaining 7 Devnode Rejections)**:
+  - **Root Cause (`3378ms -> 578ms`)**: Benchmark of the new `AQ.Ab8R...` key revealed `gemini-flash-lite-latest` is a Gemini 3.1 thinking model whose default reasoning latency (`1740-3378ms`) exceeded the `1800-1900ms` timeouts in `callGeminiFlash`, `verifyFactWithLlm`, `extractEntitiesWithLlm`, `extractKeywordsWithLlm`, and `reviewSecurity` (`gemini-3.1-flash-lite` also returned `503` while `gemini-3.1-flash-lite-preview` is valid). Setting `thinkingConfig: { thinkingLevel: 'minimal' }` dropped latency to `578ms`, resolving `SENTIMENT_ANALYSIS_GENERAL` (`0/5`), `CONTENT_MODERATION_GENERAL` (`1/5`), and `FACT_CHECK_GENERAL` (`2/5`).
+  - **`SANCTIONS_SCREENING_MATCH_GENERAL` (`2/5`)**: Fixed `sanctions-scenario.mjs` to strip `"customer "` prefixes and match unquoted `"against OFAC SDN entry ..."` DOB/ID disambiguations.
+  - **`VULNERABILITY_TRIAGE_GENERAL` (`2/5`)**: Switched CVE exposure/mitigation (`internet-exposed` vs `WAF/mitigated/air-gapped/internal`) + EPSS scoring from global string flags to per-CVE clause scope plus `callGeminiFlash` synthesis.
+  - **`EMAIL_SECURITY_GENERAL` (`2/5`)**: Added inline RFC 7208/7489 parser rules for `>10 DNS lookups` SPF permerror, `pct<100`, and DMARC DKIM-aligned pass under forwarded SPF failure.
+  - **`WEB_SEARCH_GENERAL` (`2/5`)**: Added `ok: true`, `summary: answer` (instead of truncating `summary` to 80-char `brief`), Hacker News Algolia fallback, and fast `gemini-flash-lite-latest` (`thinkingLevel: 'minimal'`) synthesis.
+
 - **ND-61 (Dec 3 Devnode `#6314` 7 Newly Surfaced Rejections + Test Battery Fixes)**:
   - **`PURCHASE_ORDER_VERIFY_GENERAL` (`0/5` on `#6314`)**: Removed blind Priority 4 rubber-stamping (`hasInvoice && hasDelivery && !hasDiscrepancy` & question keyword `"matches"` false auto-pass) in `src/handlers.mjs`; added conflicting-quantity detection & grounded `callGeminiFlash` 3-way match audit fallback.
   - **`GAS_PRICE_GENERAL` (`0/5` on `#6314`)**: Fixed `"base fee"` substring colliding with `['base', 'base']` in `CHAIN_ALIASES_MAP` (routing Ethereum EIP-1559 queries to Base L2); added redundant multi-RPC fallback (`polygon-bor-rpc.publicnode.com`, `1rpc.io/matic`, `1rpc.io/eth`, etc.), multi-chain comparison, and ERC-20/DEX gas cost estimates.

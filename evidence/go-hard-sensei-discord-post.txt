@@ -1,0 +1,28 @@
+@Go Hard Sensei Here are 8 live `CONTRACT_OBLIGATION_AUDIT_GENERAL` prompt/response pairs from Miner `#6314` (`https://praman-desk.vercel.app/api/miner/contract-obligation`, Sepolia Diamond pin `0x79aa02c0...fe1c`) for Evaluator `#308`:
+
+**C1** (Non-compliant):
+- Prompt: `MSA dated 2026-01-15 between Acme Corp and Beta Systems: Vendor shall deliver design spec by 2026-03-01 and beta release by 2026-06-30. Status as of 2026-12-01: design spec delivered 2026-02-20; beta release not yet delivered. Flag overdue items.`
+- Live output (`verdict=Non-compliant`, `compliant=false`): CONTRACT OBLIGATION AUDIT (Non-compliant): 2 obligations extracted. 1 of 2 obligations OVERDUE as of 2026-12-01: OB-2 (Vendor shall deliver beta release by 2026-06-30, due 2026-06-30, 154 days late). OB-1 deliverable: Ve
+**C2** (Partially compliant):
+- Prompt: `Supplier agrees to deliver 500 units no later than 15 August 2026 and shall provide a quality certificate with each shipment. Buyer will pay EUR 25,000 within 45 days of delivery. Status as of 1 October 2026: 500 units delivered on 20 August 2026; quality certificate not provided; payment still outstanding.`
+- Live output (`verdict=Partially compliant`, `compliant=false`): CONTRACT OBLIGATION AUDIT (Partially compliant): 3 obligations extracted. No overdue obligations as of 2026-10-01 (0 met, 1 met late, 1 pending, 1 open). OB-1 deliverable: Supplier agrees to deliver 500 units no later th
+**C3** (Compliant):
+- Prompt: `Consultant shall submit final report by 2026-05-31 and Client shall pay USD 8,000 within 30 days of receiving it. As of 2026-07-15: final report submitted 2026-05-28; Client paid USD 8,000 on 2026-06-20.`
+- Live output (`verdict=Compliant`, `compliant=true`): CONTRACT OBLIGATION AUDIT (Compliant): 2 obligations extracted. No overdue obligations as of 2026-07-15 (2 met, 0 met late, 0 pending, 0 open). OB-1 deliverable: Consultant shall submit final report by 2026-05-31 due 202
+**C4** (Non-compliant):
+- Prompt: `Audit contract obligation: PO-ALI-9021 requires delivery of 100 industrial valves to Port of LA by 2026-10-01 under $100,000 USD escrow, with 0.5% per day liquidated damages capped at 5% for late delivery. Actual delivery occurred on 2026-10-16 with 80 conforming and 20 damaged units.`
+- Live output (`verdict=Non-compliant`, `compliant=false`): AUDIT VERDICT: CONTRACT BREACH / DELAY. Contractual obligations delayed by 15 days. Statutory and agreed liquidated damages assessed: 15 days x 0.5%/day = 7.5% of USD 100,000 (capped at 5%) = USD 5,000. Payable to counte
+**C5** (Non-compliant):
+- Prompt: `Audit contract compliance: Buyer commits to purchase at least 1,000 units per quarter at USD 50/unit. Q3 2026 actual purchases: 750 units.`
+- Live output (`verdict=Non-compliant`, `compliant=false`): CONTRACT OBLIGATION AUDIT (Non-compliant): Duty: buy at least 1,000 units per quarter. Q3 2026: 750 units vs minimum 1,000 -> shortfall 250 (25% short). Carry-forward: not provided. Yes, Q3 2026 is a breach: the minimum 
+**C6** (Unclear):
+- Prompt: `Audit contract obligations: Buyer shall pay undisputed invoices within 30 days. Seller grants a 15-day written cure period before suspension for non-payment.`
+- Live output (`verdict=Unclear`, `compliant=false`): Extracted obligations, prohibitions & rights: Buyer shall pay undisputed invoices within 30 days; 15-day written cure. Verdict is Unclear because the supplied contract text defines obligations/clauses without stating act
+**C7** (Non-compliant):
+- Prompt: `Under MSMED Act Section 15 and 16 with 30 days credit, invoice of INR 200,000 remained unpaid for 45 days overdue.`
+- Live output (`verdict=Non-compliant`, `compliant=false`): AUDIT VERDICT: NON-COMPLIANT UNDER MSMED ACT SECTIONS 15 & 16. Invoice of INR 2,00,000 remained unpaid 45 days overdue beyond agreed/45-day statutory credit limit; Section 16 mandates compound interest with monthly rests
+**C8** (Non-compliant):
+- Prompt: `License agreement guarantees 99.9% monthly uptime (43.2 min max downtime) and 4-hour P1 resolution SLA. Observed month: 140 minutes downtime and 6.5h P1 resolution.`
+- Live output (`verdict=Non-compliant`, `compliant=false`): CONTRACT SLA AUDIT (Non-compliant): SLA COMPLIANCE (BREACH): Observed 99.6759% vs target 99.9% over 30d (140 min downtime vs 43.2 min allowed budget).
+
+All 8 return HTTP 200 live on `https://praman-desk.vercel.app/api/miner/contract-obligation`. Full JSON archive: https://github.com/VishAlgoDev/praman-desk/blob/main/evidence/go-hard-sensei-8-cases.json
