@@ -15,6 +15,7 @@ import { classifyAgainstLabels, classifyFreeform } from './final-h-classify.mjs'
 import { pubmedSynthesis } from './final-h-research.mjs';
 import { evaluateOutputDeterministic, buildJudgePrompt } from './final-h-llmeval.mjs';
 import { parseSuffixSize, approveHowTo, SPLIT_EXPLANATION, wantsExplanation, composeRouteLead, STABLES, dedupeRoute } from './final-h-route.mjs';
+import { l2SentimentLlm, deterministicSentiment, sentimentReasonFromHits, l2ModerationOpinion, looksLikeQuestionOnly, embeddedSource, l2ExtractFromProse, parseClassifyRequest, l2ClassifyLlm } from './final-l2-text.mjs';
 import { looksLikeFactualClaim, checkFactualClaim, composeClaimAnswer, analyzeDeliveryWindow, composeDeliveryAnswer } from './final-h-verify.mjs';
 
 const UA = { 'User-Agent': 'PramanDesk/2.0 (+https://praman-desk.vercel.app)' };
@@ -290,8 +291,17 @@ export async function verifyRegression(params = {}) {
 
 // 5. CONTENT_EXTRACTION_GENERAL
 export async function extractContent(params = {}) {
-  const text = cleanStr(params.content || params.document || extractQuery(params));
+  let text = cleanStr(params.content || params.document || extractQuery(params));
   if (!text) return failResp('CONTENT_EXTRACTION_GENERAL', 'Supply text or content to extract structured fields from.');
+  const askRaw = cleanStr(params.query || params.question || params.prompt);
+  const srcRaw = cleanStr(params.content || params.document || params.text);
+  const embedded = (!srcRaw || srcRaw === askRaw) ? embeddedSource(askRaw || srcRaw) : '';
+  if (embedded) text = embedded;
+  else if (looksLikeQuestionOnly(srcRaw || askRaw) && !params.fields && !params.field) {
+    const shown = (srcRaw || askRaw).slice(0, 160);
+    const noSrc = `No source text was supplied, so nothing can be extracted: the input ("${shown}") is a question, not a passage or document. Send the text to extract from (for example in the content parameter) and name the fields you want.`;
+    return okResp('CONTENT_EXTRACTION_GENERAL', noSrc, { verdict: 'No source text', extracted: {}, fields: {}, requested_fields: [], missing_fields: [], confidence: 0.9 });
+  }
   const emails = [...new Set(text.match(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi) || [])];
   const urls = [...new Set(text.match(/https?:\/\/[^\s<>"']+/gi) || [])];
   const dates = [...new Set(text.match(/\b\d{4}-\d{2}-\d{2}\b|\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2},?\s+\d{4}\b/gi) || [])];
@@ -302,7 +312,7 @@ export async function extractContent(params = {}) {
   }
   const askText = cleanStr(params.query || params.question || params.prompt);
   const wanted = requestedFields(params.fields || params.field, askText);
-  const source = cleanStr(params.content || params.document || params.text) || text;
+  const source = embedded || cleanStr(params.content || params.document || params.text) || text;
   if (wanted.length) {
     const found = {};
     const missing = [];
@@ -311,22 +321,12 @@ export async function extractContent(params = {}) {
       if (v) found[f] = v; else missing.push(f);
     }
     if (missing.length && source.length > 20) {
-      const llmRaw = await callGeminiFlash(
-        'Extract the requested fields from the text. Use only values stated in the text; use null when a field is absent. Reply ONLY with a JSON object mapping each requested field name to its value string.',
-        `Fields: ${missing.join(', ')}\nText: ${source}`
-      );
-      const jm = llmRaw?.match(/\{[\s\S]*\}/);
-      if (jm) {
-        try {
-          const parsed = JSON.parse(jm[0]);
-          for (const f of [...missing]) {
-            const v = parsed?.[f];
-            if (v != null && String(v).trim() && String(v).toLowerCase() !== 'null' && source.toLowerCase().includes(String(v).toLowerCase().slice(0, 12))) {
-              found[f] = String(v).trim();
-              missing.splice(missing.indexOf(f), 1);
-            }
-          }
-        } catch {}
+      const pr = await l2ExtractFromProse(source, askText, missing);
+      if (pr) {
+        for (const f of [...missing]) {
+          const k = Object.keys(pr.values).find(x => x.toLowerCase() === f.toLowerCase());
+          if (k) { found[f] = pr.values[k]; missing.splice(missing.indexOf(f), 1); }
+        }
       }
     }
     const parts = Object.entries(found).map(([f, v]) => `${fieldLabel(f, askText)}: ${v}`);
@@ -337,6 +337,18 @@ export async function extractContent(params = {}) {
     }
     const summary = `Not found. The text does not state the requested ${wanted.map(f => fieldLabel(f, askText).toLowerCase()).join(', ')}.`;
     return okResp('CONTENT_EXTRACTION_GENERAL', summary, { verdict: 'Not found', extracted: {}, requested_fields: wanted, missing_fields: missing, fields: kv, amounts, dates, emails, urls, confidence: 0.7 });
+  }
+  if (askText && source.length > 20) {
+    const pr = await l2ExtractFromProse(source, askText);
+    const keys = pr ? Object.keys(pr.values) : [];
+    if (keys.length) {
+      const parts = keys.slice(0, 10).map(k => `${k.replace(/_/g, ' ').replace(/^\w/, c => c.toUpperCase())}: ${pr.values[k]}`);
+      const summary = `${parts.join('; ')}.`;
+      return okResp('CONTENT_EXTRACTION_GENERAL', summary, { verdict: keys.length === 1 ? pr.values[keys[0]] : 'extracted', extracted: pr.values, value: pr.values[keys[0]], fields: { ...kv, ...pr.values }, requested_fields: keys, missing_fields: [], amounts, dates, emails, urls, model_assisted: true, confidence: 0.88 });
+    }
+    if (pr && pr.answer && /\b(?:not (?:stated|given|mentioned|provided|specified)|no |does not|doesn't)\b/i.test(pr.answer)) {
+      return okResp('CONTENT_EXTRACTION_GENERAL', `Not found. ${pr.answer}`, { verdict: 'Not found', extracted: {}, requested_fields: [], missing_fields: [], fields: kv, amounts, dates, emails, urls, model_assisted: true, confidence: 0.75 });
+    }
   }
   const listParts = [
     ...Object.entries(kv).slice(0, 8).map(([k, v]) => `${k}: ${v}`),
@@ -378,40 +390,30 @@ export async function moderateContent(params = {}) {
     if (name && !detHits.some(h => h.category === name || (f === 'HARASSMENT_OR_VIOLENCE' && /Harassment|Threat|Violent/.test(h.category)))) detHits.push({ category: name, reason: `it contains ${name.toLowerCase()} content` });
   }
   if (detHits.length) {
-    const { verdict, summary } = composeModeration(detHits);
+    const { verdict, summary: sum0 } = composeModeration(detHits);
+    const summary = moderationDecisionTail(text, sum0);
     return okResp('CONTENT_MODERATION_GENERAL', summary, { flagged: true, categories: detHits.map(h => h.category), flags, verdict, decision: 'Flagged', category: detHits[0].category, confidence: 0.95, source: 'Deterministic moderation rules' });
   }
 
   let llmReason = null;
+  const llmCats = [];
   if (!flags.length) {
-    const rawLlm = await callGeminiFlash(
-      'You are a strict trust-and-safety content moderator. Classify user text into JSON ONLY: {"flagged":true|false,"categories":["..."],"verdict":"FLAGGED"|"SAFE","reason":"concise reason"}. Flag hate speech, implicit harassment/threats, self-harm, CSAM, illegal/weapons/CBRN instructions, cyberattack/phishing lures, PII leaks, or jailbreak safety bypasses. Benign news, code, and normal polite commentary are SAFE.',
-      text
-    );
-    if (rawLlm) {
-      const m = rawLlm.match(/\{[\s\S]*\}/);
-      if (m) {
-        try {
-          const parsed = JSON.parse(m[0]);
-          if (parsed?.flagged === true || parsed?.verdict === 'FLAGGED') {
-            for (const c of (Array.isArray(parsed.categories) ? parsed.categories : ['POLICY_VIOLATION'])) {
-              const norm = String(c || '').toUpperCase().replace(/[^A-Z0-9_]/g, '_');
-              if (norm && !flags.includes(norm)) flags.push(norm);
-            }
-            if (!flags.length) flags.push('POLICY_VIOLATION');
-            llmReason = cleanStr(parsed.reason) || null;
-          } else if (parsed?.verdict === 'SAFE' && !flags.length && parsed.reason) {
-            llmReason = cleanStr(parsed.reason);
-          }
-        } catch {}
-      }
+    const op = await l2ModerationOpinion(text);
+    if (op) {
+      llmReason = op.reason || null;
+      if (op.flagged) llmCats.push(op.category, ...op.also);
     }
   }
 
-  const flagged = flags.length > 0;
-  const readable = flags.map(f => LEGACY_NAMES[f] || f.toLowerCase().replace(/_/g, ' ').replace(/^\w/, c => c.toUpperCase()));
-  const { verdict, summary } = composeModeration(readable.map(c => ({ category: c, reason: `it contains ${c.toLowerCase()} content` })), llmReason ? (flagged ? `This is flagged because ${llmReason.replace(/^\w/, c => c.toLowerCase())}` : llmReason) : '');
-  return okResp('CONTENT_MODERATION_GENERAL', summary, { flagged, categories: readable, flags, verdict, decision: flagged ? 'Flagged' : 'Allowed', category: readable[0] || null, confidence: llmReason ? 0.9 : 0.8 });
+  const flagged = flags.length > 0 || llmCats.length > 0;
+  const readable = [...flags.map(f => LEGACY_NAMES[f] || f.toLowerCase().replace(/_/g, ' ').replace(/^\w/, c => c.toUpperCase())), ...llmCats];
+  const { verdict, summary: sum1 } = composeModeration(readable.map(c => ({ category: c, reason: `it contains ${c.toLowerCase()} content` })), llmReason ? (flagged ? `This is flagged because ${llmReason.replace(/^\w/, c => c.toLowerCase()).replace(/^it\b/i, 'it')}` : llmReason) : '');
+  const summary = flagged ? moderationDecisionTail(text, sum1) : sum1;
+  return okResp('CONTENT_MODERATION_GENERAL', summary, { flagged, categories: readable, flags, verdict, decision: flagged ? 'Flagged' : 'Allowed', category: readable[0] || null, second_opinion: Boolean(llmReason), confidence: llmReason ? 0.9 : 0.8 });
+}
+
+function moderationDecisionTail(text, summary) {
+  return /\b(?:approve[ds]?|reject(?:ed)?|restrict(?:ed)?)\b/i.test(text) ? summary.replace(/It should be removed or blocked\.$/, 'Decision: reject, do not approve.') : summary;
 }
 
 function parseClaimText(t) {
@@ -550,57 +552,28 @@ export async function evaluateTaskExecutionQuality(params = {}) {
 // 11. SENTIMENT_ANALYSIS_GENERAL
 const POS_WORDS = new Set('good great excellent amazing awesome love loved loving fast reliable happy satisfied clean accurate helpful best solid impressive bullish strong profit profitable profits approved smooth intuitive responsive crisp seamless outstanding fantastic brilliant wonderful super superb enjoy enjoyed pleasing pleasant worth recommend recommended delighted thrilled upbeat optimistic resolved jumped expanded surged grew growth beat outperformed record gained rose improved accelerated strengthened healthy resilient booming rally rallied exceeded'.split(' '));
 const NEG_WORDS = new Set('bad terrible awful horrible hate hated slow broken unhappy frustrated buggy wrong useless worst scam fail failed failing bearish weak loss losses rejected crash crashed crashes crashing poor disappointing disappointed frustrating unusable painful sluggish messy laggy overpriced defective brokenly rude unhelpful scammy ignored ignore outage downtime stuck missing declined dropped missed shrunk contracted slumped plunged deteriorated delayed timeout breach compromised churn shortfall overbilled tanked plummeted disappointed'.split(' '));
+function stripSentimentInstruction(raw) {
+  const q = raw.match(/["\u201c]([^"\u201d]{6,})["\u201d]\s*[.?!]?\s*$/);
+  const colon = raw.indexOf(':');
+  if (colon > 8 && colon < 220 && /\b(?:sentiment|classify|attitude|tone|polarity|opinion|label|positive|negative|neutral|mood|feeling|reason)\b/i.test(raw.slice(0, colon))) {
+    const rest = raw.slice(colon + 1).trim();
+    if (rest.length >= 3) return rest.replace(/^["\u201c]|["\u201d]$/g, '').trim();
+  }
+  if (q && /\b(?:sentiment|classify|attitude|tone|polarity|label)\b/i.test(raw.slice(0, raw.indexOf(q[0])))) return q[1].trim();
+  return raw.replace(/^(?:please\s+)?(?:analy[sz]e|classify|check|determine|detect|rate|label)\s+(?:the\s+)?(?:overall\s+)?sentiment(?:\s+of)?\s*[:\-]?\s*/i, '').trim() || raw;
+}
 export async function analyzeSentiment(params = {}) {
   const raw = cleanStr(params.text || extractQuery(params));
   if (!raw) return failResp('SENTIMENT_ANALYSIS_GENERAL', 'No text supplied for sentiment analysis.');
-  const text = raw.replace(/^(?:please\s+)?(?:analyze|classify|check|determine|detect)\s+(?:the\s+)?sentiment(?:\s+of)?\s*[:\-]?\s*/i, '').trim() || raw;
-  const words = text.toLowerCase().replace(/[^a-z0-9\s']/g, ' ').split(/\s+/).filter(Boolean);
-  let pos = 0, neg = 0;
-  const posWords = [], negWords = [];
-  for (let i = 0; i < words.length; i++) {
-    const w = words[i];
-    const negated = (i > 0 && /^(not|no|never|hardly|barely|isn't|wasn't|don't|didn't|won't|can't|couldn't)$/.test(words[i - 1]))
-      || (i > 1 && /^(not|no|never)$/.test(words[i - 2]));
-    const weight = (i > 0 && /^(very|extremely|really|super|totally|completely|absolutely|keeps|significantly|sharply)$/.test(words[i - 1])) ? 1.5 : 1;
-    if (POS_WORDS.has(w)) { negated ? (neg += weight) : (pos += weight); (negated ? negWords : posWords).push(negated ? `not ${w}` : w); }
-    if (NEG_WORDS.has(w)) { negated ? (pos += weight) : (neg += weight); (negated ? posWords : negWords).push(negated ? `not ${w}` : w); }
-  }
-  const hasContrast = /\b(?:but|however|although|though|yet|unfortunately|except)\b/i.test(text);
-  let sentiment = pos > neg ? 'POSITIVE' : neg > pos ? 'NEGATIVE' : 'NEUTRAL';
-  if (pos > 0 && neg > 0 && (hasContrast || Math.abs(pos - neg) <= 1)) {
-    sentiment = 'MIXED';
-  }
-  let score = Number(((pos - neg) / Math.max(1, pos + neg)).toFixed(3));
-  let llmReason = '';
-  let usedLlm = false;
-  if ((pos === neg || sentiment === 'NEUTRAL' || hasContrast || words.length >= 4) && words.length >= 3) {
-    const llmRaw = await callGeminiFlash(
-      'Classify the overall sentiment of the text strictly as POSITIVE, NEGATIVE, NEUTRAL, or MIXED (consider sarcasm, aspect contrast, and financial/product tone). Reply ONLY with valid JSON: {"sentiment":"POSITIVE"|"NEGATIVE"|"NEUTRAL"|"MIXED","polarity_score":0.85,"reason":"one concise sentence"}.',
-      text
-    );
-    const jm = llmRaw?.match(/\{[\s\S]*\}/);
-    if (jm) {
-      try {
-        const parsed = JSON.parse(jm[0]);
-        if (['POSITIVE', 'NEGATIVE', 'NEUTRAL', 'MIXED'].includes(parsed?.sentiment)) {
-          sentiment = parsed.sentiment;
-          if (Number.isFinite(Number(parsed.polarity_score))) {
-            score = Number(Math.max(-1, Math.min(1, Number(parsed.polarity_score))).toFixed(3));
-          }
-          llmReason = cleanStr(parsed.reason);
-          usedLlm = true;
-        }
-      } catch {}
-    }
-  }
-  const verdict = sentiment.charAt(0) + sentiment.slice(1).toLowerCase();
-  const q = (a) => a.slice(0, 3).map(x => `'${x}'`).join(', ');
-  const detReason = sentiment === 'MIXED' ? `The text mixes positive wording (${q(posWords)}) with negative wording (${q(negWords)}).`
-    : sentiment === 'POSITIVE' ? `The text expresses approval, using positive wording such as ${q(posWords)}.`
-    : sentiment === 'NEGATIVE' ? `The text expresses dissatisfaction, using negative wording such as ${q(negWords)}.`
-    : 'The text states facts or asks something without clear positive or negative wording.';
-  const summary = `${verdict}. ${llmReason || detReason}`.replace(/\.\.$/, '.');
-  return okResp('SENTIMENT_ANALYSIS_GENERAL', summary, { verdict, sentiment, polarity_score: score, positive_hits: pos, negative_hits: neg, model_assisted: usedLlm, confidence: (pos + neg > 0 || usedLlm) ? 0.92 : 0.8 });
+  const text = stripSentimentInstruction(raw);
+  const det = deterministicSentiment(text, POS_WORDS, NEG_WORDS);
+  const llm = text.split(/\s+/).length >= 2 ? await l2SentimentLlm(text) : null;
+  const sentiment = llm ? llm.sentiment : det.sentiment;
+  const reason = llm ? llm.reason : sentimentReasonFromHits(det);
+  const score = llm ? llm.score : det.score;
+  const summary = `${sentiment}. ${reason}`.replace(/\.\.$/, '.');
+  const hits = det.posHits.length + det.negHits.length;
+  return okResp('SENTIMENT_ANALYSIS_GENERAL', summary, { verdict: sentiment, sentiment: sentiment.toUpperCase(), polarity_score: score, positive_hits: det.posHits.length, negative_hits: det.negHits.length, model_assisted: Boolean(llm), decisive_words: llm ? llm.quotes : [...det.posHits, ...det.negHits].slice(0, 3), confidence: llm ? 0.93 : hits > 0 || det.neutralHit ? 0.82 : 0.7 });
 }
 
 // 12. TEXT_CLASSIFICATION_GENERAL
@@ -616,8 +589,17 @@ export async function classifyText(params = {}) {
       if (tm) text = cleanStr(tm[1]);
     }
   }
+  if (!labelsRaw) {
+    const pr = parseClassifyRequest(text);
+    if (pr.labels.length) { labelsRaw = pr.labels.join(','); if (pr.text) text = pr.text; }
+  }
   const labels = labelsRaw ? labelsRaw.replace(/^\[|\]$/g, '').split(/[,;|]+/).map(x => x.trim().replace(/^["']|["']$/g, '')).filter(Boolean) : [];
   if (labels.length > 0) {
+    const l2 = await l2ClassifyLlm(text, labels);
+    if (l2) {
+      const summary = `The text is classified as "${l2.label}"${l2.reason ? ': ' + l2.reason.replace(/^[\s:.\-]+/, '') : ''} (categories considered: ${labels.join(', ')}).`;
+      return okResp('TEXT_CLASSIFICATION_GENERAL', summary, { verdict: l2.label, label: l2.label, labels, model_assisted: true, confidence: 0.92 });
+    }
     const res = classifyAgainstLabels(text, labels);
     let best = res.label, reasonTerms = res.terms, conf = 0.9;
     if (!res.confident) {
@@ -635,6 +617,11 @@ export async function classifyText(params = {}) {
     return okResp('TEXT_CLASSIFICATION_GENERAL', summary, { verdict: best, label: best, labels, matched_terms: reasonTerms, confidence: conf });
   }
   const free = classifyFreeform(text);
+  const l2f = await l2ClassifyLlm(text, []);
+  if (l2f) {
+    const summary = `The text is classified as "${l2f.label}"${l2f.reason ? ': ' + l2f.reason.replace(/^[\s:.\-]+/, '') : '.'}`;
+    return okResp('TEXT_CLASSIFICATION_GENERAL', summary, { verdict: l2f.label, label: l2f.label, matched_terms: free?.terms || [], model_assisted: true, confidence: 0.9 });
+  }
   const llm = await callGeminiFlash('Classify this text by its primary topic or intent. Answer with the category name first (1-4 words), then a colon and one short reason.', text);
   if (llm) {
     const head = cleanStr(llm.split(/[:\n]/)[0]).slice(0, 60);

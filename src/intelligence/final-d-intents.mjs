@@ -3,6 +3,7 @@
  * text summarization, media provenance and published fare rules.
  * Keyless public sources only. Every handler catches its own errors and finishes in < 6 s.
  */
+import { l2AiTextOpinion, l2SummarizeText, l2SummarizeTopic, parseSummaryWish, stripBoilerplate, isInstructionOnly, enforceWish, statuteLead } from './final-l2-text.mjs';
 const UA = { 'User-Agent': 'Mozilla/5.0 (compatible; PramanDesk/1.0)', Accept: '*/*' };
 const TOTAL_BUDGET_MS = 5800;
 
@@ -624,6 +625,7 @@ function splitSentences(text) {
   const protectedText = text
     .replace(/\s+/g, ' ')
     .replace(/\b(Mr|Mrs|Ms|Dr|Prof|Sr|Jr|St|vs|etc|Inc|Ltd|Co|No|Fig|approx|Gen|Sen|Rep)\./g, '$1\u0000')
+    .replace(/\b(U\.S\.C|U\.S|U\.K|H\.R|S\.J\.Res|Stat|Sec|Pub|Aug|Sept?|Jan|Feb|Mar|Apr|Jun|Jul|Oct|Nov|Dec)\.(?=\s*[\d(A-Z])/g, '$1\u0000')
     .replace(/\b([A-Za-z])\.([A-Za-z])\./g, '$1\u0000$2\u0000')
     .replace(/(\d)\.(\d)/g, '$1\u0000$2');
   return protectedText
@@ -762,8 +764,14 @@ async function handleAiTextDetect(params) {
   const { text } = extractSuppliedText(params);
   if (!text) return failClosed(intent, 'No text supplied. Provide the passage to check in the text parameter.');
   const a = analyzeAiText(text);
+  const op = a.wc >= 8 ? await l2AiTextOpinion(text) : null;
+  if (op) {
+    const wLlm = a.wc < 40 ? 0.7 : 0.55;
+    a.pStylo = a.p;
+    a.p = Math.min(0.97, Math.max(0.03, wLlm * op.probability + (1 - wLlm) * a.p));
+  }
   const disclaimer = 'This is a probabilistic stylometric estimate, not proof; detectors are unreliable on short, edited or non-native text.';
-  if (a.wc < 15) {
+  if (a.wc < 15 && !op) {
     const t = `Inconclusive: only ${a.wc} words supplied, too short to judge reliably. ${disclaimer}`;
     return pack(intent, 'Inconclusive', 0.2, t, { ai_probability: Number(a.p.toFixed(2)), word_count: a.wc, signals: a.signals, source: 'Praman deterministic stylometry' });
   }
@@ -773,8 +781,9 @@ async function handleAiTextDetect(params) {
   const confidence = Number(Math.min(0.9, Math.max(0.3, lenFactor * (0.55 + Math.abs(a.p - 0.5)))).toFixed(2));
   const sigTxt = a.signals.length ? a.signals.map((x) => `${x.signal.replace(/_/g, ' ')} (${x.direction}): ${x.detail}`).join('; ') : 'no strong signals either way';
   const lead = verdict === 'Inconclusive' ? `Inconclusive, about ${pct}% probability of AI authorship` : `${verdict}, about ${pct}% probability of AI authorship`;
-  const text2 = `${lead}. Signals: ${sigTxt}. ${disclaimer}`;
-  return pack(intent, verdict, confidence, text2, { ai_probability: Number(a.p.toFixed(2)), human_probability: Number((1 - a.p).toFixed(2)), word_count: a.wc, sentence_count: a.sentences, signals: a.signals, source: 'Praman deterministic stylometry (burstiness, phrase, punctuation and lexical signals)' });
+  const evid = op ? `${op.reason ? op.reason.replace(/\.?$/, '.') + ' ' : ''}${op.evidence.length ? `Phrases: ${op.evidence.map((e) => `\u201c${e}\u201d`).join(', ')}. ` : ''}` : '';
+  const text2 = `${lead}. ${evid}Signals: ${sigTxt}. ${disclaimer}`;
+  return pack(intent, verdict, confidence, text2, { ai_probability: Number(a.p.toFixed(2)), human_probability: Number((1 - a.p).toFixed(2)), model_assisted: Boolean(op), stylometric_probability: Number((a.pStylo ?? a.p).toFixed(2)), word_count: a.wc, sentence_count: a.sentences, signals: a.signals, source: 'Praman deterministic stylometry (burstiness, phrase, punctuation and lexical signals)' });
 }
 
 // ---------------------------------------------------------------------------
@@ -882,7 +891,7 @@ async function handleSummarize(params) {
   let { text } = extractSuppliedText(params);
   const urlParam = pick(params, 'url', 'link', 'page');
   const instruction = [pick(params, 'query', 'question', 'prompt'), pick(params, 'length', 'style', 'instruction')].join(' ');
-  const wish = parseLengthWish(instruction);
+  const wish = parseSummaryWish(instruction);
   let sourceNote = 'supplied text';
   let title = '';
   const onlyUrl = text.match(/^\s*(https?:\/\/\S+)\s*$/i);
@@ -902,18 +911,28 @@ async function handleSummarize(params) {
     if (text.split(/\s+/).length < 20) return pack(intent, 'Not enough text', 0.1, `The page at ${target} returned too little readable text to summarize (likely script-rendered or blocked).`, { ok: false, source: target });
   }
   if (!text) return failClosed(intent, 'No text supplied to summarize. Provide the passage in the text parameter (or a URL).');
+  const fromQueryOnly = !target && !pick(params, 'text', 'content', 'passage', 'input', 'document', 'article', 'body', 'essay', 'sample', 'transcript') && isInstructionOnly(text);
+  if (fromQueryOnly) {
+    const topic = await l2SummarizeTopic(text, wish, Math.max(1200, Math.min(4300, clock.left() - 500)));
+    if (topic) return pack(intent, 'Summary', 0.72, topic, { summary_text: topic, method: 'llm general knowledge (no source text supplied)', source: 'general knowledge; no source text supplied' });
+    return pack(intent, 'No source text', 0.3, `No source text was supplied to summarize: the request ("${text.slice(0, 160)}") names a topic but contains no passage, and no language model was available to answer from general knowledge. Send the passage in the text parameter.`, { source: 'none' });
+  }
+  const origText = text;
+  const cleaned = stripBoilerplate(text);
+  if (cleaned.split(/\s+/).length >= 12) text = cleaned;
   const words = text.split(/\s+/).length;
   if (words < 12 && !target) {
     return pack(intent, 'Summary', 0.7, `${text.trim()} (The input is only ${words} words, so it is returned as is.)`, { word_count: words, method: 'passthrough', source: sourceNote });
   }
-  const llm = await llmSummary(text, wish, clock);
+  const llm = clock.left() > 1500 ? await l2SummarizeText(text, wish, pick(params, 'query', 'question', 'prompt'), Math.max(1200, Math.min(4300, clock.left() - 500))) : null;
   let summary, method;
   if (llm) {
     summary = llm;
-    method = 'llm (gemini-flash-latest)';
+    method = 'llm abstractive (gemini-flash-lite)';
   } else {
-    const ex = extractiveSummary(text, wish);
-    summary = ex.summary;
+    const lead0 = statuteLead(origText);
+    const ex = lead0 ? { summary: lead0, picked: 1, total: 1 } : extractiveSummary(text, wish.bullets ? { sentences: wish.bullets } : wish);
+    summary = wish.bullets ? ex.summary.split(/(?<=[.!?])\s+/).map((x) => `- ${x}`).join('\n') : enforceWish(ex.summary, wish);
     method = `extractive (${ex.picked} of ${ex.total} sentences)`;
   }
   const lead = title ? `${title}: ${summary}` : summary;

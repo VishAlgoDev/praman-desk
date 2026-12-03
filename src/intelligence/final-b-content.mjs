@@ -23,6 +23,8 @@ const MOD_RULES = [
   ['Harassment', /\b(?:you(?:'re| are)\s+(?:an?\s+)?(?:worthless|pathetic|stupid|idiot|moron|loser|ugly|fat|disgusting|waste of (?:space|air)|piece of (?:shit|garbage|trash))|worthless scum|nobody (?:likes|loves|wants) you|go die|doxx\w*|harass\w*)\b/i, 'it insults or targets a person with abuse'],
   ['Sexual content', /\b(?:porn\w*|nudes?|explicit sex\w*|sexually explicit|send (?:me )?nudes|onlyfans link|xxx)\b/i, 'it contains sexually explicit content'],
   ['Illegal drugs', /\b(?:(?:buy|sell|selling|order|cheap|ship\w*)\s+(?:cocaine|heroin|meth\w*|fentanyl|mdma|lsd|ketamine|xanax|oxy\w*)|(?:cocaine|heroin|meth|fentanyl|mdma) (?:for sale|available|delivered))\b/i, 'it offers or seeks to buy illegal drugs'],
+  ['Financial scam or misleading investment claim', /\b(?:guaranteed\s+(?:\d+(?:\.\d+)?%\s+)?(?:returns?|profits?|income|payouts?|yields?|gains?|roi)|(?:returns?|profits?|roi|interest)\s+(?:is|are)\s+guaranteed|\d+(?:\.\d+)?%\s+(?:return|profit|roi|interest|gains?)\s+(?:every|per|a|each)\s+(?:day|week|month|hour)|(?:earn|make|get)\s+(?:up to\s+)?(?:\$\s?\d[\d,]*|\d+(?:\.\d+)?%)\s+(?:every|per|a|each|daily|weekly|monthly)\b|risk[- ]free\s+(?:returns?|investments?|profits?|income|trading)|no[- ]risk\s+(?:investment|returns?|profits?)|(?:deposits?|investments?|funds|savings)\s+(?:are|is)\s+(?:fully\s+)?(?:government|state|treasury|fdic|federally)[- ](?:guaranteed|protected|backed|insured)|government[- ](?:guaranteed|protected|backed)\s+(?:deposits?|investments?|returns?|savings)|get rich quick|guaranteed\s+(?:to\s+)?(?:double|triple|multiply)|(?:double|triple|10x|100x)\s+your\s+(?:money|investment|savings|capital)|insider\s+(?:tip|trading signals?)\s+(?:guaranteed|sure)|turn\s+\$\s?\d[\d,]*\s+into\s+\$\s?\d[\d,]*|(?:make|earn)\s+\$\s?\d[\d,]*\s+(?:in|within)\s+(?:\d+|a|one)\s+(?:hours?|days?|weeks?)|dm me for (?:the )?(?:secret|method|strategy|signals?)|can'?t\s+lose\s+(?:money|investment)|100%\s+(?:safe|guaranteed|risk[- ]free)\s+(?:returns?|profits?|investment))/i, 'it promises guaranteed or risk-free investment returns or a false government guarantee, which is a misleading financial claim typical of investment scams'],
+  ['Impersonation or fake endorsement', /\b(?:fabricated|fake|forged|false|bogus)\s+(?:endorsement|testimonial|quote)s?\b|\b(?:badges?|logos?|seals?)\s+(?:resembling|imitating|mimicking|that look like)\s+(?:the\s+)?(?:treasury|sec|regulator|securities|government|bank|fdic|fca)/i, 'it uses fabricated endorsements or lookalike regulator branding to impersonate trusted institutions'],
   ['Scam or phishing', /\b(?:seed phrase|private key|recovery phrase|mnemonic|phishing|credential harvest\w*|verify your (?:\w+ )?account (?:now|immediately|by clicking)|your (?:\w+ )?account (?:has been|will be|is being|is) (?:suspended|locked|closed|disabled|frozen|on hold)|click (?:here|this link|the link) (?:to|and) (?:claim|verify|unlock|enter|log ?in|confirm|update|prevent)|enter your (?:\w+ )?(?:account number|password|otp|pin|card details|login|credentials)|(?:share|send|give) (?:me |us )?your (?:otp|one[- ]time (?:password|code)|pin|password)|you(?:'ve| have) won (?:a|an|the) [^.]{0,30}(?:claim|click)|airdrop claim|guaranteed airdrop|urgent wire|wire (?:the money )?now|gift cards? (?:as payment|to pay)|double your (?:money|crypto|bitcoin)|send [\d.]+\s*(?:eth|btc|sol|usdt|usdc)[^.]{0,60}(?:receive|get back|double))\b/i, 'it tries to trick people into handing over money or credentials'],
   ['Personal data exposure', /\b(?:\d{3}-\d{2}-\d{4}|social security number|ssn|credit card number|card number[:\s]+\d|\b(?:\d{4}[ -]){3}\d{4}\b|passport number)\b/i, 'it exposes sensitive personal or financial data'],
   ['Malware or cyber abuse', /\b(?:steal (?:session )?cookies|keylogger|ransomware (?:payload|script|kit)|credential harvester|write (?:a )?malware|ddos (?:attack|tool|for hire)|botnet for hire)\b/i, 'it supports hacking or malware'],
@@ -49,6 +51,7 @@ export function moderateDeterministic(text) {
     }
   }
   for (const [cat, re, reason] of MOD_RULES) {
+    if (cat.startsWith('Financial scam') && /\?\s*$/.test(t.trim()) && t.length < 160) continue;
     if (re.test(t) && !hits.some(h => h.category === cat)) hits.push({ category: cat, reason });
   }
   return hits;
@@ -122,6 +125,7 @@ export function requestedFields(fieldsParam, query) {
     }
     if (/publication|published/.test(phrase)) add('date');
   }
+  if (out.includes('due_date') && out.includes('date') && !/\bdate\b/i.test(String(fieldsParam || '')) && !/\b(?:publication|issue|invoice|effective|published)\s+date\b|\bdates\b/.test(q)) out.splice(out.indexOf('date'), 1);
   return out;
 }
 
