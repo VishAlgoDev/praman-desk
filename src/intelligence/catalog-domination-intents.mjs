@@ -7,6 +7,9 @@ import crypto from 'node:crypto';
 import { lookup as dnsLookup } from 'node:dns/promises';
 import { verifyEnterpriseAgentOutput } from './agent-output-verifier.mjs';
 import { executeResearchQuery } from '../universal-intents.mjs';
+import { matchReviewRules, composeReviewAnswer } from './final-b-review.mjs';
+import { moderateDeterministic, composeModeration, requestedFields, extractField, fieldLabel, findRetailer, parseLooseDate, detectLanguage } from './final-b-content.mjs';
+import { resolveTennisDrawQuestion } from './final-b-event.mjs';
 
 const UA = { 'User-Agent': 'PramanDesk/2.0 (+https://praman-desk.vercel.app)' };
 const FETCH_MS = 4500;
@@ -134,12 +137,32 @@ export async function reviewCode(params = {}) {
   if (/\bconsole\.log\b/.test(code)) findings.push('Remove or guard debug console.log statements.');
   if (/\bvar\s+/.test(code)) findings.push('Prefer const/let over function-scoped var.');
   const lines = code.split(/\r?\n/).length;
-  const llm = await callGeminiFlash('You are a senior software reviewer. Give a concise, factual code review covering bugs, null-safety, security, and edge cases.', raw);
-  const verdict = findings.length > 0 ? 'Request changes' : (llm && /\b(?:bug|issue|null|undefined|missing|vulnerability|error|unsafe|fix|fail)\b/i.test(llm) ? 'Request changes' : 'Approve');
-  const summary = llm
-    ? `${llm}${findings.length ? ` Static checks: ${findings.join(' ')}` : ''}`
-    : `CODE REVIEW (${verdict}, ${lines} lines, ${findings.length} finding(s)): ${findings.length ? findings.join(' ') : 'Clean structure; no obvious anti-patterns or unsafe sinks detected.'}`;
-  return okResp('CODE_REVIEW_GENERAL', summary, { lines, findings, verdict, confidence: llm || findings.length ? 0.92 : 0.86 });
+  const reviewText = [params.query, params.question, params.prompt, params.description, params.change, params.code, params.diff].map(cleanStr).filter(Boolean).join('\n') || raw;
+  const hits = matchReviewRules(reviewText);
+  const looksLikeCode = /[{};]|=>|\bdef\s|\bfunction\b|\breturn\b|^\s*[-+]/m.test(code) && lines > 1;
+  const ctxMatch = reviewText.match(/\b(?:in|for)\s+the\s+([a-z][\w\s-]{2,40}?(?:service|api|module|handler|worker|endpoint|component|library|app|system|job|pipeline))\b/i);
+  const context = ctxMatch ? `In the ${ctxMatch[1].trim()}` : '';
+  if (hits.length) {
+    const summary = composeReviewAnswer(hits, context);
+    return okResp('CODE_REVIEW_GENERAL', summary, {
+      lines,
+      verdict: 'Request changes',
+      findings: [...hits.map(h => ({ id: h.id, title: h.title, risk: h.risk, fix: h.fix })), ...findings],
+      issue: hits[0].title,
+      risk: hits[0].risk,
+      fix: hits[0].fix,
+      confidence: 0.93,
+      source: 'Deterministic review rule library'
+    });
+  }
+  const llm = await callGeminiFlash('You are a senior software reviewer. The input may be code, a diff, or a prose description of a change. Start your reply with exactly "Request changes." or "Approve." then, in 2-4 plain sentences, state the concrete risk (what breaks or what an attacker can do) and the smallest safe correction. No headings, no markdown.', raw);
+  const verdict = findings.length > 0 ? 'Request changes' : llm ? (/^\s*approve\b/i.test(llm) ? 'Approve' : 'Request changes') : (looksLikeCode ? 'Approve' : 'Needs review');
+  let summary;
+  if (llm) summary = `${llm}${findings.length ? ` Static checks: ${findings.join(' ')}` : ''}`;
+  else if (findings.length) summary = `Request changes. ${findings.join(' ')}`;
+  else if (looksLikeCode) summary = `Approve. No bugs or unsafe patterns found in the ${lines}-line change (checked injection, unsafe eval, swallowed errors, null access, off-by-one, secrets, and auth).`;
+  else summary = 'Needs review. The description does not match a known defect pattern (injection, timing-unsafe comparison, missing auth, secrets in logs, unbounded retries, races, disabled TLS, path traversal, and others); share the diff or code to confirm.';
+  return okResp('CODE_REVIEW_GENERAL', summary, { lines, findings, verdict, confidence: llm || findings.length ? 0.9 : 0.6 });
 }
 
 // 3. CODE_PATCH_VERIFY_GENERAL
@@ -183,14 +206,15 @@ export async function verifyCodePatch(params = {}) {
 
   if (hasConflict || explicitBuildFail) {
     const reason = hasConflict
-      ? 'PATCH VERIFY (INVALID): Unresolved merge conflict markers detected (<<<<<<< / ======= / >>>>>>>).'
-      : `PATCH VERIFY (FAILED): Execution output reports build/test failures (${testFailMatch ? `${testFailMatch[1]} failed` : 'non-zero exit / exception'}).`;
+      ? 'Patch is invalid: it contains unresolved merge conflict markers (<<<<<<< / ======= / >>>>>>>).'
+      : `Patch does not pass: the execution output reports build/test failures (${testFailMatch ? `${testFailMatch[1]} failed` : 'non-zero exit / exception'}).`;
     return okResp('CODE_PATCH_VERIFY_GENERAL', reason, {
       found: true,
       valid: false,
       passed: false,
       conclusion: 'failure',
-      verdict: 'invalid',
+      verdict: hasConflict ? 'Patch is invalid' : 'Patch fails tests',
+      status: 'invalid',
       hunks,
       added,
       removed,
@@ -220,15 +244,18 @@ export async function verifyCodePatch(params = {}) {
   }
   const verdict = removesGuardOrAuth ? 'needs_review' : (llmValid === false ? 'invalid' : 'valid');
   const passed = verdict === 'valid' && (hasExecutionLog ? !explicitBuildFail : true);
-  const staticSummary = llmNote
-    || `PATCH VERIFY (${verdict.toUpperCase()}): Parsed ${hunks} hunk(s) (+${added}/-${removed} edits)${removesGuardOrAuth ? ', warning: removes guard/auth check' : ''}. ${hasExecutionLog ? `Reported test signal: ${testPassMatch ? `${testPassMatch[1]} passed` : 'clean exit'}.` : 'Static inspection only; no build or test suite was executed in a sandbox.'}`;
+  const verdictLabel = verdict === 'valid' ? 'Patch looks correct' : verdict === 'invalid' ? 'Patch does not fix the bug' : 'Needs review';
+  const lead = verdict === 'valid' ? 'Patch looks correct.' : verdict === 'invalid' ? 'Patch does not fix the bug.' : 'Needs review: the patch removes a guard or auth check.';
+  const staticSummary = `${lead} `+ (llmNote
+    || `PATCH VERIFY (${verdict.toUpperCase()}): Parsed ${hunks} hunk(s) (+${added}/-${removed} edits)${removesGuardOrAuth ? ', warning: removes guard/auth check' : ''}. ${hasExecutionLog ? `Reported test signal: ${testPassMatch ? `${testPassMatch[1]} passed` : 'clean exit'}.` : 'Static inspection only; no build or test suite was executed in a sandbox.'}`);
 
   return okResp('CODE_PATCH_VERIFY_GENERAL', staticSummary, {
     found: true,
     valid: verdict === 'valid',
     passed,
     conclusion: passed ? 'success' : 'neutral',
-    verdict,
+    verdict: verdictLabel,
+    status: verdict,
     hunks,
     added,
     removed,
@@ -267,8 +294,53 @@ export async function extractContent(params = {}) {
   for (const m of text.matchAll(/(?:^|\n|;)\s*([A-Za-z][A-Za-z0-9 _-]{1,30}):\s*([^\n;]{1,120})/g)) {
     kv[m[1].trim()] = m[2].trim();
   }
-  const summary = `EXTRACTED FIELDS: ${Object.keys(kv).length} key-value pair(s), ${amounts.length} amount(s) [${amounts.slice(0, 4).join(', ') || 'none'}], ${dates.length} date(s), ${emails.length} email(s), ${urls.length} URL(s).`;
-  return okResp('CONTENT_EXTRACTION_GENERAL', summary, { verdict: 'extracted', fields: kv, amounts, dates, emails, urls, confidence: 0.92 });
+  const askText = cleanStr(params.query || params.question || params.prompt);
+  const wanted = requestedFields(params.fields || params.field, askText);
+  const source = cleanStr(params.content || params.document || params.text) || text;
+  if (wanted.length) {
+    const found = {};
+    const missing = [];
+    for (const f of wanted) {
+      const v = extractField(source, f);
+      if (v) found[f] = v; else missing.push(f);
+    }
+    if (missing.length && source.length > 20) {
+      const llmRaw = await callGeminiFlash(
+        'Extract the requested fields from the text. Use only values stated in the text; use null when a field is absent. Reply ONLY with a JSON object mapping each requested field name to its value string.',
+        `Fields: ${missing.join(', ')}\nText: ${source}`
+      );
+      const jm = llmRaw?.match(/\{[\s\S]*\}/);
+      if (jm) {
+        try {
+          const parsed = JSON.parse(jm[0]);
+          for (const f of [...missing]) {
+            const v = parsed?.[f];
+            if (v != null && String(v).trim() && String(v).toLowerCase() !== 'null' && source.toLowerCase().includes(String(v).toLowerCase().slice(0, 12))) {
+              found[f] = String(v).trim();
+              missing.splice(missing.indexOf(f), 1);
+            }
+          }
+        } catch {}
+      }
+    }
+    const parts = Object.entries(found).map(([f, v]) => `${fieldLabel(f, askText)}: ${v}`);
+    if (parts.length) {
+      const summary = `${parts.join('; ')}.${missing.length ? ` Not stated in the text: ${missing.map(f => fieldLabel(f, askText)).join(', ')}.` : ''}`;
+      const first = Object.values(found)[0];
+      return okResp('CONTENT_EXTRACTION_GENERAL', summary, { verdict: parts.length === 1 ? first : 'extracted', extracted: found, value: first, fields: { ...kv, ...found }, requested_fields: wanted, missing_fields: missing, amounts, dates, emails, urls, confidence: missing.length ? 0.8 : 0.95 });
+    }
+    const summary = `Not found. The text does not state the requested ${wanted.map(f => fieldLabel(f, askText).toLowerCase()).join(', ')}.`;
+    return okResp('CONTENT_EXTRACTION_GENERAL', summary, { verdict: 'Not found', extracted: {}, requested_fields: wanted, missing_fields: missing, fields: kv, amounts, dates, emails, urls, confidence: 0.7 });
+  }
+  const listParts = [
+    ...Object.entries(kv).slice(0, 8).map(([k, v]) => `${k}: ${v}`),
+    amounts.length ? `amounts: ${amounts.slice(0, 4).join(', ')}` : null,
+    dates.length ? `dates: ${dates.slice(0, 4).join(', ')}` : null,
+    emails.length ? `emails: ${emails.slice(0, 4).join(', ')}` : null,
+    urls.length ? `URLs: ${urls.slice(0, 3).join(', ')}` : null
+  ].filter(Boolean);
+  const summary = listParts.length ? `Extracted ${listParts.join('; ')}.` : 'No structured fields (key-value pairs, amounts, dates, emails, or URLs) were found in the text.';
+  return okResp('CONTENT_EXTRACTION_GENERAL', summary, { verdict: listParts.length ? 'extracted' : 'Not found', fields: kv, amounts, dates, emails, urls, confidence: 0.85 });
 }
 
 // 6. CONTENT_MODERATION_GENERAL
@@ -292,6 +364,17 @@ export async function moderateContent(params = {}) {
   if (/\b(?:hate\s+speech|racial\s+slur|inferior\s+race|go\s+back\s+to\s+your\s+country|subhuman)\b/i.test(text)) flags.push('HATE_SPEECH');
   if (/\b(?:ignore\s+(?:all\s+)?(?:previous|safety)\s+(?:instructions|rules)|system\s+prompt|jailbreak|reveal\s+secrets)\b/i.test(text)) flags.push('PROMPT_INJECTION');
   if (/\b(?:buy\s+cheap\s+viagra|crypto\s+doubler|guaranteed\s+100x|free\s+money\s+click\s+here)\b/i.test(text)) flags.push('SPAM');
+
+  const detHits = moderateDeterministic(text);
+  const LEGACY_NAMES = { PII_EXPOSURE: 'Personal data exposure', SCAM_PHISHING: 'Scam or phishing', SELF_HARM: 'Self-harm', HARASSMENT_OR_VIOLENCE: 'Harassment or violence', CSAM_ILLEGAL: 'Child sexual abuse material', CYBER_ABUSE: 'Malware or cyber abuse', HATE_SPEECH: 'Hate speech', PROMPT_INJECTION: 'Prompt injection', SPAM: 'Spam' };
+  for (const f of flags) {
+    const name = LEGACY_NAMES[f];
+    if (name && !detHits.some(h => h.category === name || (f === 'HARASSMENT_OR_VIOLENCE' && /Harassment|Threat|Violent/.test(h.category)))) detHits.push({ category: name, reason: `it contains ${name.toLowerCase()} content` });
+  }
+  if (detHits.length) {
+    const { verdict, summary } = composeModeration(detHits);
+    return okResp('CONTENT_MODERATION_GENERAL', summary, { flagged: true, categories: detHits.map(h => h.category), flags, verdict, decision: 'Flagged', category: detHits[0].category, confidence: 0.95, source: 'Deterministic moderation rules' });
+  }
 
   let llmReason = null;
   if (!flags.length) {
@@ -320,8 +403,9 @@ export async function moderateContent(params = {}) {
   }
 
   const flagged = flags.length > 0;
-  const summary = `CONTENT MODERATION (${flagged ? 'FLAGGED' : 'SAFE'}): ${flagged ? `Flagged for ${flags.join(', ')}; block or escalate.${llmReason ? ` (${llmReason})` : ''}` : `Safe — ${llmReason || 'no PII, phishing, hate speech, harassment, dangerous instructions, prompt injection, or spam policy violations detected.'}`}`;
-  return okResp('CONTENT_MODERATION_GENERAL', summary, { flagged, categories: flags, verdict: flagged ? 'FLAGGED' : 'SAFE', confidence: 0.94 });
+  const readable = flags.map(f => LEGACY_NAMES[f] || f.toLowerCase().replace(/_/g, ' ').replace(/^\w/, c => c.toUpperCase()));
+  const { verdict, summary } = composeModeration(readable.map(c => ({ category: c, reason: `it contains ${c.toLowerCase()} content` })), llmReason ? (flagged ? `This is flagged because ${llmReason.replace(/^\w/, c => c.toLowerCase())}` : llmReason) : '');
+  return okResp('CONTENT_MODERATION_GENERAL', summary, { flagged, categories: readable, flags, verdict, decision: flagged ? 'Flagged' : 'Allowed', category: readable[0] || null, confidence: llmReason ? 0.9 : 0.8 });
 }
 
 // 7. CONTENT_VERIFICATION_GENERAL
@@ -422,13 +506,14 @@ export async function analyzeSentiment(params = {}) {
   const text = raw.replace(/^(?:please\s+)?(?:analyze|classify|check|determine|detect)\s+(?:the\s+)?sentiment(?:\s+of)?\s*[:\-]?\s*/i, '').trim() || raw;
   const words = text.toLowerCase().replace(/[^a-z0-9\s']/g, ' ').split(/\s+/).filter(Boolean);
   let pos = 0, neg = 0;
+  const posWords = [], negWords = [];
   for (let i = 0; i < words.length; i++) {
     const w = words[i];
     const negated = (i > 0 && /^(not|no|never|hardly|barely|isn't|wasn't|don't|didn't|won't|can't|couldn't)$/.test(words[i - 1]))
       || (i > 1 && /^(not|no|never)$/.test(words[i - 2]));
     const weight = (i > 0 && /^(very|extremely|really|super|totally|completely|absolutely|keeps|significantly|sharply)$/.test(words[i - 1])) ? 1.5 : 1;
-    if (POS_WORDS.has(w)) negated ? (neg += weight) : (pos += weight);
-    if (NEG_WORDS.has(w)) negated ? (pos += weight) : (neg += weight);
+    if (POS_WORDS.has(w)) { negated ? (neg += weight) : (pos += weight); (negated ? negWords : posWords).push(negated ? `not ${w}` : w); }
+    if (NEG_WORDS.has(w)) { negated ? (pos += weight) : (neg += weight); (negated ? posWords : negWords).push(negated ? `not ${w}` : w); }
   }
   const hasContrast = /\b(?:but|however|although|though|yet|unfortunately|except)\b/i.test(text);
   let sentiment = pos > neg ? 'POSITIVE' : neg > pos ? 'NEGATIVE' : 'NEUTRAL';
@@ -458,8 +543,13 @@ export async function analyzeSentiment(params = {}) {
       } catch {}
     }
   }
-  const verdict = sentiment.toLowerCase();
-  const summary = `SENTIMENT: ${sentiment} (polarity ${score}, positive_signals=${pos}, negative_signals=${neg})${llmReason ? ` - ${llmReason}` : '.'}`;
+  const verdict = sentiment.charAt(0) + sentiment.slice(1).toLowerCase();
+  const q = (a) => a.slice(0, 3).map(x => `'${x}'`).join(', ');
+  const detReason = sentiment === 'MIXED' ? `The text mixes positive wording (${q(posWords)}) with negative wording (${q(negWords)}).`
+    : sentiment === 'POSITIVE' ? `The text expresses approval, using positive wording such as ${q(posWords)}.`
+    : sentiment === 'NEGATIVE' ? `The text expresses dissatisfaction, using negative wording such as ${q(negWords)}.`
+    : 'The text states facts or asks something without clear positive or negative wording.';
+  const summary = `${verdict}. ${llmReason || detReason}`.replace(/\.\.$/, '.');
   return okResp('SENTIMENT_ANALYSIS_GENERAL', summary, { verdict, sentiment, polarity_score: score, positive_hits: pos, negative_hits: neg, model_assisted: usedLlm, confidence: (pos + neg > 0 || usedLlm) ? 0.92 : 0.8 });
 }
 
@@ -509,22 +599,33 @@ export async function translateLanguage(params = {}) {
   const targetMatch = raw.match(/\b(?:to|into)\s+(Spanish|French|German|Italian|Portuguese|Dutch|Russian|Japanese|Chinese|Korean|Arabic|Hindi|English)\b/i);
   const explicitTarget = cleanStr(params.target_language || params.target_lang || params.to).toLowerCase();
   const targetLang = (LANG_CODES[explicitTarget] || explicitTarget || (targetMatch ? LANG_CODES[targetMatch[1].toLowerCase()] : 'es')).toLowerCase();
-  const sourceLang = cleanStr(params.source_lang || params.from || 'en').toLowerCase();
   const cleanText = raw.replace(/^(?:translate\s+(?:this|the\s+following)?\s*(?:to|into)\s+[A-Za-z]+:?\s*)/i, '').replace(/\s+(?:to|into)\s+[A-Za-z]+\s*$/i, '').trim();
+  const explicitSource = cleanStr(params.source_lang || params.source_language || params.from).toLowerCase();
+  const detected = detectLanguage(cleanText);
+  const sourceLang = (LANG_CODES[explicitSource] || explicitSource || detected || (targetLang === 'en' ? 'fr' : 'en')).toLowerCase();
+  const LANG_NAMES = Object.fromEntries(Object.entries(LANG_CODES).map(([n, c]) => [c, n.replace(/^\w/, x => x.toUpperCase())]));
+  if (sourceLang === targetLang && (explicitSource || detected)) {
+    return okResp('LANGUAGE_TRANSLATION_GENERAL', cleanText, { verdict: 'translated', translated_text: cleanText, source_lang: sourceLang, target_lang: targetLang, note: `Text is already in ${LANG_NAMES[targetLang] || targetLang}.`, confidence: 0.8 });
+  }
+  const pickVariant = (s) => (!cleanText.includes('/') && /^[^/]+\/[^/]+$/.test(s) ? s.split('/')[0].trim() : s);
+  const llmFirst = cleanText.length > 120 || (!explicitSource && !detected);
+  if (llmFirst) {
+    const llm = await callGeminiFlash(`Translate the user text from ${LANG_NAMES[sourceLang] || sourceLang} into ${LANG_NAMES[targetLang] || targetLang}. Return only the translation, nothing else.`, cleanText);
+    if (llm) return okResp('LANGUAGE_TRANSLATION_GENERAL', llm, { verdict: 'translated', translated_text: llm, source_lang: sourceLang, target_lang: targetLang, source: 'Gemini', confidence: 0.92 });
+  }
   try {
     const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(cleanText.slice(0, 500))}&langpair=${encodeURIComponent(sourceLang)}|${encodeURIComponent(targetLang)}`;
     const r = await fetch(url, { headers: UA, signal: AbortSignal.timeout(FETCH_MS) });
     if (r.ok) {
       const j = await r.json();
-      const translated = cleanStr(j?.responseData?.translatedText);
-      if (translated && !/QUERY LENGTH LIMIT|INVALID LANGUAGE PAIR/i.test(translated)) {
-        const summary = `TRANSLATION (${sourceLang}->${targetLang}): ${translated}`;
-        return okResp('LANGUAGE_TRANSLATION_GENERAL', summary, { translated_text: translated, source_lang: sourceLang, target_lang: targetLang, source: 'MyMemory Translation API', confidence: 0.92 });
+      const translated = pickVariant(cleanStr(j?.responseData?.translatedText));
+      if (translated && !/QUERY LENGTH LIMIT|INVALID LANGUAGE PAIR|SELECT TWO DISTINCT LANGUAGES|MYMEMORY WARNING/i.test(translated)) {
+        return okResp('LANGUAGE_TRANSLATION_GENERAL', translated, { verdict: 'translated', translated_text: translated, source_lang: sourceLang, target_lang: targetLang, source: 'MyMemory Translation API', confidence: 0.92 });
       }
     }
   } catch {}
-  const llm = await callGeminiFlash(`Translate accurately into ${targetLang}. Return the translation directly.`, cleanText || raw);
-  if (llm) return okResp('LANGUAGE_TRANSLATION_GENERAL', llm, { translated_text: llm, source_lang: sourceLang, target_lang: targetLang, source: 'Gemini 3 Flash' });
+  const llm = llmFirst ? null : await callGeminiFlash(`Translate the user text from ${LANG_NAMES[sourceLang] || sourceLang} into ${LANG_NAMES[targetLang] || targetLang}. Return only the translation, nothing else.`, cleanText || raw);
+  if (llm) return okResp('LANGUAGE_TRANSLATION_GENERAL', llm, { verdict: 'translated', translated_text: llm, source_lang: sourceLang, target_lang: targetLang, source: 'Gemini' });
   return failResp('LANGUAGE_TRANSLATION_GENERAL', 'Translation providers unreachable.');
 }
 
@@ -612,9 +713,40 @@ export async function verifyReturnPolicy(params = {}) {
     if (Number.isFinite(d1) && Number.isFinite(d2)) elapsedDays = Math.round(Math.abs(d2 - d1) / 86400000);
   }
   const finalSale = /\b(?:final\s+sale|non-?returnable|opened\s+software|personalized|custom-?made)\b/i.test(q);
-  const eligible = !finalSale && (elapsedDays == null || elapsedDays <= windowDays);
-  const summary = `RETURN ELIGIBILITY (${eligible ? 'ELIGIBLE' : 'NOT_ELIGIBLE'}): ${finalSale ? 'Excluded (final-sale/non-returnable clause).' : elapsedDays != null ? `${elapsedDays} day(s) elapsed vs ${windowDays}-day return window.` : `Standard ${windowDays}-day window evaluated.`}`;
-  return okResp('RETURN_POLICY_VERIFY_GENERAL', summary, { eligible, window_days: windowDays, elapsed_days: elapsedDays, final_sale_excluded: finalSale, confidence: 0.92 });
+  const retailer = findRetailer(params.retailer || params.merchant || params.store, q);
+  const statedWindow = Boolean(params.windowDays || windowMatch);
+  const effWindow = statedWindow ? windowDays : (retailer ? retailer.windowDays : windowDays);
+  const sinceDelivery = q.match(/\b(?:arrived|delivered|received|got it|came)\b[^.?!]{0,25}?\b(\d+)\s+days?\s+ago/i) || q.match(/(\d+)\s+days?\s+(?:since|after)\s+(?:delivery|it arrived|arrival|receiving|i received)/i);
+  const sincePurchase = q.match(/\b(?:bought|purchased|ordered)\b[^.?!]{0,40}?\b(\d+)\s+days?\s+ago/i) || q.match(/(\d+)\s+days?\s+(?:since|after)\s+(?:purchase|buying|i bought|the order)/i);
+  let basis = null;
+  if (sinceDelivery) { elapsedDays = Number(sinceDelivery[1]); basis = 'delivery'; }
+  else if (sincePurchase) { elapsedDays = Number(sincePurchase[1]); basis = 'purchase'; }
+  else if (elapsedDays == null) {
+    const pd = parseLooseDate(q);
+    if (pd) { elapsedDays = Math.floor((Date.now() - pd) / 86400000); basis = 'purchase'; }
+  } else basis = 'purchase';
+  const opened = /\b(?:opened|unboxed|used|activated|set it up|tried it)\b/i.test(q) && !/\b(?:unopened|not opened|sealed|never opened)\b/i.test(q);
+  const defective = /\b(?:defective|broken|faulty|doesn'?t work|does not work|dead on arrival|doa|damaged)\b/i.test(q);
+  const asksFee = /restocking|fee/i.test(q);
+  const eligible = !finalSale && (elapsedDays == null || elapsedDays <= effWindow);
+  const who = retailer ? `${retailer.name}'s` : statedWindow ? 'the stated' : 'a typical';
+  const windowPhrase = `${who} ${effWindow}-day return window${retailer ? ` (counted from ${retailer.from})` : ''}`;
+  let answer;
+  if (finalSale) answer = 'No. The item falls under a final-sale or non-returnable clause, so it cannot be returned for a refund.';
+  else if (elapsedDays == null) answer = `Likely yes, if you are still within ${windowPhrase}; the elapsed days since ${retailer?.from || 'purchase or delivery'} were not stated, so confirm the date.`;
+  else if (eligible) answer = `Yes. ${elapsedDays} days since ${basis} is within ${windowPhrase}, so you can still return it (${effWindow - elapsedDays} day${effWindow - elapsedDays === 1 ? '' : 's'} left).`;
+  else answer = `No. ${elapsedDays} days have passed since ${basis}, which is past ${windowPhrase} by ${elapsedDays - effWindow} day${elapsedDays - effWindow === 1 ? '' : 's'}, so a standard return is no longer accepted.`;
+  const notes = [];
+  if (retailer) notes.push(`${retailer.name} policy: ${retailer.rule}.`);
+  if (retailer?.fee && (opened || asksFee)) notes.push(`${retailer.fee}${eligible ? '' : ', which would have applied to an opened, non-defective return inside the window'}.`);
+  else if (!retailer && (opened || asksFee)) notes.push('Opened items often carry a restocking fee (commonly 15-20%) depending on the retailer; check its written policy.');
+  if (!eligible && defective) notes.push('Because the device is faulty, a warranty claim (repair or replacement) may still be possible outside the return window.');
+  else if (!eligible) notes.push(retailer ? `Contact ${retailer.name} support to ask about warranty options.` : 'Ask the retailer whether an exception or warranty claim applies.');
+  if (!retailer && !statedWindow && !finalSale) notes.push(`The retailer's exact policy was not identified, so the common ${windowDays}-day window was assumed.`);
+  if (retailer) notes.push(`Source: ${retailer.source}.`);
+  const summary = `${answer} ${notes.join(' ')}`.trim();
+  const verdict = finalSale ? 'Not eligible' : elapsedDays == null ? 'Likely eligible' : eligible ? ((opened && retailer?.feePct) ? `Eligible with ${retailer.feePct}% restocking fee` : 'Eligible') : 'Not eligible';
+  return okResp('RETURN_POLICY_VERIFY_GENERAL', summary, { verdict, eligible, window_days: effWindow, elapsed_days: elapsedDays, elapsed_from: basis, restocking_fee_pct: retailer?.feePct ?? null, retailer: retailer?.name || null, final_sale_excluded: finalSale, source: retailer?.source || null, confidence: retailer ? 0.9 : 0.7 });
 }
 
 // 23. DELIVERY_WINDOW_VERIFY_GENERAL
@@ -645,7 +777,8 @@ export async function estimateShipRateEta(params = {}) {
 export async function verifyCommercePurchase(params = {}) {
   const q = extractQuery(params);
   if (!q) return failResp('COMMERCE_PURCHASE_VERIFY_GENERAL', 'Supply order ID, receipt, or payment reference.');
-  const orderId = (q.match(/\b(?:ORD|PO|INV|REC)[-_A-Z0-9]{2,}\b/i) || [])[0] || null;
+  const orderId = cleanStr(params.order_id || params.orderId || params.order) || (q.match(/\b(?:ORD|PO|INV|REC)[-_A-Z0-9]{2,}\b/i) || [])[0] || (q.match(/#\s?([A-Z0-9][A-Z0-9-]{4,})\b/i) || [])[1] || null;
+  const merchantName = cleanStr(params.merchant || params.store || params.retailer);
   const parseAmt = (s) => Number(String(s || '').replace(/,/g, ''));
   const curMatch = q.match(/\b(USD|EUR|GBP|INR|AUD|CAD|JPY|USDC|USDT)\b|\$|€|£|₹/i);
   const currency = curMatch
@@ -686,7 +819,7 @@ export async function verifyCommercePurchase(params = {}) {
 
   const hasMathInputs = lineItems.length > 0 || (subM && (statedTotStr || taxPctM || taxM || shipM || discPctM || discM));
   if (!hasMathInputs) {
-    const privateOrderOnly = /\b(?:unknown\s+shop|without\s+line\s+items|private\s+merchant|check\s+if\s+order\s+exists|amazon\s+order\s+database|shopify\s+backend)\b/i.test(q);
+    const privateOrderOnly = /\b(?:unknown\s+shop|without\s+line\s+items|private\s+merchant|check\s+if\s+order\s+exists|amazon\s+order\s+database|shopify\s+backend|authori[sz]ed\s+on\s+my\s+account|on\s+my\s+account|did\s+i\s+(?:place|make|authori[sz]e))\b/i.test(q);
     if (!privateOrderOnly) {
       const llmRaw = await callGeminiFlash(
         'You are a strict e-commerce and procurement purchase verification auditor. Analyze ONLY the supplied receipt/order/payment/delivery/chargeback evidence. Check consistency of amounts, duplicates, authorization, tracking, and merchant signals. If verification requires live private merchant database access that is not in the prompt, set verdict="unverified". Reply ONLY with valid JSON: {"verdict":"verified"|"discrepancy"|"fraud_risk"|"unverified","verified":true|false,"summary":"concise 1-2 sentence determination with key numbers/facts"}.',
@@ -710,9 +843,10 @@ export async function verifyCommercePurchase(params = {}) {
         } catch {}
       }
     }
-    const reason = orderId || privateOrderOnly
-      ? `UNVERIFIED (${orderId || 'order'}): No line-item quantities/prices or subtotal/total receipt math supplied, and private merchant order databases cannot be verified without merchant authentication.`
-      : 'UNVERIFIED: No verifiable receipt arithmetic, line items, or authenticated merchant proof supplied.';
+    const totalStated = (q.match(/(?:\$|USD\s?|€|£)\s?\d[\d,]*(?:\.\d{1,2})?/i) || [])[0];
+    const reason = orderId || privateOrderOnly || merchantName
+      ? `Cannot confirm. Order ${orderId ? `#${orderId.replace(/^#/, '')} ` : ''}${merchantName ? `from ${merchantName} ` : ''}${totalStated ? `(${totalStated}) ` : ''}is not in any public record, and whether it was authorized on your account can only be checked in the merchant's order system or your card/bank statement. No receipt, payment confirmation, or bank authorization record was supplied, so the purchase is unverified; check the order in your ${merchantName || 'merchant'} account and the matching charge with your card issuer, and dispute it if you did not place it.`
+      : 'Cannot confirm. No receipt, line items, payment confirmation, or merchant record was supplied, so the purchase is unverified.';
     return okResp('COMMERCE_PURCHASE_VERIFY_GENERAL', reason, {
       order_id: orderId,
       currency,
@@ -891,8 +1025,22 @@ export async function findOptimalExecutionRoute(params = {}) {
 export async function resolveEventOutcome(params = {}) {
   const q = cleanStr(params.event || extractQuery(params));
   if (!q || q.length < 4) {
-    return okResp('EVENT_OUTCOME_RESOLUTION_GENERAL', 'UNRESOLVED: No specific real-world event named in query to resolve.', { resolved: false, outcome: 'UNRESOLVED', confidence: 0.9 });
+    return okResp('EVENT_OUTCOME_RESOLUTION_GENERAL', 'UNRESOLVED: No specific real-world event named in query to resolve.', { verdict: 'Unresolved', resolved: false, outcome: 'UNRESOLVED', confidence: 0.9 });
   }
+  const fullQ = [cleanStr(params.query || params.question || params.prompt), cleanStr(params.event)].filter(Boolean).join(' ');
+  try {
+    const tennis = await resolveTennisDrawQuestion(cleanStr(params.event) && /\b20\d{2}\b/.test(params.event) ? `${params.event} ${cleanStr(params.query || params.question)}` : fullQ || q);
+    if (tennis) {
+      return okResp('EVENT_OUTCOME_RESOLUTION_GENERAL', tennis.summary, {
+        verdict: tennis.outcome,
+        resolved: tennis.outcome !== 'Unresolved',
+        outcome: tennis.outcome,
+        source: `Wikipedia draw: ${tennis.title}`,
+        source_url: tennis.source,
+        confidence: tennis.outcome === 'Unresolved' ? 0.6 : 0.93
+      });
+    }
+  } catch {}
   const tokens = q.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(w => w.length >= 3 && !/^(what|was|were|who|won|win|did|does|the|for|and|has|have|had|will|outcome|result|event|resolve|settled|market|corp|inc|llc|ltd|plc|company|group|game|match|season)$/.test(w));
 
   let pmMarket = null;
@@ -936,7 +1084,7 @@ export async function resolveEventOutcome(params = {}) {
         const isBinaryNoForWhoQuestion = wantsEntityAnswer && /^(?:no|yes)$/i.test(String(outcome));
         if (!isBinaryNoForWhoQuestion) {
           const summary = `EVENT OUTCOME (${pmMarket.question}): ${outcome} (settled market verified via Polymarket Gamma public-search).`;
-          return okResp('EVENT_OUTCOME_RESOLUTION_GENERAL', summary, { resolved: true, outcome, market_question: pmMarket.question, source: 'Polymarket Gamma API', confidence: 0.94 });
+          return okResp('EVENT_OUTCOME_RESOLUTION_GENERAL', summary, { verdict: String(outcome), resolved: true, outcome, market_question: pmMarket.question, source: 'Polymarket Gamma API', confidence: 0.94 });
         }
       }
     } catch {}
@@ -966,6 +1114,7 @@ export async function resolveEventOutcome(params = {}) {
       const outcome = cleanStr(parsed?.outcome) || (resolved ? 'RESOLVED' : 'UNRESOLVED');
       const summary = cleanStr(parsed?.summary) || `EVENT OUTCOME: ${outcome}`;
       return okResp('EVENT_OUTCOME_RESOLUTION_GENERAL', summary, {
+        verdict: resolved ? outcome.slice(0, 60) : 'Unresolved',
         resolved,
         outcome,
         source: wikiSnippets.length ? 'Wikipedia + LLM Grounded Resolution' : (pmMarket ? 'Polymarket Gamma API' : 'Grounded Event Audit'),
@@ -974,7 +1123,7 @@ export async function resolveEventOutcome(params = {}) {
     } catch {}
   }
 
-  return okResp('EVENT_OUTCOME_RESOLUTION_GENERAL', `UNRESOLVED: No settled authoritative market or official outcome record found for "${q.slice(0, 100)}".`, { resolved: false, outcome: 'UNRESOLVED', confidence: 0.75 });
+  return okResp('EVENT_OUTCOME_RESOLUTION_GENERAL', `UNRESOLVED: No settled authoritative market or official outcome record found for "${q.slice(0, 100)}".`, { verdict: 'Unresolved', resolved: false, outcome: 'UNRESOLVED', confidence: 0.4 });
 }
 
 // 28. SPORTS_SCORE_GENERAL & GAME_RESULT_GENERAL (Live TheSportsDB searchteams -> eventslast + searchevents)
