@@ -3021,16 +3021,17 @@ export async function checkSlaCompliance(params = {}) {
 
   let downtimeMin = Number(params.downtimeMinutes ?? NaN);
   if (!Number.isFinite(downtimeMin)) {
-    const hasOutageCtx = /\b(?:downtime|outage|outages|offline|unplanned|incident|incidents|degraded)\b/i.test(text);
+    const obsZone = (text.match(/\b(?:observed(?:\s+month)?|actual|measured|recorded|outages?)\s*[:\-][\s\S]*$/i) || [text])[0];
+    const hasOutageCtx = /\b(?:downtime|outage|outages|offline|unplanned|incident|incidents|degraded)\b/i.test(obsZone);
     const minPool = hasOutageCtx
-      ? [...text.matchAll(/\b(\d+(?:\.\d+)?)\s*(?:m|min|mins|minutes?)\b(?!\s*(?:sla|target|threshold|resolution|response|mttr|budget))/gi)]
+      ? [...obsZone.matchAll(/\b(\d+(?:\.\d+)?)\s*(?:m|min|mins|minutes?)\b(?!\s*(?:max(?:imum)?\s+downtime|allowed\s+downtime|sla|target|threshold|resolution|response|mttr|budget))/gi)]
       : [
-          ...text.matchAll(/(\d+(?:\.\d+)?)\s*(?:min|mins|minutes?)\s+(?:of\s+)?(?:downtime|outage|offline)/gi),
-          ...text.matchAll(/(?:downtime|outages?)\s+(?:of|lasting|totaled|:|=)?\s*(\d+(?:\.\d+)?)\s*(?:min|mins|minutes?)\b/gi)
+          ...obsZone.matchAll(/(\d+(?:\.\d+)?)\s*(?:min|mins|minutes?)\s+(?:of\s+)?(?:downtime|outage|offline)/gi),
+          ...obsZone.matchAll(/(?:downtime|outages?)\s+(?:of|lasting|totaled|:|=)?\s*(\d+(?:\.\d+)?)\s*(?:min|mins|minutes?)\b/gi)
         ];
     const hrMatches = [
-      ...text.matchAll(/(\d+(?:\.\d+)?)\s*(?:hr|hrs|hours?)\s+(?:of\s+)?(?:downtime|outage|offline)/gi),
-      ...text.matchAll(/(?:downtime|outages?)\s+(?:of|lasting|totaled|:|=)?\s*(\d+(?:\.\d+)?)\s*(?:hr|hrs|hours?)\b/gi)
+      ...obsZone.matchAll(/(\d+(?:\.\d+)?)\s*(?:hr|hrs|hours?)\s+(?:of\s+)?(?:downtime|outage|offline)/gi),
+      ...obsZone.matchAll(/(?:downtime|outages?)\s+(?:of|lasting|totaled|:|=)?\s*(\d+(?:\.\d+)?)\s*(?:hr|hrs|hours?)\b/gi)
     ];
     const sumMin = minPool.reduce((acc, m) => acc + Number(m[1] || 0), 0);
     const sumHrMin = hrMatches.reduce((acc, m) => acc + Number(m[1] || 0) * 60, 0);

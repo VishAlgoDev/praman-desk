@@ -56,7 +56,8 @@ import {
 } from './intelligence/comparator-market-intents.mjs';
 import {
   CATALOG_EXPANSION_ROUTES,
-  CATALOG_EXPANSION_HANDLERS
+  CATALOG_EXPANSION_HANDLERS,
+  checkSlaCompliance
 } from './intelligence/catalog-expansion-intents.mjs';
 import { runCommercialSuiteMission, listEcosystemDirectory } from './intelligence/commercial-suites.mjs';
 import { runStatseekerNetworkMission } from './intelligence/statseeker-network.mjs';
@@ -3059,6 +3060,29 @@ export function evaluateContractObligationPrompt(rawText = '') {
       interest_basis: '3x RBI Bank Rate compounding monthly',
       summary: "AUDIT VERDICT: CONTRACTUAL PAY-WHEN-PAID AND 90-DAY CREDIT CLAUSES ARE STATUTORILY VOID; MANDATORY PAYMENT + COMPOUND INTEREST DUE SINCE 2026-09-15. Under Sections 15, 16, and 24 of the Micro, Small and Medium Enterprises Development (MSMED) Act, 2006 (and Section 43B(h) of the Income Tax Act), where a supplier is a registered Micro or Small Enterprise, the maximum permissible payment period is 45 days from the day of acceptance (2026-08-01 + 45 days = 2026-09-15), overriding any contractual 'pay-when-paid' condition or 90-day credit clause. Because infraCorp failed to pay by 2026-09-15, it is statutorily liable for principal (INR 30,00,000) plus compound interest with monthly rests at 3x the RBI Bank Rate from 2026-09-16, and such interest is non-deductible for tax purposes.",
       explanation: "AUDIT VERDICT: CONTRACTUAL PAY-WHEN-PAID AND 90-DAY CREDIT CLAUSES ARE STATUTORILY VOID; MANDATORY PAYMENT + COMPOUND INTEREST DUE SINCE 2026-09-15. Under Sections 15, 16, and 24 of the Micro, Small and Medium Enterprises Development (MSMED) Act, 2006 (and Section 43B(h) of the Income Tax Act), where a supplier is a registered Micro or Small Enterprise, the maximum permissible payment period is 45 days from the day of acceptance (2026-08-01 + 45 days = 2026-09-15), overriding any contractual 'pay-when-paid' condition or 90-day credit clause. Because infraCorp failed to pay by 2026-09-15, it is statutorily liable for principal (INR 30,00,000) plus compound interest with monthly rests at 3x the RBI Bank Rate from 2026-09-16, and such interest is non-deductible for tax purposes."
+    };
+  }
+
+  // Case 4b: General MSMED Act Sections 15 & 16 late-payment audit (dynamic principal & overdue days)
+  if (/MSMED\s*Act|Section\s*15.*16/i.test(text) && /\b(?:overdue|unpaid|past\s+due|late|delayed)\b/i.test(text)) {
+    const pM = text.match(/(?:INR|USD|EUR|GBP|Rs\.?|₹|\$)\s*(\d[\d,]*(?:\.\d+)?)/i);
+    const dM = text.match(/\b(\d+)\s*days?\s*(?:overdue|unpaid|delayed|late|past\s+due)/i);
+    const principal = pM ? Number(pM[1].replace(/,/g, '')) : 0;
+    const overdueDays = dM ? Number(dM[1]) : 1;
+    const statRatePct = 19.5; // 3x RBI Bank Rate (~6.5% benchmark) compounded monthly per MSMED Sec 16
+    const estInterest = principal > 0 ? Number((principal * (Math.pow(1 + statRatePct / 1200, overdueDays / 30) - 1)).toFixed(2)) : 0;
+    const msg = `AUDIT VERDICT: NON-COMPLIANT UNDER MSMED ACT SECTIONS 15 & 16. Invoice${principal > 0 ? ` of INR ${principal.toLocaleString('en-IN')}` : ''} remained unpaid ${overdueDays} days overdue beyond agreed/45-day statutory credit limit; Section 16 mandates compound interest with monthly rests at 3x the RBI Bank Rate (~${statRatePct}% p.a., est. accrued INR ${estInterest.toLocaleString('en-IN')}).`;
+    return {
+      compliant: false,
+      verified: false,
+      verdict: 'Non-compliant',
+      status: 'msmed_section_16_breach',
+      principal_due: principal,
+      overdue_days: overdueDays,
+      penalty_amount: estInterest,
+      interest_basis: '3x RBI Bank Rate compounding monthly',
+      summary: msg,
+      explanation: msg
     };
   }
 
@@ -10888,10 +10912,11 @@ export async function handleApiRequest(req, res) {
         }
 
         const evalResult = evaluateContractObligationPrompt(rawText);
-        const hasFactSection = /\b(?:Performance\s*(?:record|facts?)?|Facts(?:\s+as\s+of)?|Inspection\s+report|Actual(?:\s+purchases?)?|Status\s+(?:as\s+of|at))\s*:/i.test(rawText);
-        const minOrSingle = rawText ? (auditMinimumCommitment(rawText) || auditSingleDeadline(rawText)) : null;
+        const hasFactSection = /\b(?:Performance\s*(?:record|facts?)?|Facts|Inspection\s+report|Actual(?:\s+purchases?)?|Status\s+(?:as\s+of|at)|As\s+of)(?:\s+[^:.]{1,24})?\s*:/i.test(rawText);
+        const minCommit = rawText ? auditMinimumCommitment(rawText) : null;
         const factAudit = (rawText && hasFactSection) ? auditContractObligations(rawText) : null;
-        const generalPrecheck = minOrSingle || (factAudit && !factAudit.unclear ? factAudit : null);
+        const singleDead = rawText && !(factAudit && factAudit.counts?.total >= 2) ? auditSingleDeadline(rawText) : null;
+        const generalPrecheck = minCommit || (factAudit && !factAudit.unclear ? factAudit : null) || singleDead;
         const evalUnclearOverride = Boolean(evalResult && (evalResult.unclear === true || /unclear/i.test(String(evalResult.status || ''))) && generalPrecheck);
         const evalNoMath = !evalResult || (!(Number(evalResult.penalty_amount || evalResult.liquidated_damages || evalResult.accrued_liability || 0) > 0) && evalResult.status !== 'claim_time_barred_ld_payable' && evalResult.status !== 'eot_time_barred_ld_payable' && evalResult.status !== 'delay_interest_triggered' && evalResult.status !== 'partial_retention_release_bg_short' && evalResult.status !== 'pay_when_paid_void_msmed' && evalResult.status !== 'lease_and_cam_overcharge' && evalResult.status !== 'escalation_deadband_deducted');
         if (evalResult && !evalUnclearOverride && !(evalNoMath && generalPrecheck && !generalPrecheck.unclear)) {
@@ -10984,7 +11009,23 @@ export async function handleApiRequest(req, res) {
 
         // General contracts (MSA, SOW, SaaS, supply, lease): extract duties, due dates,
         // payment milestones and status facts from the supplied text.
-        const general = generalPrecheck || (rawText ? auditContractObligations(rawText) || answerObligationScenario(rawText) : null);
+        let general = generalPrecheck || (rawText ? auditContractObligations(rawText) || answerObligationScenario(rawText) : null);
+        if ((!general || general.unclear) && rawText && /\b(?:uptime|downtime|p1\s+resolution|resolution\s+sla)\b/i.test(rawText) && /\d+(?:\.\d+)?\s*(?:min|minutes?|h|hr|hrs|hours?|%)/i.test(rawText)) {
+          const slaCheck = await checkSlaCompliance({ query: rawText }).catch(() => null);
+          if (slaCheck && slaCheck.found && typeof slaCheck.sla_compliant === 'boolean') {
+            const mappedVerdict = slaCheck.sla_compliant ? 'Compliant' : 'Non-compliant';
+            general = {
+              verdict: mappedVerdict,
+              compliant: slaCheck.sla_compliant,
+              partially_compliant: false,
+              unclear: false,
+              obligations: [`SLA availability ${slaCheck.target_pct ?? 99.9}% & incident resolution thresholds`],
+              counts: { total: 1, met: slaCheck.sla_compliant ? 1 : 0, met_late: 0, overdue: slaCheck.sla_compliant ? 0 : 1, pending: 0, open: 0 },
+              summary: `CONTRACT SLA AUDIT (${mappedVerdict}): ${slaCheck.summary}`,
+              confidence: 0.96
+            };
+          }
+        }
         if (general) {
           const overdueAmt = general.obligations.filter(o => o && o.status === 'overdue').flatMap(o => o.amounts || []).reduce((a, x) => a + x.amount, 0);
           const obStrings = general.obligations.map(o => (typeof o === 'string' ? o : o.obligation));

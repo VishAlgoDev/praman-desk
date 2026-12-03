@@ -80,7 +80,15 @@ export function splitClauses(text) {
   for (const part of parts) {
     for (const s of part.split(/(?<=[.;])\s+(?=[A-Z(])/)) {
       const c = s.trim();
-      if (c.length >= 8) clauses.push(c);
+      if (c.length < 8) continue;
+      // Split single sentences carrying two dated deliverables joined by "and" (e.g. "... by 2026-03-01 and beta release by 2026-06-30.")
+      const dualDateM = c.match(/^(.*?\b(?:shall|must|will|agrees?\s+to)\s+(?:deliver|provide|submit|complete|pay|release)\b)\s+(.+?\b(?:by|before|no\s+later\s+than)\s+(?:\d{4}-\d{2}-\d{2}|[A-Za-z]+\s+\d{1,2},?\s+\d{4}|\d{1,2}\s+[A-Za-z]+\s+\d{4}))\s+and\s+(.+?\b(?:by|before|no\s+later\s+than|within)\s+.+)$/i);
+      if (dualDateM) {
+        clauses.push(`${dualDateM[1]} ${dualDateM[2]}`.trim());
+        clauses.push(DUTY_RE.test(dualDateM[3]) ? dualDateM[3].trim() : `${dualDateM[1]} ${dualDateM[3]}`.trim());
+      } else {
+        clauses.push(c);
+      }
     }
   }
   return clauses;
