@@ -167,6 +167,30 @@ async function geminiGrounded(q) {
   } catch { return null; }
 }
 
+async function answerFromPassages(q, passages) {
+  const key = process.env.GEMINI_API_KEY || process.env.LLM_API_KEY;
+  if (!key) return null;
+  const ctx = passages.map((p, i) => `[${i + 1}] ${clean(p.title || '')}: ${clean(p.text || '').slice(0, 1500)}`).join('\n\n');
+  try {
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent?key=${encodeURIComponent(key)}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: 'Answer the question in one to three plain sentences using only the numbered passages. Lead with the direct answer (exact names, numbers, dates). If the passages do not contain the answer, reply exactly NO_ANSWER. No preamble, no markdown, no citations list.' }] },
+        contents: [{ role: 'user', parts: [{ text: `Question: ${q}\n\nPassages:\n${ctx}` }] }],
+        generationConfig: { temperature: 0, maxOutputTokens: 220 }
+      }),
+      signal: AbortSignal.timeout(4500)
+    });
+    if (!res.ok) { lastLlmStatus = `passages_http_${res.status}`; return null; }
+    const j = await res.json();
+    const text = clean((j?.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join(' '));
+    lastLlmStatus = 'passages_http_200';
+    if (!text || /NO_ANSWER/.test(text) || text.length < 10) return null;
+    return text;
+  } catch { return null; }
+}
+
 function fmtSources(list) {
   return list.slice(0, 3).map(s => `${s.title} (${s.url})`).join('; ');
 }
@@ -243,6 +267,13 @@ export async function answerWebSearch(params = {}, baseFn = null) {
   if (stack) addSrc(stack);
   wiki.slice(0, 2).forEach(addSrc);
   (news || []).slice(0, 2).forEach(addSrc);
+
+  // Grounded search unavailable (quota): answer from the retrieved passages with a plain LLM call.
+  const passages = [...(stack ? [stack] : []), ...wiki.slice(0, 4), ...(news || []).slice(0, 3)].filter(d => d && (d.text || d.title));
+  if (passages.length) {
+    const ctx = await answerFromPassages(q, passages);
+    if (ctx) return shape(q, 'Found', ctx, sources, 0.85, true);
+  }
 
   if (sents.length) {
     // order sources so the document the answer came from is first

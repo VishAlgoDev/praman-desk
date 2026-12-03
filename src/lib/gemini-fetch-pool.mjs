@@ -36,11 +36,12 @@ export function installGeminiPool(target = globalThis) {
       return origFetch(input, init);
     }
     const requested = m[2];
+    const variant = /google_search|googleSearch/.test(String(init?.body || '')) ? ':grounded' : '';
     const order = [requested, ...POOL.filter(x => x !== requested)];
     let last = null;
     for (const model of order) {
       if (init?.signal?.aborted) break;
-      if ((cooldownUntil.get(model) || 0) > Date.now()) continue;
+      if ((cooldownUntil.get(model + variant) || 0) > Date.now()) continue;
       let res;
       try {
         res = await origFetch(`${m[1]}${model}${m[3]}`, init);
@@ -50,7 +51,7 @@ export function installGeminiPool(target = globalThis) {
         continue;
       }
       if (res.status !== 429 && res.status !== 404 && res.status !== 503) return res;
-      cooldownUntil.set(model, Date.now() + (res.status === 429 ? 15 * 60_000 : 2 * 60_000));
+      cooldownUntil.set(model + variant, Date.now() + (res.status === 429 ? 15 * 60_000 : 2 * 60_000));
       last = res;
     }
     return last || origFetch(input, init);
