@@ -1,12 +1,12 @@
 {
   "previousRegistrationId": "6314",
   "registrationId": "6314",
-  "txHash": "0x5ecbe77b44f2b9661c51992c361c5243672b4695b847523260c2f3f9d81a07ce",
-  "blockNumber": 12264839,
+  "txHash": "0x774d6490e4108c2e13e63db7eb178015e5159e7143d49cd92b05a11018123726",
+  "blockNumber": 12265603,
   "diamond": "0x72a70e949362670Bf8bceAd24eFC5b8f950aa08b",
   "miner": "0x98021b20Efdb7ae2C57366010a6E0fDE207b4466",
-  "yamlUrl": "https://raw.githubusercontent.com/VishAlgoDev/praman-desk/6f59dd5c76f434746c021befe2b5b030ff477cfc/miner.yaml",
-  "yamlHash": "0x88b75002cc12bb19552200b9b71f439933f0ae06894b30a13f80aeba9e57b831",
+  "yamlUrl": "https://raw.githubusercontent.com/VishAlgoDev/praman-desk/9034a2591dd837211b3525a5cd8ae899fb99e168/miner.yaml",
+  "yamlHash": "0x0e26108d13e5e40dd73be0a60878cd847bb50e5579183fbc95a23aaa36ab42a3",
   "supportedIntents": [
     "GAME_RESULT_GENERAL",
     "AI_TEXT_DETECTION_GENERAL",
@@ -103,5 +103,5 @@
     "OPTIMAL_EXECUTION_ROUTE_GENERAL",
     "EVENT_OUTCOME_RESOLUTION_GENERAL"
   ],
-  "updatedAt": "2026-12-03T19:15:15.914Z"
+  "updatedAt": "2026-12-03T22:06:47.429Z"
 }

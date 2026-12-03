@@ -5,7 +5,7 @@ Buyers: procurement and accounts-payable teams running trade escrow (our worked 
 Live app (no wallet, no API key): https://praman-desk.vercel.app. Judge runbook: [JUDGE.md](JUDGE.md).
 Mining verification for Queensland sites: https://praman-desk.vercel.app/gold-rush.
 Telegraph miner: Devnode **#6314** (`praman-compliance-miner`, 94 bonded intents) on the Sepolia Diamond `0x72a70e949362670Bf8bceAd24eFC5b8f950aa08b`. Status: https://devnode.telegraphprotocol.com/api/miners/6314.
-Latest pin: tx `0x5ecbe77b44f2b9661c51992c361c5243672b4695b847523260c2f3f9d81a07ce`, block 12264839, `miner.yaml` at commit `6f59dd5` (current values in `evidence/miner-registration-live.json`).
+Latest pin: tx `0x774d6490e4108c2e13e63db7eb178015e5159e7143d49cd92b05a11018123726`, block 12265603, `miner.yaml` at commit `9034a25` (current values in `evidence/miner-registration-live.json`).
 MCP server (29 tools, no key): https://praman-desk.vercel.app/api/mcp. Setup: [CONNECT_YOUR_AGENT.md](CONNECT_YOUR_AGENT.md).
 Reproduce: `git clone https://github.com/VishAlgoDev/praman-desk.git && cd praman-desk && npm install && npm test`.
 Videos: [85 seconds](https://praman-desk.vercel.app/praman-s2.mp4) and [3 min 59 s](https://praman-desk.vercel.app/praman-desk-walkthrough.mp4).
