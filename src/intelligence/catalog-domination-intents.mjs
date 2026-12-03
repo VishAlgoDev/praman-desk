@@ -138,20 +138,87 @@ export async function reviewCode(params = {}) {
 // 3. CODE_PATCH_VERIFY_GENERAL
 export async function verifyCodePatch(params = {}) {
   const rawPatch = cleanStr(params.patch || params.diff || params.code || extractQuery(params));
-  if (!rawPatch) return failResp('CODE_PATCH_VERIFY_GENERAL', 'Supply a git diff, patch, or commit summary.');
+  if (!rawPatch) {
+    const msg = 'No patch diff, source code, or sandbox test log was supplied to verify.';
+    return okResp('CODE_PATCH_VERIFY_GENERAL', msg, { found: false, valid: false, passed: false, conclusion: 'neutral', verdict: 'insufficient_evidence', confidence: 0.6 });
+  }
   const patch = rawPatch.replace(/\\n/g, '\n');
+  const hasExplicitCodeOrDiff = /@@\s*-\d+(?:,\d+)?\s+\+\d+(?:,\d+)?\s*@@|^[-+][^-+\s]|diff --git|def\s+\w+\(|function\s+\w+\(|const\s+\w+\s*=|class\s+\w+|\s-\s+[^\n]+\s\+\s+[^\n]+/m.test(patch);
+  const testFailMatch = patch.match(/\b(\d+)\s+failed\b/i);
+  const testPassMatch = patch.match(/\b(\d+)\s+passed\b/i);
+  const explicitExitZero = /\bexited\s+(?:with\s+)?(?:code\s+)?0\b|\bexit\s+code\s+0\b|\b0\s+failed\b|\ball\s+\d+\s+tests?\s+passed\b/i.test(patch);
+  const explicitBuildFail = /\b(?:AssertionError|TypeError|SyntaxError|ReferenceError|BUILD\s+FAILED|COMPILATION\s+FAILED|exited\s+(?:with\s+)?(?:code\s+)?[1-9]|FAILED)\b/.test(patch) || (testFailMatch && Number(testFailMatch[1]) > 0);
+  const hasExecutionLog = Boolean(testFailMatch || testPassMatch || explicitExitZero || explicitBuildFail || /\b(?:pytest|jest|vitest|npm\s+test|cargo\s+test|go\s+test)\b.*(?:passed|failed|exit)/is.test(patch));
+
+  if (!hasExplicitCodeOrDiff && !hasExecutionLog) {
+    const msg = 'No patch diff, commit contents, or build/test execution output was provided; cannot verify compilation, defect fix, or regressions without inspecting actual code or sandbox logs.';
+    return okResp('CODE_PATCH_VERIFY_GENERAL', msg, {
+      found: false,
+      valid: false,
+      passed: false,
+      conclusion: 'neutral',
+      verdict: 'insufficient_evidence',
+      hunks: 0,
+      added: 0,
+      removed: 0,
+      confidence: 0.65
+    });
+  }
+
   const hunks = (patch.match(/@@\s*-\d+(?:,\d+)?\s+\+\d+(?:,\d+)?\s*@@/gm) || []).length;
-  const added = (patch.match(/^\+[^+]/gm) || []).length;
-  const removed = (patch.match(/^-[^-]/gm) || []).length;
+  let added = (patch.match(/^\+[^+]/gm) || []).length;
+  let removed = (patch.match(/^-[^-]/gm) || []).length;
+  if (added === 0 && /\s\+\s{1,}\S/.test(patch)) added = (patch.match(/\s\+\s{1,}[^\n+]/g) || []).length;
+  if (removed === 0 && /\s-\s{1,}\S/.test(patch)) removed = (patch.match(/\s-\s{1,}[^\n-]/g) || []).length;
   const hasTests = /\b(?:test|spec|assert|expect)\b/i.test(patch);
   const hasConflict = /<{7}|={7}|>{7}/.test(patch);
-  const removesGuardOrAuth = /^-[^\n]*(?:if\s*\(|require\s*\(|auth|verify|onlyOwner|return\s+null)/im.test(patch);
-  const valid = !hasConflict && (hunks > 0 || added > 0 || removed > 0);
-  const verdict = hasConflict || !valid ? 'invalid' : removesGuardOrAuth ? 'needs_review' : 'valid';
-  const summary = hasConflict
-    ? 'PATCH VERIFY (INVALID): Unresolved merge conflict markers detected (<<<<<<< / ======= / >>>>>>>).'
-    : `PATCH VERIFY (${verdict.toUpperCase()}): ${hunks} hunk(s), +${added}/-${removed} lines${removesGuardOrAuth ? ', warning: removes guard/check' : ''}, test coverage signal: ${hasTests ? 'present' : 'not detected'}.`;
-  return okResp('CODE_PATCH_VERIFY_GENERAL', summary, { valid: verdict === 'valid', verdict, hunks, added, removed, has_tests: hasTests, merge_conflict: hasConflict, confidence: 0.91 });
+  const removesGuardOrAuth = /(?:^|\s)-[^\n]*(?:if\s*\(|require\s*\(|auth|verify|onlyOwner|return\s+null)/im.test(patch);
+
+  if (hasConflict || explicitBuildFail) {
+    const reason = hasConflict
+      ? 'PATCH VERIFY (INVALID): Unresolved merge conflict markers detected (<<<<<<< / ======= / >>>>>>>).'
+      : `PATCH VERIFY (FAILED): Execution output reports build/test failures (${testFailMatch ? `${testFailMatch[1]} failed` : 'non-zero exit / exception'}).`;
+    return okResp('CODE_PATCH_VERIFY_GENERAL', reason, {
+      found: true,
+      valid: false,
+      passed: false,
+      conclusion: 'failure',
+      verdict: 'invalid',
+      hunks,
+      added,
+      removed,
+      has_tests: hasTests,
+      merge_conflict: hasConflict,
+      confidence: 0.94
+    });
+  }
+
+  let llmNote = null;
+  if (!hasExecutionLog) {
+    llmNote = await callGeminiFlash(
+      'You verify code patches strictly. Given a patch/diff snippet (and optional context), write ONE concise factual sentence describing what the patch changes and whether any obvious syntax/logic bug or regression stands out, ending with "Static inspection only; no build or test suite was executed." Do not invent test results.',
+      patch
+    );
+  }
+  const verdict = removesGuardOrAuth ? 'needs_review' : 'valid';
+  const passed = verdict === 'valid' && (hasExecutionLog ? !explicitBuildFail : true);
+  const staticSummary = llmNote
+    || `PATCH VERIFY (${verdict.toUpperCase()}): Parsed ${hunks} hunk(s) (+${added}/-${removed} edits)${removesGuardOrAuth ? ', warning: removes guard/auth check' : ''}. ${hasExecutionLog ? `Reported test signal: ${testPassMatch ? `${testPassMatch[1]} passed` : 'clean exit'}.` : 'Static inspection only; no build or test suite was executed in a sandbox.'}`;
+
+  return okResp('CODE_PATCH_VERIFY_GENERAL', staticSummary, {
+    found: true,
+    valid: verdict === 'valid',
+    passed,
+    conclusion: passed ? 'success' : 'neutral',
+    verdict,
+    hunks,
+    added,
+    removed,
+    has_tests: hasTests,
+    merge_conflict: false,
+    tests_executed: hasExecutionLog,
+    confidence: hasExecutionLog ? 0.94 : 0.82
+  });
 }
 
 // 4. REGRESSION_VERIFY_GENERAL

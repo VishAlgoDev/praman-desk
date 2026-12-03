@@ -899,14 +899,59 @@ function wantsFahrenheit(params = {}) {
   return /\b(?:fahrenheit|imperial)\b|°\s?F\b|\bdeg(?:rees)?\s*F\b|^\s*f\s*$/i.test(raw);
 }
 
+const CITY_GEOCODE_CACHE = new Map();
+
 async function geocodeCity(name) {
-  const res = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(name)}&count=10&language=en&format=json`, {
-    headers: UA,
-    signal: AbortSignal.timeout(3500)
-  });
-  if (!res.ok) throw new Error(`Geocoding error ${res.status}`);
-  const geo = await res.json();
-  return geo?.results || [];
+  const key = String(name || '').trim().toLowerCase();
+  if (!key) return [];
+  const cached = CITY_GEOCODE_CACHE.get(key);
+  if (cached && Date.now() - cached.at < 30 * 60_000) return cached.rows;
+
+  try {
+    const res = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(name)}&count=10&language=en&format=json`, {
+      headers: UA,
+      signal: AbortSignal.timeout(3500)
+    });
+    if (res.ok) {
+      const geo = await res.json().catch(() => null);
+      if (Array.isArray(geo?.results) && geo.results.length) {
+        CITY_GEOCODE_CACHE.set(key, { at: Date.now(), rows: geo.results });
+        return geo.results;
+      }
+    }
+  } catch {}
+
+  try {
+    const nomRes = await fetch(`https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(name)}&format=json&addressdetails=1&limit=5`, {
+      headers: { ...UA, 'Accept-Language': 'en' },
+      signal: AbortSignal.timeout(3500)
+    });
+    if (nomRes.ok) {
+      const nom = await nomRes.json().catch(() => null);
+      if (Array.isArray(nom) && nom.length) {
+        const mapped = nom.map(n => {
+          const addr = n.address || {};
+          return {
+            name: addr.city || addr.town || addr.village || String(n.display_name || name).split(',')[0].trim(),
+            admin1: addr.state || addr.region || undefined,
+            admin2: addr.county || undefined,
+            country: addr.country || undefined,
+            country_code: (addr.country_code || '').toUpperCase() || undefined,
+            latitude: Number(n.lat),
+            longitude: Number(n.lon),
+            population: Number(n.importance || 0) * 1e6,
+            timezone: 'auto'
+          };
+        }).filter(c => Number.isFinite(c.latitude) && Number.isFinite(c.longitude));
+        if (mapped.length) {
+          CITY_GEOCODE_CACHE.set(key, { at: Date.now(), rows: mapped });
+          return mapped;
+        }
+      }
+    }
+  } catch {}
+
+  return [];
 }
 
 export async function checkWeatherTemperature(params = {}) {
@@ -977,24 +1022,51 @@ export async function checkWeatherTemperature(params = {}) {
 
     const fcUrl = `https://api.open-meteo.com/v1/forecast?latitude=${top.latitude}&longitude=${top.longitude}&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,rain,weather_code,cloud_cover,wind_speed_10m,wind_direction_10m&timezone=${encodeURIComponent(top.timezone || 'auto')}`;
     const [fcRes, metar] = await Promise.all([
-      fetch(fcUrl, { headers: UA, signal: AbortSignal.timeout(3500) }),
+      fetch(fcUrl, { headers: UA, signal: AbortSignal.timeout(3500) }).catch(() => null),
       nearestMetarObservation(top.latitude, top.longitude).catch(() => null)
     ]);
-    if (!fcRes.ok && !metar) throw new Error(`Forecast error ${fcRes.status}`);
-    const fc = fcRes.ok ? await fcRes.json() : {};
-    const cur = fc?.current || {};
-    const modelC = roundNum(cur.temperature_2m, 1);
+    const fc = fcRes?.ok ? await fcRes.json().catch(() => ({})) : {};
+    let cur = fc?.current || {};
+    let modelC = cur.temperature_2m != null ? roundNum(cur.temperature_2m, 1) : null;
+    let metNoFallback = false;
+    if (modelC == null && !metar) {
+      try {
+        const metRes = await fetch(`https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=${Number(top.latitude).toFixed(4)}&lon=${Number(top.longitude).toFixed(4)}`, {
+          headers: UA,
+          signal: AbortSignal.timeout(3500)
+        });
+        if (metRes.ok) {
+          const mj = await metRes.json().catch(() => null);
+          const ts0 = mj?.properties?.timeseries?.[0];
+          const inst = ts0?.data?.instant?.details;
+          if (inst?.air_temperature != null) {
+            modelC = roundNum(inst.air_temperature, 1);
+            cur = {
+              temperature_2m: inst.air_temperature,
+              apparent_temperature: inst.air_temperature,
+              relative_humidity_2m: inst.relative_humidity ?? null,
+              wind_speed_10m: inst.wind_speed != null ? roundNum(inst.wind_speed * 3.6, 1) : null,
+              wind_direction_10m: inst.wind_from_direction ?? null,
+              cloud_cover: inst.cloud_area_fraction ?? null,
+              time: ts0.time
+            };
+            metNoFallback = true;
+          }
+        }
+      } catch {}
+    }
+    if (modelC == null && !metar) throw new Error(`Forecast unavailable (${fcRes?.status || 'timeout'})`);
     // Current air temperature = the nearest airport station observation (NOAA METAR);
-    // the Open-Meteo model value is kept for reference and used only if no station reports.
+    // the Open-Meteo / MET Norway model value is kept for reference and used only if no station reports.
     const tempC = metar ? roundNum(metar.temp_c, 1) : modelC;
     const tempF = tempC != null ? roundNum((tempC * 9) / 5 + 32, 1) : null;
-    const feelsC = roundNum(cur.apparent_temperature, 1);
+    const feelsC = cur.apparent_temperature != null ? roundNum(cur.apparent_temperature, 1) : tempC;
     const desc = WMO_WEATHER_DESC[Number(cur.weather_code)] || 'clear/mixed conditions';
     const placeLabel = [top.name, top.admin1, top.country].filter(Boolean).join(', ');
 
     const obsNote = metar
-      ? `Observed by station ${metar.icao} (${metar.name}, ${metar.distance_km} km away) at ${metar.observed_at} in its NOAA METAR report; Open-Meteo model reads ${modelC}°C.`
-      : `Open-Meteo model value at ${cur.time} (${fc.timezone || top.timezone}); no METAR station reported within 60 km.`;
+      ? `Observed by station ${metar.icao} (${metar.name}, ${metar.distance_km} km away) at ${metar.observed_at} in its NOAA METAR report${modelC != null ? `; model reads ${modelC}°C.` : '.'}`
+      : `${metNoFallback ? 'MET Norway Locationforecast' : 'Open-Meteo'} value at ${cur.time || new Date().toISOString()} (${fc.timezone || top.timezone}); no METAR station reported within 60 km.`;
     const summary = `${tempC}°C — Right now in ${placeLabel} it is ${tempC}°C (${tempF}°F) and ${desc}, feels like ${feelsC}°C. Humidity ${cur.relative_humidity_2m}%, wind ${cur.wind_speed_10m} km/h. ${obsNote}`;
 
     return {

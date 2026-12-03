@@ -1,6 +1,6 @@
 /**
  * Praman Desk x RugReceipt Reciprocal Integration Bridge
- * Connects RugReceipt (Issue #208 / Gajanand) with Praman Desk Compliance (Devnode #6164 / Sepolia Diamond)
+ * Connects RugReceipt (Issue #208 / Gajanand) with Praman Desk Compliance (Devnode #6314 / Sepolia Diamond; earlier proof receipts archived under #6164)
  *
  * Implements:
  * 1. Deep EVM smart contract & deployer address screening against OFAC SDN digital currency list

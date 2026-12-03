@@ -1,6 +1,6 @@
 /**
  * Praman Desk x FakeWatch Reciprocal Integration Bridge
- * Connects FakeWatch Domain Safety (Miner #42420) with Praman Desk Compliance & OFAC (Devnode #6164 / Sepolia Diamond)
+ * Connects FakeWatch Domain Safety (Miner #42420) with Praman Desk Compliance & OFAC (Devnode #6314 / Sepolia Diamond; earlier receipts archived under #6164)
  *
  * Implements the reciprocal counterparty shield:
  * 1. Checks invoice / dApp domain against FakeWatch & ScamSniffer feeds

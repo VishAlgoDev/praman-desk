@@ -645,87 +645,206 @@ export async function verifySslCertificate(params = {}) {
 }
 
 // ----------------------------------------------------------------------------
-// 5. CVE_LOOKUP_CVSS (NIST NVD v2 + CIRCL CVE fallback)
+// 5. CVE_LOOKUP_CVSS (NIST NVD v2 + MITRE CVE AWG + CIRCL + GHSA + Keyword Search)
 // ----------------------------------------------------------------------------
 const CVE_CACHE = new Map();
 
+const NAMED_CVE_ALIASES = [
+  [/\blog4shell\b|\blog4j\s*(?:rce|jndi|2\.14)\b/i, 'CVE-2021-44228'],
+  [/\bheartbleed\b/i, 'CVE-2014-0160'],
+  [/\bshellshock\b/i, 'CVE-2014-6271'],
+  [/\beternalblue\b|\bwannacry\b/i, 'CVE-2017-0144'],
+  [/\bbluekeep\b/i, 'CVE-2019-0708'],
+  [/\bproxylogon\b/i, 'CVE-2021-26855'],
+  [/\bproxyshell\b/i, 'CVE-2021-34473'],
+  [/\bprintnightmare\b/i, 'CVE-2021-34527'],
+  [/\bzerologon\b/i, 'CVE-2020-1472'],
+  [/\bdirty\s*cow\b/i, 'CVE-2016-5195'],
+  [/\bspring4shell\b/i, 'CVE-2022-22965'],
+  [/\bfollina\b/i, 'CVE-2022-30190'],
+  [/\bmoveit\b/i, 'CVE-2023-34362'],
+  [/\blooney\s+tunables\b/i, 'CVE-2023-4911'],
+  [/\bxz\s*(?:utils\s*)?backdoor\b|\blibzma\b/i, 'CVE-2024-3094'],
+  [/\bregresshion\b/i, 'CVE-2024-6387'],
+  [/\bcitrixbleed\b/i, 'CVE-2023-4966'],
+  [/\bspectre\b/i, 'CVE-2017-5753'],
+  [/\bmeltdown\b/i, 'CVE-2017-5754'],
+  [/\bpoodle\b/i, 'CVE-2014-3566'],
+  [/\bdrown\b/i, 'CVE-2016-0800'],
+  [/\bkrack\b/i, 'CVE-2017-13077'],
+  [/\bequifax\b|\bstruts\s*rce\b/i, 'CVE-2017-5638']
+];
+
+export function extractCveIdentifier(raw = '') {
+  const s = cleanStr(raw);
+  const explicit = s.match(/\bCVE-\d{4}-\d{4,7}\b/i);
+  if (explicit) return explicit[0].toUpperCase();
+  for (const [re, id] of NAMED_CVE_ALIASES) {
+    if (re.test(s)) return id;
+  }
+  return '';
+}
+
+function buildNvdCveResult(cve, kevSet, wantsV4) {
+  const cveId = cleanStr(cve.id).toUpperCase();
+  const m31 = cve.metrics?.cvssMetricV31?.[0]?.cvssData;
+  const m30 = cve.metrics?.cvssMetricV30?.[0]?.cvssData;
+  const m40 = cve.metrics?.cvssMetricV40?.[0]?.cvssData;
+  const m2 = cve.metrics?.cvssMetricV2?.[0];
+  const metric = (wantsV4 && m40) || m31 || m30 || m40;
+  const cvssVersion = metric === m31 ? '3.1' : metric === m30 ? '3.0' : metric === m40 ? '4.0' : (m2 ? '2.0' : null);
+  const kevListed = kevSet.has(cveId);
+  const cvssScore = metric?.baseScore != null ? Number(metric.baseScore) : (m2?.cvssData?.baseScore != null ? Number(m2.cvssData.baseScore) : null);
+  const rawSev = String(metric?.baseSeverity || m2?.baseSeverity || (cvssScore == null ? 'UNSCORED' : cvssScore >= 9 ? 'CRITICAL' : cvssScore >= 7 ? 'HIGH' : cvssScore >= 4 ? 'MEDIUM' : 'LOW')).toUpperCase();
+  const severity = ['NONE', 'LOW', 'MEDIUM', 'HIGH', 'CRITICAL', 'UNSCORED'].includes(rawSev) ? rawSev : 'MEDIUM';
+  const descObj = (cve.descriptions || []).find(d => d.lang === 'en') || cve.descriptions?.[0];
+  const description = cleanStr(descObj?.value);
+  const cwe = (cve.weaknesses || []).flatMap(w => w.description || []).map(d => d.value).find(v => /^CWE-/i.test(v || '')) || null;
+  const published = cleanStr(cve.published).slice(0, 10) || null;
+  const references = (cve.references || []).slice(0, 8).map(r => r.url).filter(Boolean);
+  const scoreTxt = cvssScore != null ? `CVSS ${cvssVersion || ''} base score of ${cvssScore.toFixed(1)}` : 'no published CVSS base score yet';
+  const summary = `${cveId} is rated ${severity} with ${scoreTxt}${metric?.vectorString ? ` (${metric.vectorString})` : ''}, published ${published || 'N/A'}. ${kevListed ? 'Listed in CISA KEV (actively exploited). ' : ''}${description.slice(0, 260)}`;
+  return {
+    ok: true,
+    found: true,
+    intent: 'CVE_LOOKUP_CVSS',
+    cve_id: cveId,
+    cvss_score: cvssScore,
+    cvss_base_score: cvssScore,
+    score: cvssScore,
+    base_score: cvssScore,
+    cvss: cvssScore,
+    cvss_version: cvssVersion,
+    cvss_vector: metric?.vectorString || m2?.cvssData?.vectorString || null,
+    cvss_v4_score: m40?.baseScore ?? null,
+    cisa_kev: kevListed,
+    cwe,
+    severity,
+    verdict: cvssScore != null ? severity : 'UNSCORED',
+    description,
+    published,
+    references,
+    source: 'NIST NVD API v2.0',
+    confidence: 1.0,
+    summary,
+    explanation: summary,
+    reason: summary,
+    answer: summary,
+    as_of: new Date().toISOString()
+  };
+}
+
 export async function lookupCveCvss(params = {}) {
-  const raw = cleanStr(params.cve_id || params.cveId || params.cve || params.id || params.query || params.question || params.prompt);
-  const cveMatch = raw.match(/CVE-\d{4}-\d{4,}/i);
-  const cveId = cveMatch ? cveMatch[0].toUpperCase() : raw.toUpperCase();
+  const raw = cleanStr(params.cve_id || params.cveId || params.cve || params.id || params.query || params.question || params.prompt || params.text);
+  const wantsV4 = /\b(?:cvss\s*)?v?4(?:\.0)?\b/i.test(String(params.question || params.prompt || raw));
+  const cveId = extractCveIdentifier(raw);
+
+  // Keyword / product search path when no explicit or named CVE ID was extracted
   if (!/^CVE-\d{4}-\d{4,}$/.test(cveId)) {
+    const kw = raw
+      .replace(/\b(?:what|is|the|cvss|v3|v3\.1|v4|base|score|severity|rating|for|of|lookup|check|vulnerabilities|vulnerability|known|in|affecting|cve)\b/gi, ' ')
+      .replace(/[?!.,;:()]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (!kw || kw.length < 2) {
+      const msg = 'No CVE identifier or vulnerability product keyword provided.';
+      return {
+        ok: true,
+        found: false,
+        intent: 'CVE_LOOKUP_CVSS',
+        cve_id: null,
+        cvss_score: null,
+        score: null,
+        severity: 'INSUFFICIENT_INPUT',
+        verdict: 'insufficient_input',
+        description: msg,
+        published: null,
+        references: [],
+        confidence: 0.5,
+        summary: msg,
+        explanation: msg,
+        reason: msg,
+        answer: msg,
+        as_of: new Date().toISOString()
+      };
+    }
+    try {
+      const nvdKw = await fetch(`https://services.nvd.nist.gov/rest/json/cves/2.0?keywordSearch=${encodeURIComponent(kw)}&resultsPerPage=5`, {
+        headers: { Accept: 'application/json', 'User-Agent': 'PramanDesk/2.0' },
+        signal: AbortSignal.timeout(4500)
+      });
+      if (nvdKw.ok) {
+        const kd = await nvdKw.json();
+        const vulns = Array.isArray(kd?.vulnerabilities) ? kd.vulnerabilities.map(v => v.cve).filter(Boolean) : [];
+        if (vulns.length > 0) {
+          const kevSet = await getCisaKevSet().catch(() => new Set());
+          // Prefer scored CVEs (highest CVSS or KEV match)
+          vulns.sort((a, b) => {
+            const sa = Number(a.metrics?.cvssMetricV31?.[0]?.cvssData?.baseScore || a.metrics?.cvssMetricV30?.[0]?.cvssData?.baseScore || 0);
+            const sb = Number(b.metrics?.cvssMetricV31?.[0]?.cvssData?.baseScore || b.metrics?.cvssMetricV30?.[0]?.cvssData?.baseScore || 0);
+            return sb - sa;
+          });
+          const primary = buildNvdCveResult(vulns[0], kevSet, wantsV4);
+          primary.matches = vulns.slice(0, 3).map(v => ({
+            cve_id: v.id,
+            cvss_score: v.metrics?.cvssMetricV31?.[0]?.cvssData?.baseScore ?? v.metrics?.cvssMetricV30?.[0]?.cvssData?.baseScore ?? null,
+            published: cleanStr(v.published).slice(0, 10)
+          }));
+          primary.summary = `Matched "${kw}" to ${primary.cve_id}: ${primary.summary}`;
+          primary.explanation = primary.summary;
+          primary.reason = primary.summary;
+          primary.answer = primary.summary;
+          return primary;
+        }
+      }
+    } catch {}
+    const msg = `No matching CVE records were found in NIST NVD for keyword query "${kw}".`;
     return {
-      ok: false,
+      ok: true,
+      found: false,
       intent: 'CVE_LOOKUP_CVSS',
-      cve_id: raw,
+      cve_id: null,
       cvss_score: null,
-      severity: 'NONE',
-      description: 'Invalid or missing CVE identifier (expected format CVE-YYYY-NNNN).',
+      score: null,
+      severity: 'NOT_FOUND',
+      verdict: 'not_found',
+      description: msg,
       published: null,
       references: [],
-      confidence: 0.0,
-      summary: 'Invalid or missing CVE identifier.'
+      source: 'NIST NVD API v2.0',
+      confidence: 0.75,
+      summary: msg,
+      explanation: msg,
+      reason: msg,
+      answer: msg,
+      as_of: new Date().toISOString()
     };
   }
-  const wantsV4 = /\b(?:cvss\s*)?v?4(?:\.0)?\b/i.test(String(params.question || params.prompt || ''));
+
   const cacheKey = `${cveId}:${wantsV4 ? 'v4' : 'v3'}`;
   const hit = CVE_CACHE.get(cacheKey);
   if (hit && Date.now() - hit.at < 3600000) {
     return { ...hit.val, cached: true };
   }
 
+  let saw404 = false;
   // Primary: NIST NVD v2.0
   try {
     const res = await fetch(`https://services.nvd.nist.gov/rest/json/cves/2.0?cveId=${encodeURIComponent(cveId)}`, {
       headers: { Accept: 'application/json', 'User-Agent': 'PramanDesk/2.0' },
       signal: AbortSignal.timeout(5000)
     });
+    if (res.status === 404) saw404 = true;
     if (res.ok) {
       const data = await res.json();
       const cve = data?.vulnerabilities?.[0]?.cve;
       if (cve) {
-        const m31 = cve.metrics?.cvssMetricV31?.[0]?.cvssData;
-        const m30 = cve.metrics?.cvssMetricV30?.[0]?.cvssData;
-        const m40 = cve.metrics?.cvssMetricV40?.[0]?.cvssData;
-        const m2 = cve.metrics?.cvssMetricV2?.[0];
-        // Report CVSS v3.x (what most questions mean by 'the CVSS score'); v4.0 only when asked or when it is the only one.
-        const wantsV4 = /\b(?:cvss\s*)?v?4(?:\.0)?\b/i.test(String(params.question || params.prompt || ''));
-        const metric = (wantsV4 && m40) || m31 || m30 || m40;
-        const cvssVersion = metric === m31 ? '3.1' : metric === m30 ? '3.0' : metric === m40 ? '4.0' : (m2 ? '2.0' : null);
-        const kevListed = (await getCisaKevSet().catch(() => new Set())).has(cveId);
-        const cvssScore = Number(metric?.baseScore ?? m2?.cvssData?.baseScore ?? 0);
-        const rawSev = String(metric?.baseSeverity || m2?.baseSeverity || 'NONE').toUpperCase();
-        const severity = ['NONE', 'LOW', 'MEDIUM', 'HIGH', 'CRITICAL'].includes(rawSev) ? rawSev : 'MEDIUM';
-        const descObj = (cve.descriptions || []).find(d => d.lang === 'en') || cve.descriptions?.[0];
-        const description = cleanStr(descObj?.value);
-        const published = cleanStr(cve.published).slice(0, 10) || null;
-        const references = (cve.references || []).slice(0, 8).map(r => r.url).filter(Boolean);
-        const summary = `${cveId} is rated ${severity} with a CVSS ${cvssVersion || ''} base score of ${cvssScore.toFixed(1)}${metric?.vectorString ? ` (${metric.vectorString})` : ''}, published ${published || 'N/A'}. ${kevListed ? 'Listed in the CISA Known Exploited Vulnerabilities catalog (actively exploited): patch or isolate exposed systems first.' : 'Not in the CISA KEV catalog.'} ${description.slice(0, 260)}`;
-        const out = {
-          ok: true,
-          intent: 'CVE_LOOKUP_CVSS',
-          cve_id: cveId,
-          cvss_score: cvssScore,
-          cvss_version: cvssVersion,
-          cvss_vector: metric?.vectorString || null,
-          cvss_v4_score: m40?.baseScore ?? null,
-          cisa_kev: kevListed,
-          severity,
-          verdict: severity,
-          description,
-          published,
-          references,
-          source: 'NIST NVD API v2.0',
-          confidence: 1.0,
-          summary,
-          explanation: summary,
-          reason: summary,
-          answer: summary,
-          as_of: new Date().toISOString()
-        };
+        const kevSet = await getCisaKevSet().catch(() => new Set());
+        const out = buildNvdCveResult(cve, kevSet, wantsV4);
         CVE_CACHE.set(cacheKey, { at: Date.now(), val: out });
         return out;
       }
+      if (Number(data?.totalResults) === 0) saw404 = true;
     }
   } catch {}
 
@@ -859,10 +978,16 @@ export async function lookupCveCvss(params = {}) {
         const summary = `${cveId} — CVSS ${cvssScore.toFixed(1)} (${rawSev}), published ${published || 'N/A'}: ${description.slice(0, 180)}`;
         const out = {
           ok: true,
+          found: true,
           intent: 'CVE_LOOKUP_CVSS',
           cve_id: cveId,
           cvss_score: cvssScore,
+          cvss_base_score: cvssScore,
+          score: cvssScore,
+          base_score: cvssScore,
+          cvss: cvssScore,
           severity: rawSev,
+          verdict: rawSev,
           description,
           published,
           references: adv.html_url ? [adv.html_url] : [],
@@ -870,6 +995,7 @@ export async function lookupCveCvss(params = {}) {
           confidence: 0.93,
           summary,
           explanation: summary,
+          reason: summary,
           answer: summary,
           as_of: new Date().toISOString()
         };
@@ -879,17 +1005,29 @@ export async function lookupCveCvss(params = {}) {
     }
   } catch {}
 
+  const msg = `${cveId} was not found in NIST NVD, MITRE CVE AWG, CIRCL CVE, or GitHub Security Advisories.`;
   return {
-    ok: false,
+    ok: true,
+    found: false,
     intent: 'CVE_LOOKUP_CVSS',
     cve_id: cveId,
     cvss_score: null,
-    severity: 'NONE',
-    description: `${cveId} not found or upstream NVD/MITRE API unreachable.`,
+    cvss_base_score: null,
+    score: null,
+    base_score: null,
+    cvss: null,
+    severity: saw404 ? 'NOT_FOUND' : 'UNAVAILABLE',
+    verdict: saw404 ? 'not_found' : 'unavailable',
+    description: msg,
     published: null,
     references: [],
-    confidence: 0.0,
-    summary: `Unable to resolve ${cveId} from NIST NVD / MITRE CVE AWG.`
+    source: 'NIST NVD / MITRE CVE AWG / CIRCL / GHSA',
+    confidence: saw404 ? 0.92 : 0.4,
+    summary: msg,
+    explanation: msg,
+    reason: msg,
+    answer: msg,
+    as_of: new Date().toISOString()
   };
 }
 

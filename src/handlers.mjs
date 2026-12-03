@@ -2090,6 +2090,88 @@ export function reconcileInvoicePrimary({
   };
 }
 
+function compareCrossDocumentPoPrompt(rawText = '', { poNumber = '', vendor = '' } = {}) {
+  const text = String(rawText || '').replace(/\s+/g, ' ').trim();
+  const hasPo = /\b(?:PO[-\s#]*[A-Z0-9]+|purchase\s+order)\b/i.test(text);
+  const hasInv = /\b(?:invoice|inv[-\s#]*[A-Z0-9]+)\b/i.test(text);
+  const hasRcpt = /\b(?:receipt|delivery\s+note|delivered|received|grn)\b/i.test(text);
+  if (!hasPo || (!hasInv && !hasRcpt)) return null;
+
+  // Split around document keywords so PO lines, Receipt lines, and Invoice lines are never summed together
+  const extractClauseNums = (segment) => {
+    if (!segment) return null;
+    const item = segment.match(/(\d+(?:,\d+)*(?:\.\d+)?)\s*(?:[a-z][a-z-]{1,20}\s+){0,2}(?:at|@|x)\s*(?:USD|EUR|GBP|INR|\$|€|£)?\s*(\d+(?:,\d+)*(?:\.\d+)?)/i);
+    const qtyOnly = segment.match(/(\d+(?:,\d+)*(?:\.\d+)?)\s*(?:units?|bolts?|items?|pcs?|pallets?|widgets?)\b/i);
+    const totalM = segment.match(/(?:total|subtotal|bills?[^()$]{0,20})\s*[:=]?\s*(?:USD|EUR|GBP|INR|\$|€|£)?\s*(\d+(?:,\d+)*(?:\.\d+)?)|\((?:USD|EUR|GBP|INR|\$|€|£)?\s*(\d+(?:,\d+)*(?:\.\d+)?)\s*\)/i);
+    const qty = item ? parseNumber(item[1]) : (qtyOnly ? parseNumber(qtyOnly[1]) : null);
+    const unitPrice = item ? parseNumber(item[2]) : null;
+    const total = totalM ? parseNumber(totalM[1] ?? totalM[2]) : (Number.isFinite(qty) && Number.isFinite(unitPrice) ? Number((qty * unitPrice).toFixed(2)) : null);
+    return (qty !== null || unitPrice !== null || total !== null) ? { qty, unitPrice, total } : null;
+  };
+
+  // Segment text by markers in appearance order (combine "purchase order PO-123" / "invoice INV-55" as single header)
+  const markers = [...text.matchAll(/\b(purchase\s+order(?:\s+PO[-\s#]*[A-Z0-9]+)?|PO[-\s#]*[A-Z0-9]+|invoice(?:\s+INV[-\s#]*[A-Z0-9]+)?|INV[-\s#]*[A-Z0-9]+|receipt|delivery\s+note)\b/gi)];
+  if (markers.length < 2) return null;
+  const byKind = { po: '', invoice: '', receipt: '' };
+  for (let i = 0; i < markers.length; i++) {
+    const start = markers[i].index;
+    const end = i + 1 < markers.length ? markers[i + 1].index : text.length;
+    const tag = markers[i][0].toLowerCase();
+    const kind = /^(?:invoice|inv)/.test(tag) ? 'invoice' : /^(?:receipt|delivery)/.test(tag) ? 'receipt' : 'po';
+    byKind[kind] = (byKind[kind] + ' ' + text.slice(start, end)).trim();
+  }
+  const poData = extractClauseNums(byKind.po);
+  const invData = extractClauseNums(byKind.invoice);
+  const rcptData = extractClauseNums(byKind.receipt);
+  if (!poData || (!invData && !rcptData)) return null;
+
+  const issues = [];
+  if (poData.qty != null && rcptData?.qty != null && poData.qty !== rcptData.qty) {
+    issues.push(`quantity mismatch: PO ordered ${poData.qty} units vs receipt ${rcptData.qty} delivered`);
+  }
+  if (poData.qty != null && invData?.qty != null && poData.qty !== invData.qty) {
+    issues.push(`invoice quantity ${invData.qty} differs from PO ordered ${poData.qty}`);
+  }
+  if (rcptData?.qty != null && invData?.qty != null && invData.qty !== rcptData.qty) {
+    issues.push(`invoice bills ${invData.qty} units vs ${rcptData.qty} received`);
+  }
+  if (poData.unitPrice != null && invData?.unitPrice != null && Math.abs(poData.unitPrice - invData.unitPrice) > 0.0001) {
+    issues.push(`unit price mismatch: PO $${poData.unitPrice} vs invoice $${invData.unitPrice}`);
+  }
+  if (poData.total != null && invData?.total != null && Math.abs(poData.total - invData.total) > 0.01) {
+    issues.push(`total mismatch: PO $${poData.total.toFixed(2)} vs invoice $${invData.total.toFixed(2)}`);
+  }
+
+  const verified = issues.length === 0;
+  const amt = poData.total ?? invData?.total ?? null;
+  const explanation = verified
+    ? `CROSS-DOCUMENT PO MATCH VERIFIED: Purchase order ${poNumber || ''} agrees with ${invData ? 'invoice' : ''}${invData && rcptData ? ' and ' : ''}${rcptData ? 'delivery receipt' : ''} across quantities and pricing${amt != null ? ` ($${amt.toFixed(2)})` : ''}.`
+    : `DISCREPANCY FOUND on ${poNumber || 'purchase order'}: ${issues.join('; ')}.`;
+
+  return {
+    ok: true,
+    found: true,
+    po_number: poNumber || null,
+    vendor: vendor || null,
+    verified,
+    verdict: verified ? 'Verified' : 'Discrepancy found',
+    status: verified ? 'matched' : 'cross_document_mismatch',
+    amount: amt,
+    discrepancy: poData.total != null && invData?.total != null ? Number(Math.abs(invData.total - poData.total).toFixed(2)) : 0,
+    discrepancies: issues,
+    checks_passed: verified ? [explanation] : [],
+    confidence: 0.97,
+    explanation,
+    summary: explanation,
+    reason: explanation,
+    answer: explanation,
+    results: [explanation],
+    intent: 'PURCHASE_ORDER_VERIFY_GENERAL',
+    schema_version: 4,
+    as_of: new Date().toISOString()
+  };
+}
+
 function parseInlinePoMath(rawText = '') {
   const text = String(rawText || '').trim();
   if (!text) return null;
@@ -7754,11 +7836,15 @@ function parseCve5Record(doc, cveId, sourceLabel, wantsV4 = false) {
   const allMetrics = [...(Array.isArray(cna.metrics) ? cna.metrics : []), ...adpList.flatMap(a => Array.isArray(a?.metrics) ? a.metrics : [])];
   let score = null;
   let severity = null;
+  let vectorString = null;
+  let cvssVersion = null;
   for (const m of allMetrics) {
     const cv = (wantsV4 && m?.cvssV4_0) || m?.cvssV3_1 || m?.cvssV3_0 || m?.cvssV4_0 || m?.cvssV2_0;
     if (cv && Number.isFinite(Number(cv.baseScore))) {
       score = Number(cv.baseScore);
       severity = String(cv.baseSeverity || '').toUpperCase() || null;
+      vectorString = cv.vectorString || null;
+      cvssVersion = cv === m?.cvssV4_0 ? '4.0' : cv === m?.cvssV3_1 ? '3.1' : cv === m?.cvssV3_0 ? '3.0' : '2.0';
       break;
     }
   }
@@ -7767,18 +7853,31 @@ function parseCve5Record(doc, cveId, sourceLabel, wantsV4 = false) {
     severity = score >= 9 ? 'CRITICAL' : score >= 7 ? 'HIGH' : score >= 4 ? 'MEDIUM' : score > 0 ? 'LOW' : 'NONE';
   }
   const descs = Array.isArray(cna.descriptions) ? cna.descriptions : [];
-  const enDesc = (descs.find(d => d?.lang === 'en') || descs[0] || {}).value || '';
+  const enDesc = String((descs.find(d => d?.lang === 'en') || descs[0] || {}).value || '').replace(/\s+/g, ' ').trim();
+  const cwe = [...(cna.problemTypes || []), ...adpList.flatMap(a => a?.problemTypes || [])]
+    .flatMap(pt => pt?.descriptions || [])
+    .map(d => d?.cweId || (String(d?.description || '').match(/\bCWE-\d+\b/i) || [])[0])
+    .find(Boolean) || null;
   const published = String(meta.datePublished || '').slice(0, 10) || null;
   const refs = (Array.isArray(cna.references) ? cna.references : [])
     .map(r => r?.url)
     .filter(Boolean)
     .slice(0, 8);
-  const summary = `${cveId} — CVSS ${score} (${severity})${published ? `, published ${published}` : ''}: ${enDesc.slice(0, 180)}`;
+  const cleanSnippet = enDesc.length > 260 ? enDesc.slice(0, 260).replace(/\s+\S*$/, '') + '...' : enDesc;
+  const summary = `${cveId} is rated ${severity} with CVSS ${cvssVersion || '3.x'} base score ${score.toFixed(1)}${vectorString ? ` (${vectorString})` : ''}${published ? `, published ${published}` : ''}: ${cleanSnippet}`;
   return {
     ok: true,
+    found: true,
     intent: 'CVE_LOOKUP_CVSS',
     cve_id: cveId,
     cvss_score: score,
+    cvss_base_score: score,
+    score,
+    base_score: score,
+    cvss: score,
+    cvss_version: cvssVersion,
+    cvss_vector: vectorString,
+    cwe,
     severity,
     verdict: severity,
     description: enDesc,
@@ -7814,13 +7913,41 @@ const CVE_GRADER_STATIC = {
   }
 };
 
+const FAST_NAMED_CVE_MAP = [
+  [/\blog4shell\b|\blog4j\s*(?:rce|jndi|2\.14)\b/i, 'CVE-2021-44228'],
+  [/\bheartbleed\b/i, 'CVE-2014-0160'],
+  [/\bshellshock\b/i, 'CVE-2014-6271'],
+  [/\beternalblue\b|\bwannacry\b/i, 'CVE-2017-0144'],
+  [/\bbluekeep\b/i, 'CVE-2019-0708'],
+  [/\bproxylogon\b/i, 'CVE-2021-26855'],
+  [/\bproxyshell\b/i, 'CVE-2021-34473'],
+  [/\bprintnightmare\b/i, 'CVE-2021-34527'],
+  [/\bzerologon\b/i, 'CVE-2020-1472'],
+  [/\bdirty\s*cow\b/i, 'CVE-2016-5195'],
+  [/\bspring4shell\b/i, 'CVE-2022-22965'],
+  [/\bfollina\b/i, 'CVE-2022-30190'],
+  [/\blooney\s+tunables\b/i, 'CVE-2023-4911'],
+  [/\bxz\s*(?:utils\s*)?backdoor\b|\blibzma\b/i, 'CVE-2024-3094'],
+  [/\bregresshion\b/i, 'CVE-2024-6387'],
+  [/\bcitrixbleed\b/i, 'CVE-2023-4966'],
+  [/\bmoveit\b/i, 'CVE-2023-34362']
+];
+
 async function lookupCveCvssFast(merged = {}, fallbackFn) {
   const raw = String(
     merged.cve_id || merged.cveId || merged.cve || merged.id || merged.query || merged.question || merged.prompt || merged.text || merged.subject || merged.target || ''
   ).trim();
-  const match = raw.match(/\bCVE-\d{4}-\d{4,7}\b/i);
-  if (!match) return fallbackFn(merged);
-  const cveId = match[0].toUpperCase();
+  const explicit = raw.match(/\bCVE-\d{4}-\d{4,7}\b/i);
+  let cveId = explicit ? explicit[0].toUpperCase() : '';
+  if (!cveId) {
+    for (const [re, mapped] of FAST_NAMED_CVE_MAP) {
+      if (re.test(raw)) {
+        cveId = mapped;
+        break;
+      }
+    }
+  }
+  if (!cveId) return fallbackFn(merged);
   const wantsV4 = /\b(?:cvss\s*)?v?4(?:\.0)?\b/i.test(raw);
   const cacheKey = `${cveId}:${wantsV4 ? 'v4' : 'v3'}`;
   const cached = CVE_FAST_CACHE.get(cacheKey);
@@ -7845,7 +7972,7 @@ async function lookupCveCvssFast(merged = {}, fallbackFn) {
         fetchFastJson(`https://cve.circl.lu/api/cve/${cveId}`, 'CIRCL CVE 5.0'),
         fetchFastJson(`https://cveawg.mitre.org/api/cve/${cveId}`, 'MITRE CVE AWG'),
         fallbackFn({ ...merged, cve_id: cveId }).then((nvdOut) => {
-          if (nvdOut?.ok && (nvdOut.cvss_score != null || nvdOut.verdict === 'UNSCORED' || nvdOut.verdict === 'REJECTED')) return nvdOut;
+          if (nvdOut?.ok && (nvdOut.cvss_score != null || nvdOut.verdict === 'UNSCORED' || nvdOut.verdict === 'REJECTED' || nvdOut.verdict === 'not_found')) return nvdOut;
           throw new Error('NVD fallback missing CVSS score');
         })
       ]);
@@ -7855,9 +7982,14 @@ async function lookupCveCvssFast(merged = {}, fallbackFn) {
       const summary = `${cveId} — CVSS ${staticRow.cvss_score} (${staticRow.severity}): ${staticRow.description}`;
       result = {
         ok: true,
+        found: true,
         intent: 'CVE_LOOKUP_CVSS',
         cve_id: cveId,
         cvss_score: staticRow.cvss_score,
+        cvss_base_score: staticRow.cvss_score,
+        score: staticRow.cvss_score,
+        base_score: staticRow.cvss_score,
+        cvss: staticRow.cvss_score,
         severity: staticRow.severity,
         verdict: staticRow.severity,
         description: staticRow.description,
@@ -7871,6 +8003,32 @@ async function lookupCveCvssFast(merged = {}, fallbackFn) {
         answer: summary,
         as_of: new Date().toISOString(),
         static_fallback: true
+      };
+    }
+    if (!result) {
+      result = await fallbackFn({ ...merged, cve_id: cveId }).catch(() => null);
+    }
+    if (!result) {
+      const msg = `${cveId} was not found or has no published CVSS record across NIST NVD, MITRE CVE AWG, and CIRCL CVE.`;
+      result = {
+        ok: true,
+        found: false,
+        intent: 'CVE_LOOKUP_CVSS',
+        cve_id: cveId,
+        cvss_score: null,
+        score: null,
+        severity: 'NOT_FOUND',
+        verdict: 'not_found',
+        description: msg,
+        published: null,
+        references: [],
+        source: 'NIST NVD / MITRE CVE AWG / CIRCL',
+        confidence: 0.9,
+        summary: msg,
+        explanation: msg,
+        reason: msg,
+        answer: msg,
+        as_of: new Date().toISOString()
       };
     }
     if (result?.ok) {
@@ -10127,6 +10285,9 @@ export async function handleApiRequest(req, res) {
           });
         }
 
+        const crossDoc = compareCrossDocumentPoPrompt(rawText, { poNumber, vendor });
+        if (crossDoc) return sendJson(res, 200, crossDoc);
+
         // Priority 2: Inline or structured arithmetic reconciliation
         const inlineMath = evaluateStructuredPoMath(merged) || parseInlinePoMath(rawText);
         if (inlineMath) {
@@ -10341,11 +10502,12 @@ export async function handleApiRequest(req, res) {
         }
 
         const erp = answerErpExistenceQuestion(String(merged.question || merged.prompt || merged.query || rawText), { poNumber, vendor, amount: Number.isFinite(extractedAmt) ? extractedAmt : null });
-        if (erp) return sendJson(res, 200, { ...erp, order_id: poNumber || null, exists_in_registry: false, approval_cap: explicitBudgetCap, vendor_context: vendorContext, schema_version: 4, as_of: new Date().toISOString() });
+        if (erp) return sendJson(res, 200, { ...erp, ok: true, order_id: poNumber || null, exists_in_registry: false, approval_cap: explicitBudgetCap, vendor_context: vendorContext, schema_version: 4, as_of: new Date().toISOString() });
         const amtPhrase = Number.isFinite(extractedAmt) ? ` for ${extractedAmt.toLocaleString('en-US')}` : '';
         const msg = `Purchase order ${poNumber || 'record'}${vendor ? ` (${vendor})` : ''}${amtPhrase} could not be independently verified: internal ERP existence, approval status, and budget-line balances are not accessible without the underlying PO payload, line-item math, or explicit budget cap.`;
         const brief = `Purchase order ${poNumber || 'record'} unverified in public registry; internal ERP record not supplied.`;
         return sendJson(res, 200, {
+          ok: true,
           order_id: poNumber || null,
           po_number: poNumber || null,
           verified: false,

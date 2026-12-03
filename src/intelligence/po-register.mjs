@@ -54,10 +54,11 @@ export function answerErpExistenceQuestion(text, { poNumber = '', vendor = '', a
   const tp = /transfer\s+pric|arm'?s\s+length|intercompany|cost[\s-]plus|MISA|ZT01/i.test(t);
   const summary = `UNVERIFIED: purchase order ${poNumber || '(unnumbered)'}${vendor ? ` for ${vendor}` : ''} cannot be confirmed from what was supplied. This check reads the documents provided, not your ERP or the vendor's systems, and no PO record, approval log or budget report was included, so ${asks.join(', ') || 'the internal PO facts'} cannot be independently confirmed. To verify, supply the PO export (number, vendor, line items, total, status, approver, cost centre/budget line) or the approval history; I can then check line math, the total, approval against the delegation limit, and remaining budget.${tp ? ' For intercompany / transfer-pricing checks (MISA, OECD Arm\'s Length Principle, SAP condition ZT01): a Cost-Plus markup cannot be verified from a PO summary alone — you must inspect the executed Master Intercompany Services Agreement, active SAP condition table ZT01, underlying cost base, and OECD comparable-margin benchmarking study.' : ''}`;
   return {
+    ok: true,
     po_number: poNumber || null,
     vendor: vendor || null,
     verified: false,
-    found: true,
+    found: false,
     verdict: 'Unverified',
     status: 'unverified',
     amount,

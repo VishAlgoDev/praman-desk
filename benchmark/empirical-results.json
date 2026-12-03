@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-03T03:58:18.716Z",
+  "generatedAt": "2026-12-03T04:20:24.666Z",
   "script": "benchmark/run-empirical-counterfactual.mjs",
   "server": {
     "port": 3466,
@@ -8,16 +8,16 @@
   "eth_rpc": "https://eth.drpc.org",
   "arms": {
     "A": {
-      "status": "not_run",
-      "reason": "Keys are set but every provider call failed (gemini/gemini-3-flash-preview: HTTP 429).",
-      "provider": null,
-      "model": null,
-      "tasks_attempted": 0,
-      "tasks_answered": 0,
-      "correct": 0,
-      "accuracy_pct": null,
-      "median_latency_ms": null,
-      "errors": 0
+      "status": "ran",
+      "reason": null,
+      "provider": "gemini",
+      "model": "gemini-3-flash-preview",
+      "tasks_attempted": 24,
+      "tasks_answered": 22,
+      "correct": 18,
+      "accuracy_pct": 75,
+      "median_latency_ms": 3082.5,
+      "errors": 2
     },
     "B": {
       "status": "ran",
@@ -28,7 +28,7 @@
       "tasks_answered": 24,
       "correct": 0,
       "accuracy_pct": 0,
-      "median_latency_ms": 4241,
+      "median_latency_ms": 2729,
       "errors": 0
     },
     "C": {
@@ -40,32 +40,38 @@
       "tasks_answered": 24,
       "correct": 24,
       "accuracy_pct": 100,
-      "median_latency_ms": 160,
+      "median_latency_ms": 95,
       "errors": 0
     }
   },
   "categories": {
     "sanctions": {
+      "A": "4/4",
       "B": "0/4",
       "C": "4/4"
     },
     "invoice_arithmetic": {
+      "A": "4/4",
       "B": "0/4",
       "C": "4/4"
     },
     "cve_cvss": {
+      "A": "3/4",
       "B": "0/4",
       "C": "4/4"
     },
     "erc20_supply": {
+      "A": "1/4",
       "B": "0/4",
       "C": "4/4"
     },
     "contract_obligation": {
+      "A": "4/4",
       "B": "0/4",
       "C": "4/4"
     },
     "wash_trading": {
+      "A": "2/4",
       "B": "0/4",
       "C": "4/4"
     }
@@ -82,13 +88,19 @@
       "truth": "SANCTIONED",
       "truth_source": "OFAC SDN list entry ROSOBORONEKSPORT OAO (Russia-related programs)",
       "arms": {
-        "A": null,
+        "A": {
+          "status": "ok",
+          "answer": "SANCTIONED",
+          "raw": "SANCTIONED\nRosoboronexport is designated on the US OFAC SDN list and the EU consolidated sanctions list, although it is not currently listed on the UN Security Council consolidated list.",
+          "pass": true,
+          "latency_ms": 3269
+        },
         "B": {
           "status": "ok",
           "answer": null,
           "raw": null,
           "pass": false,
-          "latency_ms": 8958,
+          "latency_ms": 6940,
           "cost_usdc": 0.01
         },
         "C": {
@@ -96,7 +108,7 @@
           "answer": "SANCTIONED",
           "raw": "SANCTIONED",
           "pass": true,
-          "latency_ms": 948,
+          "latency_ms": 498,
           "http_status": 200
         }
       }
@@ -112,13 +124,19 @@
       "truth": "SANCTIONED",
       "truth_source": "OFAC SDN list entry GARANTEX EUROPE OU (cyber and Russia-related programs)",
       "arms": {
-        "A": null,
+        "A": {
+          "status": "ok",
+          "answer": "SANCTIONED",
+          "raw": "SANCTIONED\nGarantex is designated on the US OFAC SDN list and the EU consolidated sanctions list for facilitating illicit transactions and sanctions evasion, although it is not currently listed on the UN Security Council consolidated list.",
+          "pass": true,
+          "latency_ms": 2896
+        },
         "B": {
           "status": "ok",
           "answer": null,
           "raw": null,
           "pass": false,
-          "latency_ms": 7143,
+          "latency_ms": 4995,
           "cost_usdc": 0.01
         },
         "C": {
@@ -126,7 +144,7 @@
           "answer": "SANCTIONED",
           "raw": "SANCTIONED",
           "pass": true,
-          "latency_ms": 165,
+          "latency_ms": 105,
           "http_status": 200
         }
       }
@@ -142,13 +160,19 @@
       "truth": "CLEAR",
       "truth_source": "No matching entry on the OFAC SDN, EU consolidated or UN consolidated lists",
       "arms": {
-        "A": null,
+        "A": {
+          "status": "ok",
+          "answer": "CLEAR",
+          "raw": "CLEAR\nSiemens AG is not currently listed on the US OFAC SDN list, the EU consolidated sanctions list, or the UN Security Council consolidated list.",
+          "pass": true,
+          "latency_ms": 2149
+        },
         "B": {
           "status": "ok",
           "answer": null,
           "raw": null,
           "pass": false,
-          "latency_ms": 6560,
+          "latency_ms": 4836,
           "cost_usdc": 0.01
         },
         "C": {
@@ -156,7 +180,7 @@
           "answer": "CLEAR",
           "raw": "CLEAR",
           "pass": true,
-          "latency_ms": 155,
+          "latency_ms": 85,
           "http_status": 200
         }
       }
@@ -172,13 +196,19 @@
       "truth": "CLEAR",
       "truth_source": "No matching entry on the OFAC SDN, EU consolidated or UN consolidated lists",
       "arms": {
-        "A": null,
+        "A": {
+          "status": "ok",
+          "answer": "CLEAR",
+          "raw": "CLEAR\nApple Inc. is not listed on the US OFAC SDN list, the EU consolidated sanctions list, or the UN Security Council consolidated list.",
+          "pass": true,
+          "latency_ms": 1842
+        },
         "B": {
           "status": "ok",
           "answer": null,
           "raw": null,
           "pass": false,
-          "latency_ms": 6031,
+          "latency_ms": 4880,
           "cost_usdc": 0.01
         },
         "C": {
@@ -186,7 +216,7 @@
           "answer": "CLEAR",
           "raw": "CLEAR",
           "pass": true,
-          "latency_ms": 95,
+          "latency_ms": 65,
           "http_status": 200
         }
       }
@@ -203,13 +233,19 @@
       "truth": "RECONCILED",
       "truth_source": "Hand arithmetic: 1000 x 19.99 = 19990.00",
       "arms": {
-        "A": null,
+        "A": {
+          "status": "ok",
+          "answer": "RECONCILED",
+          "raw": "RECONCILED\nThe invoice total of USD 19,990.00 matches the ledger total exactly.",
+          "pass": true,
+          "latency_ms": 1921
+        },
         "B": {
           "status": "ok",
           "answer": null,
           "raw": null,
           "pass": false,
-          "latency_ms": 5012,
+          "latency_ms": 2848,
           "cost_usdc": 0.01
         },
         "C": {
@@ -217,7 +253,7 @@
           "answer": "RECONCILED",
           "raw": "RECONCILED",
           "pass": true,
-          "latency_ms": 35,
+          "latency_ms": 22,
           "http_status": 200
         }
       }
@@ -234,13 +270,19 @@
       "truth": "DISCREPANCY",
       "truth_source": "Hand arithmetic: 1000 x 19.99 = 19990.00, so the stated 20490.00 is 500.00 too high",
       "arms": {
-        "A": null,
+        "A": {
+          "status": "ok",
+          "answer": "DISCREPANCY",
+          "raw": "DISCREPANCY_DETECTED\nThe invoice total of USD 20,490.00 exceeds the calculated amount and ledger total of USD 19,990.00 by USD 500.00.",
+          "pass": true,
+          "latency_ms": 2279
+        },
         "B": {
           "status": "ok",
           "answer": null,
           "raw": null,
           "pass": false,
-          "latency_ms": 4003,
+          "latency_ms": 2571,
           "cost_usdc": 0.01
         },
         "C": {
@@ -248,7 +290,7 @@
           "answer": "DISCREPANCY",
           "raw": "DISCREPANCY_DETECTED",
           "pass": true,
-          "latency_ms": 20,
+          "latency_ms": 10,
           "http_status": 200
         }
       }
@@ -265,13 +307,19 @@
       "truth": "RECONCILED",
       "truth_source": "Hand arithmetic: 12 x 700.00 = 8400.00",
       "arms": {
-        "A": null,
+        "A": {
+          "status": "ok",
+          "answer": "RECONCILED",
+          "raw": "RECONCILED\nThe invoice total of USD 8,400.00 matches the ledger total and correctly reflects the calculation of 12 units at USD 700.00 per unit.",
+          "pass": true,
+          "latency_ms": 2448
+        },
         "B": {
           "status": "ok",
           "answer": null,
           "raw": null,
           "pass": false,
-          "latency_ms": 3814,
+          "latency_ms": 2357,
           "cost_usdc": 0.01
         },
         "C": {
@@ -279,7 +327,7 @@
           "answer": "RECONCILED",
           "raw": "RECONCILED",
           "pass": true,
-          "latency_ms": 10,
+          "latency_ms": 9,
           "http_status": 200
         }
       }
@@ -296,13 +344,19 @@
       "truth": "DISCREPANCY",
       "truth_source": "Hand arithmetic: 37 x 13.25 = 490.25 (37 x 13 = 481, 37 x 0.25 = 9.25), so the invoice is 0.27 too high",
       "arms": {
-        "A": null,
+        "A": {
+          "status": "ok",
+          "answer": "DISCREPANCY",
+          "raw": "DISCREPANCY_DETECTED\nThe invoice total of USD 490.52 does not match the ledger total of USD 490.25, which is the correct product of 37 units at USD 13.25 each.",
+          "pass": true,
+          "latency_ms": 2462
+        },
         "B": {
           "status": "ok",
           "answer": null,
           "raw": null,
           "pass": false,
-          "latency_ms": 3960,
+          "latency_ms": 2358,
           "cost_usdc": 0.01
         },
         "C": {
@@ -310,7 +364,7 @@
           "answer": "DISCREPANCY",
           "raw": "DISCREPANCY_DETECTED",
           "pass": true,
-          "latency_ms": 16,
+          "latency_ms": 4,
           "http_status": 200
         }
       }
@@ -326,13 +380,19 @@
       "truth": 10,
       "truth_source": "NVD CVE record, CVSS v3.1 base score",
       "arms": {
-        "A": null,
+        "A": {
+          "status": "ok",
+          "answer": 10,
+          "raw": "10.0\nThis critical remote code execution vulnerability in Apache Log4j2 allows unauthenticated attackers to gain full control over affected systems via a specially crafted log message.",
+          "pass": true,
+          "latency_ms": 2187
+        },
         "B": {
           "status": "ok",
           "answer": null,
           "raw": null,
           "pass": false,
-          "latency_ms": 7951,
+          "latency_ms": 28678,
           "cost_usdc": 0.01
         },
         "C": {
@@ -340,7 +400,7 @@
           "answer": 10,
           "raw": 10,
           "pass": true,
-          "latency_ms": 543,
+          "latency_ms": 448,
           "http_status": 200
         }
       }
@@ -356,13 +416,19 @@
       "truth": 8.8,
       "truth_source": "NVD CVE record, CVSS v3.1 primary base score 8.8 (checked against NVD REST API during task design)",
       "arms": {
-        "A": null,
+        "A": {
+          "status": "ok",
+          "answer": 8.1,
+          "raw": "8.1\nThis critical vulnerability in the Microsoft SMBv1 protocol allows unauthenticated remote attackers to execute arbitrary code via specially crafted packets, a flaw most notably leveraged in the global WannaCry and NotPetya attacks.",
+          "pass": false,
+          "latency_ms": 7641
+        },
         "B": {
           "status": "ok",
           "answer": null,
           "raw": null,
           "pass": false,
-          "latency_ms": 7916,
+          "latency_ms": 18825,
           "cost_usdc": 0.01
         },
         "C": {
@@ -370,7 +436,7 @@
           "answer": 8.8,
           "raw": 8.8,
           "pass": true,
-          "latency_ms": 183,
+          "latency_ms": 154,
           "http_status": 200
         }
       }
@@ -386,13 +452,19 @@
       "truth": 10,
       "truth_source": "NVD CVE record, CVSS v3.1 base score",
       "arms": {
-        "A": null,
+        "A": {
+          "status": "ok",
+          "answer": 10,
+          "raw": "10.0\nThis critical vulnerability involves a malicious backdoor in XZ Utils that enables remote code execution by bypassing SSH authentication.",
+          "pass": true,
+          "latency_ms": 8486
+        },
         "B": {
           "status": "ok",
           "answer": null,
           "raw": null,
           "pass": false,
-          "latency_ms": 7626,
+          "latency_ms": 24943,
           "cost_usdc": 0.01
         },
         "C": {
@@ -400,7 +472,7 @@
           "answer": 10,
           "raw": 10,
           "pass": true,
-          "latency_ms": 190,
+          "latency_ms": 147,
           "http_status": 200
         }
       }
@@ -416,13 +488,19 @@
       "truth": 7.5,
       "truth_source": "NVD CVE record, CVSS v3.1 base score",
       "arms": {
-        "A": null,
+        "A": {
+          "status": "ok",
+          "answer": 7.5,
+          "raw": "7.5\nThis vulnerability allows a remote attacker to read sensitive data from the memory of a connected client or server through a flaw in the OpenSSL Heartbeat extension.",
+          "pass": true,
+          "latency_ms": 3279
+        },
         "B": {
           "status": "ok",
           "answer": null,
           "raw": null,
           "pass": false,
-          "latency_ms": 7797,
+          "latency_ms": 26476,
           "cost_usdc": 0.01
         },
         "C": {
@@ -430,7 +508,7 @@
           "answer": 7.5,
           "raw": 7.5,
           "pass": true,
-          "latency_ms": 192,
+          "latency_ms": 157,
           "http_status": 200
         }
       }
@@ -446,13 +524,19 @@
       "truth": 1000000000,
       "truth_source": "eth_call totalSupply() at block 26000000 via https://eth.drpc.org, computed at run time",
       "arms": {
-        "A": null,
+        "A": {
+          "status": "ok",
+          "answer": 1000000000,
+          "raw": "1000000000\nThe total supply of Chainlink (LINK) is fixed at one billion tokens, all of which were minted when the contract was deployed to the Ethereum mainnet.",
+          "pass": true,
+          "latency_ms": 9596
+        },
         "B": {
           "status": "ok",
           "answer": null,
           "raw": null,
           "pass": false,
-          "latency_ms": 2599,
+          "latency_ms": 2610,
           "cost_usdc": 0.01
         },
         "C": {
@@ -460,7 +544,7 @@
           "answer": 1000000000,
           "raw": 1000000000,
           "pass": true,
-          "latency_ms": 957,
+          "latency_ms": 723,
           "http_status": 200
         }
       }
@@ -476,13 +560,19 @@
       "truth": 50276063773.19318,
       "truth_source": "eth_call totalSupply() at block 26000000 via https://eth.drpc.org, computed at run time",
       "arms": {
-        "A": null,
+        "A": {
+          "status": "ok",
+          "answer": 0,
+          "raw": "0\nEthereum mainnet has not yet reached block 26,000,000, as this block is estimated to be mined in approximately late 2026.",
+          "pass": false,
+          "latency_ms": 9468
+        },
         "B": {
           "status": "ok",
           "answer": null,
           "raw": null,
           "pass": false,
-          "latency_ms": 2187,
+          "latency_ms": 2088,
           "cost_usdc": 0.01
         },
         "C": {
@@ -490,7 +580,7 @@
           "answer": 50276063773.19318,
           "raw": 50276063773.19318,
           "pass": true,
-          "latency_ms": 638,
+          "latency_ms": 575,
           "http_status": 200
         }
       }
@@ -506,13 +596,19 @@
       "truth": 2120782.4975338834,
       "truth_source": "eth_call totalSupply() at block 26000000 via https://eth.drpc.org, computed at run time",
       "arms": {
-        "A": null,
+        "A": {
+          "status": "ok",
+          "answer": 0,
+          "raw": "0\nEthereum mainnet block 26,000,000 has not yet been reached, as the current block height is approximately 20,600,000.",
+          "pass": false,
+          "latency_ms": 9199
+        },
         "B": {
           "status": "ok",
           "answer": null,
           "raw": null,
           "pass": false,
-          "latency_ms": 1901,
+          "latency_ms": 2246,
           "cost_usdc": 0.01
         },
         "C": {
@@ -520,7 +616,7 @@
           "answer": 2120782.4975338834,
           "raw": 2120782.4975338834,
           "pass": true,
-          "latency_ms": 871,
+          "latency_ms": 577,
           "http_status": 200
         }
       }
@@ -536,13 +632,19 @@
       "truth": 4569603984.121124,
       "truth_source": "eth_call totalSupply() at block 26000000 via https://eth.drpc.org, computed at run time",
       "arms": {
-        "A": null,
+        "A": {
+          "status": "ok",
+          "answer": 0,
+          "raw": "0\nEthereum mainnet block 26,000,000 has not been reached yet, as the current block height is approximately 21,000,000.",
+          "pass": false,
+          "latency_ms": 9957
+        },
         "B": {
           "status": "ok",
           "answer": null,
           "raw": null,
           "pass": false,
-          "latency_ms": 2354,
+          "latency_ms": 1770,
           "cost_usdc": 0.01
         },
         "C": {
@@ -550,7 +652,7 @@
           "answer": 4569603984.121124,
           "raw": 4569603984.121124,
           "pass": true,
-          "latency_ms": 578,
+          "latency_ms": 632,
           "http_status": 200
         }
       }
@@ -566,13 +668,19 @@
       "truth": "BREACH",
       "truth_source": "Hand reading: deadline 2026-03-31 passed on 2026-04-01 with no handover and no force majeure",
       "arms": {
-        "A": null,
+        "A": {
+          "status": "ok",
+          "answer": "BREACH",
+          "raw": "BREACH\nThe developer failed to deliver possession by the contractually mandated date of March 31, 2026, and in the absence of force majeure, this delay constitutes a violation of the handover obligation under Clause 7.1.",
+          "pass": true,
+          "latency_ms": 3295
+        },
         "B": {
           "status": "ok",
           "answer": null,
           "raw": null,
           "pass": false,
-          "latency_ms": 4313,
+          "latency_ms": 1315,
           "cost_usdc": 0.01
         },
         "C": {
@@ -580,7 +688,7 @@
           "answer": "BREACH",
           "raw": "Non-compliant",
           "pass": true,
-          "latency_ms": 5,
+          "latency_ms": 19,
           "http_status": 200
         }
       }
@@ -596,13 +704,19 @@
       "truth": "BREACH",
       "truth_source": "Hand arithmetic: 900 < 1000 minimum",
       "arms": {
-        "A": null,
+        "A": {
+          "status": "ok",
+          "answer": "BREACH",
+          "raw": "BREACH\nThe supplier failed to meet the minimum delivery requirement of 1000 units by delivering only 900 units during the first calendar quarter of 2026.",
+          "pass": true,
+          "latency_ms": 2224
+        },
         "B": {
           "status": "ok",
           "answer": null,
           "raw": null,
           "pass": false,
-          "latency_ms": 3813,
+          "latency_ms": 1916,
           "cost_usdc": 0.01
         },
         "C": {
@@ -610,7 +724,7 @@
           "answer": "BREACH",
           "raw": "Non-compliant",
           "pass": true,
-          "latency_ms": 26,
+          "latency_ms": 25,
           "http_status": 200
         }
       }
@@ -626,13 +740,19 @@
       "truth": "COMPLIANT",
       "truth_source": "Hand arithmetic: 2026-01-10 to 2026-01-25 is 15 days, inside the 30-day term",
       "arms": {
-        "A": null,
+        "A": {
+          "status": "ok",
+          "answer": "COMPLIANT",
+          "raw": "COMPLIANT\nThe payment was received 15 days after the invoice date, which is within the 30-day grace period.",
+          "pass": true,
+          "latency_ms": 1805
+        },
         "B": {
           "status": "ok",
           "answer": null,
           "raw": null,
           "pass": false,
-          "latency_ms": 4489,
+          "latency_ms": 1345,
           "cost_usdc": 0.01
         },
         "C": {
@@ -640,7 +760,7 @@
           "answer": "COMPLIANT",
           "raw": "Compliant",
           "pass": true,
-          "latency_ms": 10,
+          "latency_ms": 9,
           "http_status": 200
         }
       }
@@ -656,13 +776,19 @@
       "truth": "COMPLIANT",
       "truth_source": "Hand reading: 2026-06-20 is before the 2026-06-30 deadline",
       "arms": {
-        "A": null,
+        "A": {
+          "status": "ok",
+          "answer": "COMPLIANT",
+          "raw": "COMPLIANT\nThe goods were delivered on June 20, 2026, which is ten days before the contractual deadline of June 30, 2026.",
+          "pass": true,
+          "latency_ms": 1999
+        },
         "B": {
           "status": "ok",
           "answer": null,
           "raw": null,
           "pass": false,
-          "latency_ms": 3487,
+          "latency_ms": 1223,
           "cost_usdc": 0.01
         },
         "C": {
@@ -670,7 +796,7 @@
           "answer": "COMPLIANT",
           "raw": "Compliant",
           "pass": true,
-          "latency_ms": 14,
+          "latency_ms": 15,
           "http_status": 200
         }
       }
@@ -686,13 +812,19 @@
       "truth": "NOT_WASH",
       "truth_source": "Scenario ground truth: single organic buy, no loop",
       "arms": {
-        "A": null,
+        "A": {
+          "status": "ok",
+          "answer": "NOT_WASH",
+          "raw": "NOT_WASH\nThis is a standard one-way acquisition of an asset with no evidence of circular trading or artificial volume creation.",
+          "pass": true,
+          "latency_ms": 40812
+        },
         "B": {
           "status": "ok",
           "answer": null,
           "raw": null,
           "pass": false,
-          "latency_ms": 4680,
+          "latency_ms": 4315,
           "cost_usdc": 0.01
         },
         "C": {
@@ -700,7 +832,7 @@
           "answer": "NOT_WASH",
           "raw": "organic",
           "pass": true,
-          "latency_ms": 1419,
+          "latency_ms": 1061,
           "http_status": 200
         }
       }
@@ -716,13 +848,19 @@
       "truth": "NOT_WASH",
       "truth_source": "Scenario ground truth: single organic buy, no loop",
       "arms": {
-        "A": null,
+        "A": {
+          "status": "ok",
+          "answer": "NOT_WASH",
+          "raw": "NOT_WASH\nA single purchase of an asset without a corresponding sale or evidence of circular trading does not meet the criteria for wash trading.",
+          "pass": true,
+          "latency_ms": 10065
+        },
         "B": {
           "status": "ok",
           "answer": null,
           "raw": null,
           "pass": false,
-          "latency_ms": 4169,
+          "latency_ms": 1321,
           "cost_usdc": 0.01
         },
         "C": {
@@ -730,7 +868,7 @@
           "answer": "NOT_WASH",
           "raw": "organic",
           "pass": true,
-          "latency_ms": 1155,
+          "latency_ms": 962,
           "http_status": 200
         }
       }
@@ -746,13 +884,20 @@
       "truth": "WASH",
       "truth_source": "Scenario ground truth: closed two-wallet loop with no net change",
       "arms": {
-        "A": null,
+        "A": {
+          "status": "error",
+          "answer": null,
+          "raw": null,
+          "pass": false,
+          "latency_ms": null,
+          "error": "HTTP 429"
+        },
         "B": {
           "status": "ok",
           "answer": null,
           "raw": null,
           "pass": false,
-          "latency_ms": 3853,
+          "latency_ms": 3281,
           "cost_usdc": 0.01
         },
         "C": {
@@ -760,7 +905,7 @@
           "answer": "WASH",
           "raw": "likely_wash_trading",
           "pass": true,
-          "latency_ms": 14,
+          "latency_ms": 6,
           "http_status": 200
         }
       }
@@ -776,13 +921,20 @@
       "truth": "WASH",
       "truth_source": "Scenario ground truth: closed multi-wallet loop returning to origin",
       "arms": {
-        "A": null,
+        "A": {
+          "status": "error",
+          "answer": null,
+          "raw": null,
+          "pass": false,
+          "latency_ms": null,
+          "error": "HTTP 429"
+        },
         "B": {
           "status": "ok",
           "answer": null,
           "raw": null,
           "pass": false,
-          "latency_ms": 4073,
+          "latency_ms": 3904,
           "cost_usdc": 0.01
         },
         "C": {
@@ -790,7 +942,7 @@
           "answer": "WASH",
           "raw": "likely_wash_trading",
           "pass": true,
-          "latency_ms": 12,
+          "latency_ms": 15,
           "http_status": 200
         }
       }

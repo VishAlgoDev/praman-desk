@@ -4,7 +4,7 @@
  * Connects: Timidan/paysheet PR #1 (https://github.com/Timidan/paysheet/pull/1)
  * 
  * Provides sub-25ms 3-way consensus payroll verification across 3 independent miners:
- * 1. Miner #6164 / Sepolia Diamond #6217 (Praman Desk - in-memory OFAC SDN + EVM check)
+ * 1. Miner #6314 (earlier Sepolia proof archived under #6164 / #6217) (Praman Desk - in-memory OFAC SDN + EVM check)
  * 2. Miner #731002 / #710637 (Counterproof / ZK Sanctions)
  * 3. Miner #64175 (Sanctions Name Evidence)
  */

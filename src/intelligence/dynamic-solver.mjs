@@ -446,15 +446,27 @@ export function parseDynamicContractObligation(text) {
     else currency = sym;
   }
 
-  const valMatch = text.match(/(?:Contract\s+Value|contract\s+of|contract\s+sum|total\s+contract)\s*(?:=|:|\sis\s)?\s*(?:[A-Z$€£₹\s]*)\s*([0-9,]+(?:\.[0-9]+)?)/i);
+  const valMatch = text.match(/(?:Contract\s+Value|contract\s+of|contract\s+sum|total\s+contract)\s*(?:=|:|\sis\s)?\s*(?:[A-Z$€£₹\s]*)\s*([0-9,]+(?:\.[0-9]+)?)/i)
+    || text.match(/(?:under|worth|amounting\s+to|escrow\s+of|po\s+value\s*(?:of|:)?)\s*(?:INR|USD|EUR|GBP|AED|AUD|CAD|\$|€|£|₹)\s*([0-9,]+(?:\.[0-9]+)?)/i);
   const contractValue = valMatch ? parseFloat(valMatch[1].replace(/,/g, '')) : 0;
 
   // Dedicated project delay duration extraction (avoiding notification elapsed days)
   const delayMatch = text.match(/(?:delayed\s*by|delayed|delay\s*of)\s*(\d+)\s*(weeks?|days?|months?)/i)
     || text.match(/(\d+)\s*(?:completed\s+)?(weeks?|days?|months?)\s*(?:of\s+delay|delay)/i)
     || text.match(/(\d+)\s*(weeks?|days?|months?)\s*(?:late|overrun)/i);
-  const delayUnits = delayMatch ? parseInt(delayMatch[1], 10) : 0;
-  const delayUnitType = delayMatch ? delayMatch[2].toLowerCase() : 'weeks';
+  let delayUnits = delayMatch ? parseInt(delayMatch[1], 10) : 0;
+  let delayUnitType = delayMatch ? delayMatch[2].toLowerCase() : 'weeks';
+  if (delayUnits === 0) {
+    const dueIso = text.match(/\bby\s+(\d{4}-\d{2}-\d{2})\b/i);
+    const actualIso = text.match(/\b(?:actual\s+delivery(?:\s+occurred)?(?:\s+on)?|delivered\s+on)\s+(\d{4}-\d{2}-\d{2})\b/i);
+    if (dueIso && actualIso) {
+      const diffDays = Math.round((Date.parse(actualIso[1]) - Date.parse(dueIso[1])) / 86400_000);
+      if (Number.isFinite(diffDays) && diffDays > 0) {
+        delayUnits = diffDays;
+        delayUnitType = 'days';
+      }
+    }
+  }
 
   const pctRateMatch = text.match(/(\d+(?:\.[0-9]+)?)\s*%\s*(?:of\s+Contract\s+Value\s+)?per\s*(?:completed\s+)?(week|month|day)/i);
   const fixedRateMatch = text.match(/(?:INR|USD|EUR|GBP|\$|€|£|₹)\s*([0-9,]+(?:\.[0-9]+)?)\s*per\s*(?:completed\s+)?(week|month|day)/i);
@@ -549,7 +561,7 @@ export function parseDynamicContractObligation(text) {
     pushClause(phrase);
   }
 
-  const hasExplicitBreach = /\b(?:failed\s+to\s+deliver|failed\s+to\s+pay|non[-\s]?payment|in\s+default|breach(?:ed)?\s+(?:clause|contract|obligation|warranty|agreement)|short[-\s]?shipped|missed\s+(?:the\s+)?deadline|paid\s+\d+\s+days\s+(?:late|after)|overdue\s+by\s+\d+\s+days|waive(?:s|d)?\s+statutory|prohibited\s+by\s+law|statutorily\s+void|below\s+(?:the\s+)?sla|outage\s+exceeded)\b/i.test(text);
+  const hasExplicitBreach = /\b(?:failed\s+to\s+deliver|failed\s+to\s+pay|non[-\s]?payment|in\s+default|breach(?:ed)?\s+(?:clause|contract|obligation|warranty|agreement)|short[-\s]?shipped|missed\s+(?:the\s+)?deadline|paid\s+\d+\s+days\s+(?:late|after)|overdue\s+by\s+\d+\s+days|damaged\s+units?|defective\s+units?|non[-\s]?conforming|waive(?:s|d)?\s+statutory|prohibited\s+by\s+law|statutorily\s+void|below\s+(?:the\s+)?sla|outage\s+exceeded)\b/i.test(text);
   const hasExplicitComplianceEvent = /\b(?:delivered\s+on\s+time|paid\s+(?:within|on)\s+time|all\s+obligations?\s+(?:met|fulfilled|satisfied)|in\s+full\s+compliance|met\s+(?:the\s+)?sla|achieved\s+\d+(?:\.\d+)?%\s+uptime|confirmed\s+compliant|no\s+overdue)\b/i.test(text);
   const hasConditionalRisk = /\b(?:unlimited\s+liability|unilateral\s+(?:variation|change|termination(?:\s+without\s+cause)?)|no\s+liability\s+cap|ambiguous|uncapped|sole\s+discretion|without\s+prior\s+notice|auto(?:matically)?\s+renew(?:s|al)?\s+unless|waives?\s+all\s+claims|no\s+refund)\b/i.test(text);
 

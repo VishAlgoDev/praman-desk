@@ -78,12 +78,19 @@ const CHAIN_ALIASES_MAP = [
   ['matic', 'polygon'],
   ['sepolia', 'sepolia'],
   ['solana', 'solana'],
+  ['sol', 'solana'],
+  ['bitcoin', 'bitcoin'],
+  ['btc', 'bitcoin'],
   ['avalanche', 'avalanche'],
   ['avax', 'avalanche'],
   ['bnb', 'bsc'],
   ['bsc', 'bsc'],
   ['linea', 'linea'],
   ['scroll', 'scroll'],
+  ['gnosis', 'gnosis'],
+  ['xdai', 'gnosis'],
+  ['zksync', 'zksync'],
+  ['celo', 'celo'],
   ['ethereum', 'ethereum'],
   ['eth', 'ethereum'],
   ['mainnet', 'ethereum']
@@ -235,121 +242,195 @@ async function checkUrlHausHash(hash) {
 }
 
 const GAS_RPC_HOSTS = {
-  ethereum: 'https://ethereum-rpc.publicnode.com',
-  sepolia: 'https://ethereum-sepolia-rpc.publicnode.com',
-  base: 'https://mainnet.base.org',
-  'base-sepolia': 'https://sepolia.base.org',
-  arbitrum: 'https://arb1.arbitrum.io/rpc',
-  optimism: 'https://mainnet.optimism.io',
-  polygon: 'https://polygon-rpc.com',
-  bsc: 'https://bsc-dataseed.binance.org',
-  avalanche: 'https://api.avax.network/ext/bc/C/rpc',
-  linea: 'https://rpc.linea.build',
-  scroll: 'https://rpc.scroll.io'
+  ethereum: { rpc: 'https://ethereum-rpc.publicnode.com', symbol: 'ETH', chainId: 1 },
+  sepolia: { rpc: 'https://ethereum-sepolia-rpc.publicnode.com', symbol: 'ETH', chainId: 11155111 },
+  base: { rpc: 'https://mainnet.base.org', symbol: 'ETH', chainId: 8453 },
+  'base-sepolia': { rpc: 'https://sepolia.base.org', symbol: 'ETH', chainId: 84532 },
+  arbitrum: { rpc: 'https://arb1.arbitrum.io/rpc', symbol: 'ETH', chainId: 42161 },
+  optimism: { rpc: 'https://mainnet.optimism.io', symbol: 'ETH', chainId: 10 },
+  polygon: { rpc: 'https://polygon-rpc.com', symbol: 'POL', chainId: 137 },
+  bsc: { rpc: 'https://bsc-dataseed.binance.org', symbol: 'BNB', chainId: 56 },
+  avalanche: { rpc: 'https://api.avax.network/ext/bc/C/rpc', symbol: 'AVAX', chainId: 43114 },
+  linea: { rpc: 'https://rpc.linea.build', symbol: 'ETH', chainId: 59144 },
+  scroll: { rpc: 'https://rpc.scroll.io', symbol: 'ETH', chainId: 534352 },
+  gnosis: { rpc: 'https://rpc.gnosischain.com', symbol: 'xDAI', chainId: 100 },
+  zksync: { rpc: 'https://mainnet.era.zksync.io', symbol: 'ETH', chainId: 324 },
+  celo: { rpc: 'https://forno.celo.org', symbol: 'CELO', chainId: 42220 }
 };
+
+async function jsonRpcCall(rpcUrl, method, rpcParams = []) {
+  const res = await fetch(rpcUrl, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params: rpcParams }),
+    signal: AbortSignal.timeout(3500)
+  });
+  if (!res.ok) return null;
+  const j = await res.json().catch(() => null);
+  return j?.result ?? null;
+}
 
 // --- 1. GAS_PRICE_GENERAL ---
 export async function lookupGasPrice(params = {}) {
   const q = extractQuery(params);
   const explicitChain = cleanStr(params.chain || params.network);
-  const chain = explicitChain ? extractChainFromText(explicitChain, explicitChain.toLowerCase()) : extractChainFromText(q, 'ethereum');
-  const statsHosts = {
-    ethereum: 'https://eth.blockscout.com/api/v2/stats',
-    sepolia: 'https://eth-sepolia.blockscout.com/api/v2/stats',
-    polygon: 'https://polygon.blockscout.com/api/v2/stats',
-    base: 'https://base.blockscout.com/api/v2/stats',
-    arbitrum: 'https://arbitrum.blockscout.com/api/v2/stats',
-    optimism: 'https://optimism.blockscout.com/api/v2/stats'
-  };
-  const url = statsHosts[chain];
-  try {
-    if (url) {
-      const res = await fetch(url, { headers: UA, signal: AbortSignal.timeout(3200) }).catch(() => null);
-      if (res?.ok) {
-        const j = await res.json();
-        const gas = j?.gas_prices || j?.gas_price || {};
-        const slow = Number(gas.slow ?? gas.low ?? gas.average);
-        const avg = Number(gas.average ?? gas.medium ?? gas.standard);
-        const fast = Number(gas.fast ?? gas.high ?? gas.rapid);
-        if ([slow, avg, fast].some(n => Number.isFinite(n) && n > 0)) {
-          const level = avg < 1 ? 'low' : avg < 25 ? 'normal' : avg < 60 ? 'elevated' : 'high';
-          const summary = `GAS PRICE (${chain}): slow ${slow} / average ${avg} / fast ${fast} gwei (Blockscout live stats).`;
-          const payload = {
-            ok: true,
-            intent: 'GAS_PRICE_GENERAL',
-            chain,
-            verdict: level,
-            slow_gwei: slow,
-            average_gwei: avg,
-            gas_price_gwei: avg,
-            fast_gwei: fast,
-            confidence: 0.95,
-            summary,
-            explanation: summary,
-            reason: summary,
-            answer: summary,
-            source: 'Blockscout Gas Stats',
-            as_of: new Date().toISOString()
-          };
-          payload.canonical_sha256 = sha256Seal(payload);
-          return payload;
-        }
-        const gwei = Number(j?.gas_price_in_gwei ?? j?.average_gas_price);
-        if (Number.isFinite(gwei) && gwei > 0) {
-          const level = gwei < 1 ? 'low' : gwei < 25 ? 'normal' : gwei < 60 ? 'elevated' : 'high';
-          const summary = `GAS PRICE (${chain}): ~${gwei} gwei average (Blockscout v2 stats).`;
-          return {
-            ok: true,
-            intent: 'GAS_PRICE_GENERAL',
-            chain,
-            verdict: level,
-            gas_gwei: gwei,
-            gas_price_gwei: gwei,
-            average_gwei: gwei,
-            confidence: 0.93,
-            summary,
-            explanation: summary,
-            reason: summary,
-            answer: summary,
-            source: 'Blockscout Gas Stats',
-            as_of: new Date().toISOString()
-          };
-        }
-      }
-    }
+  const detectedChain = explicitChain
+    ? extractChainFromText(explicitChain, explicitChain.toLowerCase())
+    : extractChainFromText(q, '');
 
-    const rpc = GAS_RPC_HOSTS[chain] || GAS_RPC_HOSTS.ethereum;
-    const rpcRes = await fetch(rpc, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'eth_gasPrice', params: [] }),
-      signal: AbortSignal.timeout(3500)
-    });
-    if (!rpcRes.ok) return fail('GAS_PRICE_GENERAL', `Gas RPC unavailable (${rpcRes.status}) for ${chain}.`);
-    const rj = await rpcRes.json();
-    const wei = rj?.result ? BigInt(rj.result) : null;
-    if (wei === null) return fail('GAS_PRICE_GENERAL', `Empty eth_gasPrice response for ${chain}.`);
-    const gwei = Number((Number(wei) / 1e9).toFixed(4));
-    const level = gwei < 1 ? 'low' : gwei < 25 ? 'normal' : gwei < 60 ? 'elevated' : 'high';
-    const summary = `GAS PRICE (${chain}): ${gwei} gwei (live eth_gasPrice via ${new URL(rpc).hostname}).`;
+  // If no network or blockchain fee context was provided at all, abstain honestly
+  if (!detectedChain && q && !/\b(?:gas|gwei|wei|mempool|sat\/vb|evm|l2|blockchain|network\s+fee|tx\s+fee|transaction\s+fee)\b/i.test(q)) {
+    const msg = 'No blockchain network was specified in the query to check gas or transaction fees.';
     return {
       ok: true,
+      found: false,
+      intent: 'GAS_PRICE_GENERAL',
+      chain: null,
+      verdict: 'insufficient_evidence',
+      gas_price_gwei: null,
+      confidence: 0.65,
+      summary: msg,
+      explanation: msg,
+      reason: msg,
+      answer: msg,
+      as_of: new Date().toISOString()
+    };
+  }
+  const chain = detectedChain || 'ethereum';
+
+  // Solana path (real Solana mainnet priority fees in lamports / microlamports per CU)
+  if (chain === 'solana') {
+    try {
+      const result = await jsonRpcCall('https://api.mainnet-beta.solana.com', 'getRecentPrioritizationFees', []);
+      const fees = Array.isArray(result) ? result.map(x => Number(x.prioritizationFee)).filter(Number.isFinite).sort((a, b) => a - b) : [];
+      const medianPriorityMicroLamports = fees.length ? fees[Math.floor(fees.length * 0.5)] : 0;
+      const p75PriorityMicroLamports = fees.length ? fees[Math.floor(fees.length * 0.75)] : 0;
+      const baseFeeLamports = 5000;
+      const estTotalSol = Number(((baseFeeLamports + (medianPriorityMicroLamports * 200_000) / 1e6) / 1e9).toFixed(6));
+      const level = medianPriorityMicroLamports < 5000 ? 'low' : medianPriorityMicroLamports < 50000 ? 'normal' : 'elevated';
+      const summary = `GAS / FEE (solana): Base fee ${baseFeeLamports} lamports (0.000005 SOL) + median priority fee ${medianPriorityMicroLamports} micro-lamports/CU (p75: ${p75PriorityMicroLamports} micro-lamports/CU across ${fees.length} recent slots; ~${estTotalSol} SOL standard transfer). Fee level: ${level}.`;
+      return {
+        ok: true,
+        found: true,
+        intent: 'GAS_PRICE_GENERAL',
+        chain: 'solana',
+        verdict: level,
+        unit: 'lamports',
+        base_fee_lamports: baseFeeLamports,
+        median_priority_fee_microlamports_cu: medianPriorityMicroLamports,
+        p75_priority_fee_microlamports_cu: p75PriorityMicroLamports,
+        standard_transfer_sol: estTotalSol,
+        confidence: 0.95,
+        summary,
+        explanation: summary,
+        reason: summary,
+        answer: summary,
+        source: 'Solana mainnet-beta RPC (getRecentPrioritizationFees)',
+        as_of: new Date().toISOString()
+      };
+    } catch {
+      return fail('GAS_PRICE_GENERAL', 'Solana RPC fee feed unreachable.');
+    }
+  }
+
+  // Bitcoin path (live mempool.space recommended sat/vB)
+  if (chain === 'bitcoin') {
+    try {
+      const mRes = await fetch('https://mempool.space/api/v1/fees/recommended', { headers: UA, signal: AbortSignal.timeout(3500) });
+      if (!mRes.ok) return fail('GAS_PRICE_GENERAL', `Bitcoin mempool fee API returned HTTP ${mRes.status}.`);
+      const fj = await mRes.json();
+      const fast = Number(fj.fastestFee);
+      const halfHr = Number(fj.halfHourFee);
+      const hour = Number(fj.hourFee);
+      const minFee = Number(fj.minimumFee);
+      const level = halfHr < 10 ? 'low' : halfHr < 35 ? 'normal' : halfHr < 80 ? 'elevated' : 'high';
+      const summary = `TRANSACTION FEE (bitcoin): fast ${fast} sat/vB, 30-min ${halfHr} sat/vB, 1-hr ${hour} sat/vB, minimum ${minFee} sat/vB (mempool.space live fees). Fee level: ${level}.`;
+      return {
+        ok: true,
+        found: true,
+        intent: 'GAS_PRICE_GENERAL',
+        chain: 'bitcoin',
+        verdict: level,
+        unit: 'sat/vB',
+        fastest_fee_sat_vb: fast,
+        half_hour_fee_sat_vb: halfHr,
+        hour_fee_sat_vb: hour,
+        minimum_fee_sat_vb: minFee,
+        confidence: 0.96,
+        summary,
+        explanation: summary,
+        reason: summary,
+        answer: summary,
+        source: 'mempool.space v1 fees/recommended',
+        as_of: new Date().toISOString()
+      };
+    } catch {
+      return fail('GAS_PRICE_GENERAL', 'Bitcoin mempool.space fee feed unreachable.');
+    }
+  }
+
+  const hostCfg = GAS_RPC_HOSTS[chain];
+  if (!hostCfg) {
+    const msg = `Chain "${chain}" does not have a configured live gas RPC endpoint in Praman Desk.`;
+    return {
+      ok: true,
+      found: false,
       intent: 'GAS_PRICE_GENERAL',
       chain,
+      verdict: 'unsupported_chain',
+      gas_price_gwei: null,
+      confidence: 0.7,
+      summary: msg,
+      explanation: msg,
+      reason: msg,
+      answer: msg,
+      as_of: new Date().toISOString()
+    };
+  }
+
+  try {
+    const [gasHex, latestBlock, priorityHex] = await Promise.all([
+      jsonRpcCall(hostCfg.rpc, 'eth_gasPrice', []),
+      jsonRpcCall(hostCfg.rpc, 'eth_getBlockByNumber', ['latest', false]).catch(() => null),
+      jsonRpcCall(hostCfg.rpc, 'eth_maxPriorityFeePerGas', []).catch(() => null)
+    ]);
+    if (!gasHex) return fail('GAS_PRICE_GENERAL', `Empty eth_gasPrice response for ${chain}.`);
+    const gasWei = BigInt(gasHex);
+    const gasGwei = Number((Number(gasWei) / 1e9).toFixed(4));
+    const baseFeeGwei = latestBlock?.baseFeePerGas ? Number((Number(BigInt(latestBlock.baseFeePerGas)) / 1e9).toFixed(4)) : null;
+    const priorityFeeGwei = priorityHex ? Number((Number(BigInt(priorityHex)) / 1e9).toFixed(4)) : null;
+    const transferCostNative = Number(((gasGwei * 21000) / 1e9).toFixed(8));
+    const level = gasGwei < 1 ? 'low' : gasGwei < 25 ? 'normal' : gasGwei < 60 ? 'elevated' : 'high';
+    const eip1559Part = baseFeeGwei !== null
+      ? ` (EIP-1559 base fee ${baseFeeGwei} gwei${priorityFeeGwei !== null ? `, suggested priority ${priorityFeeGwei} gwei` : ''})`
+      : '';
+    const summary = `GAS PRICE (${chain}, chain ID ${hostCfg.chainId}): ${gasGwei} gwei${eip1559Part}. A standard 21,000-gas native transfer costs ~${transferCostNative} ${hostCfg.symbol}. Fee level: ${level} (${new URL(hostCfg.rpc).hostname}).`;
+    const payload = {
+      ok: true,
+      found: true,
+      intent: 'GAS_PRICE_GENERAL',
+      chain,
+      chain_id: hostCfg.chainId,
+      native_symbol: hostCfg.symbol,
       verdict: level,
-      gas_gwei: gwei,
-      gas_price_gwei: gwei,
-      average_gwei: gwei,
-      confidence: 0.94,
+      gas_gwei: gasGwei,
+      gas_price_gwei: gasGwei,
+      average_gwei: gasGwei,
+      base_fee_gwei: baseFeeGwei,
+      priority_fee_gwei: priorityFeeGwei,
+      standard_transfer_cost_native: transferCostNative,
+      confidence: 0.96,
       summary,
       explanation: summary,
       reason: summary,
       answer: summary,
-      source: `JSON-RPC (${new URL(rpc).hostname})`,
+      source: `JSON-RPC (${new URL(hostCfg.rpc).hostname})`,
       as_of: new Date().toISOString()
     };
+    payload.canonical_sha256 = sha256Seal(payload);
+    return payload;
   } catch {
-    return fail('GAS_PRICE_GENERAL', `Gas price feed unreachable for ${chain}.`);
+    return fail('GAS_PRICE_GENERAL', `Gas price RPC unreachable for ${chain}.`);
   }
 }
 
@@ -826,42 +907,77 @@ export async function verifyCrossChainState(params = {}) {
   const addr = (raw.match(/\b0x[a-fA-F0-9]{40}\b/) || [])[0] || '';
   const chainsNamed = ['ethereum', 'base', 'arbitrum', 'optimism', 'polygon', 'sepolia'].filter(c => new RegExp(`\\b${c}\\b`, 'i').test(rawLc));
   const chainPair = chainsNamed.length >= 2 ? chainsNamed.slice(0, 4) : (chainsNamed.length === 1 ? [chainsNamed[0], 'ethereum'] : ['ethereum', 'base', 'arbitrum']);
+  const wantsSpecificBridgeVerify = /\b(?:nonce|guid|state\s*root|merkle|proof|header|message\s*(?:#|id|nonce)?\s*\d+|executed\s+on)\b/i.test(rawLc);
 
   try {
     if (txHash || addr) {
-      const checks = await Promise.all(chainPair.map(async (c) => {
-        const rpc = GAS_RPC_HOSTS[c];
-        if (!rpc) return null;
-        try {
-          const method = txHash ? 'eth_getTransactionReceipt' : 'eth_getCode';
-          const rpcParams = txHash ? [txHash] : [addr, 'latest'];
-          const r = await fetch(rpc, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify([{ jsonrpc: '2.0', id: 1, method: 'eth_blockNumber', params: [] }, { jsonrpc: '2.0', id: 2, method, params: rpcParams }]),
-            signal: AbortSignal.timeout(3500)
-          });
-          if (!r.ok) return null;
-          const arr = await r.json();
-          const tip = parseInt(arr?.find(x => x.id === 1)?.result || '0x0', 16);
-          const resVal = arr?.find(x => x.id === 2)?.result;
-          return {
-            chain: c,
-            block_number: tip,
-            found: txHash ? Boolean(resVal) : (resVal && resVal !== '0x'),
-            status: txHash ? (resVal?.status === '0x1' ? 'success' : resVal ? 'failed' : 'not_found') : (resVal && resVal !== '0x' ? 'contract_deployed' : 'eoa_or_empty')
-          };
-        } catch {
-          return null;
-        }
-      }));
+      const [lzTxJson, checks] = await Promise.all([
+        txHash && /layerzero|stargate|guid|cross[-\s]?chain/i.test(rawLc)
+          ? fetch(`https://scan.layerzero-api.com/v1/messages/tx/${txHash}`, { headers: UA, signal: AbortSignal.timeout(3500) }).then(r => (r.ok ? r.json() : null)).catch(() => null)
+          : Promise.resolve(null),
+        Promise.all(chainPair.map(async (c) => {
+          const rpc = GAS_RPC_HOSTS[c]?.rpc;
+          if (!rpc) return null;
+          try {
+            const method = txHash ? 'eth_getTransactionReceipt' : 'eth_getCode';
+            const rpcParams = txHash ? [txHash] : [addr, 'latest'];
+            const r = await fetch(rpc, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify([{ jsonrpc: '2.0', id: 1, method: 'eth_blockNumber', params: [] }, { jsonrpc: '2.0', id: 2, method, params: rpcParams }]),
+              signal: AbortSignal.timeout(3500)
+            });
+            if (!r.ok) return null;
+            const arr = await r.json();
+            const tip = parseInt(arr?.find(x => x.id === 1)?.result || '0x0', 16);
+            const resVal = arr?.find(x => x.id === 2)?.result;
+            return {
+              chain: c,
+              block_number: tip,
+              found: txHash ? Boolean(resVal) : (resVal && resVal !== '0x'),
+              status: txHash ? (resVal?.status === '0x1' ? 'success' : resVal ? 'failed' : 'not_found') : (resVal && resVal !== '0x' ? 'contract_deployed' : 'eoa_or_empty')
+            };
+          } catch {
+            return null;
+          }
+        }))
+      ]);
+
+      const lzMsg = Array.isArray(lzTxJson?.data) ? lzTxJson.data[0] : null;
       const valid = checks.filter(Boolean);
+      if (lzMsg) {
+        const dstStatus = lzMsg?.status?.name || lzMsg?.destination?.status || 'UNKNOWN';
+        const executed = String(dstStatus).toUpperCase() === 'DELIVERED';
+        const summary = `LAYERZERO MESSAGE (${txHash}): status=${dstStatus} (${lzMsg?.pathway?.sender?.chain || chainPair[0]} -> ${lzMsg?.pathway?.receiver?.chain || chainPair[1]}), dstTx=${lzMsg?.destination?.tx?.txHash || 'pending'}.`;
+        return {
+          ok: true,
+          found: true,
+          intent: 'CROSS_CHAIN_STATE_VERIFY_GENERAL',
+          verdict: executed ? 'verified' : 'pending_or_unconfirmed',
+          executed,
+          execution_ok: executed,
+          bridge: 'LayerZero',
+          source_tx: lzMsg?.source?.tx?.txHash || txHash,
+          destination_tx: lzMsg?.destination?.tx?.txHash || null,
+          chain_states: valid,
+          confidence: 0.95,
+          summary,
+          explanation: summary,
+          reason: summary,
+          answer: summary,
+          source: 'LayerZero Scan v1 + Multi-Chain EVM RPC',
+          as_of: new Date().toISOString()
+        };
+      }
       if (valid.length > 0) {
+        const anyFound = valid.some(v => v.found);
         const summary = `CROSS-CHAIN RPC STATE (${txHash || addr}): ${valid.map(v => `${v.chain} blk=${v.block_number} (${v.status})`).join(' | ')}.`;
         return {
           ok: true,
+          found: anyFound,
           intent: 'CROSS_CHAIN_STATE_VERIFY_GENERAL',
-          verdict: valid.some(v => v.found) ? 'verified' : 'checked_multi_chain',
+          verdict: anyFound ? 'verified' : 'not_found',
+          executed: txHash ? valid.some(v => v.status === 'success') : null,
           subject: txHash || addr,
           chain_states: valid,
           chains: valid.map(v => v.chain),
@@ -876,48 +992,66 @@ export async function verifyCrossChainState(params = {}) {
       }
     }
 
+    // Fetch live block tips & general bridge health for context, but NEVER fabricate message verification when GUID/txHash/proof is missing
+    const blocks = (await Promise.all(chainPair.slice(0, 2).map(async (c) => {
+      const rpc = GAS_RPC_HOSTS[c]?.rpc;
+      if (!rpc) return null;
+      const r = await fetch(rpc, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"jsonrpc":"2.0","id":1,"method":"eth_blockNumber","params":[]}', signal: AbortSignal.timeout(3000) }).catch(() => null);
+      const j = r?.ok ? await r.json().catch(() => null) : null;
+      return j?.result ? { chain: c, block: parseInt(j.result, 16) } : null;
+    }))).filter(Boolean);
+
+    if (wantsSpecificBridgeVerify || !raw) {
+      const tipNote = blocks.length ? ` Current RPC block heights: ${blocks.map(b => `${b.chain}=#${b.block}`).join(', ')}.` : '';
+      const msg = `Cannot confirm bridge delivery or state-root match: verifying a LayerZero/cross-chain message requires its 32-byte GUID, source transaction hash, sender OApp contract address, or raw Merkle-Patricia state proof (a nonce or chain pair alone does not uniquely identify an executed message).${tipNote}`;
+      return {
+        ok: true,
+        found: false,
+        intent: 'CROSS_CHAIN_STATE_VERIFY_GENERAL',
+        verdict: 'not_found',
+        executed: null,
+        execution_ok: null,
+        chains: chainPair,
+        chain_tips: blocks,
+        confidence: 0.82,
+        summary: msg,
+        explanation: msg,
+        reason: msg,
+        answer: msg,
+        source: blocks.length ? 'Direct EVM JSON-RPC (no proof supplied)' : '',
+        as_of: new Date().toISOString()
+      };
+    }
+
     const bridgeChainIds = { ethereum: 1, optimism: 10, polygon: 137, base: 8453, arbitrum: 42161 };
     const srcId = bridgeChainIds[chainPair[0]] || 1;
     const dstId = bridgeChainIds[chainPair[1]] || (srcId === 1 ? 8453 : 1);
-    const wantsWormhole = /wormhole/i.test(rawLc);
-    const wantsLayerZero = /layerzero|stargate/i.test(rawLc);
-
-    const [acrossRes, whRes, lzRes, blockRes] = await Promise.allSettled([
+    const [acrossRes, whRes, lzRes] = await Promise.allSettled([
       fetch(`https://app.across.to/api/suggested-fees?token=0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48&destinationChainId=${dstId}&originChainId=${srcId}&amount=1000000000`, { headers: UA, signal: AbortSignal.timeout(3500) }).then(r => (r.ok ? r.json() : null)),
       fetch('https://api.wormholescan.io/api/v1/scorecards', { headers: UA, signal: AbortSignal.timeout(3500) }).then(r => (r.ok ? r.json() : null)),
-      fetch('https://scan.layerzero-api.com/v1/messages/latest?limit=1', { headers: UA, signal: AbortSignal.timeout(3500) }).then(r => (r.ok ? r.json() : null)),
-      Promise.all(chainPair.slice(0, 2).map(async (c) => {
-        const rpc = GAS_RPC_HOSTS[c] || GAS_RPC_HOSTS.ethereum;
-        const r = await fetch(rpc, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"jsonrpc":"2.0","id":1,"method":"eth_blockNumber","params":[]}', signal: AbortSignal.timeout(3000) });
-        const j = r.ok ? await r.json() : null;
-        return { chain: c, block: j?.result ? parseInt(j.result, 16) : null };
-      }))
+      fetch('https://scan.layerzero-api.com/v1/messages/latest?limit=1', { headers: UA, signal: AbortSignal.timeout(3500) }).then(r => (r.ok ? r.json() : null))
     ]);
-
     const across = acrossRes.status === 'fulfilled' ? acrossRes.value : null;
     const wh = whRes.status === 'fulfilled' ? whRes.value : null;
     const lz = lzRes.status === 'fulfilled' ? lzRes.value : null;
-    const blocks = blockRes.status === 'fulfilled' ? blockRes.value.filter(b => b.block) : [];
-
     const parts = [];
-    if (wantsWormhole && wh?.['24h_messages']) parts.push(`Wormhole 24h messages=${Number(wh['24h_messages']).toLocaleString('en-US')}`);
-    if (wantsLayerZero && lz?.data?.[0]?.pathway) parts.push(`LayerZero active pathway srcEid=${lz.data[0].pathway.srcEid}->dstEid=${lz.data[0].pathway.dstEid}`);
+    if (/wormhole/i.test(rawLc) && wh?.['24h_messages']) parts.push(`Wormhole 24h messages=${Number(wh['24h_messages']).toLocaleString('en-US')}`);
+    if (/layerzero|stargate/i.test(rawLc) && lz?.data?.[0]?.pathway) parts.push(`LayerZero active pathway srcEid=${lz.data[0].pathway.srcEid}->dstEid=${lz.data[0].pathway.dstEid}`);
     if (across?.estimatedFillTimeSec != null) parts.push(`Across (${chainPair[0]}->${chainPair[1]}) est. fill=${across.estimatedFillTimeSec}s`);
-    if (wh?.['24h_messages'] && !wantsWormhole) parts.push(`Wormhole 24h msgs=${Number(wh['24h_messages']).toLocaleString('en-US')}`);
     if (blocks.length) parts.push(`live chain tips: ${blocks.map(b => `${b.chain}=#${b.block}`).join(', ')}`);
-
     if (!parts.length) return fail('CROSS_CHAIN_STATE_VERIFY_GENERAL', 'Cross-chain telemetry sources unreachable.');
-    const summary = `CROSS-CHAIN STATE VERIFIED: ${parts.join('; ')}.`;
+    const summary = `CROSS-CHAIN STATUS (${chainPair.join(' <-> ')}): ${parts.join('; ')}.`;
     return {
       ok: true,
+      found: true,
       intent: 'CROSS_CHAIN_STATE_VERIFY_GENERAL',
       verdict: 'verified',
       chains: chainPair,
-      bridge: wantsWormhole ? 'Wormhole' : wantsLayerZero ? 'LayerZero/Stargate' : 'Across + Multi-Chain RPC',
+      bridge: /wormhole/i.test(rawLc) ? 'Wormhole' : /layerzero|stargate/i.test(rawLc) ? 'LayerZero/Stargate' : 'Across + Multi-Chain RPC',
       across_fill_sec: across?.estimatedFillTimeSec ?? null,
       wormhole_24h_messages: wh?.['24h_messages'] ? Number(wh['24h_messages']) : null,
       chain_tips: blocks,
-      confidence: 0.91,
+      confidence: 0.9,
       summary,
       explanation: summary,
       reason: summary,
@@ -1238,9 +1372,45 @@ export async function triageVulnerability(params = {}) {
 
 // --- 16. API_HEALTH_CHECK_GENERAL ---
 export async function checkApiHealth(params = {}) {
-  const url = extractHttpTarget(params.url || params.endpoint || params.host || extractQuery(params));
-  if (!url) return fail('API_HEALTH_CHECK_GENERAL', 'No API URL or hostname supplied.');
-  if (!(await isSafePublicHttpUrl(url))) return fail('API_HEALTH_CHECK_GENERAL', `URL blocked by SSRF policy or unresolved DNS (${url}).`);
+  const qText = extractQuery(params);
+  const url = extractHttpTarget(params.url || params.endpoint || params.host || qText);
+  if (!url) {
+    const msg = 'An API health check cannot be reported because no public API URL or hostname (such as https://api.example.com/health) was provided in the request.';
+    return {
+      ok: true,
+      found: false,
+      intent: 'API_HEALTH_CHECK_GENERAL',
+      verdict: 'not_found',
+      url: null,
+      status_code: null,
+      http_status: null,
+      healthy: null,
+      confidence: 0.9,
+      summary: msg,
+      explanation: msg,
+      reason: msg,
+      answer: msg,
+      as_of: new Date().toISOString()
+    };
+  }
+  if (!(await isSafePublicHttpUrl(url))) {
+    const msg = `Endpoint blocked by SSRF safety policy or unresolvable DNS (${url}).`;
+    return {
+      ok: true,
+      found: false,
+      intent: 'API_HEALTH_CHECK_GENERAL',
+      verdict: 'blocked_or_unresolvable',
+      url,
+      status_code: null,
+      healthy: false,
+      confidence: 0.85,
+      summary: msg,
+      explanation: msg,
+      reason: msg,
+      answer: msg,
+      as_of: new Date().toISOString()
+    };
+  }
   const t0 = Date.now();
   try {
     let res = await fetch(url, { method: 'GET', headers: UA, signal: AbortSignal.timeout(FETCH_MS), redirect: 'manual' });
@@ -1253,20 +1423,45 @@ export async function checkApiHealth(params = {}) {
         }
       }
     }
+    const rawBody = await res.text().catch(() => '');
     const ms = Date.now() - t0;
-    const healthy = res.status >= 200 && res.status < 500;
-    const verdict = res.status >= 200 && res.status < 400 ? 'healthy' : res.status >= 500 ? 'down' : 'degraded';
-    const summary = `API HEALTH ${url}: HTTP ${res.status} in ${ms}ms -> ${verdict.toUpperCase()}.`;
+    const contentType = cleanStr(res.headers.get('content-type')).split(';')[0] || 'unknown';
+    let parsedJson = null;
+    let jsonValid = false;
+    let jsonShape = null;
+    try {
+      parsedJson = JSON.parse(rawBody);
+      jsonValid = parsedJson !== null && typeof parsedJson === 'object';
+      jsonShape = Array.isArray(parsedJson)
+        ? `array(${parsedJson.length})`
+        : jsonValid
+        ? `object(${Object.keys(parsedJson).slice(0, 8).join(', ')})`
+        : null;
+    } catch {}
+    const isHtml = /^\s*(?:<!doctype|<html)/i.test(rawBody);
+    const wantsJsonSchema = /\b(?:json|schema|graphql|payload)\b/i.test(qText);
+    const healthy = res.status >= 200 && res.status < 400 && (!wantsJsonSchema || jsonValid) && !(isHtml && /\/api\/|graphql/i.test(url));
+    const verdict = res.status >= 500 ? 'down' : healthy ? 'healthy' : 'degraded';
+    const bodyDesc = jsonValid
+      ? `JSON ${jsonShape} (${rawBody.length} bytes)`
+      : `${contentType} (${rawBody.length} bytes${isHtml ? ', HTML response' : ''})`;
+    const summary = `API HEALTH (${url}): HTTP ${res.status} in ${ms}ms -> ${verdict.toUpperCase()}. Payload: ${bodyDesc}.`;
     return {
       ok: true,
+      found: true,
       intent: 'API_HEALTH_CHECK_GENERAL',
       verdict,
       status_code: res.status,
       url,
       http_status: res.status,
       latency_ms: ms,
+      response_ms: ms,
+      content_type: contentType,
+      json_valid: jsonValid,
+      json_shape: jsonShape,
+      body_bytes: rawBody.length,
       healthy,
-      confidence: 0.94,
+      confidence: 0.95,
       summary,
       explanation: summary,
       reason: summary,
@@ -1278,6 +1473,7 @@ export async function checkApiHealth(params = {}) {
     const summary = `API HEALTH ${url}: DOWN / unreachable (${e.message || 'timeout'}) after ${ms}ms.`;
     return {
       ok: true,
+      found: false,
       intent: 'API_HEALTH_CHECK_GENERAL',
       verdict: 'down',
       url,
@@ -1727,6 +1923,30 @@ export async function lookupFinancialData(params = {}) {
 }
 
 // --- 23. LOAN_INTEREST_RATE_QUOTE_GENERAL ---
+const FRED_LOAN_SERIES_CACHE = new Map();
+async function fetchFredSeriesLatest(seriesId) {
+  const hit = FRED_LOAN_SERIES_CACHE.get(seriesId);
+  if (hit && Date.now() - hit.at < 30 * 60_000) return hit;
+  try {
+    const r = await fetch(`https://fred.stlouisfed.org/graph/fredgraph.csv?id=${encodeURIComponent(seriesId)}`, {
+      headers: UA,
+      signal: AbortSignal.timeout(4000)
+    });
+    if (!r.ok) return null;
+    const txt = await r.text();
+    const rows = txt.trim().split(/\r?\n/).filter(l => l && !l.endsWith(',.') && !l.startsWith('DATE'));
+    if (!rows.length) return null;
+    const [date, rawVal] = rows[rows.length - 1].split(',');
+    const rate = Number(rawVal);
+    if (!Number.isFinite(rate)) return null;
+    const out = { seriesId, date: cleanStr(date), rate, at: Date.now() };
+    FRED_LOAN_SERIES_CACHE.set(seriesId, out);
+    return out;
+  } catch {
+    return null;
+  }
+}
+
 export async function quoteLoanInterestRate(params = {}) {
   const q = extractQuery(params);
   const principalMatch = q.match(/(?:\$|USD\s*)(\d[\d,]*(?:\.\d+)?)/i) || q.match(/\b(\d{4,}(?:,\d{3})*)\s*(?:loan|principal|mortgage)\b/i);
@@ -1739,6 +1959,16 @@ export async function quoteLoanInterestRate(params = {}) {
   const termMonths = Number(params.months ?? (monthsMatch ? monthsMatch[1] : yearsMatch ? Number(yearsMatch[1]) * 12 : NaN));
 
   const wantsDefi = /\b(aave|compound|defi|borrow|usdc|dai|weth|sol)\b/i.test(q);
+  const seriesSpec = /\b15\s*-?\s*(?:year|yr)\b/i.test(q)
+    ? { id: 'MORTGAGE15US', name: '15-year fixed mortgage average (Freddie Mac PMMS)', publisher: 'Freddie Mac via FRED' }
+    : /\b(?:prime\s*rate|prime\s*lending|commercial\s*prime|bank\s*prime)\b/i.test(q)
+    ? { id: 'DPRIME', name: 'Bank Prime Loan Rate (Fed H.15)', publisher: 'Federal Reserve via FRED' }
+    : /\bpersonal\s+loan\b/i.test(q)
+    ? { id: 'TERMCBPER24NS', name: 'Commercial bank 24-month personal loan APR (Fed G.19)', publisher: 'Federal Reserve via FRED' }
+    : /\b(?:auto|car|vehicle)\s+loan\b/i.test(q)
+    ? { id: 'TERMCBAUTO48NS', name: 'Commercial bank 48-month new auto loan APR (Fed G.19)', publisher: 'Federal Reserve via FRED' }
+    : { id: 'MORTGAGE30US', name: '30-year fixed mortgage average (Freddie Mac PMMS)', publisher: 'Freddie Mac via FRED' };
+
   try {
     let treasuryBillRate = null;
     let treasuryNoteRate = null;
@@ -1746,17 +1976,18 @@ export async function quoteLoanInterestRate(params = {}) {
     let defiBorrowApy = null;
     let defiPoolLabel = null;
 
-    const [treasuryRes, defiRes] = await Promise.allSettled([
+    const [fredLatest, treasuryRes, defiRes] = await Promise.all([
+      fetchFredSeriesLatest(seriesSpec.id),
       fetch('https://api.fiscaldata.treasury.gov/services/api/fiscal_service/v2/accounting/od/avg_interest_rates?sort=-record_date&page[size]=20', {
         headers: UA,
         signal: AbortSignal.timeout(FETCH_MS)
-      }).then(r => (r.ok ? r.json() : null)),
+      }).then(r => (r.ok ? r.json() : null)).catch(() => null),
       wantsDefi
-        ? fetch('https://yields.llama.fi/pools', { headers: UA, signal: AbortSignal.timeout(FETCH_MS) }).then(r => (r.ok ? r.json() : null))
+        ? fetch('https://yields.llama.fi/pools', { headers: UA, signal: AbortSignal.timeout(FETCH_MS) }).then(r => (r.ok ? r.json() : null)).catch(() => null)
         : Promise.resolve(null)
     ]);
 
-    const tRows = treasuryRes.status === 'fulfilled' ? (treasuryRes.value?.data || []) : [];
+    const tRows = treasuryRes?.data || [];
     if (tRows.length) {
       recordDate = tRows[0].record_date;
       const bills = tRows.find(r => /treasury\s+bills/i.test(r.security_desc || ''));
@@ -1765,10 +1996,10 @@ export async function quoteLoanInterestRate(params = {}) {
       if (notes?.avg_interest_rate_amt) treasuryNoteRate = Number(notes.avg_interest_rate_amt);
     }
 
-    if (wantsDefi && defiRes.status === 'fulfilled' && Array.isArray(defiRes.value?.data)) {
+    if (wantsDefi && Array.isArray(defiRes?.data)) {
       const sym = (q.match(/\b(USDC|USDT|DAI|WETH|ETH|WBTC)\b/i) || [])[1]?.toUpperCase() || 'USDC';
       const proto = /compound/i.test(q) ? 'compound' : 'aave';
-      const pool = defiRes.value.data
+      const pool = defiRes.data
         .filter(p => String(p.project || '').toLowerCase().includes(proto) && String(p.symbol || '').toUpperCase().includes(sym) && Number.isFinite(Number(p.apyBaseBorrow)))
         .sort((a, b) => Number(b.tvlUsd || 0) - Number(a.tvlUsd || 0))[0];
       if (pool) {
@@ -1777,9 +2008,13 @@ export async function quoteLoanInterestRate(params = {}) {
       }
     }
 
-    const baseRate = treasuryNoteRate ?? treasuryBillRate ?? defiBorrowApy;
-    const spreadPct = Number(params.spread_bps ?? 175) / 100;
-    const quotedApr = Number.isFinite(explicitApr) && explicitApr > 0 ? explicitApr : (Number.isFinite(baseRate) ? Number((baseRate + spreadPct).toFixed(2)) : null);
+    const quotedApr = Number.isFinite(explicitApr) && explicitApr > 0
+      ? explicitApr
+      : (wantsDefi && defiBorrowApy != null)
+      ? Number(defiBorrowApy.toFixed(2))
+      : (fredLatest?.rate != null)
+      ? Number(fredLatest.rate.toFixed(2))
+      : (treasuryNoteRate ?? treasuryBillRate ?? null);
 
     let monthlyPayment = null;
     let totalInterest = null;
@@ -1793,31 +2028,40 @@ export async function quoteLoanInterestRate(params = {}) {
       totalInterest = Number(totalInterest.toFixed(2));
     }
 
-    if (quotedApr == null && baseRate == null) return fail('LOAN_INTEREST_RATE_QUOTE_GENERAL', 'Benchmark treasury and DeFi lending feeds unavailable.');
+    if (quotedApr == null) return fail('LOAN_INTEREST_RATE_QUOTE_GENERAL', 'Freddie Mac/FRED, US Treasury, and DeFi lending feeds unavailable.');
     const parts = [];
+    if (fredLatest) parts.push(`The ${seriesSpec.name} is ${fredLatest.rate.toFixed(2)}% as of ${fredLatest.date} (${seriesSpec.publisher})`);
     if (treasuryNoteRate != null) parts.push(`US Treasury Notes avg ${treasuryNoteRate.toFixed(2)}%${recordDate ? ` (as of ${recordDate})` : ''}`);
     if (treasuryBillRate != null) parts.push(`Treasury Bills avg ${treasuryBillRate.toFixed(2)}%`);
     if (defiBorrowApy != null) parts.push(`${defiPoolLabel} borrow APY ${defiBorrowApy.toFixed(2)}%`);
     if (monthlyPayment != null) parts.push(`Amortized ${termMonths}-mo loan on $${principal.toLocaleString('en-US')} at ${quotedApr}% APR = $${monthlyPayment.toLocaleString('en-US')}/mo (total interest $${totalInterest.toLocaleString('en-US')})`);
-    else if (quotedApr != null) parts.push(`Benchmark mortgage/commercial quote ≈ ${quotedApr.toFixed(2)}% APR`);
-    const summary = `LOAN RATE QUOTE: ${parts.join('; ')}.`;
+    const summary = `${parts.join('; ')}.`;
+    const sourceLabel = wantsDefi && defiBorrowApy != null
+      ? 'Freddie Mac/FRED + US Treasury + DefiLlama Yields'
+      : (fredLatest ? `${seriesSpec.publisher} + US Treasury Fiscal Data` : 'US Treasury Fiscal Data API');
     return {
       ok: true,
+      found: true,
       intent: 'LOAN_INTEREST_RATE_QUOTE_GENERAL',
-      verdict: 'quoted',
+      verdict: 'found',
+      rate_name: seriesSpec.name,
+      rate_pct: quotedApr,
+      quoted_apr_pct: quotedApr,
+      fred_series_id: fredLatest ? seriesSpec.id : null,
+      fred_date: fredLatest?.date || null,
+      publisher: fredLatest ? seriesSpec.publisher : 'US Treasury',
       treasury_notes_avg_pct: treasuryNoteRate,
       treasury_bills_avg_pct: treasuryBillRate,
       defi_borrow_apy_pct: defiBorrowApy,
-      quoted_apr_pct: quotedApr,
       monthly_payment_usd: monthlyPayment,
       total_interest_usd: totalInterest,
-      confidence: 0.93,
+      confidence: 0.95,
       summary,
       explanation: summary,
       reason: summary,
       answer: summary,
-      source: wantsDefi && defiBorrowApy != null ? 'US Treasury Fiscal Data + DefiLlama Yields' : 'US Treasury Fiscal Data API',
-      as_of: new Date().toISOString()
+      source: sourceLabel,
+      as_of: fredLatest?.date || recordDate || new Date().toISOString()
     };
   } catch {
     return fail('LOAN_INTEREST_RATE_QUOTE_GENERAL', 'Loan rate quote failed.');
@@ -2055,7 +2299,39 @@ export async function extractEntities(params = {}) {
 }
 
 // --- 29. KEYWORD_EXTRACTION_GENERAL ---
-const STOP = new Set('the a an and or but in on at to for of is are was were be been being have has had do does did will would could should may might this that these those with from as by not no it its into over after before extract keywords keyphrases top text document passage following please list give find'.split(' '));
+const STOP = new Set(
+  'the a an and or but in on at to for of is are was were be been being have has had do does did will would could should may might this that these those with from as by not no it its into over after before during between through under across against within without about extract keywords keyphrases top text document passage following please list give find introduce introduces introduced cut cuts use using used make makes made provide provides provided show shows shown help helps allow allows allowed include includes included create creates created build builds built reduce reduces reduced increase increases increased improve improves improved support supports supported become becomes became also more most many much some such each every very well high low new old good best large small long short way part case system process method'
+    .split(' ')
+);
+
+async function extractKeywordsWithLlm(text, topK) {
+  const apiKey = process.env.GEMINI_API_KEY || process.env.LLM_API_KEY || '';
+  if (!apiKey || text.length < 18) return null;
+  for (const model of ['gemini-3-flash-preview', 'gemini-2.5-flash']) {
+    try {
+      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: `Extract ${topK} representative topical keywords and noun-phrase keyphrases directly from the user's text (exclude generic verbs like introduces/cut/uses). Return ONLY a JSON object: {"keywords":["term1","term2"]}.` }] },
+          contents: [{ role: 'user', parts: [{ text: text.slice(0, 4500) }] }],
+          generationConfig: { temperature: 0, maxOutputTokens: 250 }
+        }),
+        signal: AbortSignal.timeout(3500)
+      });
+      if (!r.ok) continue;
+      const j = await r.json();
+      const raw = j?.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('').trim();
+      const m = raw?.match(/\{[\s\S]*\}/);
+      if (m) {
+        const parsed = JSON.parse(m[0]);
+        const list = Array.isArray(parsed?.keywords) ? parsed.keywords.map(k => cleanStr(k)).filter(Boolean).slice(0, topK) : [];
+        if (list.length >= 2) return list;
+      }
+    } catch {}
+  }
+  return null;
+}
 
 export async function extractKeywords(params = {}) {
   const raw = cleanStr(params.text || params.document || params.content || params.passage || extractQuery(params));
@@ -2065,18 +2341,44 @@ export async function extractKeywords(params = {}) {
     .trim();
   const text = stripped || raw;
   const topK = Math.min(20, Math.max(3, Number(params.top_k || params.max_keywords || 8) || 8));
-  const tokens = text.toLowerCase().replace(/[^a-z0-9-\s]/g, ' ').split(/\s+/).filter(Boolean);
-  const words = tokens.filter(w => w.length > 2 && !STOP.has(w) && !/^\d+$/.test(w));
+
+  // First try LLM noun-phrase extraction (fast, skips generic verbs)
+  const llmKeywords = await extractKeywordsWithLlm(text, topK);
+  if (llmKeywords) {
+    const summary = llmKeywords.join(', ');
+    return {
+      ok: true,
+      intent: 'KEYWORD_EXTRACTION_GENERAL',
+      verdict: 'extracted',
+      keywords: llmKeywords,
+      keyword_scores: llmKeywords.map((word, idx) => ({ word, score: Number((1 - idx * 0.06).toFixed(2)) })),
+      confidence: 0.94,
+      summary: `Top keywords: ${summary}.`,
+      explanation: `Top keywords: ${summary}.`,
+      reason: `Top keywords: ${summary}.`,
+      answer: summary,
+      source: 'Gemini + deterministic fallback',
+      as_of: new Date().toISOString()
+    };
+  }
+
+  // Deterministic noun-phrase + TF/domain-weight extractor fallback
   const freq = new Map();
-  for (const w of words) freq.set(w, (freq.get(w) || 0) + 1);
-  // Only add bigrams between adjacent domain nouns separated cleanly inside same clause
-  for (const clause of text.toLowerCase().split(/[.,;:!?()\n]+/)) {
-    const cTokens = clause.replace(/[^a-z0-9-\s]/g, ' ').split(/\s+/).filter(Boolean);
-    for (let i = 0; i < cTokens.length - 1; i++) {
-      const a = cTokens[i], b = cTokens[i + 1];
-      if (a.length > 3 && b.length > 3 && !STOP.has(a) && !STOP.has(b) && !/^\d+$/.test(a) && !/^\d+$/.test(b)) {
+  for (const clause of text.split(/[.,;:!?()\n]+/)) {
+    const origTokens = clause.replace(/[^A-Za-z0-9-\s]/g, ' ').split(/\s+/).filter(Boolean);
+    for (const orig of origTokens) {
+      const w = orig.toLowerCase();
+      if (w.length <= 2 || STOP.has(w) || /^\d+$/.test(w)) continue;
+      let boost = 1.0;
+      if (/^[A-Z]{2,}|-/.test(orig)) boost += 0.45; // Acronyms / technical IDs like EIP-4844, L2
+      else if (/^[A-Z][a-z]+/.test(orig)) boost += 0.2;
+      freq.set(w, (freq.get(w) || 0) + boost);
+    }
+    for (let i = 0; i < origTokens.length - 1; i++) {
+      const a = origTokens[i].toLowerCase(), b = origTokens[i + 1].toLowerCase();
+      if (a.length > 2 && b.length > 3 && !STOP.has(a) && !STOP.has(b) && !/^\d+$/.test(b)) {
         const bg = `${a} ${b}`;
-        freq.set(bg, (freq.get(bg) || 0) + 0.9);
+        freq.set(bg, (freq.get(bg) || 0) + 1.5);
       }
     }
   }
@@ -2085,7 +2387,8 @@ export async function extractKeywords(params = {}) {
   const usedSingleWords = new Set();
   for (const [term, score] of sorted) {
     const parts = term.split(' ');
-    if (parts.length === 2 && (usedSingleWords.has(parts[0]) && usedSingleWords.has(parts[1]))) continue;
+    if (parts.length === 1 && usedSingleWords.has(term)) continue;
+    if (parts.length === 2 && usedSingleWords.has(parts[0]) && usedSingleWords.has(parts[1])) continue;
     deduped.push([term, score]);
     for (const p of parts) usedSingleWords.add(p);
     if (deduped.length >= topK) break;
@@ -2098,7 +2401,7 @@ export async function extractKeywords(params = {}) {
     verdict: keywordStrings.length ? 'extracted' : 'empty',
     keywords: keywordStrings,
     keyword_scores: deduped.map(([word, score]) => ({ word, score: Number(score.toFixed(2)) })),
-    confidence: keywordStrings.length ? 0.92 : 0.4,
+    confidence: keywordStrings.length ? 0.9 : 0.4,
     summary: `Top keywords: ${summary}.`,
     explanation: `Top keywords: ${summary}.`,
     reason: `Top keywords: ${summary}.`,
@@ -2180,52 +2483,108 @@ const STATUSPAGE_HOSTS = {
 
 export async function checkSlaCompliance(params = {}) {
   const text = cleanStr([params.service, params.period, extractQuery(params)].filter(Boolean).join(' '));
-  const targetMatch = text.match(/(?:target|sla|guarantee|committed|objective|slo)\D{0,24}(9\d(?:\.\d+)?)\s*%/i);
-  const measuredMatch = text.match(/(?:measured|observed|actual|achieved|reported|delivered|uptime\s+was|uptime\s+of|recorded)\D{0,24}(\d{2,3}(?:\.\d+)?)\s*%/i);
+  const targetMatch = text.match(/(?:target|sla|guarantee|committed|objective|slo|hold|meet)\D{0,24}(9\d(?:\.\d+)?)\s*%/i);
+  const measuredMatch = text.match(/(?:measured|observed|actual|achieved|reported|delivered|held|uptime\s+was|uptime\s+of|recorded)\D{0,24}(\d{2,3}(?:\.\d+)?)\s*%/i);
   const allPcts = [...text.matchAll(/(\d{2,3}(?:\.\d+)?)\s*%/g)].map(m => Number(m[1]));
 
   const targetPct = Number(params.targetPct ?? targetMatch?.[1] ?? allPcts[0] ?? 99.9);
   const periodDays = Number(params.periodDays ?? (/week|7\s*d/i.test(String(params.period || text)) ? 7 : /year|365/i.test(String(params.period || text)) ? 365 : /24\s*h|day\b/i.test(text) ? 1 : 30));
   const totalMinutes = periodDays * 24 * 60;
+  const allowedDowntimeMin = Number(((1 - targetPct / 100) * totalMinutes).toFixed(2));
 
-  let downtimeMin = Number(params.downtimeMinutes ?? (text.match(/(\d+(?:\.\d+)?)\s*(?:min|minutes)\b/i) || [])[1]);
+  // Parse incident resolution / response time SLA (e.g., "4-hour resolution SLA", "resolved in 5.2h", "p95 180ms vs 200ms target")
+  const parseDurationMin = (val, unit) => {
+    const n = Number(val);
+    if (!Number.isFinite(n)) return NaN;
+    if (/^(?:s|sec|secs|second|seconds)$/i.test(unit)) return n / 60;
+    if (/^(?:ms|millisecond|milliseconds)$/i.test(unit)) return n / 60000;
+    if (/^(?:h|hr|hrs|hour|hours)$/i.test(unit)) return n * 60;
+    return n;
+  };
+  const slaResTargetM = text.match(/(\d+(?:\.\d+)?)\s*-?\s*(h|hr|hrs|hour|hours|m|min|mins|minute|minutes)\s+(?:p1\s+)?(?:resolution|response|ack(?:nowledgement)?|mttr|recovery)\s*(?:sla|target|threshold)/i)
+    || text.match(/(?:resolution|response|mttr)\s*(?:sla|target|threshold)[^0-9]{0,20}(\d+(?:\.\d+)?)\s*(h|hr|hrs|hour|hours|m|min|mins|minute|minutes)/i);
+  const obsResM = text.match(/(?:resolved|resolution\s+time|response\s+time|mttr|took|p1\s+avg|p1\s+max)[^0-9]{0,24}(\d+(?:\.\d+)?)\s*(h|hr|hrs|hour|hours|m|min|mins|minute|minutes)/i);
+  const resTargetMin = slaResTargetM ? parseDurationMin(slaResTargetM[1], slaResTargetM[2]) : NaN;
+  const resObsMin = obsResM ? parseDurationMin(obsResM[1], obsResM[2]) : NaN;
+
+  let downtimeMin = Number(params.downtimeMinutes ?? (text.match(/(\d+(?:\.\d+)?)\s*(?:min|minutes)\s+(?:of\s+)?downtime/i) || text.match(/downtime[^0-9]{0,16}(\d+(?:\.\d+)?)\s*(?:min|minutes)\b/i) || [])[1]);
   if (!Number.isFinite(downtimeMin)) {
-    const hrs = Number((text.match(/(\d+(?:\.\d+)?)\s*(?:hr|hrs|hours)\b/i) || [])[1]);
+    const hrs = Number((text.match(/(\d+(?:\.\d+)?)\s*(?:hr|hrs|hours)\s+(?:of\s+)?downtime/i) || text.match(/downtime[^0-9]{0,16}(\d+(?:\.\d+)?)\s*(?:hr|hrs|hours)\b/i) || [])[1]);
     downtimeMin = Number.isFinite(hrs) ? hrs * 60 : NaN;
   }
 
-  let observedPct = measuredMatch ? Number(measuredMatch[1]) : (allPcts.length >= 2 && Number(allPcts[1]) <= 100 ? Number(allPcts[1]) : NaN);
+  let observedPct = measuredMatch ? Number(measuredMatch[1]) : (allPcts.length >= 2 && Number(allPcts[1]) <= 100 && allPcts[1] !== targetPct ? Number(allPcts[1]) : NaN);
   if (!Number.isFinite(downtimeMin) && Number.isFinite(observedPct)) {
     downtimeMin = Number(((1 - observedPct / 100) * totalMinutes).toFixed(2));
+  }
+
+  // Handle resolution/response SLA even if no uptime downtime number was supplied
+  if (!Number.isFinite(downtimeMin) && Number.isFinite(resTargetMin) && Number.isFinite(resObsMin)) {
+    const resCompliant = resObsMin <= resTargetMin;
+    const verdict = resCompliant ? 'COMPLIANT' : 'BREACH';
+    const summary = `SLA COMPLIANCE (${verdict}): Observed P1 resolution/response ${(resObsMin / 60).toFixed(2)}h (${resObsMin.toFixed(1)} min) vs ${(resTargetMin / 60).toFixed(2)}h (${resTargetMin.toFixed(1)} min) SLA threshold.`;
+    return {
+      ok: true,
+      found: true,
+      intent: 'SLA_COMPLIANCE_GENERAL',
+      verdict,
+      sla_compliant: resCompliant,
+      compliant: resCompliant,
+      target_pct: targetPct,
+      allowed_downtime_minutes: allowedDowntimeMin,
+      resolution_target_minutes: Number(resTargetMin.toFixed(2)),
+      resolution_observed_minutes: Number(resObsMin.toFixed(2)),
+      confidence: 0.96,
+      summary,
+      explanation: summary,
+      reason: summary,
+      answer: summary,
+      as_of: new Date().toISOString()
+    };
   }
 
   if (!Number.isFinite(downtimeMin)) {
     const saasKey = Object.keys(STATUSPAGE_HOSTS).find(k => new RegExp(`\\b${k}\\b`, 'i').test(text));
     if (saasKey) {
       try {
-        const spRes = await fetch(STATUSPAGE_HOSTS[saasKey], { headers: UA, signal: AbortSignal.timeout(FETCH_MS) });
+        const incidentsUrl = STATUSPAGE_HOSTS[saasKey].replace('/summary.json', '/incidents.json');
+        const [spRes, incRes] = await Promise.all([
+          fetch(STATUSPAGE_HOSTS[saasKey], { headers: UA, signal: AbortSignal.timeout(FETCH_MS) }),
+          fetch(incidentsUrl, { headers: UA, signal: AbortSignal.timeout(FETCH_MS) }).catch(() => null)
+        ]);
         if (spRes.ok) {
           const sp = await spRes.json();
+          const incJson = incRes?.ok ? await incRes.json().catch(() => null) : null;
+          const cutoff = Date.now() - periodDays * 86400_000;
+          const recentIncidents = Array.isArray(incJson?.incidents)
+            ? incJson.incidents.filter(i => Date.parse(i.created_at || i.started_at || '') >= cutoff)
+            : [];
+          const majorIncidents = recentIncidents.filter(i => ['critical', 'major'].includes(String(i.impact || '').toLowerCase()));
           const indicator = sp?.status?.indicator || 'none';
           const desc = sp?.status?.description || 'Operational';
           const degradedComps = (sp?.components || []).filter(c => c.status && c.status !== 'operational').map(c => `${c.name}:${c.status}`);
-          const compliant = indicator === 'none';
-          const verdict = compliant ? 'COMPLIANT' : 'DEGRADED';
-          const summary = `SLA LIVE STATUS (${saasKey}): ${verdict} — ${desc}${degradedComps.length ? ` (degraded: ${degradedComps.join(', ')})` : ''} (Statuspage v2 API).`;
+          const compliant = indicator === 'none' && majorIncidents.length === 0;
+          const verdict = majorIncidents.length > 0 || indicator !== 'none' ? 'DEGRADED_OR_INCIDENTS' : 'LIVE_OPERATIONAL';
+          const summary = `SLA LIVE STATUS (${saasKey}, Statuspage v2): Current state is "${desc}" with ${recentIncidents.length} public incident(s) (${majorIncidents.length} major/critical) over the last ${periodDays}d${degradedComps.length ? `; degraded components: ${degradedComps.join(', ')}` : ''}. Exact contractual uptime % / downtime minutes for ${targetPct}% SLA require tenant-level telemetry not published on public Statuspage.`;
           return {
             ok: true,
+            found: true,
             intent: 'SLA_COMPLIANCE_GENERAL',
             verdict,
             service: saasKey,
-            sla_compliant: compliant,
+            sla_compliant: indicator === 'none' ? null : false,
+            compliant: indicator === 'none' ? null : false,
             status_indicator: indicator,
+            incidents_counted: recentIncidents.length,
+            major_incidents_counted: majorIncidents.length,
             degraded_components: degradedComps,
-            confidence: 0.93,
+            allowed_downtime_minutes: allowedDowntimeMin,
+            confidence: 0.85,
             summary,
             explanation: summary,
             reason: summary,
             answer: summary,
-            source: 'Statuspage v2 API',
+            source: 'Statuspage v2 API (summary + incidents)',
             as_of: new Date().toISOString()
           };
         }
@@ -2238,28 +2597,52 @@ export async function checkSlaCompliance(params = {}) {
       const verdict = compliant ? 'COMPLIANT' : 'BREACH';
       return {
         ...h,
+        found: true,
         intent: 'SLA_COMPLIANCE_GENERAL',
         verdict,
         sla_compliant: compliant,
+        compliant,
         summary: `SLA LIVE PROBE (${urlStr}): ${verdict} (${h.summary})`,
         reason: `SLA LIVE PROBE (${urlStr}): ${verdict} (${h.summary})`
       };
     }
-    return fail('SLA_COMPLIANCE_GENERAL', 'Supply measured uptime %, downtime minutes/hours, or a valid public HTTPS endpoint URL.');
+    const msg = `Cannot verify SLA compliance without measured telemetry: no public Statuspage URL, uptime %, downtime minutes, or P1 resolution timestamps were provided. Over a ${periodDays}-day period at a ${targetPct}% SLA target, the maximum allowed downtime budget is ${allowedDowntimeMin} minutes${Number.isFinite(resTargetMin) ? ` and P1 resolution threshold is ${(resTargetMin / 60).toFixed(2)} hours` : ''}.`;
+    return {
+      ok: true,
+      found: false,
+      intent: 'SLA_COMPLIANCE_GENERAL',
+      verdict: 'insufficient_evidence',
+      sla_compliant: null,
+      compliant: null,
+      uptime_pct: null,
+      sla_target_pct: targetPct,
+      period_days: periodDays,
+      allowed_downtime_minutes: allowedDowntimeMin,
+      confidence: 0.65,
+      summary: msg,
+      explanation: msg,
+      reason: msg,
+      answer: msg,
+      source: '',
+      as_of: new Date().toISOString()
+    };
   }
 
   if (!Number.isFinite(observedPct)) {
     observedPct = Number((100 * (1 - downtimeMin / totalMinutes)).toFixed(4));
   }
-  const allowedDowntimeMin = Number(((1 - targetPct / 100) * totalMinutes).toFixed(2));
-  const compliant = observedPct >= targetPct;
+  const uptimeCompliant = observedPct >= targetPct;
+  const resCompliant = Number.isFinite(resTargetMin) && Number.isFinite(resObsMin) ? resObsMin <= resTargetMin : true;
+  const compliant = uptimeCompliant && resCompliant;
   const verdict = compliant ? 'COMPLIANT' : 'BREACH';
-  const summary = `SLA COMPLIANCE (${verdict}): Observed ${observedPct}% vs target ${targetPct}% over ${periodDays}d (${downtimeMin} min downtime vs ${allowedDowntimeMin} min allowed budget).`;
+  const summary = `SLA COMPLIANCE (${verdict}): Observed ${observedPct}% vs target ${targetPct}% over ${periodDays}d (${downtimeMin} min downtime vs ${allowedDowntimeMin} min allowed budget)${Number.isFinite(resObsMin) && Number.isFinite(resTargetMin) ? `; P1 resolution ${(resObsMin / 60).toFixed(2)}h vs ${(resTargetMin / 60).toFixed(2)}h SLA` : ''}.`;
   return {
     ok: true,
+    found: true,
     intent: 'SLA_COMPLIANCE_GENERAL',
     verdict,
     sla_compliant: compliant,
+    compliant,
     target_pct: targetPct,
     observed_pct: observedPct,
     downtime_minutes: downtimeMin,
@@ -2350,12 +2733,37 @@ export async function auditSmartContract(params = {}) {
 }
 
 // --- 33. SECURITY_REVIEW_GENERAL ---
+async function queryOsvPackageVulns(name, version, ecoHint = null) {
+  const ecoMap = {
+    lodash: 'npm', express: 'npm', react: 'npm', axios: 'npm', next: 'npm', jsonwebtoken: 'npm', minimist: 'npm',
+    django: 'PyPI', flask: 'PyPI', requests: 'PyPI', pyyaml: 'PyPI', pillow: 'PyPI', fastapi: 'PyPI', urllib3: 'PyPI',
+    'log4j-core': 'Maven', log4j: 'Maven', 'spring-core': 'Maven', 'org.apache.logging.log4j:log4j-core': 'Maven'
+  };
+  const pkgName = name === 'log4j' ? 'org.apache.logging.log4j:log4j-core' : name === 'log4j-core' ? 'org.apache.logging.log4j:log4j-core' : name;
+  const eco = ecoHint || ecoMap[name.toLowerCase()] || (name.includes(':') ? 'Maven' : 'npm');
+  try {
+    const r = await fetch('https://api.osv.dev/v1/query', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ version, package: { name: pkgName, ecosystem: eco } }),
+      signal: AbortSignal.timeout(3500)
+    });
+    if (!r.ok) return null;
+    const j = await r.json();
+    const vulns = Array.isArray(j?.vulns) ? j.vulns : [];
+    const ids = vulns.map(v => (Array.isArray(v.aliases) ? v.aliases.find(a => a.startsWith('CVE-')) : null) || v.id);
+    return { name: `${name}@${version}`, ecosystem: eco, count: vulns.length, ids: [...new Set(ids)].slice(0, 6) };
+  } catch {
+    return null;
+  }
+}
+
 export async function reviewSecurity(params = {}) {
   const code = cleanStr(params.code || params.diff || params.target || extractQuery(params));
-  if (!code) return fail('SECURITY_REVIEW_GENERAL', 'No code, diff, or configuration provided.');
+  if (!code) return fail('SECURITY_REVIEW_GENERAL', 'No code, dependencies, or configuration provided.');
   const findings = [];
-  if (/(?:sk_live_|sk_test_|ghp_[A-Za-z0-9]{20,}|AIza[0-9A-Za-z_-]{20}|AKIA[0-9A-Z]{16}|-----BEGIN (?:RSA|EC|PRIVATE) KEY-----|(?:jwt_secret|api_key|secret_key|password)\s*[:=]\s*['"][^'"]{6,}['"])/i.test(code)) {
-    findings.push('CRITICAL: hardcoded secret, password, or private key material');
+  if (/(?:sk_live_|sk_test_|ghp_[A-Za-z0-9]{20,}|AIza[0-9A-Za-z_-]{20}|AKIA[0-9A-Z]{16}|-----BEGIN (?:RSA|EC|PRIVATE) KEY-----|(?:jwt_secret|api_key|secret_key|password|token)\s*[:=]\s*['"][^'"]{6,}['"])/i.test(code)) {
+    findings.push('CRITICAL: hardcoded secret, password, API token, or private key material');
   }
   if (/\beval\s*\(|new\s+Function\s*\(|pickle\.loads\s*\(|yaml\.load\s*\((?![^)]*SafeLoader)/i.test(code)) {
     findings.push('HIGH: unsafe dynamic code execution / deserialization');
@@ -2379,19 +2787,97 @@ export async function reviewSecurity(params = {}) {
   if (/\b(?:md5|sha1)\s*\([^)]*password|\bMath\.random\s*\(\)/i.test(code)) {
     findings.push('MEDIUM: weak hash or non-cryptographic Math.random() for security-sensitive value');
   }
+  if (/Access-Control-Allow-Origin\s*[:=]\s*['"]?\*|\bcors\(\s*\)/i.test(code)) {
+    findings.push('MEDIUM: permissive wildcard CORS configuration (Access-Control-Allow-Origin: *)');
+  }
+  if (/\bDEBUG\s*[:=]\s*(?:true|1)\b|NODE_TLS_REJECT_UNAUTHORIZED\s*[:=]\s*['"]?0|verify\s*=\s*False|InsecureSkipVerify\s*:\s*true|0\.0\.0\.0\/0|chmod\s+777|"Action"\s*:\s*"\*"|alg\s*[:=]\s*['"]none['"]/i.test(code)) {
+    findings.push('HIGH: insecure runtime/TLS/IAM configuration (DEBUG=True, disabled TLS verify, chmod 777, or wildcard access)');
+  }
   if (/http:\/\/(?!localhost|127\.0\.0\.1)/i.test(code)) findings.push('LOW: unencrypted plain HTTP URL');
+
+  // Parse package@version or package version specifications and query OSV.dev live
+  const pkgRefs = [];
+  for (const m of code.matchAll(/\b([a-zA-Z0-9._:-]{2,40})@(\d+\.\d+(?:\.\d+)?)\b/g)) {
+    pkgRefs.push({ name: m[1], version: m[2], eco: null });
+  }
+  for (const m of code.matchAll(/\b(lodash|express|django|flask|requests|pyyaml|log4j-core|log4j|spring-core|axios|jsonwebtoken|minimist|urllib3|next)\s+(\d+\.\d+(?:\.\d+)?)\b/gi)) {
+    if (!pkgRefs.some(p => p.name.toLowerCase() === m[1].toLowerCase() && p.version === m[2])) {
+      pkgRefs.push({ name: m[1], version: m[2], eco: null });
+    }
+  }
+  const osvResults = pkgRefs.length
+    ? (await Promise.all(pkgRefs.slice(0, 5).map(p => queryOsvPackageVulns(p.name, p.version, p.eco)))).filter(Boolean)
+    : [];
+  const totalOsv = osvResults.reduce((acc, r) => acc + r.count, 0);
+  for (const r of osvResults) {
+    if (r.count > 0) {
+      findings.push(`HIGH: ${r.name} (${r.ecosystem}) has ${r.count} known OSV.dev advisories (${r.ids.join(', ')})`);
+    }
+  }
+
+  // Abstain honestly when user asks to "scan this repository" with zero code, packages, or config supplied
+  const looksGenericPromptOnly = findings.length === 0 && !osvResults.length && !/[{}=();<>]|:\s+\S|\b(?:SELECT|FROM|import|const|let|var|def|function|FROM|RUN|ENV)\b/.test(code);
+  if (looksGenericPromptOnly) {
+    const msg = 'No source code, dependency manifest (package.json/requirements.txt/pom.xml), configuration snippet, or package@version was provided to scan; cannot invent CVE or secret findings without repository artifacts.';
+    return {
+      ok: true,
+      found: false,
+      intent: 'SECURITY_REVIEW_GENERAL',
+      verdict: 'insufficient_evidence',
+      findings: [],
+      osv_packages: [],
+      vulnerability_count: null,
+      confidence: 0.7,
+      summary: msg,
+      explanation: msg,
+      reason: msg,
+      answer: msg,
+      as_of: new Date().toISOString()
+    };
+  }
+
+  // Optional Gemini static + config review when code is supplied without explicit regex hit
+  let llmFindingText = null;
+  if (!findings.length) {
+    const apiKey = process.env.GEMINI_API_KEY || process.env.LLM_API_KEY || '';
+    if (apiKey) {
+      try {
+        const gRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${encodeURIComponent(apiKey)}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: 'Review the supplied code/config for concrete security vulnerabilities (auth bypass, SSRF, injection, misconfig, CVEs) with severities CRITICAL/HIGH/MEDIUM/LOW. If clean, say CLEAN. Reply in <=2 concise sentences.' }] },
+            contents: [{ role: 'user', parts: [{ text: code.slice(0, 4500) }] }],
+            generationConfig: { temperature: 0, maxOutputTokens: 220 }
+          }),
+          signal: AbortSignal.timeout(3500)
+        });
+        if (gRes.ok) {
+          const gj = await gRes.json();
+          const txt = cleanStr(gj?.candidates?.[0]?.content?.parts?.map(p => p.text || '').join(''));
+          if (txt && !/^CLEAN\b/i.test(txt)) findings.push(txt);
+          else if (txt) llmFindingText = txt;
+        }
+      } catch {}
+    }
+  }
+
   const verdict = findings.length ? 'VULNERABILITIES_FOUND' : 'PASS_STATIC_REVIEW';
-  const summary = `SECURITY REVIEW (${verdict}): ${findings.length ? findings.join('; ') : 'no hardcoded secrets, eval, XSS, or injection patterns matched.'}`;
+  const summary = `SECURITY REVIEW (${verdict}): ${findings.length ? findings.join('; ') : (llmFindingText || `no hardcoded secrets, injection patterns, or OSV vulnerabilities found across ${osvResults.length ? osvResults.map(r => r.name).join(', ') : 'supplied snippet'}.`)}`;
   return {
     ok: true,
+    found: true,
     intent: 'SECURITY_REVIEW_GENERAL',
     verdict,
     findings,
+    osv_packages: osvResults,
+    vulnerability_count: totalOsv || findings.length,
     confidence: 0.93,
     summary,
     explanation: summary,
     reason: summary,
     answer: summary,
+    source: osvResults.length ? 'OSV.dev API v1 + Static Security Scanner' : 'Static Security Scanner',
     as_of: new Date().toISOString()
   };
 }

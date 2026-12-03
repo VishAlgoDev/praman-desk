@@ -1410,6 +1410,92 @@ async function run() {
       throw new Error(`Expected payment-verify $0 token ok:true with non-zero confidence, got ${JSON.stringify(payZero.json)}`);
     }
 
+    // 41. Dec 3 Devnode #6314 Rejection Fixes (CVE_LOOKUP_CVSS, SLA_COMPLIANCE_GENERAL, CODE_PATCH_VERIFY_GENERAL)
+    console.log('\n--- Checking Dec 3 Devnode Rejection Fixes ---');
+    const [cveMissing, cveNamed, slaNoTelemetry, slaP1Breach, patchInline, patchEmpty] = await Promise.all([
+      check('/api/miner/cve-lookup?query=CVE-2099-99999'),
+      check('/api/miner/cve-lookup?query=What%20is%20the%20CVSS%20score%20of%20Log4Shell%3F'),
+      check('/api/miner/sla-compliance?query=Did%20the%20API%20hold%2099.9%25%20uptime%20last%20month%20and%20meet%20the%204-hour%20resolution%20SLA%20on%20P1%20incidents%3F'),
+      check('/api/miner/sla-compliance?query=4-hour%20resolution%20SLA%20on%20P1%20incidents%3B%20observed%20P1%20resolution%20time%205.5%20hours'),
+      check('/api/miner/code-patch?query=' + encodeURIComponent('def add(a, b): -    return a - b +    return a + b')),
+      check('/api/miner/code-patch?query=' + encodeURIComponent('Apply this patch, run the build and test suite in a sandbox, and report whether it exits zero with the defect fixed and no regressions.'))
+    ]);
+    if (cveMissing.status !== 200 || !cveMissing.json || cveMissing.json.ok !== true || cveMissing.json.found !== false || cveMissing.json.verdict !== 'not_found') {
+      throw new Error(`Expected CVE-2099-99999 structured not_found (never null), got ${JSON.stringify(cveMissing.json)}`);
+    }
+    if (cveNamed.status !== 200 || cveNamed.json.cve_id !== 'CVE-2021-44228' || cveNamed.json.cvss_score !== 10 || cveNamed.json.score !== 10) {
+      throw new Error(`Expected Log4Shell alias to resolve CVE-2021-44228 CVSS 10, got ${JSON.stringify(cveNamed.json)}`);
+    }
+    if (slaNoTelemetry.status !== 200 || !slaNoTelemetry.json.ok || slaNoTelemetry.json.verdict !== 'insufficient_evidence' || slaNoTelemetry.json.allowed_downtime_minutes !== 43.2) {
+      throw new Error(`Expected SLA insufficient_evidence with 43.2m budget, got ${JSON.stringify(slaNoTelemetry.json)}`);
+    }
+    if (slaP1Breach.status !== 200 || !slaP1Breach.json.ok || slaP1Breach.json.verdict !== 'BREACH' || slaP1Breach.json.sla_compliant !== false) {
+      throw new Error(`Expected SLA P1 5.5h vs 4h breach verdict, got ${JSON.stringify(slaP1Breach.json)}`);
+    }
+    if (patchInline.status !== 200 || !patchInline.json.ok || patchInline.json.valid !== true || patchInline.json.added < 1 || patchInline.json.removed < 1) {
+      throw new Error(`Expected inline single-line diff parsed as valid (+1/-1), got ${JSON.stringify(patchInline.json)}`);
+    }
+    if (patchEmpty.status !== 200 || !patchEmpty.json.ok || patchEmpty.json.verdict !== 'insufficient_evidence' || patchEmpty.json.passed !== false) {
+      throw new Error(`Expected empty code-patch instruction to abstain as insufficient_evidence, got ${JSON.stringify(patchEmpty.json)}`);
+    }
+    const kwResp = await check('/api/miner/keyword-extraction?query=' + encodeURIComponent('Extract key terms from: Ethereum EIP-4844 introduces proto-danksharding and blob transactions to cut L2 rollup fees.'));
+    const kwLower = (kwResp.json.keywords || []).map(k => String(k).toLowerCase());
+    if (kwResp.status !== 200 || !kwResp.json.ok || !kwLower.some(k => k.includes('eip-4844') || k.includes('proto-danksharding')) || kwLower.includes('introduces') || kwLower.includes('cut')) {
+      throw new Error(`Expected KEYWORD_EXTRACTION_GENERAL noun phrases without generic verbs introduces/cut, got ${JSON.stringify(kwResp.json)}`);
+    }
+    const [gasSol, gasBtc, gasNoChain] = await Promise.all([
+      check('/api/miner/gas-price?query=' + encodeURIComponent('What is the transaction fee on Solana?')),
+      check('/api/miner/gas-price?query=' + encodeURIComponent('What is the Bitcoin mempool transaction fee?')),
+      check('/api/miner/gas-price?query=' + encodeURIComponent('It was high yesterday, what is it at now?'))
+    ]);
+    if (gasSol.status !== 200 || gasSol.json.chain !== 'solana' || gasSol.json.base_fee_lamports !== 5000 || /gwei/i.test(gasSol.json.summary || '')) {
+      throw new Error(`Expected Solana lamports fee (not gwei fallback), got ${JSON.stringify(gasSol.json)}`);
+    }
+    if (gasBtc.status !== 200 || gasBtc.json.chain !== 'bitcoin' || gasBtc.json.unit !== 'sat/vB' || !(gasBtc.json.half_hour_fee_sat_vb > 0)) {
+      throw new Error(`Expected Bitcoin sat/vB mempool fee, got ${JSON.stringify(gasBtc.json)}`);
+    }
+    if (gasNoChain.status !== 200 || gasNoChain.json.verdict !== 'insufficient_evidence' || gasNoChain.json.chain !== null) {
+      throw new Error(`Expected no-network fee question to abstain cleanly, got ${JSON.stringify(gasNoChain.json)}`);
+    }
+    const coAli = await check('/api/miner/contract-obligation?query=' + encodeURIComponent('Audit MSA clause: Supplier must deliver 100 industrial valves to Port of LA by 2026-10-01 under $100,000 USD PO-ALI-9021, with 0.5% per day liquidated damages capped at 5% for late delivery. Actual delivery occurred on 2026-10-16 with 80 conforming and 20 damaged units.'));
+    if (coAli.status !== 200 || coAli.json.compliant !== false || coAli.json.penalty_amount !== 5000 || coAli.json.status !== 'liquidated_damages_payable') {
+      throw new Error(`Expected PO-ALI-9021 contract audit to compute 5000 USD capped LD, got ${JSON.stringify(coAli.json)}`);
+    }
+    const loan30 = await check('/api/miner/loan-rate?query=' + encodeURIComponent('Quote 30-year fixed mortgage APR on USD 100,000 in US?'));
+    if (loan30.status !== 200 || !loan30.json.ok || loan30.json.fred_series_id !== 'MORTGAGE30US' || !(loan30.json.rate_pct > 5 && loan30.json.rate_pct < 12) || !(loan30.json.monthly_payment_usd > 400)) {
+      throw new Error(`Expected real FRED MORTGAGE30US rate + amortized payment, got ${JSON.stringify(loan30.json)}`);
+    }
+    const [po7781, po4402, ccNonce, apiNoUrl, apiZen, secOsv, secEmpty] = await Promise.all([
+      check('/api/miner/po-verify?query=' + encodeURIComponent('Does PO-7781 from Acme Supply (200 bolts at 0.40, total 235.00) match invoice INV-55 (200 bolts at 0.45, total 245.00)?')),
+      check('/api/miner/po-verify?query=' + encodeURIComponent('Check purchase order PO-4402: 500 units at $20, subtotal $10,000, receipt confirms 480 units delivered, invoice bills 500 units at $22 ($11,000).')),
+      check('/api/miner/cross-chain-state?query=' + encodeURIComponent('Verify that the LayerZero message with nonce 4412 from arbitrum executed on base and that the committed state root matches.')),
+      check('/api/miner/api-health?query=' + encodeURIComponent('Check whether the internal payments API is healthy and its schema matches v2.')),
+      check('/api/miner/api-health?query=' + encodeURIComponent('Check if https://api.github.com/zen is healthy and returning valid responses.')),
+      check('/api/miner/security-review?query=' + encodeURIComponent('Scan dependencies: lodash 4.17.15, Access-Control-Allow-Origin: *, DEBUG=True')),
+      check('/api/miner/security-review?query=' + encodeURIComponent('Scan this repository dependencies and config for known CVEs and committed secrets.'))
+    ]);
+    if (po7781.status !== 200 || po7781.json.verified !== false || po7781.json.status !== 'cross_document_mismatch') {
+      throw new Error(`Expected PO-7781 vs INV-55 cross-doc discrepancy, got ${JSON.stringify(po7781.json)}`);
+    }
+    if (po4402.status !== 200 || po4402.json.verified !== false || po4402.json.status !== 'cross_document_mismatch') {
+      throw new Error(`Expected PO-4402 short receipt + unit price inflation caught, got ${JSON.stringify(po4402.json)}`);
+    }
+    if (ccNonce.status !== 200 || ccNonce.json.found !== false || ccNonce.json.verdict !== 'not_found') {
+      throw new Error(`Expected LayerZero nonce-only query to abstain cleanly, got ${JSON.stringify(ccNonce.json)}`);
+    }
+    if (apiNoUrl.status !== 200 || !apiNoUrl.json.ok || apiNoUrl.json.found !== false || apiNoUrl.json.verdict !== 'not_found') {
+      throw new Error(`Expected missing-URL API health check to return ok:true found:false, got ${JSON.stringify(apiNoUrl.json)}`);
+    }
+    if (apiZen.status !== 200 || apiZen.json.healthy !== true || apiZen.json.body_bytes < 10) {
+      throw new Error(`Expected api.github.com/zen healthy with body_bytes, got ${JSON.stringify(apiZen.json)}`);
+    }
+    if (secOsv.status !== 200 || secOsv.json.verdict !== 'VULNERABILITIES_FOUND' || !(secOsv.json.findings?.length >= 2)) {
+      throw new Error(`Expected OSV + CORS/DEBUG findings, got ${JSON.stringify(secOsv.json)}`);
+    }
+    if (secEmpty.status !== 200 || !secEmpty.json.ok || secEmpty.json.verdict !== 'insufficient_evidence') {
+      throw new Error(`Expected generic security scan without artifacts to abstain honestly, got ${JSON.stringify(secEmpty.json)}`);
+    }
+
     console.log('\nALL SEASON II ADVERSARIAL REGRESSION GUARDS, SIGNED MEMO VERIFIER, PILOT INTAKE & LIVE VERIFICATION TESTS PASSED!');
   } finally {
     server.close();
