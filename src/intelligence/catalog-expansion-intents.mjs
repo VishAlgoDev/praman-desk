@@ -24,6 +24,11 @@ import { financialDataAnswer } from './final-g-financial.mjs';
 import { smartContractPreAudit } from './final-g-audit.mjs';
 import { porRoundAnswer } from './final-g-reserve.mjs';
 import { topicFromQuery, googleNewsItems, googleNewsItemsRetry, newsSummary } from './final-g-news.mjs';
+import { wikiEvidence as l1WikiEvidence, factVerdict as l1FactVerdict, buildFactAnswer as l1BuildFactAnswer, claimNumbersCovered as l1NumbersCovered } from './final-l1-fact.mjs';
+import { scenarioEmailAnswer as l1ScenarioEmail, dnsQuestionAnswer as l1DnsQuestion } from './final-l1-email.mjs';
+import { enrichGasAnswer as l1EnrichGas } from './final-l1-gas.mjs';
+import { reserveSufficiencyAnswer as l1ReserveAnswer, sufficiencyDisclaimer as l1ReserveDisclaimer } from './final-l1-reserve.mjs';
+import { l1ExtractKeywords, l1ExtractEntities } from './final-l1-extract.mjs';
 
 const UA = { 'User-Agent': 'PramanDesk/1.0 (+https://praman-desk.vercel.app)' };
 const FETCH_MS = 4500;
@@ -480,6 +485,10 @@ async function lookupSingleChainGas(chain) {
 }
 
 export async function lookupGasPrice(params = {}) {
+  return l1EnrichGas(await lookupGasPriceBase(params), extractQuery(params));
+}
+
+async function lookupGasPriceBase(params = {}) {
   const q = extractQuery(params);
   const explicitChain = cleanStr(params.chain || params.network);
   if (explicitChain) {
@@ -821,6 +830,14 @@ export async function verifyAssetReserveAttestation(params = {}) {
     const por = await porRoundAnswer(params);
     if (por) return por;
   } catch {}
+  try {
+    const l1 = await l1ReserveAnswer(params, extractQuery(params));
+    if (l1) return l1;
+  } catch {}
+  return l1ReserveDisclaimer(await verifyAssetReserveAttestationBase(params), extractQuery(params));
+}
+
+async function verifyAssetReserveAttestationBase(params = {}) {
   const q = extractQuery(params);
   const KNOWN_ASSET_SYMBOLS = ['USDC', 'USDT', 'DAI', 'PYUSD', 'FDUSD', 'TUSD', 'USDE', 'USDS', 'FRAX', 'LUSD', 'GHO', 'CRVUSD', 'BUIDL', 'WBTC', 'CBETH', 'STETH', 'WETH', 'USDD', 'EURC'];
   const explicitAsset = cleanStr(params.asset || params.symbol || params.token);
@@ -1508,6 +1525,14 @@ export async function lookupDnsRecords(params = {}) {
 // --- 11. EMAIL_SECURITY_GENERAL ---
 export async function assessEmailSecurity(params = {}) {
   const rawQuery = extractQuery(params);
+  try {
+    if (!/(?:v=spf1|v=DMARC1|Authentication-Results:)/i.test(rawQuery)) {
+      const sc = await l1ScenarioEmail(params, rawQuery);
+      if (sc) return sc;
+      const dq = await l1DnsQuestion(params, rawQuery);
+      if (dq) return dq;
+    }
+  } catch {}
   const inlineRecordMode = /(?:v=spf1|v=DMARC1|Authentication-Results:|DKIM-Signature:|Return-Path:\s*\S+[\s\S]*From:\s*\S+|\b\d+\s+DNS\s+lookups|\bpct\s*=\s*\d+|\b(?:adkim|aspf)\s*=\s*[sr]|\bspf=(?:pass|fail|softfail)\b[\s\S]*\bdkim=(?:pass|fail)\b)/i.test(rawQuery);
   if (inlineRecordMode && (!cleanStr(params.domain) || /\b\d+\s+DNS\s+lookups|\b(?:v=spf1|v=DMARC1|Authentication-Results:|spf=(?:pass|fail)|dkim=(?:pass|fail))\b/i.test(rawQuery))) {
     const spfMatch = rawQuery.match(/v=spf1[^\n\r;"]*/i);
@@ -2841,6 +2866,12 @@ async function verifyFactWithLlm(claim, evidenceText) {
 export async function runFactCheck(params = {}) {
   const claim = cleanStr(params.claim || extractQuery(params));
   if (!claim) return fail('FACT_CHECK_GENERAL', 'No claim to fact-check.');
+  let l1Extracts = null;
+  try {
+    l1Extracts = await l1WikiEvidence(claim);
+    const l1 = await l1FactVerdict(claim, l1Extracts);
+    if (l1) return l1BuildFactAnswer(claim, l1.verdict, l1.reason, l1.source_title, l1Extracts[0]?.title || null);
+  } catch {}
   try {
     const searchQuery = claim
       .replace(/[?.!,;:]+/g, ' ')
@@ -2851,14 +2882,14 @@ export async function runFactCheck(params = {}) {
       .filter(p => p.length >= 2 && !/^(?:Is|Are|Was|Were|Did|Does|The|Fact|Check|Verify|True|False|In|On|At)$/.test(p));
     const entityPhrases = [...new Set([...caps, searchQuery || claim])].slice(0, 3);
 
-    const wpRes = await Promise.all(entityPhrases.map(q =>
+    const wpRes = l1Extracts ? [] : await Promise.all(entityPhrases.map(q =>
       fetch(`https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(q)}&gsrlimit=2&prop=extracts&exintro=1&explaintext=1&format=json&origin=*`, {
         headers: UA,
         signal: AbortSignal.timeout(2000)
       }).then(r => r.ok ? r.json() : null).catch(() => null)
     ));
     const seenIds = new Set();
-    const extracts = [];
+    const extracts = l1Extracts ? [...l1Extracts] : [];
     for (const rj of wpRes) {
       for (const p of Object.values(rj?.query?.pages || {})) {
         if (p?.pageid && !seenIds.has(p.pageid) && cleanStr(p.extract)) {
@@ -2875,7 +2906,7 @@ export async function runFactCheck(params = {}) {
     const top = extracts[0] || { title: null, extract: '' };
     let evidenceTitle = top.title;
 
-    const llmDecision = await verifyFactWithLlm(claim, combinedEvidence);
+    const llmDecision = l1Extracts ? null : await verifyFactWithLlm(claim, combinedEvidence);
     let verdict;
     let reasonDetail;
     if (llmDecision) {
@@ -2891,7 +2922,7 @@ export async function runFactCheck(params = {}) {
       const overlapRatio = claimWords.length ? matchedWords.length / claimWords.length : 0;
       const explicitNeg = /\b(?:urban\s+myth|popular\s+myth|debunked|hoax|factually\s+false|proven\s+false|no\s+credible\s+evidence)\b/i.test(extLc) && !/\b(?:myth|false|hoax)\b/i.test(claim);
       const isComparativeOrAbsolute = /\b(?:taller|shorter|higher|lower|larger|bigger|smaller|older|younger|faster|slower|heavier|lighter|more|less|fewer|most|least|largest|highest|oldest|only|never|always|first|longest|greater|deeper|wider)\b/i.test(claim);
-      verdict = explicitNeg ? 'REFUTED' : (!isComparativeOrAbsolute && overlapRatio >= 0.45) ? 'SUPPORTED' : 'UNVERIFIED';
+      verdict = explicitNeg ? 'REFUTED' : (!isComparativeOrAbsolute && !/\?\s*$/.test(claim) && overlapRatio >= 0.6 && l1NumbersCovered(claim, extLc)) ? 'SUPPORTED' : 'UNVERIFIED';
       // Quote the most claim-relevant sentence (not just the first article's opening line).
       const claimTokens = [...new Set([...claimWords, ...(claim.match(/\b\d{3,4}\b/g) || [])])];
       let bestSentence = '';
@@ -3102,6 +3133,8 @@ async function extractEntitiesWithLlm(text) {
 export async function extractEntities(params = {}) {
   const raw = cleanStr(params.text || params.document || extractQuery(params));
   if (!raw) return fail('ENTITY_EXTRACTION_GENERAL', 'No text for entity extraction.');
+  const l1Llm = Boolean(process.env.GEMINI_API_KEY || process.env.LLM_API_KEY);
+  try { const l1 = await l1ExtractEntities(params, raw); if (l1) return l1; } catch {}
   const text = raw.replace(/^(?:please\s+)?extract\s+(?:all\s+)?(?:named\s+)?entities\s*(?:from\s*(?:the\s*following)?)?\s*[:\-]?\s*/i, '').trim() || raw;
   const emails = [...text.matchAll(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi)].map(m => m[0]);
   const urls = [...text.matchAll(/https?:\/\/[^\s<>"']+/gi)].map(m => m[0]);
@@ -3109,7 +3142,7 @@ export async function extractEntities(params = {}) {
     .map(m => m[1].trim())
     .filter(s => s.length >= 2 && !ENTITY_SKIP.has(s) && !/^\d+$/.test(s));
   const acronyms = [...text.matchAll(/\b([A-Z]{2,8})\b/g)].map(m => m[1]).filter(s => !ENTITY_SKIP.has(s));
-  const llmEnt = await extractEntitiesWithLlm(text);
+  const llmEnt = l1Llm ? null : await extractEntitiesWithLlm(text);
   const llmMerged = llmEnt ? [...(llmEnt.organizations || []), ...(llmEnt.people || []), ...(llmEnt.locations || [])].map(s => cleanStr(s)).filter(Boolean) : [];
   const named = [...new Set([...llmMerged, ...titleSpans, ...acronyms])].slice(0, 15);
   const summary = `ENTITIES (${named.length + emails.length + urls.length} total): named=[${named.join(', ') || 'none'}], emails=${emails.length}, URLs=${urls.length}.`;
@@ -3174,6 +3207,8 @@ async function extractKeywordsWithLlm(text, topK) {
 export async function extractKeywords(params = {}) {
   const raw = cleanStr(params.text || params.document || params.content || params.passage || extractQuery(params));
   if (!raw) return fail('KEYWORD_EXTRACTION_GENERAL', 'No text for keyword extraction.');
+  const l1KwLlm = Boolean(process.env.GEMINI_API_KEY || process.env.LLM_API_KEY);
+  try { const l1 = await l1ExtractKeywords(params, raw); if (l1) return l1; } catch {}
   const stripped = raw
     .replace(/^(?:please\s+)?(?:extract|find|list|return|identify|get)\s+(?:the\s+)?(?:top\s+)?(?:\d+\s+)?(?:keywords?|keyphrases?|key\s+terms?|topics?)(?:\s+and\s+(?:keywords?|keyphrases?))?\s*(?:from|in|of|for)?\s*(?:the\s+(?:following\s+)?(?:text|document|passage|article))?\s*[:\-]?\s*/i, '')
     .trim();
@@ -3181,7 +3216,7 @@ export async function extractKeywords(params = {}) {
   const topK = Math.min(20, Math.max(3, Number(params.top_k || params.max_keywords || 8) || 8));
 
   // First try LLM noun-phrase extraction (fast, skips generic verbs)
-  const llmKeywords = await extractKeywordsWithLlm(text, topK);
+  const llmKeywords = l1KwLlm ? null : await extractKeywordsWithLlm(text, topK);
   if (llmKeywords) {
     const summary = llmKeywords.join(', ');
     return {
