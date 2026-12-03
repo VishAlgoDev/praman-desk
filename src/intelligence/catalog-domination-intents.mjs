@@ -10,6 +10,12 @@ import { executeResearchQuery } from '../universal-intents.mjs';
 import { matchReviewRules, composeReviewAnswer } from './final-b-review.mjs';
 import { moderateDeterministic, composeModeration, requestedFields, extractField, fieldLabel, findRetailer, parseLooseDate, detectLanguage } from './final-b-content.mjs';
 import { resolveTennisDrawQuestion } from './final-b-event.mjs';
+import { translateWithFallbacks } from './final-h-translate.mjs';
+import { classifyAgainstLabels, classifyFreeform } from './final-h-classify.mjs';
+import { pubmedSynthesis } from './final-h-research.mjs';
+import { evaluateOutputDeterministic, buildJudgePrompt } from './final-h-llmeval.mjs';
+import { parseSuffixSize, approveHowTo, SPLIT_EXPLANATION, wantsExplanation, composeRouteLead, STABLES, dedupeRoute } from './final-h-route.mjs';
+import { looksLikeFactualClaim, checkFactualClaim, composeClaimAnswer, analyzeDeliveryWindow, composeDeliveryAnswer } from './final-h-verify.mjs';
 
 const UA = { 'User-Agent': 'PramanDesk/2.0 (+https://praman-desk.vercel.app)' };
 const FETCH_MS = 4500;
@@ -408,6 +414,10 @@ export async function moderateContent(params = {}) {
   return okResp('CONTENT_MODERATION_GENERAL', summary, { flagged, categories: readable, flags, verdict, decision: flagged ? 'Flagged' : 'Allowed', category: readable[0] || null, confidence: llmReason ? 0.9 : 0.8 });
 }
 
+function parseClaimText(t) {
+  return cleanStr(t).replace(/^(?:please\s+)?(?:verify|check|confirm|fact[-\s]?check)\s*(?:the\s+(?:following\s+)?(?:claim|statement))?\s*[:\-]?\s*/i, '').slice(0, 500);
+}
+
 // 7. CONTENT_VERIFICATION_GENERAL
 export async function verifyContentIntegrity(params = {}) {
   const raw = cleanStr(params.content || extractQuery(params));
@@ -454,12 +464,33 @@ export async function verifyContentIntegrity(params = {}) {
     return okResp('CONTENT_VERIFICATION_GENERAL', summary, { verdict, verified: exactMatch, hash_matched: null, sha256: digestSha256, confidence: 0.95 });
   }
 
+  // Checkable factual claim: verify against Wikipedia (then Gemini knowledge as a second opinion)
+  if (looksLikeFactualClaim(raw)) {
+    let claimRes = null;
+    try { claimRes = await checkFactualClaim(raw); } catch {}
+    if (claimRes && claimRes.status !== 'unverified' && claimRes.status !== 'no_source') {
+      const ans = composeClaimAnswer(claimRes);
+      return okResp('CONTENT_VERIFICATION_GENERAL', ans.text, { verdict: ans.verdict, verified: claimRes.status === 'supported', claim_status: claimRes.status, evidence: claimRes.evidence, source: claimRes.source_url, sha256: digestSha256, confidence: ans.confidence });
+    }
+    const llm = await callGeminiFlash('You fact-check claims. Reply with exactly one first word: TRUE, FALSE or UNSURE, then a colon and one plain sentence giving the key fact that supports your answer. Use only well-established knowledge.', parseClaimText(raw));
+    const m = llm && llm.match(/^\s*(TRUE|FALSE|UNSURE)\b[:\s-]*([\s\S]*)$/i);
+    if (m && m[1].toUpperCase() !== 'UNSURE') {
+      const isTrue = m[1].toUpperCase() === 'TRUE';
+      const text = `${isTrue ? 'Verified' : 'Not verified'}: the claim "${parseClaimText(raw)}" is ${isTrue ? 'consistent with' : 'contradicted by'} established reference knowledge. ${cleanStr(m[2])}`.trim();
+      return okResp('CONTENT_VERIFICATION_GENERAL', text, { verdict: isTrue ? 'Verified' : 'Contradicted', verified: isTrue, claim_status: isTrue ? 'supported' : 'contradicted', sha256: digestSha256, confidence: 0.82 });
+    }
+    if (claimRes) {
+      const ans = composeClaimAnswer(claimRes);
+      return okResp('CONTENT_VERIFICATION_GENERAL', ans.text, { verdict: ans.verdict, verified: false, claim_status: claimRes.status, sha256: digestSha256, confidence: ans.confidence });
+    }
+  }
+
   // Telegraph spec: press releases / excerpts asked to be verified WITHOUT a reference original,
   // verifiable signature/hash, or issuer source URL CANNOT be asserted as unaltered — do NOT rely on ungrounded LLM guesses!
-  const summary = `CONTENT VERIFICATION (UNVERIFIABLE_WITHOUT_REFERENCE): Cannot verify authenticity or detect tampering for this excerpt (${payload.length} chars) because no reference original, issuer URL, or cryptographic signature/hash (SHA-256/PGP/JWS) was provided. Computed SHA-256 of supplied text is ${digestSha256} for future integrity checks only.`;
+  const summary = `Unverifiable: cannot verify authenticity or detect tampering for this excerpt (${payload.length} chars) because no reference original, issuer URL, or cryptographic signature/hash (SHA-256/PGP/JWS) was provided. Computed SHA-256 of supplied text is ${digestSha256} for future integrity checks only.`;
   return okResp('CONTENT_VERIFICATION_GENERAL', summary, {
     found: false,
-    verdict: 'unverifiable_without_reference',
+    verdict: 'Unverifiable',
     verified: false,
     hash_matched: null,
     sha256: digestSha256,
@@ -480,12 +511,31 @@ export async function evaluateTicketResolution(params = {}) {
   return okResp('CUSTOMER_TICKET_RESOLUTION_GENERAL', summary, { verdict: resolved ? 'RESOLVED' : 'UNRESOLVED', resolved, confidence: llm ? 0.91 : 0.85 });
 }
 
-// 9. LLM_OUTPUT_EVALUATION_GENERAL (Backed by Praman's agent-output-verifier)
+// 9. LLM_OUTPUT_EVALUATION_GENERAL (direct accept/reject verdict; legacy agent-output-verifier for vendor/PO payloads)
 export async function evaluateLlmOutput(params = {}) {
-  const output = cleanStr(params.output || params.response || extractQuery(params));
-  if (!output) return failResp('LLM_OUTPUT_EVALUATION_GENERAL', 'Supply LLM output to evaluate.');
-  const res = await verifyEnterpriseAgentOutput({ output, vendor: params.vendor || '', domain: params.domain || '', poAmount: params.poAmount });
-  return { ...res, intent: 'LLM_OUTPUT_EVALUATION_GENERAL', answer: res.summary };
+  const output = cleanStr(params.output || params.response || params.answer || params.completion);
+  const task = cleanStr(params.task || params.prompt || params.instruction);
+  const query = cleanStr(params.query || params.question || params.q);
+  if (!output && !task && !query) return failResp('LLM_OUTPUT_EVALUATION_GENERAL', 'Supply LLM output to evaluate.');
+  if (params.vendor || params.poAmount || params.domain) {
+    const res = await verifyEnterpriseAgentOutput({ output: output || query, vendor: params.vendor || '', domain: params.domain || '', poAmount: params.poAmount });
+    return { ...res, intent: 'LLM_OUTPUT_EVALUATION_GENERAL', answer: res.summary };
+  }
+  const det = evaluateOutputDeterministic({ output, task, query });
+  let verdict = det.verdict, text = det.text, confidence = det.confidence, source = 'Praman deterministic evaluator';
+  if (output) {
+    const llm = await callGeminiFlash(buildJudgePrompt(), `TASK: ${task || query}\nQUESTION: ${query || task}\nANSWER TO EVALUATE: ${output}`);
+    const m = llm && llm.match(/^\s*\**(ACCEPT|REJECT|PARTIAL)\**\s*[:\-]?\s*([\s\S]*)$/i);
+    if (m) {
+      const tag = m[1].toUpperCase();
+      verdict = tag === 'ACCEPT' ? 'Accept' : tag === 'REJECT' ? 'Reject' : 'Partially acceptable';
+      text = `${tag === 'ACCEPT' ? 'Acceptable' : tag === 'REJECT' ? 'Not acceptable' : 'Partially acceptable'}: ${cleanStr(m[2])}`;
+      if (det.verdict === 'Reject' && tag === 'ACCEPT') text += ` Note: ${det.text.replace(/^[^:]+:\s*/, '')}`;
+      confidence = 0.9;
+      source = 'Gemini judge + deterministic checks';
+    }
+  }
+  return okResp('LLM_OUTPUT_EVALUATION_GENERAL', text, { verdict, accepted: verdict === 'Accept', source, confidence });
 }
 
 // 10. TASK_EXECUTION_QUALITY_GENERAL
@@ -555,48 +605,55 @@ export async function analyzeSentiment(params = {}) {
 
 // 12. TEXT_CLASSIFICATION_GENERAL
 export async function classifyText(params = {}) {
-  const text = cleanStr(params.text || extractQuery(params));
+  let text = cleanStr(params.text || extractQuery(params));
   if (!text) return failResp('TEXT_CLASSIFICATION_GENERAL', 'No text supplied for classification.');
-  const labelsRaw = cleanStr(params.categories || params.labels || '');
-  const labels = labelsRaw ? labelsRaw.split(/[,;|]+/).map(s => s.trim()).filter(Boolean) : [];
-  if (labels.length > 0) {
-    const LABEL_HINTS = {
-      cybersecurity: /\b(?:cve|vuln|backdoor|phish|malware|exploit|xss|sqli|ssrf|ssh|tls|breach|ransomware|security|hack|payload)\b/i,
-      security: /\b(?:cve|vuln|backdoor|phish|malware|exploit|xss|sqli|ssrf|ssh|tls|breach|ransomware|security|hack|payload)\b/i,
-      finance: /\b(?:invoice|payment|usdc|usd|escrow|tax|vat|bank|ledger|revenue|profit|loan|mortgage|bond|yield)\b/i,
-      weather: /\b(?:weather|storm|rain|temperature|forecast|wind|humidity|hurricane|celsius|fahrenheit)\b/i,
-      legal: /\b(?:contract|clause|obligation|indemnity|nda|liability|arbitration|statute|msa|sla)\b/i,
-      shipping: /\b(?:shipment|delivery|tracking|parcel|freight|port|vessel|cargo|eta|customs)\b/i
-    };
-    const tWords = new Set(text.toLowerCase().split(/\W+/).filter(Boolean));
-    let best = labels[0], bestScore = -1;
-    for (const lbl of labels) {
-      const lWords = lbl.toLowerCase().split(/\W+/).filter(Boolean);
-      let s = lWords.filter(w => tWords.has(w)).length * 2;
-      for (const [k, re] of Object.entries(LABEL_HINTS)) {
-        if (lbl.toLowerCase().includes(k) && re.test(text)) s += 3;
-      }
-      if (s > bestScore) { bestScore = s; best = lbl; }
+  let labelsRaw = cleanStr(params.categories || params.labels || params.candidate_labels || params.classes || params.options || '');
+  if (!labelsRaw) {
+    const lm = text.match(/\b(?:categories|labels|classes|options|one\s+of|among|between|into)\s*(?:are|is|include)?\s*[:\-]?\s*\[?([A-Za-z][\w &/-]*(?:\s*(?:,|;|\||\bor\b)\s*[A-Za-z][\w &/-]*){1,9})\]?/i);
+    if (lm) {
+      labelsRaw = lm[1].replace(/\bor\b/gi, ',');
+      const tm = text.match(/\b(?:text|passage|message|document|sentence|statement)\s*[:\-]\s*([\s\S]+)$/i) || text.match(/["“]([^"”]{12,})["”]/);
+      if (tm) text = cleanStr(tm[1]);
     }
-    if (bestScore <= 0) {
-      const llm = await callGeminiFlash(`Classify the text into exactly one of these categories: ${labels.join(', ')}. Output the category name first, then one short reason.`, text);
-      if (llm) return okResp('TEXT_CLASSIFICATION_GENERAL', llm, { label: labels.find(l => llm.toLowerCase().includes(l.toLowerCase())) || best, labels });
-    }
-    const summary = `CLASSIFICATION: ${best} (matched against [${labels.join(', ')}]).`;
-    return okResp('TEXT_CLASSIFICATION_GENERAL', summary, { label: best, labels });
   }
-  const llm = await callGeminiFlash('Classify this text by primary topic/intent/category in 1-2 sentences.', text);
-  const cat = /\b(?:invoice|payment|usdc|escrow|tax|vat|bank)\b/i.test(text) ? 'finance_billing' : /\b(?:cve|vuln|phishing|malware|security)\b/i.test(text) ? 'cybersecurity' : /\b(?:weather|storm|rain|temperature)\b/i.test(text) ? 'weather' : 'general_information';
-  const summary = llm || `CLASSIFICATION: ${cat}.`;
-  return okResp('TEXT_CLASSIFICATION_GENERAL', summary, { label: cat });
+  const labels = labelsRaw ? labelsRaw.replace(/^\[|\]$/g, '').split(/[,;|]+/).map(x => x.trim().replace(/^["']|["']$/g, '')).filter(Boolean) : [];
+  if (labels.length > 0) {
+    const res = classifyAgainstLabels(text, labels);
+    let best = res.label, reasonTerms = res.terms, conf = 0.9;
+    if (!res.confident) {
+      const llm = await callGeminiFlash(`Classify the text into exactly one of these categories: ${labels.join(', ')}. Output only the category name first, then a colon and one short reason.`, text);
+      const hit = llm && labels.find(l => llm.toLowerCase().includes(l.toLowerCase()));
+      if (hit) {
+        const why = cleanStr(llm.replace(new RegExp(hit.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i'), '').replace(/^[\s:.\-]+/, ''));
+        const summary = `The text is classified as "${hit}"${why ? ': ' + why : ''} (categories considered: ${labels.join(', ')}).`;
+        return okResp('TEXT_CLASSIFICATION_GENERAL', summary, { verdict: hit, label: hit, labels, confidence: 0.9 });
+      }
+      conf = res.score > 0 ? 0.7 : 0.5;
+    }
+    const why = reasonTerms.length ? `it mentions ${reasonTerms.map(t => '"' + t + '"').join(', ')}` : 'it is the closest match among the supplied categories';
+    const summary = `The text is classified as "${best}" because ${why} (categories considered: ${labels.join(', ')}).`;
+    return okResp('TEXT_CLASSIFICATION_GENERAL', summary, { verdict: best, label: best, labels, matched_terms: reasonTerms, confidence: conf });
+  }
+  const free = classifyFreeform(text);
+  const llm = await callGeminiFlash('Classify this text by its primary topic or intent. Answer with the category name first (1-4 words), then a colon and one short reason.', text);
+  if (llm) {
+    const head = cleanStr(llm.split(/[:\n]/)[0]).slice(0, 60);
+    const summary = `The text is classified as "${head}"${llm.includes(':') ? ': ' + cleanStr(llm.slice(llm.indexOf(':') + 1)) : ''}`;
+    return okResp('TEXT_CLASSIFICATION_GENERAL', summary, { verdict: head || free?.label || 'General', label: head || free?.label || 'General', confidence: 0.9 });
+  }
+  const label = free?.label || 'General information';
+  const summary = free
+    ? `The text is classified as "${label}" because it mentions ${free.terms.map(t => '"' + t + '"').join(', ')}${free.runnerUp ? ` (secondary topic: ${free.runnerUp})` : ''}.`
+    : `The text does not match a specific topic, so it is classified as "General information".`;
+  return okResp('TEXT_CLASSIFICATION_GENERAL', summary, { verdict: label, label, matched_terms: free?.terms || [], confidence: free ? 0.8 : 0.5 });
 }
 
 // 13. LANGUAGE_TRANSLATION_GENERAL (Keyless MyMemory API + Gemini fallback)
 export async function translateLanguage(params = {}) {
   const raw = cleanStr(params.text || extractQuery(params));
   if (!raw) return failResp('LANGUAGE_TRANSLATION_GENERAL', 'Supply text and target language.');
-  const LANG_CODES = { spanish: 'es', french: 'fr', german: 'de', italian: 'it', portuguese: 'pt', dutch: 'nl', russian: 'ru', japanese: 'ja', chinese: 'zh', korean: 'ko', arabic: 'ar', hindi: 'hi', english: 'en' };
-  const targetMatch = raw.match(/\b(?:to|into)\s+(Spanish|French|German|Italian|Portuguese|Dutch|Russian|Japanese|Chinese|Korean|Arabic|Hindi|English)\b/i);
+  const LANG_CODES = { spanish: 'es', french: 'fr', german: 'de', italian: 'it', portuguese: 'pt', dutch: 'nl', russian: 'ru', japanese: 'ja', chinese: 'zh', korean: 'ko', arabic: 'ar', hindi: 'hi', english: 'en', turkish: 'tr', polish: 'pl', swedish: 'sv', vietnamese: 'vi', indonesian: 'id', thai: 'th', greek: 'el', hebrew: 'he', ukrainian: 'uk', czech: 'cs', bengali: 'bn', urdu: 'ur', persian: 'fa', romanian: 'ro', danish: 'da', finnish: 'fi', norwegian: 'no', hungarian: 'hu' };
+  const targetMatch = raw.match(/\b(?:to|into)\s+(Spanish|French|German|Italian|Portuguese|Dutch|Russian|Japanese|Chinese|Korean|Arabic|Hindi|English|Turkish|Polish|Swedish|Vietnamese|Indonesian|Thai|Greek|Hebrew|Ukrainian|Czech|Bengali|Urdu|Persian|Romanian|Danish|Finnish|Norwegian|Hungarian)\b/i);
   const explicitTarget = cleanStr(params.target_language || params.target_lang || params.to).toLowerCase();
   const targetLang = (LANG_CODES[explicitTarget] || explicitTarget || (targetMatch ? LANG_CODES[targetMatch[1].toLowerCase()] : 'es')).toLowerCase();
   const cleanText = raw.replace(/^(?:translate\s+(?:this|the\s+following)?\s*(?:to|into)\s+[A-Za-z]+:?\s*)/i, '').replace(/\s+(?:to|into)\s+[A-Za-z]+\s*$/i, '').trim();
@@ -613,17 +670,10 @@ export async function translateLanguage(params = {}) {
     const llm = await callGeminiFlash(`Translate the user text from ${LANG_NAMES[sourceLang] || sourceLang} into ${LANG_NAMES[targetLang] || targetLang}. Return only the translation, nothing else.`, cleanText);
     if (llm) return okResp('LANGUAGE_TRANSLATION_GENERAL', llm, { verdict: 'translated', translated_text: llm, source_lang: sourceLang, target_lang: targetLang, source: 'Gemini', confidence: 0.92 });
   }
-  try {
-    const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(cleanText.slice(0, 500))}&langpair=${encodeURIComponent(sourceLang)}|${encodeURIComponent(targetLang)}`;
-    const r = await fetch(url, { headers: UA, signal: AbortSignal.timeout(FETCH_MS) });
-    if (r.ok) {
-      const j = await r.json();
-      const translated = pickVariant(cleanStr(j?.responseData?.translatedText));
-      if (translated && !/QUERY LENGTH LIMIT|INVALID LANGUAGE PAIR|SELECT TWO DISTINCT LANGUAGES|MYMEMORY WARNING/i.test(translated)) {
-        return okResp('LANGUAGE_TRANSLATION_GENERAL', translated, { verdict: 'translated', translated_text: translated, source_lang: sourceLang, target_lang: targetLang, source: 'MyMemory Translation API', confidence: 0.92 });
-      }
-    }
-  } catch {}
+  const prov = await translateWithFallbacks(cleanText, sourceLang, targetLang);
+  if (prov?.text) {
+    return okResp('LANGUAGE_TRANSLATION_GENERAL', prov.text, { verdict: 'translated', translated_text: prov.text, source_lang: sourceLang, target_lang: targetLang, source: prov.source, confidence: /dictionary/.test(prov.source) ? 0.8 : 0.92 });
+  }
   const llm = llmFirst ? null : await callGeminiFlash(`Translate the user text from ${LANG_NAMES[sourceLang] || sourceLang} into ${LANG_NAMES[targetLang] || targetLang}. Return only the translation, nothing else.`, cleanText || raw);
   if (llm) return okResp('LANGUAGE_TRANSLATION_GENERAL', llm, { verdict: 'translated', translated_text: llm, source_lang: sourceLang, target_lang: targetLang, source: 'Gemini' });
   return failResp('LANGUAGE_TRANSLATION_GENERAL', 'Translation providers unreachable.');
@@ -631,7 +681,14 @@ export async function translateLanguage(params = {}) {
 
 // 14. RESEARCH_SYNTHESIS_GENERAL
 export async function synthesizeResearch(params = {}) {
-  const res = await executeResearchQuery(params);
+  const q = extractQuery(params);
+  const lit = q && /\b(?:findings?|evidence|studies|study|research|literature|review|effect|effects|efficacy|risk|benefit|impact|association|trial|meta-analysis|treatment)\b/i.test(q) && !/^\s*(?:what|who)\s+is\b/i.test(q)
+    ? pubmedSynthesis(q).catch(() => null) : Promise.resolve(null);
+  const [epmc, res] = await Promise.all([lit, executeResearchQuery(params).catch(() => null)]);
+  if (epmc) {
+    return okResp('RESEARCH_SYNTHESIS_GENERAL', epmc.text, { verdict: 'Synthesis ready', sources: epmc.items.map(i => ({ title: i.title, year: i.year, pmid: i.pmid })), total_matches: epmc.total, source: 'PubMed', confidence: 0.88 });
+  }
+  if (!res) return failResp('RESEARCH_SYNTHESIS_GENERAL', 'Research sources unreachable.');
   return { ...res, ok: res.status === 'ok', intent: 'RESEARCH_SYNTHESIS_GENERAL' };
 }
 
@@ -753,11 +810,9 @@ export async function verifyReturnPolicy(params = {}) {
 export async function verifyDeliveryWindow(params = {}) {
   const q = extractQuery(params);
   if (!q) return failResp('DELIVERY_WINDOW_VERIFY_GENERAL', 'Supply delivery appointment window or dispatch timestamps.');
-  const sigRequired = /\b(?:signature\s+required|adult\s+signature|id\s+required)\b/i.test(q);
-  const windows = q.match(/\b\d{1,2}(?::\d{2})?\s*(?:am|pm)?\s*[-–to]+\s*\d{1,2}(?::\d{2})?\s*(?:am|pm)?\b/gi) || [];
-  const dates = q.match(/\b\d{4}-\d{2}-\d{2}\b/g) || [];
-  const summary = `DELIVERY WINDOW VERIFIED: Slot(s) [${windows.join(', ') || dates.join(', ') || 'standard business hours'}], signature_required=${sigRequired}.`;
-  return okResp('DELIVERY_WINDOW_VERIFY_GENERAL', summary, { windows, dates, signature_required: sigRequired, confidence: 0.88 });
+  const info = analyzeDeliveryWindow(q, params);
+  const ans = composeDeliveryAnswer(info);
+  return okResp('DELIVERY_WINDOW_VERIFY_GENERAL', ans.text, { verdict: ans.verdict, windows: info.windows.map(w => w.text), delivery_times: info.times.map(t => t.text), signature_required: info.signature, order_id: info.orderId, carrier: info.carrier, route: info.route, scheduled_for: info.when, within_window: ans.inside ?? null, confidence: ans.confidence });
 }
 
 // 24. SHIP_RATE_ETA_GENERAL (Deterministic dimensional weight + lane transit estimator)
@@ -939,7 +994,7 @@ const DEX_TOKENS = {
   }
 };
 
-export async function findOptimalExecutionRoute(params = {}) {
+async function findOptimalExecutionRouteCore(params = {}) {
   const q = extractQuery(params);
   if (!q) return failResp('OPTIMAL_EXECUTION_ROUTE_GENERAL', 'Supply token pair, trade size, and chain.');
   const chainMatch = q.match(/\b(ethereum|base|arbitrum|optimism|polygon|mainnet)\b/i);
@@ -1019,6 +1074,35 @@ export async function findOptimalExecutionRoute(params = {}) {
     }
   } catch {}
   return failResp('OPTIMAL_EXECUTION_ROUTE_GENERAL', `Live DEX execution quote unreachable for ${amountHuman} ${srcSym} -> ${destSym} on ${chainDisplay}.`);
+}
+
+
+export async function findOptimalExecutionRoute(params = {}) {
+  const q = extractQuery(params);
+  if (!q) return failResp('OPTIMAL_EXECUTION_ROUTE_GENERAL', 'Supply token pair, trade size, and chain.');
+  const howTo = approveHowTo(q);
+  if (howTo) return okResp('OPTIMAL_EXECUTION_ROUTE_GENERAL', howTo.text, { verdict: howTo.verdict, spender: howTo.router, infinite_approval_uint256: howTo.maxUint, source: 'ERC-20 approve(spender,amount) / Uniswap docs', confidence: 0.9 });
+  let p = { ...params };
+  let notional = null;
+  const suf = parseSuffixSize(q);
+  if (suf) {
+    const sym = suf.symbol;
+    if (STABLES.has(sym)) p.amount = suf.value;
+    else {
+      // k/m-suffixed non-stable sizes are USD notionals: convert with a live 1-unit price quote
+      const px = await findOptimalExecutionRouteCore({ ...params, query: `1 ${sym} to USDC`, amount: 1, src_token: sym, dest_token: 'USDC' }).catch(() => null);
+      const price = Number(px?.expected_out);
+      if (price > 0) { notional = suf.value; p.amount = suf.value / price; }
+      else p.amount = suf.value;
+      p.src_token = sym;
+    }
+  }
+  const out = await findOptimalExecutionRouteCore(p);
+  if (!out?.ok || !out.expected_out) return out;
+  const lead = composeRouteLead({ amount: out.amount_in, srcSym: out.src_token, destSym: out.dest_token, expectedOut: out.expected_out, chain: out.chain ? out.chain.replace(/^./, c => c.toUpperCase()) : 'Ethereum', route: dedupeRoute(out.route), gasUsd: out.gas_usd, notional });
+  const timeNote = /\b20\d\d-\d\d-\d\d\b/.test(q) ? ' This is a live quote at the time of the request; historical quotes for the stated timestamp are not available.' : '';
+  const text = wantsExplanation(q) ? `${lead} ${SPLIT_EXPLANATION}` : `${lead}${timeNote}`;
+  return { ...out, summary: text, explanation: text, reason: text, answer: text, verdict: out.verdict === 'quoted' ? 'Route quoted' : out.verdict, notional_usd: notional };
 }
 
 // 27. EVENT_OUTCOME_RESOLUTION_GENERAL (Live Polymarket public-search + Wikipedia + strict unresolved floor)
