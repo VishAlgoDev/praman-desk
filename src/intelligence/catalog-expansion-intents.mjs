@@ -2580,8 +2580,8 @@ export async function searchAcademic(params = {}) {
 async function verifyFactWithLlm(claim, evidenceText) {
   const apiKey = process.env.GEMINI_API_KEY || process.env.LLM_API_KEY || '';
   if (!apiKey) return null;
-  const deadline = Date.now() + 5800;
-  for (const model of ['gemini-flash-lite-latest', 'gemini-3.1-flash-lite-preview', 'gemini-flash-lite-latest']) {
+  const deadline = Date.now() + 6500;
+  for (const model of ['gemini-flash-lite-latest', 'gemini-flash-lite-latest']) {
     const rem = deadline - Date.now();
     if (rem < 500) break;
     try {
@@ -2590,10 +2590,10 @@ async function verifyFactWithLlm(claim, evidenceText) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: 'You are a strict fact-checker. Given a claim and Wikipedia reference excerpts, reply ONLY with JSON: {"verdict":"SUPPORTED"|"REFUTED"|"UNVERIFIED","reason":"one concise factual sentence"}. If the excerpts OR well-established encyclopedic/scientific facts clearly confirm the claim (such as water boiling at 100 C at 1 atm or Everest > K2), return SUPPORTED; if clearly contradicted, return REFUTED; only return UNVERIFIED if genuinely unknowable, speculative, or fabricated.' }] },
-          contents: [{ role: 'user', parts: [{ text: `Claim: ${claim}\n\nEvidence:\n${evidenceText.slice(0, 1800)}` }] }],
-          generationConfig: { temperature: 0, maxOutputTokens: 140, thinkingConfig: { thinkingLevel: 'minimal' } }
+          contents: [{ role: 'user', parts: [{ text: `Claim: ${claim}\n\nEvidence:\n${evidenceText.slice(0, 1200)}` }] }],
+          generationConfig: { temperature: 0, maxOutputTokens: 96, thinkingConfig: { thinkingLevel: 'minimal' } }
         }),
-        signal: AbortSignal.timeout(Math.min(4200, rem))
+        signal: AbortSignal.timeout(Math.min(3800, rem))
       });
       if (!r.ok) continue;
       const j = await r.json();
@@ -2784,7 +2784,7 @@ async function extractEntitiesWithLlm(text) {
   const apiKey = process.env.GEMINI_API_KEY || process.env.LLM_API_KEY || '';
   if (!apiKey || text.length < 15) return null;
   const deadline = Date.now() + 3200;
-  for (const model of ['gemini-flash-lite-latest', 'gemini-3.1-flash-lite-preview']) {
+  for (const model of ['gemini-flash-lite-latest', 'gemini-flash-lite-latest']) {
     const rem = deadline - Date.now();
     if (rem < 500) break;
     try {
@@ -2852,7 +2852,7 @@ async function extractKeywordsWithLlm(text, topK) {
   const apiKey = process.env.GEMINI_API_KEY || process.env.LLM_API_KEY || '';
   if (!apiKey || text.length < 18) return null;
   const deadline = Date.now() + 3200;
-  for (const model of ['gemini-flash-lite-latest', 'gemini-3.1-flash-lite-preview']) {
+  for (const model of ['gemini-flash-lite-latest', 'gemini-flash-lite-latest']) {
     const rem = deadline - Date.now();
     if (rem < 500) break;
     try {
@@ -3556,7 +3556,7 @@ export async function reviewSecurity(params = {}) {
     const apiKey = process.env.GEMINI_API_KEY || process.env.LLM_API_KEY || '';
     if (apiKey) {
       const revDeadline = Date.now() + 3200;
-      for (const model of ['gemini-flash-lite-latest', 'gemini-3.1-flash-lite-preview']) {
+      for (const model of ['gemini-flash-lite-latest', 'gemini-flash-lite-latest']) {
         const rem = revDeadline - Date.now();
         if (rem < 500) break;
         try {

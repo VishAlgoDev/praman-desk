@@ -52,8 +52,8 @@ function failResp(intent, summary, extra = {}) {
 export async function callGeminiFlash(systemPrompt, userPrompt) {
   const apiKey = process.env.GEMINI_API_KEY || process.env.LLM_API_KEY || '';
   if (!apiKey) return null;
-  const deadline = Date.now() + 5200;
-  for (const model of ['gemini-flash-lite-latest', 'gemini-3.1-flash-lite-preview']) {
+  const deadline = Date.now() + 5500;
+  for (const model of ['gemini-flash-lite-latest', 'gemini-flash-lite-latest']) {
     const rem = deadline - Date.now();
     if (rem < 500) break;
     try {
@@ -63,10 +63,10 @@ export async function callGeminiFlash(systemPrompt, userPrompt) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: systemPrompt }] },
-          contents: [{ role: 'user', parts: [{ text: userPrompt.slice(0, 6000) }] }],
-          generationConfig: { temperature: 0.1, maxOutputTokens: 600, thinkingConfig: { thinkingLevel: 'minimal' } }
+          contents: [{ role: 'user', parts: [{ text: userPrompt.slice(0, 4500) }] }],
+          generationConfig: { temperature: 0.1, maxOutputTokens: 400, thinkingConfig: { thinkingLevel: 'minimal' } }
         }),
-        signal: AbortSignal.timeout(Math.min(4600, rem))
+        signal: AbortSignal.timeout(Math.min(3600, rem))
       });
       if (!res.ok) continue;
       const j = await res.json();

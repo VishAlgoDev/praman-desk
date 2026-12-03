@@ -644,7 +644,7 @@ export async function executeWebSearch({ query, question, q, prompt, text } = {}
   // 4b. Fast Gemini-grounded concise answer synthesis when external RSS/search returned noisy or empty snippets
   const apiKey = process.env.GEMINI_API_KEY || process.env.LLM_API_KEY || '';
   if (apiKey && (!answer || (answer.startsWith('Latest reporting for') && /\b(?:what|when|who|how|why|which|where)\b/i.test(rawQuery)))) {
-    for (const model of ['gemini-flash-lite-latest', 'gemini-3.1-flash-lite-preview']) {
+    for (const model of ['gemini-flash-lite-latest', 'gemini-flash-lite-latest']) {
       try {
         const gRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`, {
           method: 'POST',
