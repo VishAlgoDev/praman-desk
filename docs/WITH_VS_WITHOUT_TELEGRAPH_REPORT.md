@@ -1,6 +1,6 @@
 # With vs Without Telegraph: Empirical Counterfactual Benchmark
 
-> Run date: 2026-12-02T14:59:19.089Z
+> Run date: 2026-12-02T16:48:09.003Z
 > Reproduce: `npm run benchmark:empirical` (or `node benchmark/run-empirical-counterfactual.mjs`)
 > Raw data: `benchmark/empirical-results.json`. Tasks: `benchmark/tasks.json`.
 
@@ -20,7 +20,7 @@ The arms are:
 |---|---|---|---|---|---|---|
 | A | Bare LLM, no tools | not run | 0 | 0 | - | - |
 | B | Raw Telegraph ranked route (paid) | not run | 0 | 0 | - | - |
-| C | Praman Desk local server | ran (praman-desk-local) | 24 | 24 | 100% | 43 ms |
+| C | Praman Desk local server | ran (praman-desk-local) | 24 | 24 | 100% | 156.5 ms |
 
 Accuracy is correct answers divided by all attempted tasks. Errors count as misses.
 
@@ -41,7 +41,7 @@ Accuracy is correct answers divided by all attempted tasks. Errors count as miss
 
 ## Arms not run
 
-- **Arm A**: Keys are set but every provider call failed (gemini/gemini-3-flash-preview: HTTP 429).
+- **Arm A**: Keys are set but every provider call failed (gemini/gemini-3-flash-preview: HTTP 503).
 - **Arm B**: TELEGRAPH_LIVE is not set to 1. Live paid calls are off by default, so nothing was spent.
 
 Without arm A or B, this run does not measure a with-vs-without difference. It only measures how often Praman Desk gave the expected answer on these tasks.
