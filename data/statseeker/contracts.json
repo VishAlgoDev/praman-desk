@@ -1,0 +1,86 @@
+{
+  "label": "SIMULATED carrier SLA contracts. Carriers are fictional; clause numbers refer to these fixture contracts only.",
+  "contracts": [
+    {
+      "contractId": "MSA-NWF-2026",
+      "carrierId": "NWF",
+      "serviceClass": "Retail store WAN underlay",
+      "measurementWindow": "calendar_month_utc",
+      "availability": { "targetPct": 99.9, "clause": "§4.2" },
+      "latency": { "p95MaxMs": 60, "clause": "§4.3" },
+      "packetLoss": { "maxPct": 0.5, "clause": "§4.4" },
+      "exclusions": {
+        "scheduledMaintenance": { "clause": "§5.1", "minNoticeHours": 72 },
+        "customerCaused": { "clause": "§5.2" },
+        "forceMajeure": { "clause": "§5.3", "requiresCarrierNotice": true }
+      },
+      "claims": { "clause": "§6.1", "filingWindowDays": 30 },
+      "credits": {
+        "clause": "§7.1",
+        "availabilityTiers": [
+          { "belowPct": 99.9, "creditPct": 5 },
+          { "belowPct": 99.5, "creditPct": 10 },
+          { "belowPct": 99.0, "creditPct": 25 }
+        ],
+        "latencyCreditPct": 5,
+        "packetLossCreditPct": 5,
+        "capPctOfMonthlyFee": 25,
+        "capClause": "§7.3"
+      }
+    },
+    {
+      "contractId": "MSA-MCS-2026",
+      "carrierId": "MCS",
+      "serviceClass": "Pharmacy and store WAN",
+      "measurementWindow": "calendar_month_utc",
+      "availability": { "targetPct": 99.9, "clause": "§3.1" },
+      "latency": { "p95MaxMs": 80, "clause": "§3.2" },
+      "packetLoss": { "maxPct": 1.0, "clause": "§3.3" },
+      "exclusions": {
+        "scheduledMaintenance": { "clause": "§8.1", "minNoticeHours": 72 },
+        "customerCaused": { "clause": "§8.2" },
+        "forceMajeure": { "clause": "§8.4", "requiresCarrierNotice": true }
+      },
+      "claims": { "clause": "§9.2", "filingWindowDays": 30 },
+      "credits": {
+        "clause": "§10.1",
+        "availabilityTiers": [
+          { "belowPct": 99.9, "creditPct": 5 },
+          { "belowPct": 99.5, "creditPct": 10 },
+          { "belowPct": 99.0, "creditPct": 25 }
+        ],
+        "latencyCreditPct": 5,
+        "packetLossCreditPct": 5,
+        "capPctOfMonthlyFee": 25,
+        "capClause": "§10.3"
+      }
+    },
+    {
+      "contractId": "MSA-BPC-2026",
+      "carrierId": "BPC",
+      "serviceClass": "Distribution centre dedicated internet access",
+      "measurementWindow": "calendar_month_utc",
+      "availability": { "targetPct": 99.95, "clause": "§2.1" },
+      "latency": { "p95MaxMs": 40, "clause": "§2.2" },
+      "packetLoss": { "maxPct": 0.25, "clause": "§2.3" },
+      "exclusions": {
+        "scheduledMaintenance": { "clause": "§6.1", "minNoticeHours": 120 },
+        "customerCaused": { "clause": "§6.2" },
+        "forceMajeure": { "clause": "§6.3", "requiresCarrierNotice": true }
+      },
+      "claims": { "clause": "§7.1", "filingWindowDays": 30 },
+      "credits": {
+        "clause": "§7.2",
+        "availabilityTiers": [
+          { "belowPct": 99.95, "creditPct": 5 },
+          { "belowPct": 99.9, "creditPct": 10 },
+          { "belowPct": 99.5, "creditPct": 25 }
+        ],
+        "latencyCreditPct": 5,
+        "packetLossCreditPct": 5,
+        "capPctOfMonthlyFee": 30,
+        "capClause": "§7.4"
+      }
+    }
+  ]
+}

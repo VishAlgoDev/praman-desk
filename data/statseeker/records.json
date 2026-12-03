@@ -1,0 +1,44 @@
+{
+  "label": "SIMULATED incident, maintenance and claim records for November 2026. Kept separate from telemetry so that the engine must reconcile three independent sources.",
+  "assessmentAsOf": "2026-12-03T12:00:00Z",
+  "incidents": [
+    { "incidentId": "INC-1001", "circuitId": "CIR-NWF-DEN-052", "start": "2026-11-01T13:20:00Z", "end": "2026-11-01T16:05:00Z", "type": "hard_outage", "cause": "carrier_equipment", "source": "NWF ticket NWF-88412", "description": "Carrier PE router line card reload" },
+    { "incidentId": "INC-1002", "circuitId": "CIR-NWF-DAL-022", "start": "2026-11-09T08:00:00Z", "end": "2026-11-09T09:10:00Z", "type": "hard_outage", "cause": "optic_degradation", "source": "NWF ticket NWF-88577", "description": "Carrier handoff SFP failed after rising CRC errors" },
+    { "incidentId": "INC-1003", "circuitId": "CIR-MCS-ATL-031", "start": "2026-11-10T02:00:00Z", "end": "2026-11-10T05:30:00Z", "type": "planned_maintenance", "cause": "planned_maintenance", "maintenanceRef": "M-3", "source": "MCS change MCS-CHG-5521", "description": "Carrier aggregation router software upgrade" },
+    { "incidentId": "INC-1004", "circuitId": "CIR-MCS-MIA-114", "start": "2026-11-14T06:00:00Z", "end": "2026-11-14T07:35:00Z", "type": "hard_outage", "cause": "force_majeure", "carrierNoticeRef": "MCS-FM-2026-1114", "source": "MCS force-majeure notice MCS-FM-2026-1114", "description": "Regional utility power loss during a severe thunderstorm" },
+    { "incidentId": "INC-1005", "circuitId": "CIR-MCS-BOS-101", "start": "2026-11-15T10:00:00Z", "end": "2026-11-15T10:55:00Z", "type": "hard_outage", "cause": "carrier_equipment", "source": "MCS ticket MCS-40219", "description": "Access multiplexer port failure after packet-loss creep" },
+    { "incidentId": "INC-1006", "circuitId": "CIR-BPC-MEM-01", "start": "2026-11-18T09:12:00Z", "end": "2026-11-18T11:05:00Z", "type": "hard_outage", "cause": "carrier_fiber_cut", "source": "BPC ticket BPC-77031", "description": "Third-party excavation cut carrier fibre" },
+    { "incidentId": "INC-1007", "circuitId": "CIR-BPC-COL-02", "start": "2026-11-22T03:00:00Z", "end": "2026-11-22T05:20:00Z", "type": "hard_outage", "cause": "carrier_equipment", "source": "BPC ticket BPC-77155", "description": "Carrier metro switch failure" },
+    { "incidentId": "INC-1008", "circuitId": "CIR-BPC-COL-02", "start": "2026-11-22T05:20:00Z", "end": "2026-11-22T07:30:00Z", "type": "hard_outage", "cause": "customer_caused", "changeRef": "CHG-77120", "source": "Customer change CHG-77120", "description": "Customer facilities team powered down the CPE rack for UPS replacement" },
+    { "incidentId": "INC-1009", "circuitId": "CIR-NWF-CHI-014", "start": "2026-11-25T16:40:00Z", "end": "2026-11-25T17:00:00Z", "type": "hard_outage", "cause": "carrier_equipment", "source": "NWF ticket NWF-89120", "description": "Carrier BGP session reset" },
+    { "incidentId": "INC-1010", "circuitId": "CIR-MCS-SEA-120", "start": "2026-11-26T14:00:00Z", "end": "2026-11-26T15:20:00Z", "type": "hard_outage", "cause": "optic_degradation", "source": "MCS ticket MCS-40388", "description": "Degraded optic on carrier access ring" },
+    { "incidentId": "INC-1011", "circuitId": "CIR-BPC-REN-03", "start": "2026-11-28T20:00:00Z", "end": "2026-11-28T20:45:00Z", "type": "hard_outage", "cause": "carrier_equipment", "source": "BPC ticket BPC-77302", "description": "Carrier NTU thermal shutdown after latency drift" },
+    { "incidentId": "INC-1012", "circuitId": "CIR-BPC-REN-03", "start": "2026-11-12T08:10:00Z", "end": "2026-11-12T08:40:00Z", "type": "planned_maintenance", "cause": "planned_maintenance", "maintenanceRef": "M-2", "source": "BPC change BPC-CHG-1190", "description": "Carrier maintenance notified only 24 hours ahead" }
+  ],
+  "maintenance": [
+    { "maintenanceId": "M-1", "circuitIds": ["CIR-NWF-CHI-014"], "start": "2026-11-04T07:00:00Z", "end": "2026-11-04T09:00:00Z", "notifiedAt": "2026-10-28T15:00:00Z", "source": "NWF notice NWF-MW-3301" },
+    { "maintenanceId": "M-2", "circuitIds": ["CIR-BPC-REN-03"], "start": "2026-11-12T08:00:00Z", "end": "2026-11-12T10:00:00Z", "notifiedAt": "2026-11-11T08:00:00Z", "source": "BPC notice BPC-MW-0412" },
+    { "maintenanceId": "M-3", "circuitIds": ["CIR-MCS-ATL-031"], "start": "2026-11-10T01:00:00Z", "end": "2026-11-10T06:00:00Z", "notifiedAt": "2026-11-05T09:00:00Z", "source": "MCS notice MCS-MW-7781" }
+  ],
+  "claims": [
+    { "claimId": "C-1", "circuitId": "CIR-BPC-MEM-01", "contractId": "MSA-BPC-2026", "period": "2026-11", "breach": "availability", "claimedOutage": { "start": "2026-11-18T09:12:00Z", "end": "2026-11-18T11:05:00Z" }, "claimedMinutes": 113, "claimedCreditPct": 10, "claimedCreditUsd": 640, "filedAt": "2026-11-27T15:00:00Z" },
+    { "claimId": "C-2", "circuitId": "CIR-MCS-ATL-031", "contractId": "MSA-MCS-2026", "period": "2026-11", "breach": "availability", "claimedOutage": { "start": "2026-11-10T02:00:00Z", "end": "2026-11-10T05:30:00Z" }, "claimedMinutes": 210, "claimedCreditPct": 10, "claimedCreditUsd": 195, "filedAt": "2026-11-20T10:00:00Z" },
+    { "claimId": "C-3", "circuitId": "CIR-NWF-DEN-052", "contractId": "MSA-NWF-2026", "period": "2026-11", "breach": "availability", "claimedOutage": { "start": "2026-11-01T13:20:00Z", "end": "2026-11-01T16:05:00Z" }, "claimedMinutes": 165, "claimedCreditPct": 5, "claimedCreditUsd": 110, "filedAt": "2026-12-02T10:00:00Z" },
+    { "claimId": "C-4", "circuitId": "CIR-BPC-COL-02", "contractId": "MSA-BPC-2026", "period": "2026-11", "breach": "availability", "claimedOutage": { "start": "2026-11-22T03:00:00Z", "end": "2026-11-22T07:30:00Z" }, "claimedMinutes": 270, "claimedCreditPct": 25, "claimedCreditUsd": 1600, "filedAt": "2026-11-29T09:00:00Z" },
+    { "claimId": "C-5", "circuitId": "CIR-MCS-MIA-114", "contractId": "MSA-MCS-2026", "period": "2026-11", "breach": "availability", "claimedOutage": { "start": "2026-11-14T06:00:00Z", "end": "2026-11-14T07:35:00Z" }, "claimedMinutes": 95, "claimedCreditPct": 5, "claimedCreditUsd": 97.5, "filedAt": "2026-11-24T12:00:00Z" },
+    { "claimId": "C-6", "circuitId": "CIR-NWF-PHX-045", "contractId": "MSA-NWF-2026", "period": "2026-11", "breach": "latency", "claimedCreditPct": 5, "claimedCreditUsd": 110, "filedAt": "2026-12-01T16:00:00Z" },
+    { "claimId": "C-7", "circuitId": "CIR-NWF-CHI-014", "contractId": "MSA-NWF-2026", "period": "2026-11", "breach": "availability", "claimedOutage": { "start": "2026-11-25T16:40:00Z", "end": "2026-11-25T17:00:00Z" }, "claimedMinutes": 20, "claimedCreditPct": 5, "claimedCreditUsd": 110, "filedAt": "2026-11-30T11:00:00Z" }
+  ],
+  "activeIncidentsSnapshot": {
+    "label": "SIMULATED concurrent incidents during a regional event",
+    "at": "2026-12-03T15:00:00Z",
+    "incidents": [
+      { "incidentId": "OI-1", "siteId": "STR-DAL-022", "state": "down", "failoverActive": true, "detectedAt": "2026-12-03T14:41:00Z", "symptom": "WAN ping_state down; LTE failover carrying traffic" },
+      { "incidentId": "OI-2", "siteId": "PHM-BOS-101", "state": "down", "failoverActive": false, "detectedAt": "2026-12-03T14:48:00Z", "symptom": "WAN ping_state down; no LTE failover provisioned" },
+      { "incidentId": "OI-3", "siteId": "DC-MEM-01", "state": "degraded", "impairment": 0.35, "affectedFunctions": ["fulfilment", "inventory"], "failoverActive": false, "detectedAt": "2026-12-03T14:20:00Z", "symptom": "4% packet loss on WAN; WMS sessions timing out" },
+      { "incidentId": "OI-4", "siteId": "STR-PHX-045", "state": "degraded", "impairment": 0.2, "affectedFunctions": ["payments"], "failoverActive": false, "detectedAt": "2026-12-03T14:55:00Z", "symptom": "ping_rtt 140 ms; card authorisations slow" },
+      { "incidentId": "OI-5", "siteId": "PHM-MIA-114", "state": "down", "failoverActive": true, "detectedAt": "2026-12-03T14:52:00Z", "symptom": "WAN ping_state down; LTE failover carrying traffic" },
+      { "incidentId": "OI-6", "siteId": "STR-NYC-133", "state": "degraded", "impairment": 1.0, "affectedFunctions": ["inventory"], "failoverActive": false, "detectedAt": "2026-12-03T14:30:00Z", "symptom": "Inventory sync VPN tunnel down; POS unaffected" }
+    ]
+  }
+}

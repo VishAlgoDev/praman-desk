@@ -1,0 +1,36 @@
+{
+  "label": "SIMULATED estate. Site ids, carriers, fees and business figures are fictional and exist only to exercise the Praman Statseeker assurance engine.",
+  "carriers": [
+    { "carrierId": "NWF", "name": "Northwind Fiber (fictional)", "claimsEmail": "sla-claims@northwind-fiber.example" },
+    { "carrierId": "MCS", "name": "Meridian Carrier Services (fictional)", "claimsEmail": "credits@meridian-carrier.example" },
+    { "carrierId": "BPC", "name": "Bluepeak Communications (fictional)", "claimsEmail": "service-credits@bluepeak.example" }
+  ],
+  "sites": [
+    { "siteId": "STR-CHI-014", "name": "Store 014 Chicago", "type": "retail_store", "city": "Chicago", "utcOffset": -6, "failover": { "lte": true, "coveragePct": 60 }, "functions": { "payments": { "revenuePerHourUsd": 14500, "cardSharePct": 88, "offlineAuthorisationPct": 30 }, "inventory": { "costPerHourUsd": 400 } } },
+    { "siteId": "STR-DAL-022", "name": "Store 022 Dallas", "type": "retail_store", "city": "Dallas", "utcOffset": -6, "failover": { "lte": true, "coveragePct": 60 }, "functions": { "payments": { "revenuePerHourUsd": 16200, "cardSharePct": 87, "offlineAuthorisationPct": 30 }, "inventory": { "costPerHourUsd": 420 } } },
+    { "siteId": "STR-PHX-045", "name": "Store 045 Phoenix", "type": "retail_store", "city": "Phoenix", "utcOffset": -7, "failover": { "lte": true, "coveragePct": 60 }, "functions": { "payments": { "revenuePerHourUsd": 12800, "cardSharePct": 89, "offlineAuthorisationPct": 30 }, "inventory": { "costPerHourUsd": 380 } } },
+    { "siteId": "STR-DEN-052", "name": "Store 052 Denver", "type": "retail_store", "city": "Denver", "utcOffset": -7, "failover": { "lte": false, "coveragePct": 0 }, "functions": { "payments": { "revenuePerHourUsd": 11900, "cardSharePct": 90, "offlineAuthorisationPct": 30 }, "inventory": { "costPerHourUsd": 350 } } },
+    { "siteId": "STR-NYC-133", "name": "Store 133 New York", "type": "retail_store", "city": "New York", "utcOffset": -5, "failover": { "lte": true, "coveragePct": 60 }, "functions": { "payments": { "revenuePerHourUsd": 15400, "cardSharePct": 92, "offlineAuthorisationPct": 25 }, "inventory": { "costPerHourUsd": 450 } } },
+    { "siteId": "STR-ATL-031", "name": "Store 031 Atlanta", "type": "retail_store", "city": "Atlanta", "utcOffset": -5, "failover": { "lte": true, "coveragePct": 60 }, "functions": { "payments": { "revenuePerHourUsd": 13600, "cardSharePct": 88, "offlineAuthorisationPct": 30 }, "inventory": { "costPerHourUsd": 400 } } },
+    { "siteId": "PHM-BOS-101", "name": "Pharmacy 101 Boston", "type": "pharmacy", "city": "Boston", "utcOffset": -5, "failover": { "lte": false, "coveragePct": 0 }, "functions": { "pharmacy_rx": { "rxPerHour": 22, "avgRxRevenueUsd": 68 }, "payments": { "revenuePerHourUsd": 2600, "cardSharePct": 85, "offlineAuthorisationPct": 30 }, "inventory": { "costPerHourUsd": 150 } } },
+    { "siteId": "PHM-MIA-114", "name": "Pharmacy 114 Miami", "type": "pharmacy", "city": "Miami", "utcOffset": -5, "failover": { "lte": true, "coveragePct": 50 }, "functions": { "pharmacy_rx": { "rxPerHour": 26, "avgRxRevenueUsd": 64 }, "payments": { "revenuePerHourUsd": 2900, "cardSharePct": 84, "offlineAuthorisationPct": 30 }, "inventory": { "costPerHourUsd": 150 } } },
+    { "siteId": "PHM-SEA-120", "name": "Pharmacy 120 Seattle", "type": "pharmacy", "city": "Seattle", "utcOffset": -8, "failover": { "lte": true, "coveragePct": 50 }, "functions": { "pharmacy_rx": { "rxPerHour": 19, "avgRxRevenueUsd": 71 }, "payments": { "revenuePerHourUsd": 2400, "cardSharePct": 86, "offlineAuthorisationPct": 30 }, "inventory": { "costPerHourUsd": 150 } } },
+    { "siteId": "DC-MEM-01", "name": "Distribution Centre Memphis", "type": "distribution_centre", "city": "Memphis", "utcOffset": -6, "hours24": true, "failover": { "lte": false, "coveragePct": 0 }, "functions": { "fulfilment": { "ordersPerHour": 1800, "avgOrderValueUsd": 46, "lateShipmentCostPct": 12 }, "inventory": { "costPerHourUsd": 1200 } } },
+    { "siteId": "DC-COL-02", "name": "Distribution Centre Columbus", "type": "distribution_centre", "city": "Columbus", "utcOffset": -5, "hours24": true, "failover": { "lte": false, "coveragePct": 0 }, "functions": { "fulfilment": { "ordersPerHour": 1500, "avgOrderValueUsd": 49, "lateShipmentCostPct": 12 }, "inventory": { "costPerHourUsd": 1100 } } },
+    { "siteId": "DC-REN-03", "name": "Distribution Centre Reno", "type": "distribution_centre", "city": "Reno", "utcOffset": -8, "hours24": true, "failover": { "lte": false, "coveragePct": 0 }, "functions": { "fulfilment": { "ordersPerHour": 1300, "avgOrderValueUsd": 52, "lateShipmentCostPct": 12 }, "inventory": { "costPerHourUsd": 1000 } } }
+  ],
+  "circuits": [
+    { "circuitId": "CIR-NWF-CHI-014", "siteId": "STR-CHI-014", "carrierId": "NWF", "contractId": "MSA-NWF-2026", "deviceId": 1001, "portId": 2001, "monthlyFeeUsd": 2200, "bandwidthMbps": 100 },
+    { "circuitId": "CIR-NWF-DAL-022", "siteId": "STR-DAL-022", "carrierId": "NWF", "contractId": "MSA-NWF-2026", "deviceId": 1002, "portId": 2002, "monthlyFeeUsd": 2200, "bandwidthMbps": 100 },
+    { "circuitId": "CIR-NWF-PHX-045", "siteId": "STR-PHX-045", "carrierId": "NWF", "contractId": "MSA-NWF-2026", "deviceId": 1003, "portId": 2003, "monthlyFeeUsd": 2200, "bandwidthMbps": 100 },
+    { "circuitId": "CIR-NWF-DEN-052", "siteId": "STR-DEN-052", "carrierId": "NWF", "contractId": "MSA-NWF-2026", "deviceId": 1004, "portId": 2004, "monthlyFeeUsd": 2200, "bandwidthMbps": 100 },
+    { "circuitId": "CIR-NWF-NYC-133", "siteId": "STR-NYC-133", "carrierId": "NWF", "contractId": "MSA-NWF-2026", "deviceId": 1005, "portId": 2005, "monthlyFeeUsd": 2200, "bandwidthMbps": 100 },
+    { "circuitId": "CIR-MCS-ATL-031", "siteId": "STR-ATL-031", "carrierId": "MCS", "contractId": "MSA-MCS-2026", "deviceId": 1006, "portId": 2006, "monthlyFeeUsd": 1950, "bandwidthMbps": 100 },
+    { "circuitId": "CIR-MCS-BOS-101", "siteId": "PHM-BOS-101", "carrierId": "MCS", "contractId": "MSA-MCS-2026", "deviceId": 1007, "portId": 2007, "monthlyFeeUsd": 1950, "bandwidthMbps": 50 },
+    { "circuitId": "CIR-MCS-MIA-114", "siteId": "PHM-MIA-114", "carrierId": "MCS", "contractId": "MSA-MCS-2026", "deviceId": 1008, "portId": 2008, "monthlyFeeUsd": 1950, "bandwidthMbps": 50 },
+    { "circuitId": "CIR-MCS-SEA-120", "siteId": "PHM-SEA-120", "carrierId": "MCS", "contractId": "MSA-MCS-2026", "deviceId": 1009, "portId": 2009, "monthlyFeeUsd": 1950, "bandwidthMbps": 50 },
+    { "circuitId": "CIR-BPC-MEM-01", "siteId": "DC-MEM-01", "carrierId": "BPC", "contractId": "MSA-BPC-2026", "deviceId": 1010, "portId": 2010, "monthlyFeeUsd": 6400, "bandwidthMbps": 1000 },
+    { "circuitId": "CIR-BPC-COL-02", "siteId": "DC-COL-02", "carrierId": "BPC", "contractId": "MSA-BPC-2026", "deviceId": 1011, "portId": 2011, "monthlyFeeUsd": 6400, "bandwidthMbps": 1000 },
+    { "circuitId": "CIR-BPC-REN-03", "siteId": "DC-REN-03", "carrierId": "BPC", "contractId": "MSA-BPC-2026", "deviceId": 1012, "portId": 2012, "monthlyFeeUsd": 6400, "bandwidthMbps": 1000 }
+  ]
+}

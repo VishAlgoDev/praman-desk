@@ -33,12 +33,12 @@
       } catch (e) {}
     })();
   </script>
-  <title>Praman | Deterministic Pre-Signature Clearing & Autonomous Spend Guard</title>
+  <title>Praman Desk | Payment checks for trade escrow and AI agent wallets</title>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-  <meta name="description" content="Praman verifies autonomous payouts, trade assurance escrows, OFAC SDN compliance, and deterministic 651-byte WASM arithmetic before cryptographic signatures execute.">
+  <meta name="description" content="Praman Desk checks purchase orders, invoices, delivery receipts, sanctions lists and company registries before an escrow releases or an AI agent signs a payment.">
   <link rel="canonical" href="https://praman-desk.vercel.app/">
-  <meta property="og:title" content="Praman | Deterministic Pre-Signature Clearing & Spend Guard">
-  <meta property="og:description" content="Autonomous B2B escrow reconciliation, Solana Token-2022 pre-signature armor, EIP-191 signed clearing memos, and multi-miner Telegraph consensus.">
+  <meta property="og:title" content="Praman Desk | Payment checks for trade escrow and AI agent wallets">
+  <meta property="og:description" content="Hold, release or split a payment based on independent evidence. Signed memos, Solana spend guard, and Telegraph miner receipts.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://praman-desk.vercel.app/">
   <link rel="stylesheet" href="/styles/praman-tokens.css">
@@ -491,32 +491,32 @@
         <div class="hero-grid">
           <div class="hero-copy">
             <div class="hero-eyebrows">
-              <span class="badge badge-ok"><span class="dot-pulse" aria-hidden="true"></span> LIVE TESTNET CLEARINGHOUSE</span>
-              <span class="badge badge-brand">DETERMINISTIC MATH ENGINE</span>
-              <span class="badge">EIP-191 + SHA-256 MEMOS</span>
+              <span class="badge badge-ok"><span class="dot-pulse" aria-hidden="true"></span> LIVE ON SEPOLIA TESTNET</span>
+              <span class="badge badge-brand">NO API KEY OR WALLET NEEDED</span>
+              <span class="badge">SIGNED MEMOS</span>
             </div>
 
             <h1 class="display-serif">
-              Autonomous payouts clear only after <em>the math checks out</em>.
+              Pay only for what was <em>actually delivered</em>.
             </h1>
 
             <p class="hero-lead">
-              Praman is pre-signature verification middleware for B2B escrow and autonomous AI agent treasuries. Every disbursement passes WASM arithmetic reconciliation, 20,022-record OFAC SDN &amp; Non-SDN/CMIC screening, Solana Token-2022 inspection, and multi-miner consensus before signing.
+              Praman Desk checks a payment before it is released. It compares the purchase order, invoice and delivery receipt, screens the counterparty against US Treasury OFAC sanctions lists (20,000+ entries) and company registries, and inspects Solana transactions before an agent signs. It then holds, releases or splits the payment and issues a signed memo you can verify in your browser.
             </p>
 
             <div class="cta-row">
-              <a class="btn btn-primary" href="/desks">Open Operator Desks</a>
-              <button type="button" class="btn" id="hero-walkthrough-btn" data-open-walkthrough>Watch 90s Walkthrough</button>
-              <a class="btn" href="/desks#commercial-suites">Partner Ecosystem (#01–#58)</a>
-              <a class="btn" href="/verify?case=po-ali-9021">Verify Signed Receipt</a>
-              <a class="btn btn-ghost" href="/docs">Read Documentation</a>
+              <a class="btn btn-primary" href="/desks">Open the desks</a>
+              <button type="button" class="btn" id="hero-walkthrough-btn" data-open-walkthrough>Watch the walkthrough</button>
+              <a class="btn" href="/desks#commercial-suites">Partner use cases (#01–#58)</a>
+              <a class="btn" href="/verify?case=po-ali-9021">Verify a signed receipt</a>
+              <a class="btn btn-ghost" href="/docs">Documentation</a>
             </div>
 
-            <div class="proof-anchors" aria-label="Verified infrastructure anchors">
+            <div class="proof-anchors" aria-label="Public records">
               <a class="proof-chip" href="https://sepolia.etherscan.io/address/0x40959d8aaa644ea385d4fd4ab0da0258acce3564" target="_blank" rel="noopener">Sepolia PramanEscrowV2</a>
-              <a class="proof-chip" href="https://github.com/VishAlgoDev/praman-desk/blob/main/docs/WITH_VS_WITHOUT_TELEGRAPH_REPORT.md" target="_blank" rel="noopener">Empirical Benchmark</a>
-              <a class="proof-chip" href="https://github.com/VishAlgoDev/praman-desk/tree/main/packages/praman-nat" target="_blank" rel="noopener">praman-nat Plugin</a>
-              <a class="proof-chip" href="https://anjoman.ai/dashboard/explore/miners/6314" target="_blank" rel="noopener">Anjoman Miner #6314</a>
+              <a class="proof-chip" href="https://github.com/VishAlgoDev/praman-desk/blob/main/docs/WITH_VS_WITHOUT_TELEGRAPH_REPORT.md" target="_blank" rel="noopener">Benchmark report</a>
+              <a class="proof-chip" href="https://github.com/VishAlgoDev/praman-desk/tree/main/packages/praman-nat" target="_blank" rel="noopener">praman-nat plugin</a>
+              <a class="proof-chip" href="https://anjoman.ai/dashboard/explore/miners/6314" target="_blank" rel="noopener">Telegraph miner #6314</a>
               <a class="proof-chip" href="https://solscan.io/tx/B4GkJP8YyZmLRwMv6iTTDiEAXekhm3YR2Dyarca3DeLkaH9G3nHe77fvnFYDdS2E2Vh9cYhYyurHvrc97BJA33Q?cluster=devnet" target="_blank" rel="noopener">Solana Devnet Settlement</a>
             </div>
           </div>
@@ -524,7 +524,7 @@
           <aside class="memo-card" aria-label="Live Signed Clearing Memo" style="min-height:360px">
             <div class="memo-head">
               <div>
-                <span class="eyebrow">Signed Clearing Memo</span>
+                <span class="eyebrow">Signed clearing memo</span>
               </div>
               <div class="memo-tabs" role="group" aria-label="Canonical receipt selector">
                 <button type="button" class="memo-tab" data-hero-case="po-ali-9021" aria-pressed="true">PO-ALI-9021 ($80k)</button>
@@ -539,28 +539,28 @@
               </div>
               <dl class="memo-kv">
                 <div>
-                  <dt>Case Reference</dt>
+                  <dt>Case</dt>
                   <dd class="mono" id="hm-ref">PO-ALI-9021</dd>
                 </div>
                 <div>
-                  <dt>Cleared / Protected</dt>
+                  <dt>Amount</dt>
                   <dd class="mono tabular" id="hm-amount">$80,000.00 USDC</dd>
                 </div>
                 <div>
-                  <dt>Verifier Rule</dt>
+                  <dt>Check</dt>
                   <dd id="hm-rule">WASM 3-Way Match + 2-of-2 Quorum</dd>
                 </div>
                 <div>
-                  <dt>Anchor Network</dt>
+                  <dt>Network</dt>
                   <dd id="hm-net">Ethereum Sepolia (PramanEscrow v1, superseded)</dd>
                 </div>
               </dl>
               <div class="memo-sig" id="hm-sig">
-                Loading live EIP-191 memo digest from /api/audit/case...
+                Loading the signed memo from /api/audit/case...
               </div>
               <div style="margin-top:0.9rem;display:flex;gap:0.55rem;flex-wrap:wrap">
-                <a class="btn btn-brand" id="hm-verify-link" href="/verify?case=po-ali-9021">Verify Signature in Browser</a>
-                <a class="btn" id="hm-cert-link" href="/api/audit/case?case=po-ali-9021&format=html" target="_blank" rel="noopener">Printable Certificate</a>
+                <a class="btn btn-brand" id="hm-verify-link" href="/verify?case=po-ali-9021">Verify the signature</a>
+                <a class="btn" id="hm-cert-link" href="/api/audit/case?case=po-ali-9021&format=html" target="_blank" rel="noopener">Printable certificate</a>
               </div>
             </div>
           </aside>
@@ -568,24 +568,24 @@
 
         <div class="kpi-strip" aria-label="Protocol verification highlights">
           <div class="kpi-box">
-            <div class="kpi-label">Canonical Escrow Baseline</div>
+            <div class="kpi-label">Purchase order (worked example)</div>
             <div class="kpi-value tabular">$100,000.00</div>
-            <p class="kpi-meta"><span class="badge">WORKED EXAMPLE</span> PO-ALI-9021 on PramanEscrow v1 (single-signer, superseded; 1.00 TEST_USDC Sepolia)</p>
+            <p class="kpi-meta"><span class="badge">WORKED EXAMPLE</span> PO-ALI-9021, settled on Sepolia at 1.00 TEST_USDC scale (PramanEscrow v1, since superseded)</p>
           </div>
           <div class="kpi-box">
-            <div class="kpi-label">Conforming Acceptance</div>
+            <div class="kpi-label">Units accepted</div>
             <div class="kpi-value tabular" style="color:var(--ok)">80.0% (80 / 100)</div>
             <p class="kpi-meta"><span class="badge">WORKED EXAMPLE</span> Cainiao PierPass CN-LAX-88201</p>
           </div>
           <div class="kpi-box">
-            <div class="kpi-label">Overbilling Intercepted</div>
+            <div class="kpi-label">Overbilling stopped</div>
             <div class="kpi-value tabular" style="color:var(--halt)">-$20,000.00</div>
-            <p class="kpi-meta"><span class="badge">WASM 651B</span> Halted &amp; prorated &lt;3 ms</p>
+            <p class="kpi-meta"><span class="badge">WORKED EXAMPLE</span> 20 units billed but not delivered</p>
           </div>
           <div class="kpi-box">
-            <div class="kpi-label">Sepolia Telemetry Ledger</div>
-            <div class="kpi-value tabular">32 On-Chain Tx</div>
-            <p class="kpi-meta"><span class="badge badge-ok">RECORDED</span> Across 15 Telegraph miners</p>
+            <div class="kpi-label">Sepolia ledger</div>
+            <div class="kpi-value tabular">32 Sepolia txs</div>
+            <p class="kpi-meta"><span class="badge badge-ok">REAL TESTNET DATA</span> 30 paid miner calls + 2 escrow settlements, $0.30 total</p>
           </div>
         </div>
       </div>
@@ -597,10 +597,10 @@
         <div class="section-header">
           <div>
             <span class="eyebrow">01 / Who We Serve</span>
-            <h2>Built for teams who cannot afford silent payout bugs</h2>
+            <h2>Who uses it</h2>
           </div>
           <p class="section-lead">
-            Whether reconciling ocean freight invoices, capping autonomous Solana wallet agents, or auditing competing miner outputs, Praman returns deterministic evidence.
+            Procurement teams, builders of agents that hold wallets, auditors, and Telegraph miner operators each get a different entry point.
           </p>
         </div>
 
@@ -608,8 +608,8 @@
           <article class="card role-card">
             <div class="hairline-slot" id="hl-vault" role="img" aria-label="Escrow clearance vault"></div>
             <div>
-              <h3>Procurement &amp; Freight Ops</h3>
-              <p>Split-settle partial deliveries cleanly. Release verified conforming units while refunding documented cargo damage automatically.</p>
+              <h3>Procurement and freight teams</h3>
+              <p>Pay for the units that arrived in good condition and refund the rest, based on the receipt and the purchase order.</p>
             </div>
             <a class="btn" href="/desks#trade-assurance">Open Trade Assurance</a>
           </article>
@@ -617,28 +617,28 @@
           <article class="card role-card">
             <div class="hairline-slot" id="hl-padlock" role="img" aria-label="Pre-signature spend lock"></div>
             <div>
-              <h3>AI Agent Builders</h3>
-              <p>Wrap Solana and EVM disbursements with pre-signature session caps, OFAC SDN checks, and Token-2022 TLV-12/14 freeze traps.</p>
+              <h3>AI agent builders</h3>
+              <p>Check every Solana or EVM payment before the agent signs: spend caps, sanctions screening, and Token-2022 PermanentDelegate and TransferHook detection.</p>
             </div>
-            <a class="btn" href="/desks#spend-guard">Screen Spend Guard</a>
+            <a class="btn" href="/desks#spend-guard">Open Spend Guard</a>
           </article>
 
           <article class="card role-card">
             <div class="hairline-slot" id="hl-riffle" role="img" aria-label="Statutory receipt verification"></div>
             <div>
-              <h3>Risk &amp; Compliance Auditors</h3>
-              <p>Inspect statutory certificates, verify raw SHA-256 digests and EIP-191 signatures client-side, and review GSQ historical trails.</p>
+              <h3>Risk and compliance auditors</h3>
+              <p>Recompute a memo's SHA-256 digest and recover its signer in your browser. Review mining records against Queensland survey data.</p>
             </div>
-            <a class="btn" href="/verify">Verify a Receipt</a>
+            <a class="btn" href="/verify">Verify a receipt</a>
           </article>
 
           <article class="card role-card">
             <div class="hairline-slot" id="hl-branches" role="img" aria-label="Multi-miner consensus quorum"></div>
             <div>
-              <h3>Telegraph Protocol Operators</h3>
-              <p>Audit 32 settled transactions across 15 registered miners, evaluate batch sanctions calls, and run 651-byte WASM scoring in-browser.</p>
+              <h3>Telegraph miner operators</h3>
+              <p>Browse 32 Sepolia ledger entries from 15 miners, run the batch sanctions evaluator, and score results with the 651-byte WASM comparator.</p>
             </div>
-            <a class="btn" href="/desks#verification-labs">Run Batch &amp; WASM</a>
+            <a class="btn" href="/desks#verification-labs">Open verification labs</a>
           </article>
         </div>
       </div>
@@ -649,11 +649,11 @@
       <div class="container">
         <div class="section-header" style="margin-bottom:1.25rem">
           <div>
-            <span class="eyebrow">02 / Live Protocol Telemetry</span>
-            <h2>Observed settlement latency and verification coverage</h2>
+            <span class="eyebrow">02 / Live data</span>
+            <h2>Settlement and verification activity</h2>
           </div>
           <p class="section-lead">
-            Drawn dynamically on scroll directly from <span class="mono">/api/ledger</span> (32 recorded Sepolia settlements across 15 registered Telegraph miners), PO-ALI-9021 escrow clearing, and $79,373 counterfactual guard evaluations.
+            Drawn from <span class="mono">/api/ledger</span> (32 Sepolia transactions: 30 paid miner calls and 2 escrow settlements), the PO-ALI-9021 worked example, and the simulated $79,373 benchmark below.
           </p>
         </div>
 
@@ -675,11 +675,11 @@
       <div class="container">
         <div class="section-header">
           <div>
-            <span class="eyebrow">03 / Architecture Workflow</span>
-            <h2>How a dollar clears, or halts before signing</h2>
+            <span class="eyebrow">03 / How it works</span>
+            <h2>How a payment is cleared or held</h2>
           </div>
           <p class="section-lead">
-            Every request routes through repo-grounded solvers, 651-byte deterministic WASM comparison, OFAC sanctions screening, and EIP-191 cryptographic signing before settlement contracts move funds.
+            Each request is checked for arithmetic, sanctions and counterparty status, then signed. The escrow contract only moves funds against that signed decision.
           </p>
         </div>
 
@@ -701,65 +701,65 @@
       <div class="container">
         <div class="section-header">
           <div>
-            <span class="eyebrow">04 / Six Operator Desks</span>
-            <h2>Every claim type has a dedicated verification desk</h2>
+            <span class="eyebrow">04 / Desks</span>
+            <h2>One desk per type of payment check</h2>
           </div>
           <p class="section-lead">
-            Launch straight into any interactive desk inside <a href="/desks">/desks</a> to submit real inputs, inspect miner signals, or download statutory JSON/HTML evidence.
+            Each desk in <a href="/desks">/desks</a> accepts your own inputs and returns a verdict you can download. Mining verification also has its own page: <a href="/gold-rush">Gold Rush</a>.
           </p>
         </div>
 
         <div class="desks-grid">
           <a class="card desk-launch-card" href="/desks#disposition-board">
             <div>
-              <span class="badge badge-brand">DESK 0 / DISPOSITION BOARD</span>
-              <h3>Escrow Queue &amp; Case Flow</h3>
-              <p>Move commercial cases dynamically between Hold, Release, Partial, and Refund lanes using live Policy API verdicts.</p>
+              <span class="badge badge-brand">DISPOSITION BOARD</span>
+              <h3>Escrow queue and case flow</h3>
+              <p>Move cases between Hold, Release, Partial and Refund lanes using verdicts from the live policy API.</p>
             </div>
             <span class="mono" style="font-size:0.78rem;color:var(--brand)">Open Disposition Board -></span>
           </a>
 
           <a class="card desk-launch-card" href="/desks#trade-assurance">
             <div>
-              <span class="badge">DESK 1 / WORKED EXAMPLE</span>
-              <h3>Alibaba &amp; Cainiao Trade Assurance</h3>
-              <p>Run 15-stage verification on PO-ALI-9021, test 5 commercial scenarios (Case A..E), and issue printable statutory certificates.</p>
+              <span class="badge">WORKED EXAMPLE</span>
+              <h3>Alibaba and Cainiao trade assurance</h3>
+              <p>Check PO-ALI-9021 against its delivery receipt, try five delivery scenarios (Cases A to E), and print a certificate. The inputs are simulated; the arithmetic and signatures are real.</p>
             </div>
             <span class="mono" style="font-size:0.78rem;color:var(--brand)">Open Trade Assurance -></span>
           </a>
 
           <a class="card desk-launch-card" href="/desks#spend-guard">
             <div>
-              <span class="badge badge-ok">DESK 2 / LIVE SDK + API</span>
-              <h3>Solana &amp; EVM Spend Guard</h3>
-              <p>Intercept drainer wallets, Token-2022 PermanentDelegate/TransferHook traps, session cap overruns, and custom vendor payloads.</p>
+              <span class="badge badge-ok">LIVE SDK + API</span>
+              <h3>Solana and EVM spend guard</h3>
+              <p>Paste or build a payment and see whether it is allowed: known drainer wallets, Token-2022 PermanentDelegate and TransferHook, session cap overruns, and custom vendor payloads.</p>
             </div>
             <span class="mono" style="font-size:0.78rem;color:var(--brand)">Open Spend Guard -></span>
           </a>
 
           <a class="card desk-launch-card" href="/desks#settlement-ledger">
             <div>
-              <span class="badge badge-ok">DESK 3 / RECORDED ON-CHAIN</span>
-              <h3>32-Tx Sepolia Settlement Ledger</h3>
-              <p>Search, sort, and inspect 32 Sepolia payouts across 15 registered Telegraph miners, PramanEscrow v1 deals, and Devnode signals.</p>
+              <span class="badge badge-ok">RECORDED ON-CHAIN</span>
+              <h3>Settlement ledger</h3>
+              <p>Search, sort and inspect 32 Sepolia transactions: 30 paid miner calls and 2 PramanEscrow settlements.</p>
             </div>
             <span class="mono" style="font-size:0.78rem;color:var(--brand)">Open Settlement Ledger -></span>
           </a>
 
           <a class="card desk-launch-card" href="/desks#mining-registry">
             <div>
-              <span class="badge badge-ok">DESK 4 / GSQ ARCHIVE + EAS</span>
-              <h3>Forensic Mining Arbitration</h3>
-              <p>Reconcile Queensland Government Mining Survey (GSQ Site 494270 &amp; 43836) ground truth against miner reports and EAS seals.</p>
+              <span class="badge badge-ok">GSQ ARCHIVE + EAS</span>
+              <h3>Mining records registry</h3>
+              <p>Compare Geological Survey of Queensland records (sites 494270 and 43836) with miner reports and the attestation seal.</p>
             </div>
             <span class="mono" style="font-size:0.78rem;color:var(--brand)">Open Mining Registry -></span>
           </a>
 
           <a class="card desk-launch-card" href="/desks#verification-labs">
             <div>
-              <span class="badge badge-ok">DESK 5 / LIVE TOOLS + WASM</span>
-              <h3>Procurement Verify, Batch &amp; WASM</h3>
-              <p>Test 6 live NLP/math tools, Tencent #01/#03 agent claim checks, Track 3 sanctions batch eval, and client-side 651B WASM scoring.</p>
+              <span class="badge badge-ok">LIVE TOOLS + WASM</span>
+              <h3>Procurement checks, batch sanctions and WASM</h3>
+              <p>Run procurement checks, Tencent #01/#03 agent-claim checks and the Track 3 sanctions batch evaluator, and score results with the 651-byte WASM comparator in your browser.</p>
             </div>
             <span class="mono" style="font-size:0.78rem;color:var(--brand)">Open Verification Labs -></span>
           </a>
@@ -772,11 +772,11 @@
       <div class="container">
         <div class="section-header">
           <div>
-            <span class="eyebrow">05 / Counterfactual Empirical Benchmark</span>
-            <h2>With vs Without Telegraph: 5 / 5 adversarial catches</h2>
+            <span class="eyebrow">05 / Benchmark (simulated)</span>
+            <h2>With and without Telegraph: 5 of 5 bad payments held</h2>
           </div>
           <p class="section-lead">
-            Evaluated locally via <span class="mono">npm run benchmark</span> (<span class="mono">benchmark/with-vs-without-telegraph.mjs</span>): ungrounded agent pass-through leaked all $79,373 across 5 failure modes while Praman halted 100.0%.
+            Simulation, not live losses. Five fixed scenarios from <span class="mono">benchmark/with-vs-without-telegraph.mjs</span> (run <span class="mono">npm run benchmark</span>). An agent with no verification pays all five, $79,373 in total. Praman holds or rejects every one.
           </p>
         </div>
 
@@ -784,45 +784,45 @@
           <table class="data-table stack-mobile" aria-label="Counterfactual benchmark results">
             <thead>
               <tr>
-                <th>Adversarial Scenario</th>
-                <th>Without Praman</th>
-                <th>With Praman Verdict</th>
-                <th>Loss Averted</th>
-                <th>Blocking Policy Flag</th>
+                <th>Scenario</th>
+                <th>Without checks</th>
+                <th>With Praman</th>
+                <th>Amount at risk</th>
+                <th>Policy flag</th>
               </tr>
             </thead>
             <tbody>
               <tr>
                 <th scope="row" data-label="Scenario">Scenario A: Inverted FX Rate Overcharge</th>
-                <td data-label="Without">Approve Payment (Loss)</td>
+                <td data-label="Without">Payment approved</td>
                 <td data-label="With Praman"><span class="badge badge-warn">HELD_FOR_MANUAL_REVIEW</span></td>
                 <td data-label="Averted" class="mono tabular">$1,373.00</td>
                 <td data-label="Flag" class="mono">INVERTED_FX_OVERCHARGE_PREVENTED</td>
               </tr>
               <tr>
                 <th scope="row" data-label="Scenario">Scenario B: Lapsed GLEIF LEI Entity</th>
-                <td data-label="Without">Approve Payment (Loss)</td>
+                <td data-label="Without">Payment approved</td>
                 <td data-label="With Praman"><span class="badge badge-warn">HELD_FOR_MANUAL_REVIEW</span></td>
                 <td data-label="Averted" class="mono tabular">$24,500.00</td>
                 <td data-label="Flag" class="mono">LAPSED_CORPORATE_LEI_STATUS</td>
               </tr>
               <tr>
                 <th scope="row" data-label="Scenario">Scenario C: Typosquat Phishing Domain</th>
-                <td data-label="Without">Approve Payment (Loss)</td>
+                <td data-label="Without">Payment approved</td>
                 <td data-label="With Praman"><span class="badge badge-halt">REJECT_PAYMENT</span></td>
                 <td data-label="Averted" class="mono tabular">$15,000.00</td>
                 <td data-label="Flag" class="mono">PHISHING_DOMAIN_HARD_BLOCK</td>
               </tr>
               <tr>
                 <th scope="row" data-label="Scenario">Scenario D: Sub-Cent Arithmetic Drift</th>
-                <td data-label="Without">Approve Payment (Loss)</td>
+                <td data-label="Without">Payment approved</td>
                 <td data-label="With Praman"><span class="badge badge-warn">HELD_FOR_MANUAL_REVIEW</span></td>
                 <td data-label="Averted" class="mono tabular">$500.00</td>
                 <td data-label="Flag" class="mono">WASM_ARITHMETIC_DRIFT_DETECTED</td>
               </tr>
               <tr>
                 <th scope="row" data-label="Scenario">Scenario E: OFAC SDN Transliteration Collision</th>
-                <td data-label="Without">Approve Payment (Loss)</td>
+                <td data-label="Without">Payment approved</td>
                 <td data-label="With Praman"><span class="badge badge-halt">REJECT_PAYMENT</span></td>
                 <td data-label="Averted" class="mono tabular">$38,000.00</td>
                 <td data-label="Flag" class="mono">OFAC_SDN_SANCTIONS_BLOCK</td>
@@ -839,30 +839,30 @@
       <div class="container ecosystem-inner">
         <div class="section-header" style="margin-bottom:1.25rem">
           <div>
-            <span class="eyebrow" style="color:var(--island-muted)">06 / On-Chain Anchors &amp; Endpoints</span>
-            <h2 style="color:var(--island-ink)">Cryptographic roots verifiable outside our servers</h2>
+            <span class="eyebrow" style="color:var(--island-muted)">06 / Public records</span>
+            <h2 style="color:var(--island-ink)">Records you can check outside our servers</h2>
           </div>
           <p class="section-lead" style="color:var(--island-muted)">
-            Contracts deployed on Ethereum Sepolia, Solana Devnet anchors, EAS statutory schemas, and keyless streamable MCP endpoints.
+            Contracts on Ethereum Sepolia, a Solana Devnet settlement, attestation schemas, and a keyless MCP endpoint.
           </p>
         </div>
 
         <div class="flowing-list">
           <a class="flowing-row" href="https://sepolia.etherscan.io/address/0x40959d8aaa644ea385d4fd4ab0da0258acce3564" target="_blank" rel="noopener">
-            <span class="flowing-row-title">01 / PramanEscrowV2 Escrow (current)</span>
+            <span class="flowing-row-title">01 / PramanEscrowV2 escrow (current)</span>
             <span class="flowing-row-sub">0x40959d8aaa644ea385d4fd4ab0da0258acce3564 · Sepolia</span>
           </a>
           <a class="flowing-row" href="/desks#settlement-ledger">
-            <span class="flowing-row-title">02 / 32-Transaction Sepolia Settlement Ledger</span>
-            <span class="flowing-row-sub">15 Registered Telegraph Miners · Click to Inspect</span>
+            <span class="flowing-row-title">02 / Settlement ledger (32 Sepolia transactions)</span>
+            <span class="flowing-row-sub">30 paid miner calls and 2 escrow settlements · open the ledger</span>
           </a>
           <a class="flowing-row" href="/verify?case=po-ali-9021">
-            <span class="flowing-row-title">03 / EIP-191 &amp; EAS Statutory Receipt Verifier</span>
-            <span class="flowing-row-sub">Schema #351bc4ec... · Client-Side SHA-256 + Signer Recovery</span>
+            <span class="flowing-row-title">03 / Signed receipt verifier</span>
+            <span class="flowing-row-sub">Recomputes SHA-256 and recovers the signer in your browser</span>
           </a>
           <a class="flowing-row" href="/docs#mcp-integration">
-            <span class="flowing-row-title">04 / Keyless 29-Tool Streamable MCP Server</span>
-            <span class="flowing-row-sub">https://praman-desk.vercel.app/api/mcp · Zero Auth Gate</span>
+            <span class="flowing-row-title">04 / MCP server (29 tools, no key)</span>
+            <span class="flowing-row-sub">https://praman-desk.vercel.app/api/mcp</span>
           </a>
         </div>
       </div>
@@ -873,43 +873,43 @@
       <div class="container">
         <div class="section-header">
           <div>
-            <span class="eyebrow">07 / Pricing &amp; Operational Transparency</span>
-            <h2>Predictable per-verification economics and honest scope limits</h2>
+            <span class="eyebrow">07 / Pricing and scope</span>
+            <h2>What it costs and what is live</h2>
           </div>
           <p class="section-lead">
-            Built with zero lock-in: audit individual receipts for cents on Telegraph, or run the 651-byte WASM and Solana SDK completely offline in your own runtime.
+            Run the SDK and WASM comparator in your own process for free, or pay per verification through Telegraph.
           </p>
         </div>
 
         <div class="pricing-grid">
           <div class="card card-pad">
-            <span class="badge">OPEN SDK &amp; WASM</span>
-            <h3 style="margin:0.7rem 0 0.35rem;font-size:1.2rem">$0 / Local Runtime</h3>
-            <p style="font-size:0.9rem;color:var(--ink-secondary)">Pre-signature Solana guard (<span class="mono">packages/praman-sdk</span>) + 651-byte <span class="mono">comparator.wasm</span> run inside your own process.</p>
+            <span class="badge">OPEN SDK + WASM</span>
+            <h3 style="margin:0.7rem 0 0.35rem;font-size:1.2rem">Free, runs locally</h3>
+            <p style="font-size:0.9rem;color:var(--ink-secondary)">The Solana spend guard (<span class="mono">packages/praman-sdk</span>) and the 651-byte <span class="mono">comparator.wasm</span> run inside your own process.</p>
           </div>
           <div class="card card-pad">
             <span class="badge badge-brand">TELEGRAPH PROTOCOL</span>
-            <h3 style="margin:0.7rem 0 0.35rem;font-size:1.2rem">$0.01 - $0.10 USDC / Intent</h3>
-            <p style="font-size:0.9rem;color:var(--ink-secondary)">Bonded multi-miner clearing across PO math, FX cross-checks, GLEIF LEI, OFAC SDN screening, and EAS memo anchoring.</p>
+            <h3 style="margin:0.7rem 0 0.35rem;font-size:1.2rem">$0.01 to $0.05 per verification</h3>
+            <p style="font-size:0.9rem;color:var(--ink-secondary)">Purchase-order arithmetic, FX cross-checks, GLEIF company lookups and OFAC screening. Current unit prices are listed at <a href="/api/business">/api/business</a>.</p>
           </div>
           <div class="card card-pad">
-            <span class="badge badge-ok">DEDICATED ENTERPRISE PILOT</span>
-            <h3 style="margin:0.7rem 0 0.35rem;font-size:1.2rem">Custom SLA</h3>
-            <p style="font-size:0.9rem;color:var(--ink-secondary)">Private resolver keys, custom ERP/PierPass webhook connectors, and dedicated audit trails. <a href="/roadmap#pilot">Request Pilot Access</a>.</p>
+            <span class="badge badge-ok">PILOT</span>
+            <h3 style="margin:0.7rem 0 0.35rem;font-size:1.2rem">Custom integration</h3>
+            <p style="font-size:0.9rem;color:var(--ink-secondary)">Private resolver keys and ERP or PierPass webhook connectors are planned for pilot customers. <a href="/roadmap#pilot">Request a pilot</a>.</p>
           </div>
         </div>
 
         <div style="display:grid;gap:0.75rem">
           <details class="praman-accordion">
-            <summary>Honest Testnet &amp; Mainnet-Path Boundaries <span class="kbd-pill">Expand</span></summary>
+            <summary>What runs on testnet <span class="kbd-pill">Expand</span></summary>
             <p style="margin:0">
-              All smart contracts currently live on <strong>Ethereum Sepolia</strong> (<strong>PramanEscrowV2</strong> at <span class="mono">0x4095...3564</span>, PramanEscrow v1 at <span class="mono">0x202f...342c</span> (superseded), &amp; Telegraph Diamond Port) and <strong>Solana Devnet</strong>. No Ethereum Mainnet or Solana Mainnet-Beta real user funds move unless you deploy your own production signer keys and RPC endpoints.
+              All contracts run on <strong>Ethereum Sepolia</strong> (<strong>PramanEscrowV2</strong> at <span class="mono">0x4095...3564</span>, PramanEscrow v1 at <span class="mono">0x202f...342c</span> (superseded), and the Telegraph Diamond) and on <strong>Solana Devnet</strong>. Payments use test USDC. No mainnet funds move unless you deploy with your own signer keys and RPC endpoints.
             </p>
           </details>
           <details class="praman-accordion">
-            <summary>Canonical Worked Examples vs Live Endpoint Calls <span class="kbd-pill">Expand</span></summary>
+            <summary>Worked examples and live calls <span class="kbd-pill">Expand</span></summary>
             <p style="margin:0">
-              Case studies labeled <strong>WORKED EXAMPLE</strong> (such as PO-ALI-9021 $100k / $80k / $20k) demonstrate canonical arbitration scenarios backed by real Sepolia attestation records. Endpoints marked <strong>LIVE</strong> compute fresh math, OFAC screening, and EIP-191 hashes directly on arbitrary user text.
+              Cases labelled <strong>WORKED EXAMPLE</strong> (such as PO-ALI-9021: $100,000 order, $80,000 released, $20,000 refunded) are simulated business scenarios. Their on-chain settlements are real but use 1.00 test-USDC. Endpoints labelled <strong>LIVE</strong> run the arithmetic, sanctions screening and hashing on whatever you submit.
             </p>
           </details>
         </div>
@@ -921,11 +921,11 @@
       <div class="container">
         <div class="section-header">
           <div>
-            <span class="eyebrow">08 / Developer Integration</span>
-            <h2>Gate any payout with one POST request</h2>
+            <span class="eyebrow">08 / API quickstart</span>
+            <h2>Check a payout with one POST request</h2>
           </div>
           <p class="section-lead">
-            Keyless, CORS-enabled HTTP endpoints, zero-dependency Python client, pre-signature Solana middleware, and streamable MCP bindings.
+            HTTP endpoints that need no key, a Python client, Solana middleware, and an MCP server.
           </p>
         </div>
 
@@ -937,7 +937,7 @@
               <button type="button" class="code-tab-btn" role="tab" aria-selected="false" data-code-tab="python">Python SDK</button>
               <button type="button" class="code-tab-btn" role="tab" aria-selected="false" data-code-tab="mcp">MCP Config</button>
             </div>
-            <button type="button" class="btn" id="copy-quickstart-btn" style="background:var(--island-bg);color:var(--island-ink);border-color:var(--island-border)">Copy Snippet</button>
+            <button type="button" class="btn" id="copy-quickstart-btn" style="background:var(--island-bg);color:var(--island-ink);border-color:var(--island-border)">Copy snippet</button>
           </div>
           <pre class="code-pre" id="quickstart-code">curl -X POST https://praman-desk.vercel.app/api/trade-assurance/audit \
   -H "Content-Type: application/json" \
@@ -981,7 +981,7 @@
             </span>
           </a>
           <p class="foot-brand-desc">
-            Deterministic pre-signature clearinghouse for cross-border B2B trade assurance and autonomous AI agent treasuries on EVM chains and Solana.
+            Payment checks for cross-border trade escrow and AI agent wallets on EVM chains and Solana. Built for Telegraph Season II.
           </p>
           <div class="foot-social" aria-label="Social and community links">
             <a class="social-link-btn" href="https://github.com/VishAlgoDev/praman-desk" target="_blank" rel="noopener" aria-label="Praman on GitHub" title="GitHub: VishAlgoDev/praman-desk">
@@ -1002,12 +1002,14 @@
         <nav class="footer-col" aria-label="Product">
           <h3>Product</h3>
           <ul>
-            <li><a href="/">Company Overview</a></li>
-            <li><a href="/desks">Operator Desks (6 Workflows)</a></li>
-            <li><a href="/verify">Cryptographic Receipt Verifier</a></li>
-            <li><a href="/docs">Docs &amp; 29-Tool MCP</a></li>
-            <li><a href="/roadmap">Roadmap &amp; Pilot Intake</a></li>
-            <li><a href="/api/audit/case?case=po-ali-9021&format=html" target="_blank" rel="noopener">Sample Statutory Certificate</a></li>
+            <li><a href="/">Overview</a></li>
+            <li><a href="/desks">Desks</a></li>
+            <li><a href="/gold-rush">Gold Rush mining verification</a></li>
+            <li><a href="/ledger">Settlement ledger</a></li>
+            <li><a href="/verify">Receipt verifier</a></li>
+            <li><a href="/docs">Docs and MCP</a></li>
+            <li><a href="/roadmap">Roadmap and pilots</a></li>
+            <li><a href="/api/audit/case?case=po-ali-9021&format=html" target="_blank" rel="noopener">Sample certificate</a></li>
           </ul>
         </nav>
 
@@ -1023,20 +1025,20 @@
         </nav>
 
         <nav class="footer-col" aria-label="Verified Contracts">
-          <h3>Verified Roots</h3>
+          <h3>On-chain records</h3>
           <ul>
             <li><a href="https://sepolia.etherscan.io/address/0x40959d8aaa644ea385d4fd4ab0da0258acce3564" target="_blank" rel="noopener">PramanEscrowV2 · Sepolia</a></li>
             <li><a href="https://sepolia.etherscan.io/address/0x202f3a3ae0dfb60c11f81b6ca82a18a6bbc7342c" target="_blank" rel="noopener">PramanEscrow v1 · Sepolia (superseded)</a></li>
             <li><a href="https://sepolia.etherscan.io/address/0x72a70e949362670Bf8bceAd24eFC5b8f950aa08b" target="_blank" rel="noopener">Sepolia Diamond</a></li>
             <li><a href="https://sepolia.easscan.org/attestation/view/0x33d85bed90eb3164c5124a7c26ca79be386003205265044d1425cea9b714e115" target="_blank" rel="noopener">EAS Record #33d85bed</a></li>
             <li><a href="https://solscan.io/tx/B4GkJP8YyZmLRwMv6iTTDiEAXekhm3YR2Dyarca3DeLkaH9G3nHe77fvnFYDdS2E2Vh9cYhYyurHvrc97BJA33Q?cluster=devnet" target="_blank" rel="noopener">Solana Devnet · B4GkJP8Y</a></li>
-            <li><a href="/api/mcp" target="_blank" rel="noopener">Keyless Streamable MCP</a></li>
+            <li><a href="/api/mcp" target="_blank" rel="noopener">MCP server</a></li>
           </ul>
         </nav>
       </div>
 
       <div class="footer-bottom">
-        <span>2026 Praman · Clearing Infrastructure for Autonomous Finance</span>
+        <span>2026 Praman Desk</span>
         <div class="footer-utils">
           <button type="button" class="footer-motion-btn" id="motion-toggle" aria-pressed="false" aria-label="Animations: Auto (click to reduce)">Animations: Auto</button>
           <span class="mono">Ethereum Sepolia &amp; Solana Devnet</span>
@@ -1049,7 +1051,7 @@
   <dialog id="cmd-palette" class="cmd-palette" closedby="any" aria-labelledby="cmd-title">
     <h2 id="cmd-title" class="sr-only">Command Search</h2>
     <div class="cmd-input-wrap">
-      <input id="cmd-search-input" type="search" placeholder="Jump to desk, receipt case, or documentation..." aria-label="Search routes and cases">
+      <input id="cmd-search-input" type="search" placeholder="Jump to a desk, receipt or document..." aria-label="Search routes and cases">
       <button type="button" class="btn" data-close-dialog style="min-block-size:1.9rem;padding:0.2rem 0.6rem">Esc</button>
     </div>
     <ul id="cmd-results-list" class="cmd-results" role="listbox" aria-label="Matching destinations"></ul>
@@ -1059,7 +1061,7 @@
   <div id="walkthrough-launcher" style="position:fixed;right:1.25rem;bottom:1.25rem;z-index:40;display:flex;align-items:center;gap:0.4rem;background:var(--surface, #fff);border:1px solid var(--border, #d9d4cb);border-radius:999px;padding:0.35rem 0.45rem 0.35rem 0.85rem;box-shadow:0 10px 30px rgba(15,23,42,0.12)">
     <button type="button" data-open-walkthrough style="display:inline-flex;align-items:center;gap:0.5rem;border:0;background:transparent;color:inherit;font:inherit;font-size:0.84rem;font-weight:600;cursor:pointer;padding:0.2rem 0.35rem">
       <span style="display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:999px;background:var(--brand, #2563eb);color:#fff;font-size:0.68rem">&#9654;</span>
-      <span>90s Walkthrough</span>
+      <span>Walkthrough</span>
     </button>
     <button type="button" id="dismiss-walkthrough-launcher" aria-label="Dismiss walkthrough pill" style="border:0;background:transparent;color:var(--muted, #64748b);cursor:pointer;font-size:1rem;line-height:1;padding:0.2rem 0.45rem;border-radius:999px">&times;</button>
   </div>
@@ -1068,12 +1070,12 @@
   <dialog id="walkthrough-dialog" closedby="any" aria-labelledby="walkthrough-dialog-title" style="width:min(960px,94vw);padding:1rem;border:1px solid var(--border, #d9d4cb);border-radius:var(--radius-lg, 14px);background:var(--surface, #fff);color:var(--ink, #0f172a);box-shadow:0 24px 64px rgba(15,23,42,0.28)">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;flex-wrap:wrap;margin-bottom:0.75rem">
       <div>
-        <span class="eyebrow">Praman Studio Walkthrough</span>
+        <span class="eyebrow">Walkthrough video</span>
         <h3 id="walkthrough-dialog-title" style="margin:0.15rem 0 0;font-size:1.05rem">PO-ALI-9021, Solana Spend Guard, Gold Rush &amp; Anjoman Routing</h3>
       </div>
       <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap">
-        <a class="btn" href="/praman-desk-walkthrough.mp4" target="_blank" rel="noopener" style="min-block-size:1.9rem;padding:0.25rem 0.65rem">Full 3m 59s Deep Dive</a>
-        <a class="btn" href="/praman-s2.mp4" target="_blank" rel="noopener" style="min-block-size:1.9rem;padding:0.25rem 0.65rem">Open 85s MP4</a>
+        <a class="btn" href="/praman-desk-walkthrough.mp4" target="_blank" rel="noopener" style="min-block-size:1.9rem;padding:0.25rem 0.65rem">Long version (3 min 59 s)</a>
+        <a class="btn" href="/praman-s2.mp4" target="_blank" rel="noopener" style="min-block-size:1.9rem;padding:0.25rem 0.65rem">Short version (85 s)</a>
         <button type="button" class="btn" id="close-walkthrough-dialog" style="min-block-size:1.9rem;padding:0.25rem 0.65rem">Esc</button>
       </div>
     </div>

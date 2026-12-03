@@ -3,26 +3,90 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Praman Desk — Public Settlement Ledger</title>
+  <title>Settlement ledger | Praman Desk</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <style>
-    :root { --bg: #080c14; --panel: #0e1526; --border: #1c2844; --text: #f8fafc; --muted: #94a3b8; --brand: #3b82f6; }
-    body { margin: 0; font-family: Inter, system-ui, sans-serif; background: var(--bg); color: var(--text); }
+    :root { --bg: #080c14; --panel: #0e1526; --border: #1c2844; --text: #f8fafc; --muted: #94a3b8; --brand: #3b82f6; --ok: #10b981; --warn: #f59e0b; --halt: #f87171; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: Inter, system-ui, sans-serif; background: var(--bg); color: var(--text); line-height: 1.5; }
     main { max-width: 1100px; margin: 0 auto; padding: 2rem 1.25rem 4rem; }
     h1 { font-size: 1.35rem; font-weight: 600; margin: 0 0 0.35rem; }
-    p { color: var(--muted); margin: 0 0 1.25rem; font-size: 0.92rem; }
+    h2 { font-size: 1.05rem; margin: 2rem 0 0.5rem; }
+    p { color: var(--muted); margin: 0 0 1rem; font-size: 0.92rem; }
     a { color: var(--brand); }
+    .mono { font-family: "JetBrains Mono", ui-monospace, monospace; }
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: 0.75rem; margin: 1rem 0; }
+    .stat { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 0.75rem; }
+    .stat dt { font-size: 0.72rem; text-transform: uppercase; color: var(--muted); }
+    .stat dd { margin: 0.2rem 0 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+    input[type="search"] { width: 100%; max-width: 26rem; font: inherit; padding: 0.55rem 0.75rem; border-radius: 8px; border: 1px solid #334155; background: var(--panel); color: var(--text); }
+    input:focus-visible, a:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
+    .wrap { overflow: auto; border: 1px solid var(--border); border-radius: 8px; margin-top: 0.75rem; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
+    th, td { text-align: left; padding: 0.55rem 0.7rem; border-bottom: 1px solid var(--border); vertical-align: top; }
+    thead th { background: var(--panel); position: sticky; top: 0; }
+    .pill { display: inline-block; padding: 0.1rem 0.5rem; border-radius: 999px; border: 1px solid currentColor; font-size: 0.72rem; font-weight: 600; white-space: nowrap; }
+    .pill.confirmed { color: var(--ok); }
+    .pill.contradicted { color: var(--halt); }
+    .pill.other { color: var(--warn); }
   </style>
 </head>
 <body>
   <main>
-    <h1>Public settlement ledger</h1>
-    <p>Live JSON from <a href="/api/ledger">/api/ledger</a> — Sepolia Telegraph miner calls, Takar resolvers, x402 receipts. <a href="/desks#settlement-ledger">Open full desk</a> · <a href="/">Home</a></p>
-    <pre id="out" style="background:var(--panel);border:1px solid var(--border);padding:1rem;border-radius:8px;overflow:auto;font-size:0.78rem;font-family:JetBrains Mono,monospace;">Loading…</pre>
+    <h1>Settlement ledger</h1>
+    <p>Every paid call Praman Desk has made to Telegraph miners (30), plus the two PramanEscrow settlements (2). Each row shows the miner, intent, cost and Sepolia transaction. Payments use test USDC on Ethereum Sepolia, so the amounts are real on-chain records but carry no monetary value. Raw data: <a href="/api/ledger">/api/ledger</a>. <a href="/desks#settlement-ledger">Open the full desk</a> · <a href="/">Home</a></p>
+
+    <dl class="stats" id="stats" aria-live="polite"></dl>
+
+    <h2>Ledger entries</h2>
+    <label for="q" class="mono" style="font-size:0.78rem;color:var(--muted)">Filter by miner, intent or result</label><br />
+    <input type="search" id="q" placeholder="e.g. sanctions, 6164, contradicted" />
+    <div class="wrap" tabindex="0" role="region" aria-label="Paid miner calls">
+      <table>
+        <thead><tr><th>#</th><th>Miner</th><th>Intent</th><th>Cross-check</th><th>Cost</th><th>Sepolia tx</th></tr></thead>
+        <tbody id="calls"><tr><td colspan="6">Loading...</td></tr></tbody>
+      </table>
+    </div>
+
+    <h2>Escrow settlements (PramanEscrow v1, superseded by V2)</h2>
+    <p>Worked example of PO-ALI-9021 at 1.00 test-USDC scale, standing in for the $100,000 purchase order.</p>
+    <div class="wrap" tabindex="0" role="region" aria-label="Escrow settlements">
+      <table>
+        <thead><tr><th>Case</th><th>Status</th><th>Seller received</th><th>Buyer refunded</th><th>Sepolia tx</th></tr></thead>
+        <tbody id="escrow"><tr><td colspan="5">Loading...</td></tr></tbody>
+      </table>
+    </div>
   </main>
   <script>
-    fetch('/api/ledger').then(r => r.json()).then(j => {
-      document.getElementById('out').textContent = JSON.stringify(j, null, 2);
-    }).catch(e => { document.getElementById('out').textContent = String(e); });
+    const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const txLink = (h) => h ? `<a class="mono" href="https://sepolia.etherscan.io/tx/${esc(h)}" target="_blank" rel="noopener">${esc(h.slice(0, 10))}…${esc(h.slice(-6))}</a>` : '-';
+    let calls = [];
+    function renderCalls() {
+      const q = document.getElementById('q').value.trim().toLowerCase();
+      const rows = calls.filter((c) => !q || [c.minerName, c.minerId, c.intent, c.agreement, c.title].join(' ').toLowerCase().includes(q));
+      document.getElementById('calls').innerHTML = rows.length ? rows.map((c) => {
+        const cls = c.agreement === 'confirmed' ? 'confirmed' : c.agreement === 'contradicted' ? 'contradicted' : 'other';
+        return `<tr><td class="mono">${esc(c.index)}</td><td>${esc(c.minerName)}<div class="mono" style="color:var(--muted)">#${esc(c.minerId)}</div></td><td class="mono">${esc(c.intent)}</td><td><span class="pill ${cls}">${esc(c.agreement || 'n/a')}</span></td><td class="mono">$${Number(c.costUsd || 0).toFixed(2)}</td><td>${txLink(c.txHash)}</td></tr>`;
+      }).join('') : '<tr><td colspan="6">No calls match this filter.</td></tr>';
+    }
+    fetch('/api/ledger').then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then((j) => {
+      calls = Array.isArray(j.calls) ? j.calls : [];
+      const miners = new Set(calls.map((c) => c.minerId)).size;
+      document.getElementById('stats').innerHTML = [
+        ['Ledger entries', calls.length],
+        ['Paid miner calls', calls.filter((c) => Number(c.costUsd) > 0).length],
+        ['Miners', miners],
+        ['Total spent', '$' + (j.totalSpentUsd ?? '-') + ' test-USDC'],
+        ['Payer wallet', `<a class="mono" href="https://sepolia.etherscan.io/address/${esc(j.walletAddress)}" target="_blank" rel="noopener">${esc(String(j.walletAddress || '').slice(0, 10))}…</a>`]
+      ].map(([k, v]) => `<div class="stat"><dt>${k}</dt><dd>${v}</dd></div>`).join('');
+      renderCalls();
+      const res = Array.isArray(j.escrowResolvers) ? j.escrowResolvers : [];
+      document.getElementById('escrow').innerHTML = res.length ? res.map((e) => `<tr><td>${esc(e.caseName || e.caseId)}</td><td>${esc(e.status)}</td><td class="mono">${Number(e.sellerReleasedUsdc ?? 0).toFixed(2)}</td><td class="mono">${Number(e.buyerRefundedUsdc ?? 0).toFixed(2)}</td><td>${txLink(e.txHash)}</td></tr>`).join('') : '<tr><td colspan="5">No settlements recorded.</td></tr>';
+    }).catch((e) => {
+      document.getElementById('calls').innerHTML = `<tr><td colspan="6">The ledger could not be loaded (${esc(e.message)}). Try <a href="/api/ledger">/api/ledger</a> directly.</td></tr>`;
+      document.getElementById('escrow').innerHTML = '';
+    });
+    document.getElementById('q').addEventListener('input', renderCalls);
   </script>
 </body>
 </html>

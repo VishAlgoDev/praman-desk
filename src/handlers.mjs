@@ -8769,6 +8769,14 @@ export async function handleApiRequest(req, res) {
       return sendJson(res, 200, out);
     }
 
+    // 0g10b. GET|POST /api/mission/statseeker-assurance (#44 service credits, #42 predictive reliability, #39/#40 recovery priority)
+    if (pathname === '/api/mission/statseeker-assurance' && (req.method === 'POST' || req.method === 'GET')) {
+      const { runStatseekerAssurance } = await import('./intelligence/statseeker-assurance.mjs');
+      const body = req.method === 'POST' ? await readJsonBody(req) : Object.fromEntries(urlObj.searchParams.entries());
+      const out = await runStatseekerAssurance(body || {});
+      return sendJson(res, out && out.ok === false && out.error ? 400 : 200, out);
+    }
+
     // 0g11. POST /api/mission/p2p-staking-assurance (#45–#49)
     if (pathname === '/api/mission/p2p-staking-assurance' && req.method === 'POST') {
       const body = await readJsonBody(req);

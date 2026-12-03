@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Gold Rush Sovereign Explorer | Praman Desk</title>
+  <title>Gold Rush Mining Intelligence | Praman Desk</title>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <style>
     :root {
@@ -64,6 +64,7 @@
     }
     .field { display: flex; flex-direction: column; gap: 0.35rem; flex: 1; min-inline-size: 16rem; }
     label { font-size: 0.85rem; font-weight: 600; color: var(--muted); }
+    #gr-au-query { flex: 1; min-inline-size: 16rem; }
     input[type="search"] {
       font: inherit;
       font-size: max(1rem, 1em);
@@ -166,12 +167,12 @@
 <body>
   <header class="topbar">
     <div class="container topbar-inner">
-      <a class="brand" href="/">Praman Desk · Gold Rush Sovereign Explorer</a>
+      <a class="brand" href="/">Praman Desk · Gold Rush</a>
       <nav aria-label="Primary">
         <ul>
           <li><a href="/">Overview</a></li>
-          <li><a href="/desks#mining-registry">Workbenches</a></li>
-          <li><a href="/docs">API Docs</a></li>
+          <li><a href="/desks#mining-registry">Mining desk</a></li>
+          <li><a href="/docs">API docs</a></li>
         </ul>
       </nav>
     </div>
@@ -179,9 +180,9 @@
 
   <main class="container">
     <section class="hero">
-      <span class="eyebrow">Keyless Geological Provenance &amp; Multi-Miner Audit</span>
-      <h1>Gold Rush Mining &amp; Tenure Forensic Explorer</h1>
-      <p class="lead">Zero paywalls, zero wallet prompts, zero user API keys. Test curated Queensland GSQ records or any arbitrary unfamiliar deposit against live open geological survey catalogs, 651-byte WASM reconciliation, and OFAC screening.</p>
+      <span class="eyebrow">Mining site verification</span>
+      <h1>Verify a mine, goldfield or tenure</h1>
+      <p class="lead">Search a Queensland mine or goldfield by name or Geological Survey of Queensland (GSQ) site ID. Praman checks it against GSQ records and open survey catalogues, reconciles production figures, screens sanctions lists and produces a downloadable report. No account, wallet or API key is needed.</p>
     </section>
 
     <section class="card">
@@ -189,12 +190,12 @@
         <form id="gr-form" action="/gold-rush" method="GET">
           <div class="search-grid">
             <div class="field">
-              <label for="gr-query">Mine Name, GSQ Site ID, Goldfield, or Mineral Occurrence</label>
+              <label for="gr-query">Mine name, GSQ site ID, goldfield or mineral occurrence</label>
               <input type="search" id="gr-query" name="siteNo" value="494270" required autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="search" aria-describedby="gr-hint">
             </div>
-            <button type="submit" id="gr-submit" class="primary">Run Forensic Audit</button>
+            <button type="submit" id="gr-submit" class="primary">Run audit</button>
           </div>
-          <span id="gr-hint" style="display:block;font-size:0.8rem;color:var(--muted);margin-top:0.35rem">Examples: 494270 (Mount Morgan), 43836 (Tyrconnel), Charters Towers, Palmer River, Ravenswood, or any unfamiliar mine.</span>
+          <span id="gr-hint" style="display:block;font-size:0.8rem;color:var(--muted);margin-top:0.35rem">Full dossiers: Mount Morgan (494270), Tyrconnel (43836), Charters Towers, Palmer River, Ravenswood. Any other name returns matching public survey records and is marked as not yet reconciled.</span>
         </form>
       </search>
 
@@ -204,21 +205,21 @@
         <button type="button" data-preset="Charters Towers">Charters Towers</button>
         <button type="button" data-preset="Palmer River">Palmer River</button>
         <button type="button" data-preset="Ravenswood">Ravenswood</button>
-        <button type="button" data-preset="Kidston Gold Mine">Unfamiliar: Kidston Gold Mine</button>
-        <button type="button" data-preset="999999">Negative Test: Unknown 999999</button>
+        <button type="button" data-preset="Kidston Gold Mine">Kidston Gold Mine (survey match only)</button>
+        <button type="button" data-preset="999999">Unknown site 999999 (expected: unverified)</button>
       </div>
     </section>
 
     <section id="gr-result" class="card" role="status" aria-live="polite">
-      Loading Mount Morgan Mine (494270) dossier...
+      Loading dossier for 494270...
     </section>
 
     <section class="card" aria-labelledby="gr-au-heading">
-      <h2 id="gr-au-heading" style="margin-top:0;font-size:1.1rem">Australian Tenure-Holder Verification (ASIC / ABN / ACN)</h2>
-      <p style="margin:0.25rem 0 0.85rem;color:var(--muted);font-size:0.9rem">Jurisdiction-enforced Australian corporate lookup (<span class="mono">country=AU</span>) — excludes foreign same-name entities.</p>
+      <h2 id="gr-au-heading" style="margin-top:0;font-size:1.1rem">Australian company check (ASIC register)</h2>
+      <p style="margin:0.25rem 0 0.85rem;color:var(--muted);font-size:0.9rem">Look up a tenure holder or operator by company name, ACN or ABN. Results come from the Australian ASIC company register and exclude foreign companies with the same name.</p>
       <form id="gr-au-form" class="search-grid" novalidate>
-        <input id="gr-au-query" type="search" value="JUBILEE METALS LIMITED" placeholder="Enter Australian company or ACN/ABN (e.g. JUBILEE METALS LIMITED)..." aria-label="Australian company name or ACN" required />
-        <button id="gr-au-submit" type="submit">Verify AU Entity</button>
+        <input id="gr-au-query" type="search" value="JUBILEE METALS LIMITED" placeholder="Company name, ACN or ABN" aria-label="Australian company name or ACN" required />
+        <button id="gr-au-submit" type="submit">Check company</button>
       </form>
       <div id="gr-au-result" role="status" aria-live="polite" style="margin-top:0.9rem"></div>
     </section>
@@ -249,46 +250,69 @@
         const att = d.attestation || {};
         const cites = Array.isArray(d.citations) && d.citations.length
           ? d.citations.map((c) => `- [${c.source}] ${c.title}: ${c.url}`).join("\n")
-          : "- Baseline registry / none external";
+          : "- No survey catalogue records matched.";
+        const prov = d.provenance || {};
+        const miners = d.verified && Array.isArray(agg?.minerEvaluations) ? agg.minerEvaluations : [];
         return [
-          `# Praman Gold Rush Audit Dossier — ${d.siteName || d.siteNo}`,
-          `- **Verdict:** ${d.verdict} (Verified: ${Boolean(d.verified)})`,
+          `# Praman Gold Rush Report: ${d.siteName || d.siteNo}`,
+          `- **Verdict:** ${verdictLabel(d)}`,
           `- **Site / Tenure:** ${d.siteNo} · ${d.tenure || "-"}`,
           `- **Goldfield:** ${d.goldfield || "-"} (${d.jurisdiction || "-"})`,
           `- **Confidence:** ${(Number(d.confidence || 0) * 100).toFixed(0)}%`,
-          `- **WASM Reconciliation Score:** ${Number(a.wasmScoreBps ?? 0)} bps`,
-          `- **Attestation Seal:** ${att.seal || "-"}`,
+          `- **Reconciliation score:** ${Number(a.wasmScoreBps ?? 0)} bps`,
+          `- **Source:** ${prov.authority || "-"}${prov.source_url ? ` (${prov.source_url})` : ""}`,
+          `- **Attestation seal:** ${att.seal || "-"}`,
+          `- **Generated:** ${new Date().toISOString()}`,
           "",
           "## Summary",
           d.summary || "",
           "",
-          "## Geological Survey Citations",
+          "## Survey records",
           cites,
           "",
-          "## Multi-Miner Aggregation",
-          `- Consensus: ${agg?.consensusStatus || agg?.verdict || "N/A"}`
+          "## Miner evaluations",
+          miners.length
+            ? miners.map((m) => `- ${m.minerId}: ${m.scoreBps ?? "-"} bps, ${m.accepted ? "accepted" : "rejected"}${m.findings?.productionClaim ? `, production ${m.findings.productionClaim}` : ""}`).join("\n")
+            : "- No miner evaluations returned for this site."
         ].join("\n");
+      }
+
+      const VERDICT_LABELS = {
+        PRAMAN_VERIFIED: "Verified",
+        PUBLIC_SURVEY_MATCH_UNRECONCILED: "Survey match, not reconciled",
+        UNVERIFIED_PROSPECT: "Unverified"
+      };
+      const verdictLabel = (d) => VERDICT_LABELS[d.verdict] || d.verdict || "Unverified";
+
+      async function readJson(res) {
+        try { return await res.json(); } catch { return {}; }
       }
 
       async function runAudit(query) {
         const q = String(query || "").trim() || "494270";
         submitBtn.disabled = true;
-        out.innerHTML = `<p>Auditing <strong>${esc(q)}</strong> against GSQ, open geological catalogs, OFAC SDN, and 651B WASM...</p>`;
+        out.innerHTML = `<p>Checking <strong>${esc(q)}</strong> against GSQ records, open survey catalogues and sanctions lists...</p>`;
         try {
           const [dosRes, aggRes] = await Promise.all([
             fetch(`/api/verify/mine-dossier?siteNo=${encodeURIComponent(q)}`),
             fetch(`/api/gold-rush/aggregate?site=${encodeURIComponent(q)}`)
           ]);
-          const d = await dosRes.json();
-          const agg = await aggRes.json();
+          const d = await readJson(dosRes);
+          const agg = await readJson(aggRes);
+          if (!d || (!d.verdict && !d.siteName)) throw new Error(`The audit service returned HTTP ${dosRes.status} with no result. Try again in a moment.`);
           currentDossier = d;
           currentAggregate = agg;
 
           const pillClass = d.verified ? "ok" : (d.verdict === "PUBLIC_SURVEY_MATCH_UNRECONCILED" ? "info" : "warn");
           const a = d.audit || {};
           const att = d.attestation || {};
+          const prov = d.provenance || {};
+          const prod = a.historicalProduction || {};
           const cites = Array.isArray(d.citations) ? d.citations : [];
-          const candidates = Array.isArray(agg.candidates) ? agg.candidates : (Array.isArray(agg.results) ? agg.results : []);
+          const miners = d.verified && Array.isArray(agg.minerEvaluations) ? agg.minerEvaluations : [];
+          const discrepancies = Array.isArray(agg.discrepancies) ? agg.discrepancies : [];
+          const sanctions = a.sanctionsScreening ? (a.sanctionsScreening.status || "Screened") : "Not screened (no record matched)";
+          const provLink = /^https?:\/\//i.test(String(prov.source_url || "")) ? `<a href="${esc(prov.source_url)}" target="_blank" rel="noopener">${esc(prov.authority || prov.source_url)}</a>` : esc(prov.authority || "-");
 
           out.innerHTML = `
             <div class="verdict-banner">
@@ -296,47 +320,52 @@
                 <h2 style="margin:0">${esc(d.siteName || q)}</h2>
                 <div class="mono" style="font-size:0.82rem;color:var(--muted)">${esc(d.goldfield || "-")} · ${esc(d.jurisdiction || "-")}</div>
               </div>
-              <span class="pill ${pillClass}">${esc(d.verdict || "UNVERIFIED")}</span>
+              <span class="pill ${pillClass}" title="${esc(d.verdict || "")}">${esc(verdictLabel(d))}</span>
             </div>
 
             <p style="margin-block:0.9rem">${esc(d.summary || "")}</p>
 
             <div class="btn-row no-print">
-              <button type="button" id="gr-dl-json">Download JSON Dossier</button>
-              <button type="button" id="gr-dl-md">Download Markdown Report</button>
+              <button type="button" id="gr-dl-json">Download JSON</button>
+              <button type="button" id="gr-dl-md">Download Markdown report</button>
               <button type="button" id="gr-print-btn">Print / Save PDF</button>
               <a class="btn-link" href="/api/verify/mine-dossier?siteNo=${encodeURIComponent(q)}" target="_blank" rel="noopener">Raw JSON API</a>
             </div>
 
             <dl class="kv-grid">
               <div class="kv-box"><dt>Site / Tenure</dt><dd class="mono">${esc(d.siteNo)} · ${esc(d.tenure || "-")}</dd></div>
-              <div class="kv-box"><dt>WASM Score</dt><dd class="mono tabular">${Number(a.wasmScoreBps ?? 0).toLocaleString()} bps</dd></div>
+              <div class="kv-box"><dt>Reconciliation score</dt><dd class="mono tabular">${Number(a.wasmScoreBps ?? 0).toLocaleString()} bps</dd></div>
               <div class="kv-box"><dt>Confidence</dt><dd class="mono tabular">${(Number(d.confidence || 0) * 100).toFixed(0)}%</dd></div>
-              <div class="kv-box"><dt>Sanctions Screen</dt><dd>${esc(a.sanctionsScreening?.status || "CLEARED")}</dd></div>
-              <div class="kv-box"><dt>Attestation Seal</dt><dd class="mono" style="font-size:0.78rem">${esc(att.seal || "-")}</dd></div>
+              <div class="kv-box"><dt>Sanctions screen (OFAC)</dt><dd>${esc(sanctions)}</dd></div>
+              <div class="kv-box"><dt>Source</dt><dd>${provLink}</dd></div>
+              ${d.heritageRecord && !/NOT_FOUND/.test(d.heritageRecord) ? `<div class="kv-box"><dt>Heritage record</dt><dd>${esc(d.heritageRecord)}</dd></div>` : ""}
+              ${prod.gold_tonnes ? `<div class="kv-box"><dt>Recorded gold production</dt><dd class="mono tabular">${Number(prod.gold_tonnes).toLocaleString()} t${prod.span_years ? ` (${esc(prod.span_years)})` : ""}</dd></div>` : ""}
+              ${a.geology?.deposit_type ? `<div class="kv-box"><dt>Deposit type</dt><dd>${esc(a.geology.deposit_type)}</dd></div>` : ""}
+              <div class="kv-box"><dt>Attestation seal</dt><dd class="mono" style="font-size:0.78rem">${esc(att.seal || "-")}</dd></div>
             </dl>
 
             ${cites.length ? `
               <div tabindex="0" role="region" aria-labelledby="gr-cites-cap" class="table-wrapper">
                 <table>
-                  <caption id="gr-cites-cap">Live Geological Survey Citations (${cites.length})</caption>
-                  <thead><tr><th>Source</th><th>Record Title</th><th>Reference Link</th></tr></thead>
+                  <caption id="gr-cites-cap">Survey records found (${cites.length})</caption>
+                  <thead><tr><th>Source</th><th>Record</th><th>Link</th></tr></thead>
                   <tbody>
                     ${cites.map((c) => { const safeHref = /^https?:\/\//i.test(String(c.url || "")) ? esc(c.url) : "#"; return `<tr><th scope="row">${esc(c.source)}</th><td data-label="Title">${esc(c.title)}</td><td data-label="Link"><a href="${safeHref}" target="_blank" rel="noopener">${esc(c.url)}</a></td></tr>`; }).join("")}
                   </tbody>
                 </table>
               </div>` : ""}
 
-            ${candidates.length ? `
+            ${miners.length ? `
               <div tabindex="0" role="region" aria-labelledby="gr-agg-cap" class="table-wrapper">
                 <table>
-                  <caption id="gr-agg-cap">Multi-Miner Arbitration Output</caption>
-                  <thead><tr><th>Miner</th><th>Verdict / Score</th><th>Summary</th></tr></thead>
+                  <caption id="gr-agg-cap">Miner evaluations (${Number(agg.acceptedMinersCount ?? 0)} of ${Number(agg.totalMinersQueried ?? miners.length)} accepted)</caption>
+                  <thead><tr><th>Miner</th><th>Score</th><th>Result</th><th>Findings</th></tr></thead>
                   <tbody>
-                    ${candidates.map((c) => `<tr><th scope="row" class="mono">${esc(c.minerId || c.miner || "miner")}</th><td data-label="Score" class="mono tabular">${esc(c.score ?? c.verdict ?? "verified")}</td><td data-label="Summary">${esc(String(c.content || c.summary || "").slice(0, 240))}</td></tr>`).join("")}
+                    ${miners.map((m) => { const f = m.findings || {}; const bits = [f.classification, f.productionClaim && `production ${f.productionClaim}`, f.year && `from ${f.year}`, f.authority].filter(Boolean); return `<tr><th scope="row" class="mono">${esc(m.minerId || "miner")}</th><td data-label="Score" class="mono tabular">${Number(m.scoreBps ?? 0).toLocaleString()} bps</td><td data-label="Result">${m.accepted ? "Accepted" : "Rejected"}${Array.isArray(m.flags) && m.flags.length ? ` (${esc(m.flags.join(", "))})` : ""}</td><td data-label="Findings">${esc(bits.join(" · ") || "-")}</td></tr>`; }).join("")}
                   </tbody>
                 </table>
               </div>` : ""}
+            ${discrepancies.length ? `<p style="margin-block-start:0.75rem;color:var(--warn)">Discrepancies between miners: ${esc(discrepancies.map((x) => typeof x === "string" ? x : JSON.stringify(x)).join("; "))}</p>` : ""}
           `;
 
           document.getElementById("gr-dl-json")?.addEventListener("click", () => {
@@ -349,7 +378,7 @@
           });
           document.getElementById("gr-print-btn")?.addEventListener("click", () => window.print());
         } catch (err) {
-          out.innerHTML = `<p>Audit request failed: ${esc(err.message)}</p>`;
+          out.innerHTML = `<p>The audit could not be completed: ${esc(err.message)}</p>`;
         } finally {
           submitBtn.disabled = false;
         }
@@ -379,23 +408,25 @@
         const q = String(company || "").trim();
         if (!q) return;
         auBtn.disabled = true;
-        auOut.innerHTML = `<p>Checking Australian ASIC &amp; AU GLEIF registry for <strong>${esc(q)}</strong>...</p>`;
+        auOut.innerHTML = `<p>Searching the Australian company register for <strong>${esc(q)}</strong>...</p>`;
         try {
           const res = await fetch(`/api/miner/corporate-registry?company=${encodeURIComponent(q)}&country=AU`);
           const c = await res.json();
           const pill = c.found ? "ok" : "warn";
+          const ids = [c.acn && `ACN ${c.acn}`, c.abn && `ABN ${c.abn}`].filter(Boolean).join(" · ") || "No registration found";
           auOut.innerHTML = `
             <div class="verdict-banner">
               <div>
                 <strong>${esc(c.legal_name || q)}</strong>
-                <div class="mono" style="font-size:0.82rem;color:var(--muted)">${esc(c.jurisdiction || "AU")} · ${esc(c.registration_id || "NOT_FOUND")}</div>
+                <div class="mono" style="font-size:0.82rem;color:var(--muted)">${esc(c.jurisdiction || "AU")} · ${esc(ids)}${c.entity_status ? ` · ${esc(c.entity_status)}` : ""}</div>
               </div>
-              <span class="pill ${pill}">${esc(c.verdict || "not_found")}</span>
+              <span class="pill ${pill}">${c.found ? "Found" : "Not found"}</span>
             </div>
             <p style="margin-block:0.6rem">${esc(c.summary || c.reason || "")}</p>
+            ${c.source ? `<p style="margin:0;font-size:0.82rem;color:var(--muted)">Source: ${esc(c.source)}</p>` : ""}
           `;
         } catch (err) {
-          auOut.innerHTML = `<p>Lookup failed: ${esc(err.message)}</p>`;
+          auOut.innerHTML = `<p>The company lookup could not be completed: ${esc(err.message)}</p>`;
         } finally {
           auBtn.disabled = false;
         }
