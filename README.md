@@ -5,10 +5,10 @@ Buyers: procurement and accounts-payable teams running trade escrow (our worked 
 Live app (no wallet, no API key): https://praman-desk-live.vercel.app. Judge runbook: [JUDGE.md](JUDGE.md).
 Mining verification for Queensland sites: https://praman-desk-live.vercel.app/gold-rush.
 Telegraph miner: Devnode **#6314** (`praman-compliance-miner`, 94 bonded intents) on the Sepolia Diamond `0x72a70e949362670Bf8bceAd24eFC5b8f950aa08b`. Status: https://devnode.telegraphprotocol.com/api/miners/6314.
-Latest pin: tx `0x774d6490e4108c2e13e63db7eb178015e5159e7143d49cd92b05a11018123726`, block 12265603, `miner.yaml` at commit `9034a25` (current values in `evidence/miner-registration-live.json`).
+Latest pin: tx `0xaa48078ea4709058d69e1149a5eb5fae748323f1709030d6b543e909a12d7c9b`, block 12294906, `miner.yaml` at commit `83f1323b` (current values in `evidence/miner-registration-live.json`).
 MCP server (29 tools, no key): https://praman-desk-live.vercel.app/api/mcp. Setup: [CONNECT_YOUR_AGENT.md](CONNECT_YOUR_AGENT.md).
 Reproduce: `git clone https://github.com/VishAlgoDev/praman-desk.git && cd praman-desk && npm install && npm test`.
-Videos: [85 seconds](https://praman-desk-live.vercel.app/praman-s2.mp4) and [3 min 59 s](https://praman-desk-live.vercel.app/praman-desk-walkthrough.mp4).
+Videos: [1m 52s](https://praman-desk-live.vercel.app/praman-s2.mp4) and [5m 14s](https://praman-desk-live.vercel.app/praman-desk-walkthrough.mp4).
 All on-chain activity is on Ethereum Sepolia and Solana Devnet with test tokens.
 
 ---
@@ -67,7 +67,7 @@ npm start                   # local site on http://127.0.0.1:3402
 
 | Item | Record |
 |---|---|
-| Miner #6314 pin | tx [`0x4fe1b9ce…989e`](https://sepolia.etherscan.io/tx/0x4fe1b9ce27f89a57aab823c1e3543398ecb6e19776d39e1f0b284cccdb37989e), block 12264539 (source of truth: `evidence/miner-registration-live.json`) |
+| Miner #6314 pin | tx [`0xaa48078e…2d7c9b`](https://sepolia.etherscan.io/tx/0xaa48078ea4709058d69e1149a5eb5fae748323f1709030d6b543e909a12d7c9b), block 12294906 (source of truth: `evidence/miner-registration-live.json`) |
 | PramanEscrowV2 (current, three parties) | [`0x40959d8a…3564`](https://sepolia.etherscan.io/address/0x40959d8aaa644ea385d4fd4ab0da0258acce3564). Deal A [`0x1547c044…`](https://sepolia.etherscan.io/tx/0x1547c044a7f5781c7e7a996819879bc7a131283d7df688faf3033d0b4d294cec): rejected at 80 units, resubmitted at 100, released in full. Deal B [`0xb83b6802…`](https://sepolia.etherscan.io/tx/0xb83b6802421d0df20b64088be369445f080d664ed85163b4ff5ce37030239f1e): 0.80 to the seller, 0.20 back to the buyer. Deal C [`0xf3b97221…`](https://sepolia.etherscan.io/tx/0xf3b9722127d5d280036d7eba686d15f78391c0da8c406c2b93f3ea4a2697df45): expired and refunded. Design: [`docs/PRAMAN_ESCROW_V2.md`](docs/PRAMAN_ESCROW_V2.md). |
 | PramanEscrow v1 (single signer, superseded) | [`0x202f3a3a…342c`](https://sepolia.etherscan.io/address/0x202f3a3ae0dfb60c11f81b6ca82a18a6bbc7342c). PO-ALI-9021 split [`0xbfc22464…`](https://sepolia.etherscan.io/tx/0xbfc224642b555cbeb957f3272740f0c8ff3830df2ff191f2c9513f09e50e6e99) and halt [`0xc69358c2…`](https://sepolia.etherscan.io/tx/0xc69358c2763421436fb75e582e11220ccf0fad5662a1f5c7192bd935c7d428e0). `/api/trade-assurance/audit` still reports this address. |
 | Takar dispute resolutions | [`0x28d3ff9c…`](https://sepolia.etherscan.io/tx/0x28d3ff9c941714af3f15ec1776dec0a218ba23f826359bea4636804035ea67de) and [`0x976d78bb…`](https://sepolia.etherscan.io/tx/0x976d78bb84e2f9ff131ae137646f3faa2640a81b7b77c7829feb222f1eb27f13) |
@@ -88,13 +88,13 @@ Each folder under `examples/` has a runnable script:
 SDKs: `packages/praman-sdk` (JavaScript, Python, Solana) and `packages/praman-nat` (NVIDIA NeMo Agent Toolkit plugin, `pip install ./packages/praman-nat`).
 
 Standalone apps built on the same miner, each with its own repository and Telegraph escrow receipt:
-[praman-solana-guard](https://praman-solana-guard.vercel.app), [praman-creative-acp](https://praman-creative-acp.vercel.app), [praman-statseeker-sla](https://praman-statseeker-sla.vercel.app), [praman-p2p-assurance](https://praman-p2p-assurance.vercel.app), [praman-gold-rush-explorer](https://praman-gold-rush-explorer.vercel.app).
+[praman-solana-guard](https://praman-solana-guard-live.vercel.app), [praman-creative-acp](https://praman-creative-acp-live.vercel.app), [praman-statseeker-sla](https://praman-statseeker-sla-live.vercel.app), [praman-p2p-assurance](https://praman-p2p-assurance-live.vercel.app), [praman-gold-rush-explorer](https://praman-gold-rush-explorer-live.vercel.app).
 
 ## Telegraph Season II tracks
 
 - **Track 01, apps and agents:** this site, the two-agent Minds workflow, the Alibaba trade assurance desk, Gold Rush, and the MCP server.
-- **Track 02, miners and providers:** Devnode miner #6314, with the intent catalogue in `miner.yaml` and a registry at [`/api/mission/ecosystem-directory`](https://praman-desk-live.vercel.app/api/mission/ecosystem-directory) mapping use cases #01 to #58.
-- **Track 03, evaluators:** a stateless batch sanctions evaluator (`POST /api/evaluator/sanctions-batch`), the WASM comparator, and 388 signed EvalPool pairs across 38 intents. Our MiniCheck LoRA adapter registrations (#295 to #300, #302, #322) were rejected by Devnode and have no active champion.
+- **Track 02, miners and providers:** Devnode miner #6314, 94 bonded intents pinned at `miner.yaml` commit `83f1323b`, grading live (29 approved, 61 queued, 4 rejected at 2026-12-08 19:57 UTC; re-check at https://devnode.telegraphprotocol.com/api/miners/6314). Intent catalogue and use-case registry: [`/api/mission/ecosystem-directory`](https://praman-desk-live.vercel.app/api/mission/ecosystem-directory), mapping use cases #01 to #58.
+- **Track 03, evaluators:** a stateless batch sanctions evaluator (`POST /api/evaluator/sanctions-batch`), the 651-byte WASM comparator (1,043/1,043 test vectors), and five LoRA-v2 WASM registrations on the ec915083 foundation, #1279 to #1283, each with a live endpoint at `karadakash1-praman-sanctions-evaluator.hf.space/<INTENT>_V10`. On Devnode they are `awaiting_seed_epoch`; no Praman champion is claimed. Further adapters will be listed only after they are registered on-chain.
 
 Anjoman apps: [`praman-desk`](https://anjoman.ai/dashboard/apps/praman-desk) and [`praman-desk-2`](https://anjoman.ai/dashboard/apps/praman-desk-2).
 
