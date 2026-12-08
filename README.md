@@ -93,7 +93,7 @@ Standalone apps built on the same miner, each with its own repository and Telegr
 ## Telegraph Season II tracks
 
 - **Track 01, apps and agents:** this site, the two-agent Minds workflow, the Alibaba trade assurance desk, Gold Rush, and the MCP server.
-- **Track 02, miners and providers:** Devnode miner #6314, 94 bonded intents pinned at `miner.yaml` commit `83f1323b`, grading live (29 approved, 61 queued, 4 rejected at 2026-12-08 19:57 UTC; re-check at https://devnode.telegraphprotocol.com/api/miners/6314). Intent catalogue and use-case registry: [`/api/mission/ecosystem-directory`](https://praman-desk-live.vercel.app/api/mission/ecosystem-directory), mapping use cases #01 to #58.
+- **Track 02, miners and providers:** Devnode miner #6314, 94 bonded intents pinned at `miner.yaml` commit `83f1323b`, grading live (29 approved, 61 queued, 4 rejected at 2026-12-08 14:27 UTC; re-check at https://devnode.telegraphprotocol.com/api/miners/6314). Intent catalogue and use-case registry: [`/api/mission/ecosystem-directory`](https://praman-desk-live.vercel.app/api/mission/ecosystem-directory), mapping use cases #01 to #58.
 - **Track 03, evaluators:** a stateless batch sanctions evaluator (`POST /api/evaluator/sanctions-batch`), the 651-byte WASM comparator (1,043/1,043 test vectors), and five LoRA-v2 WASM registrations on the ec915083 foundation, #1279 to #1283, each with a live endpoint at `karadakash1-praman-sanctions-evaluator.hf.space/<INTENT>_V10`. On Devnode they are `awaiting_seed_epoch`; no Praman champion is claimed. Further adapters will be listed only after they are registered on-chain.
 
 Anjoman apps: [`praman-desk`](https://anjoman.ai/dashboard/apps/praman-desk) and [`praman-desk-2`](https://anjoman.ai/dashboard/apps/praman-desk-2).
