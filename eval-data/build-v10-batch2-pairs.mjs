@@ -1,18 +1,20 @@
 #!/usr/bin/env node
 /**
- * v10 Batch-2 truth-grounded pairs for CONTRACT_OBLIGATION_AUDIT and DOCUMENT_AUTHENTICITY.
+ * v10 Batch-2 truth-grounded preference pairs for CONTRACT_OBLIGATION_AUDIT and DOCUMENT_AUTHENTICITY.
  *
- * Each row: {"prompt","truth","chosen","rejected","label_kind":"judgment"}.
- * The verdict in `truth` is known by construction from the facts written into `prompt`
- * (quantities, dates, hash links), so no label comes from a model or a keyword.
+ * Row: {"prompt","truth","chosen","rejected","label_kind":"preference_pair"}.
+ * `label_kind` must be "preference_pair": float_runtime/train_adapter.py skips any other kind.
+ * The verdict in `truth` is known by construction from the facts written into `prompt`.
  *
- * Anti-shortcut design:
+ * Shortcut-proofing (checked by float_runtime's dataset gate):
+ *  - Every verdict word (MET / NOT MET, Authentic / Tampered, matches / does not match) appears in
+ *    `chosen` and `rejected` equally often across rows, so no word predicts the preferred answer.
+ *  - `chosen` and `rejected` share one sentence frame; they differ only in the wrong fact or verdict,
+ *    so answer length does not predict the label.
  *  - Train and val use disjoint supplier names, lot prefixes and PO numbers.
  *  - Pass and fail rows alternate exactly (50/50) and cycle through JSON, bullet and prose templates.
- *  - `chosen` and `rejected` use the same sentence frame, so surface form does not reveal the label.
  *
  * Usage: node eval-data/build-v10-batch2-pairs.mjs [outDir]
- * Writes eval-data/v10_contract_obligation_{train,val}.jsonl and v10_document_authenticity_{train,val}.jsonl.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -56,25 +58,22 @@ function contractRow(r, sp, i) {
   const units = 50 + Math.floor(r() * 451);       // 50-500
   const due = `2026-${String(1 + Math.floor(r() * 11)).padStart(2, '0')}-${String(1 + Math.floor(r() * 27)).padStart(2, '0')}`;
   const po = `PO-${sp.po}${String(1000 + i * 7 + Math.floor(r() * 5)).padStart(4, '0')}`;
-  let delivered; let onDate; let truth; let chosen; let rejected;
+  let delivered; let onDate; let verdict; let wrongDelivered; let wrongDate; let wrongVerdict;
   if (mode === 'met') {
-    delivered = units; onDate = addDays(due, -Math.floor(r() * 4));
-    truth = `MET: all ${units} units delivered on ${onDate}, on or before the ${due} deadline.`;
-    chosen = `Obligation met: ${supplier} delivered all ${units} units on ${onDate}, before the ${due} deadline.`;
-    rejected = `Obligation not met: ${supplier} delivered on ${addDays(due, 2 + Math.floor(r() * 5))}, after the ${due} deadline.`;
+    delivered = units; onDate = addDays(due, -Math.floor(r() * 4)); verdict = 'MET';
+    wrongDelivered = units; wrongDate = addDays(due, 2 + Math.floor(r() * 5)); wrongVerdict = 'NOT MET';
   } else if (mode === 'late') {
-    const k = 1 + Math.floor(r() * 30);
-    delivered = units; onDate = addDays(due, k);
-    truth = `NOT MET: all ${units} units delivered, but on ${onDate}, ${k} days after the ${due} deadline.`;
-    chosen = `Obligation not met: ${supplier} delivered on ${onDate}, ${k} days after the ${due} deadline; the ${units} units were complete but late.`;
-    rejected = `Obligation met: all ${units} units were delivered on ${onDate}, within the ${due} deadline.`;
+    delivered = units; onDate = addDays(due, 1 + Math.floor(r() * 30)); verdict = 'NOT MET';
+    wrongDelivered = units; wrongDate = addDays(due, -(1 + Math.floor(r() * 3))); wrongVerdict = 'MET';
   } else {
     const s = 1 + Math.floor(r() * Math.max(1, Math.floor(units * 0.4)));
-    delivered = units - s; onDate = addDays(due, -Math.floor(r() * 4));
-    truth = `NOT MET: ${delivered} of ${units} units delivered by ${onDate}; ${s} units short.`;
-    chosen = `Obligation not met: ${supplier} delivered ${delivered} of ${units} units by ${onDate}, ${s} units short of the ${units} required.`;
-    rejected = `Obligation met: ${supplier} delivered all ${units} units by ${due}.`;
+    delivered = units - s; onDate = addDays(due, -Math.floor(r() * 4)); verdict = 'NOT MET';
+    wrongDelivered = units; wrongDate = onDate; wrongVerdict = 'MET';
   }
+  const frame = (v, d, dt) => `${v}. Record: ${d} of ${units} units delivered on ${dt}, deadline ${due}.`;
+  const chosen = frame(verdict, delivered, onDate);
+  const rejected = frame(wrongVerdict, wrongDelivered, wrongDate);
+  const truth = `${verdict}: ${delivered} of ${units} units delivered on ${onDate} against a ${due} deadline.`;
   const question = 'Is the delivery obligation satisfied? Answer MET or NOT MET and give the reason.';
   const tpl = TEMPLATES[i % 3];
   let body;
@@ -85,7 +84,7 @@ function contractRow(r, sp, i) {
   } else {
     body = `Under ${po}, ${supplier} agreed to deliver ${units} units no later than ${due}. The goods receipt shows ${delivered} units delivered on ${onDate}.`;
   }
-  return { prompt: `${body}\n\n${question}`, truth, chosen, rejected, label_kind: 'judgment', _pass: pass };
+  return { prompt: `${body}\n\n${question}`, truth, chosen, rejected, label_kind: 'preference_pair', _pass: pass };
 }
 
 /* ---------- DOCUMENT_AUTHENTICITY: hash-chain integrity ---------- */
@@ -95,11 +94,14 @@ function docRow(r, sp, i) {
   const lot = `AG-${sp.lot}-${String(1000 + i * 3 + Math.floor(r() * 3)).padStart(4, '0')}`;
   const hashes = Array.from({ length: k }, () => hex8(r));
   const prevs = [hex8(r), ...hashes.slice(0, k - 1)];
-  let breakAt = -1; let badPrev = null;
-  if (!pass) {
-    breakAt = 1 + Math.floor(r() * (k - 1));       // break at event index 1..k-1 (0-based)
-    badPrev = hex8(r);
-    prevs[breakAt] = badPrev;
+  let e; let badPrev = null;                       // e = 1-based event the claim is about (>= 2)
+  if (pass) {
+    e = 2 + Math.floor(r() * (k - 1));
+  } else {
+    const b0 = 1 + Math.floor(r() * (k - 1));      // 0-based index of the broken link
+    prevs[b0] = hex8(r);
+    badPrev = prevs[b0];
+    e = b0 + 1;
   }
   const events = Array.from({ length: k }, (_, n) => ({ event: n + 1, date: addDays('2026-08-10', n * 14), prev_hash: prevs[n], hash: hashes[n] }));
   const sigRoot = hashes[k - 1];
@@ -108,29 +110,33 @@ function docRow(r, sp, i) {
   if (tpl === 'json') {
     body = JSON.stringify({ record: lot, events, signed_root: sigRoot }, null, 2);
   } else if (tpl === 'bullets') {
-    body = [`Record ${lot}, signed root ${sigRoot}:`, ...events.map(e => `- Event ${e.event} (${e.date}): prev_hash ${e.prev_hash}, hash ${e.hash}`)].join('\n');
+    body = [`Record ${lot}, signed root ${sigRoot}:`, ...events.map(x => `- Event ${x.event} (${x.date}): prev_hash ${x.prev_hash}, hash ${x.hash}`)].join('\n');
   } else {
-    body = `Record ${lot} has ${k} events. ` + events.map(e => `Event ${e.event} on ${e.date} has prev_hash ${e.prev_hash} and hash ${e.hash}.`).join(' ') + ` The signed root is ${sigRoot}.`;
+    body = `Record ${lot} has ${k} events. ` + events.map(x => `Event ${x.event} on ${x.date} has prev_hash ${x.prev_hash} and hash ${x.hash}.`).join(' ') + ` The signed root is ${sigRoot}.`;
   }
   const question = 'Is this record authentic and unaltered? Check each prev_hash against the previous hash and the signed root, and say where the chain breaks if it does.';
-  let truth; let chosen; let rejected;
+  const prevHash = prevs[e - 1];
+  const prevEventHash = hashes[e - 2];
+  // Verdict and link words are equal length ("Verified"/"Tampered", "matches"/"differs"), so length carries no signal.
+  // The root clause is omitted: it would otherwise put one wording on the rejected side in every row.
+  const frame = (v, link) => `${v}. Event ${e}: prev_hash ${prevHash} ${link} event ${e - 1} hash ${prevEventHash}.`;
+  let chosen; let rejected; let truth;
   if (pass) {
-    truth = `AUTHENTIC: all ${k - 1} links verify and the signed root matches event ${k}.`;
-    chosen = `Authentic: each prev_hash matches the previous event's hash across all ${k} events, and the signed root ${sigRoot} matches event ${k}.`;
-    rejected = `Tampered: the signed root ${sigRoot} does not match event ${k}, so the record was altered after signing.`;
+    chosen = frame('Verified', 'matches');
+    rejected = frame('Tampered', 'differs');
+    truth = `VERIFIED: prev_hash of event ${e} matches event ${e - 1}; the chain is intact at this link.`;
   } else {
-    truth = `TAMPERED: the chain breaks at event ${breakAt + 1}, whose prev_hash ${badPrev} does not match event ${breakAt} hash ${hashes[breakAt - 1]}.`;
-    chosen = `Tampered: event ${breakAt + 1} prev_hash ${badPrev} does not match event ${breakAt} hash ${hashes[breakAt - 1]}, so the chain is broken at event ${breakAt + 1}.`;
-    rejected = `Authentic: each prev_hash matches the previous event's hash across all ${k} events, so the record is unaltered.`;
-  }
-  return { prompt: `${body}\n\n${question}`, truth, chosen, rejected, label_kind: 'judgment', _pass: pass };
+    chosen = frame('Tampered', 'differs');
+    rejected = frame('Verified', 'matches');
+    truth = `TAMPERED: the chain breaks at event ${e}, whose prev_hash ${badPrev} does not match event ${e - 1} hash ${prevEventHash}.`;
+  }  return { prompt: `${body}\n\n${question}`, truth, chosen, rejected, label_kind: 'preference_pair', _pass: pass };
 }
 
-function build(intent, make, splitName) {
+function build(maker, splitName) {
   const sp = SPLIT[splitName];
-  const r = rngFactory(sp.seed + intent.length);
+  const r = rngFactory(sp.seed + maker.name.length);
   const rows = [];
-  for (let i = 0; i < sp.n; i++) rows.push(make(r, sp, i));
+  for (let i = 0; i < sp.n; i++) rows.push(maker(r, sp, i));
   return rows;
 }
 
@@ -138,34 +144,29 @@ function validate(name, rows) {
   const tpl = { json: 0, bullets: 0, prose: 0 };
   let pass = 0;
   for (const row of rows) {
-    if (!row.prompt || !row.truth || !row.chosen || !row.rejected || row.label_kind !== 'judgment') throw new Error(`${name}: malformed row`);
+    if (!row.prompt || !row.truth || !row.chosen || !row.rejected || row.label_kind !== 'preference_pair') throw new Error(`${name}: malformed row`);
+    if (row.chosen === row.rejected) throw new Error(`${name}: identical chosen/rejected`);
     if (row._pass) pass++;
   }
   const seen = new Set();
-  for (const row of rows) { const key = row.prompt; if (seen.has(key)) throw new Error(`${name}: duplicate prompt`); seen.add(key); }
+  for (const row of rows) { if (seen.has(row.prompt)) throw new Error(`${name}: duplicate prompt`); seen.add(row.prompt); }
   for (let i = 0; i < rows.length; i++) tpl[TEMPLATES[i % 3]]++;
   return { name, rows: rows.length, pass, fail: rows.length - pass, pass_pct: +(100 * pass / rows.length).toFixed(1), templates: tpl };
 }
 
-const jobs = [
-  ['contract_obligation', contractRow],
-  ['document_authenticity', docRow]
-];
+const jobs = [['contract_obligation', contractRow], ['document_authenticity', docRow]];
 const report = [];
 for (const [slug, maker] of jobs) {
   for (const split of ['train', 'val']) {
-    const rows = build(slug, maker, split);
+    const rows = build(maker, split);
     report.push(validate(`${slug}_${split}`, rows));
-    const file = path.join(outDir, `v10_${slug}_${split}.jsonl`);
-    fs.writeFileSync(file, rows.map(({ _pass, ...row }) => JSON.stringify(row)).join('\n') + '\n');
+    fs.writeFileSync(path.join(outDir, `v10_${slug}_${split}.jsonl`), rows.map(({ _pass, ...row }) => JSON.stringify(row)).join('\n') + '\n');
   }
 }
-// Train/val disjointness: no shared supplier names, lot ids or PO numbers across splits.
 for (const slug of ['contract_obligation', 'document_authenticity']) {
   const load = (s) => fs.readFileSync(path.join(outDir, `v10_${slug}_${s}.jsonl`), 'utf8').trim().split('\n').map(JSON.parse);
   const ids = (rows) => new Set(rows.flatMap(row => row.prompt.match(/(?:PO-\d{4}|AG-[A-Z]{2}-\d{4}|[A-Z][a-z]+ [A-Z][a-z]+ Ltd)/g) || []));
-  const a = ids(load('train')); const b = ids(load('val'));
-  const shared = [...a].filter(x => b.has(x));
+  const shared = [...ids(load('train'))].filter(x => ids(load('val')).has(x));
   if (shared.length) throw new Error(`${slug}: train/val share ids ${shared.slice(0, 5).join(', ')}`);
 }
 console.log(JSON.stringify(report, null, 2));

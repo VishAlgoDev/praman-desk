@@ -39,6 +39,8 @@ INTENT_SPECS = {
     "B2B_IDENTITY_ENRICHMENT": {"train": "v10_b2b_identity_train.jsonl", "val": "v10_b2b_identity_val.jsonl"},
     "VULNERABILITY_TRIAGE": {"train": "v10_vuln_triage_train.jsonl", "val": "v10_vuln_triage_val.jsonl"},
     "INVOICE_LEDGER_RECONCILE": {"train": "v10_invoice_reconcile_train.jsonl", "val": "v10_invoice_reconcile_val.jsonl"},
+    "CONTRACT_OBLIGATION_AUDIT": {"train": "v10_contract_obligation_train.jsonl", "val": "v10_contract_obligation_val.jsonl"},
+    "DOCUMENT_AUTHENTICITY": {"train": "v10_document_authenticity_train.jsonl", "val": "v10_document_authenticity_val.jsonl"},
 }
 
 STATE = {

@@ -1,0 +1,19 @@
+{
+  "recordedAt": "2026-12-08T15:56:38.810Z",
+  "network": "sepolia",
+  "easContract": "0xC2679fBD37d54388Ce493F1DB75320D236e1815e",
+  "schemaUid": "0x351bc4ecf778660c8de0d42eb111e758469e1fe5ffc1b993899e399c9c056741",
+  "attester": "0x98021b20Efdb7ae2C57366010a6E0fDE207b4466",
+  "intent": "SATELLITE_IMAGERY_ANALYSIS_GENERAL",
+  "minerId": "6204",
+  "signal": "0x1efa2ec75817252ccfe05f4489c540c9df38885a31f0974145ee553b39278acf",
+  "receiptHash": "0x9c773db9291326d85be14bb4fcff486954fa45069fcdeef948c793340952aec4",
+  "verdict": 2,
+  "truthSource": "Queensland GSQ Site 494270 (Mount Morgan): ~262t (~8.4M oz) Au & 387,000t Cu (1882-1990); Miner #6204 receipt 0x9c773db9 claimed 2.5M oz Au & 2.5M t Cu",
+  "txHash": "0x452076ef95aa997d7ebfab0e7e67e80dcd2787250092ebc397b7701e15c11290",
+  "txUrl": "https://sepolia.etherscan.io/tx/0x452076ef95aa997d7ebfab0e7e67e80dcd2787250092ebc397b7701e15c11290",
+  "blockNumber": "12296395",
+  "status": "success",
+  "attestationUid": "0xd10232f891024919a8809492f304565621d5b10ae10223d0d3a985714f16f565",
+  "easScanUrl": "https://sepolia.easscan.org/attestation/view/0xd10232f891024919a8809492f304565621d5b10ae10223d0d3a985714f16f565"
+}

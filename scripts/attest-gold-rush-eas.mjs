@@ -5,6 +5,7 @@
  * Responding to Bangdrop's cross-team collaboration invitation on Telegraph Discord.
  */
 
+import fs from 'node:fs';
 import { createPublicClient, createWalletClient, http, parseAbi, encodeAbiParameters, parseAbiParameters } from 'viem';
 import { sepolia } from 'viem/chains';
 import { loadOrCreateWallet } from './init-wallet.mjs';
@@ -26,19 +27,19 @@ async function main() {
 
   console.log(`Submitting EAS Attestation from ${address}...`);
 
-  // schema: string intent, uint256 minerId, bytes32 signal, uint8 verdict, string truthSource
-  const truthStatement = 'GSQ GeoResGlobe + Praman Mining Arbitration consensus: 250t primary ore (1882-1990) + 56t tailings retreatment = 294t cumulative yield';
-  const signalDigest = '0x5b3c26d15e86e7a2c6bd5ad0385f5fbef574bedb28bbafc60fa0cd279578a193';
+  // Truth-verified paid receipt in evidence/escrow-specialist-5apps.json (lines 847-930):
+  // Paid $0.03 to ChainSight (#6204) for Mount Morgan Mine GSQ Site 494270;
+  // Miner returned 2.5M oz Au & 2.5M t Cu (1904-1990) vs primary GSQ record ~262t (~8.4M oz) Au & 387,000t Cu (1882-1990).
+  // Schema enum on Sepolia: verdict 1 = verified match, verdict 2 = mismatch vs primary truth source.
+  const intent = 'SATELLITE_IMAGERY_ANALYSIS_GENERAL';
+  const minerId = 6204n;
+  const signalDigest = '0x1efa2ec75817252ccfe05f4489c540c9df38885a31f0974145ee553b39278acf';
+  const verdict = 2;
+  const truthStatement = 'Queensland GSQ Site 494270 (Mount Morgan): ~262t (~8.4M oz) Au & 387,000t Cu (1882-1990); Miner #6204 receipt 0x9c773db9 claimed 2.5M oz Au & 2.5M t Cu';
 
   const encodedData = encodeAbiParameters(
     parseAbiParameters('string intent, uint256 minerId, bytes32 signal, uint8 verdict, string truthSource'),
-    [
-      'MINING_INTELLIGENCE_GENERAL',
-      6127n,
-      signalDigest,
-      1, // 1 = VERIFIED_CONSENSUS
-      truthStatement
-    ]
+    [intent, minerId, signalDigest, verdict, truthStatement]
   );
 
   const request = {
@@ -81,7 +82,29 @@ async function main() {
     console.log(`EAS Scan: https://sepolia.easscan.org/attestation/view/${attestationUID}`);
   }
 
-  return { hash, blockNumber: receipt.blockNumber.toString(), attestationUID };
+  const record = {
+    recordedAt: new Date().toISOString(),
+    network: 'sepolia',
+    easContract: EAS_CONTRACT,
+    schemaUid: SCHEMA_UID,
+    attester: address,
+    intent,
+    minerId: minerId.toString(),
+    signal: signalDigest,
+    receiptHash: '0x9c773db9291326d85be14bb4fcff486954fa45069fcdeef948c793340952aec4',
+    verdict,
+    truthSource: truthStatement,
+    txHash: hash,
+    txUrl: `https://sepolia.etherscan.io/tx/${hash}`,
+    blockNumber: receipt.blockNumber.toString(),
+    status: receipt.status,
+    attestationUid: attestationUID,
+    easScanUrl: attestationUID ? `https://sepolia.easscan.org/attestation/view/${attestationUID}` : null
+  };
+  fs.writeFileSync('evidence/takar-eas-attestation.json', JSON.stringify(record, null, 2) + '\n');
+  console.log('Saved evidence/takar-eas-attestation.json');
+
+  return record;
 }
 
 main().catch(err => {
