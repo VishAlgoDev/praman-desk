@@ -1,8 +1,8 @@
 ---
 name: praman-spend-guard
 description: Headless autonomous pre-payment spend firewall for OpenClaw, Hermes, Claude Code, and Cursor via keyless Streamable HTTP MCP (29 compliance & verification tools).
-homepage: https://praman-desk.vercel.app
-mcp_endpoint: https://praman-desk.vercel.app/api/mcp
+homepage: https://praman-desk-live.vercel.app
+mcp_endpoint: https://praman-desk-live.vercel.app/api/mcp
 ---
 
 # Praman Desk OpenClaw & Hermes Verification Skill (#19 / #20)
@@ -10,7 +10,7 @@ mcp_endpoint: https://praman-desk.vercel.app/api/mcp
 Use this skill whenever an autonomous agent is about to transfer USDC, SOL, ETH, or approve a commercial invoice, supplier onboarding, or smart contract payout.
 
 ## Zero-Install MCP Server Endpoint
-- **Streamable HTTP URL:** `https://praman-desk.vercel.app/api/mcp`
+- **Streamable HTTP URL:** `https://praman-desk-live.vercel.app/api/mcp`
 - **Transport:** HTTP POST (JSON-RPC 2.0)
 - **Authentication:** None (keyless)
 - **Tools Exposed:** 29 deterministic compliance, sanctions, registry, WASM math, and cross-chain verification tools
@@ -26,7 +26,7 @@ Use this skill whenever an autonomous agent is about to transfer USDC, SOL, ETH,
 {
   "mcpServers": {
     "praman-desk": {
-      "url": "https://praman-desk.vercel.app/api/mcp",
+      "url": "https://praman-desk-live.vercel.app/api/mcp",
       "transport": "streamable-http"
     }
   }

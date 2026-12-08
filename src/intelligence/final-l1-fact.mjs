@@ -2,7 +2,7 @@
 // or malformed so the caller can fall back to the deterministic path (with the evidence already fetched).
 import { llmAsk, parseKeyed, clean } from './final-l1-llm.mjs';
 
-const UA = { 'User-Agent': 'PramanDesk/1.0 (+https://praman-desk.vercel.app)' };
+const UA = { 'User-Agent': 'PramanDesk/1.0 (+https://praman-desk-live.vercel.app)' };
 
 export async function wikiEvidence(claim, ms = 1300) {
   const searchQuery = claim

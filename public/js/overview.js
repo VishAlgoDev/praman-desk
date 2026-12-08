@@ -1,7 +1,7 @@
 import { vault, padlock, riffle, branches } from "/vendor/hairline/index.js";
 
 const CODE_SNIPPETS = {
-  curl: `curl -X POST https://praman-desk.vercel.app/api/trade-assurance/audit \\
+  curl: `curl -X POST https://praman-desk-live.vercel.app/api/trade-assurance/audit \\
   -H "Content-Type: application/json" \\
   -d '{
     "scenario": "alibaba_reconciled",
@@ -22,7 +22,7 @@ const verdict = await guard.guardTransactionAsync(connection, transaction);`,
   python: `# Copy packages/praman-sdk/praman.py or add packages/praman-sdk to PYTHONPATH
 from praman import PramanDesk
 
-client = PramanDesk("https://praman-desk.vercel.app")
+client = PramanDesk("https://praman-desk-live.vercel.app")
 verdict = client.clear_spend(
     vendor="Siemens Aktiengesellschaft",
     amount=80000,
@@ -35,7 +35,7 @@ print(verdict["cleared"], verdict["verdict"], verdict.get("certHash"))`,
   mcp: `{
   "mcpServers": {
     "praman-desk": {
-      "url": "https://praman-desk.vercel.app/api/mcp"
+      "url": "https://praman-desk-live.vercel.app/api/mcp"
     }
   }
 }`

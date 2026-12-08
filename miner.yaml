@@ -1,6 +1,6 @@
 version: "1"
 kind: miner
-id: 6314 # Dec 3 final re-pin (LLM-assisted judgment intents, filings, gas USD, reserves); live record in evidence/miner-registration-live.json
+id: 6314 # Dec 8 Sprint: fixed payment-method/b2b/fare-rule/media-auth/sanctions/po-verify field ordering & accuracy; live record in evidence/miner-registration-live.json
 slug: praman-compliance-miner
 protocol: generic
 name: Praman Desk Sovereign Compliance & Spend Guard Miner

@@ -7,7 +7,7 @@
   },
   "servers": [
     {
-      "url": "https://praman-desk.vercel.app"
+      "url": "https://praman-desk-live.vercel.app"
     }
   ],
   "paths": {

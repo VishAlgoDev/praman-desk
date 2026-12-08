@@ -3,7 +3,7 @@
  * falls back to a tiny built-in phrase dictionary so a short common phrase never comes back empty.
  */
 
-const UA = { 'User-Agent': 'PramanDesk/2.0 (+https://praman-desk.vercel.app)' };
+const UA = { 'User-Agent': 'PramanDesk/2.0 (+https://praman-desk-live.vercel.app)' };
 const PROVIDER_MS = 2600;
 const BAD_MYMEMORY = /QUERY LENGTH LIMIT|INVALID LANGUAGE PAIR|SELECT TWO DISTINCT LANGUAGES|MYMEMORY WARNING|PLEASE SELECT/i;
 

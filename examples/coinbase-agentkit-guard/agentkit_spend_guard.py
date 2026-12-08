@@ -24,7 +24,7 @@ Architecture:
   Raises SpendGuardException  wallet_provider.transfer(...)
   Freezes Agent Outbound TX   Executes On-Chain Settlement
 
-Live Endpoint: https://praman-desk.vercel.app/api/spend-guard/evaluate
+Live Endpoint: https://praman-desk-live.vercel.app/api/spend-guard/evaluate
 Telegraph Devnode Miner: #6164 (Sepolia Diamond: 0x72a70e949362670Bf8bceAd24eFC5b8f950aa08b)
 """
 
@@ -33,7 +33,7 @@ import urllib.request
 import urllib.error
 from typing import Dict, Any, List, Optional
 
-PRAMAN_GUARD_ENDPOINT = "https://praman-desk.vercel.app/api/spend-guard/evaluate"
+PRAMAN_GUARD_ENDPOINT = "https://praman-desk-live.vercel.app/api/spend-guard/evaluate"
 
 
 class SpendGuardException(Exception):
@@ -172,7 +172,7 @@ def run_agentkit_guard_demo():
     print("=" * 75)
     print("PRAMAN DESK — COINBASE AGENTKIT PRE-PAYMENT FIREWALL")
     print("Evaluating 3 On-Chain Outbound Agent Transfer Scenarios")
-    print("Target: Live Production Spend Guard (https://praman-desk.vercel.app)")
+    print("Target: Live Production Spend Guard (https://praman-desk-live.vercel.app)")
     print("=" * 75)
 
     guarded_wallet = GuardedWalletProvider()

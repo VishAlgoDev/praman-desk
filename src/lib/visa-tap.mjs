@@ -413,12 +413,12 @@ export async function executeVerifiedAutonomousProcurement(job = {}) {
 
     const idempotencyKey = crypto.randomUUID();
     const tapProof = signVisaTapRequest({
-      url: `https://praman-desk.vercel.app/api/miner/${step.intent.toLowerCase()}`,
+      url: `https://praman-desk-live.vercel.app/api/miner/${step.intent.toLowerCase()}`,
       method: 'POST',
       body: { vendor, domain, jobId, idempotencyKey }
     });
     const tapCheck = verifyVisaTapSignature({
-      url: `https://praman-desk.vercel.app/api/miner/${step.intent.toLowerCase()}`,
+      url: `https://praman-desk-live.vercel.app/api/miner/${step.intent.toLowerCase()}`,
       method: 'POST',
       headers: tapProof.headers,
       rawBody: { vendor, domain, jobId, idempotencyKey },
@@ -545,8 +545,8 @@ export async function executeVerifiedAutonomousProcurement(job = {}) {
         runtime: cliRuntime,
         tapProtocol: 'RFC_9421_ED25519',
         commands: [
-          `visa-tool discover '{"target":"https://praman-desk.vercel.app/api/mcp"}'`,
-          `visa-tool attest_http_request '{"url":"https://praman-desk.vercel.app/api/mission/visa-procurement","method":"POST"}'`,
+          `visa-tool discover '{"target":"https://praman-desk-live.vercel.app/api/mcp"}'`,
+          `visa-tool attest_http_request '{"url":"https://praman-desk-live.vercel.app/api/mission/visa-procurement","method":"POST"}'`,
           `visa-tool pay '{"target":"https://devnode.telegraphprotocol.com/api/ask","max":"${intelligenceBudgetUsd.toFixed(2)}","idempotency_key":"${receiptLedger[0]?.idempotencyKey || crypto.randomUUID()}"}'`
         ]
       },
@@ -638,8 +638,8 @@ export async function executeVerifiedAutonomousProcurement(job = {}) {
       runtime: cliRuntime,
       tapProtocol: 'RFC_9421_ED25519',
       commands: [
-        `visa-tool discover '{"target":"https://praman-desk.vercel.app/api/mcp"}'`,
-        `visa-tool attest_http_request '{"url":"https://praman-desk.vercel.app/api/mission/visa-procurement","method":"POST"}'`,
+        `visa-tool discover '{"target":"https://praman-desk-live.vercel.app/api/mcp"}'`,
+        `visa-tool attest_http_request '{"url":"https://praman-desk-live.vercel.app/api/mission/visa-procurement","method":"POST"}'`,
         `visa-tool pay '{"target":"https://devnode.telegraphprotocol.com/api/ask","max":"${intelligenceBudgetUsd.toFixed(2)}","idempotency_key":"${receiptLedger[0]?.idempotencyKey || crypto.randomUUID()}"}'`
       ]
     },

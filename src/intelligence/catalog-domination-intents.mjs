@@ -19,7 +19,7 @@ import { l2SentimentLlm, deterministicSentiment, sentimentReasonFromHits, l2Mode
 import { looksLikeFactualClaim, checkFactualClaim, composeClaimAnswer, analyzeDeliveryWindow, composeDeliveryAnswer } from './final-h-verify.mjs';
 import { oEventOutcome, oCodePatch, oContentVerify } from './final-o-intents.mjs';
 
-const UA = { 'User-Agent': 'PramanDesk/2.0 (+https://praman-desk.vercel.app)' };
+const UA = { 'User-Agent': 'PramanDesk/2.0 (+https://praman-desk-live.vercel.app)' };
 const FETCH_MS = 4500;
 
 function cleanStr(v) {

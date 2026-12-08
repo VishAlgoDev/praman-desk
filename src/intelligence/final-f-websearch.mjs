@@ -4,7 +4,7 @@
  * Sources of evidence (all keyless): Gemini with Google Search grounding (when GEMINI_API_KEY / LLM_API_KEY is present),
  * Wikipedia search + MediaWiki revision API, Stack Exchange, Google News RSS. Degrades to deterministic sentence ranking.
  */
-const UA = { 'User-Agent': 'PramanMiner/1.0 (https://praman-desk.vercel.app)' };
+const UA = { 'User-Agent': 'PramanMiner/1.0 (https://praman-desk-live.vercel.app)' };
 const STOP = new Set('a an the of in on at to for from by with and or is are was were be been being what which who whom whose when where why how does do did can could should would will may might must it its this that these those as about into over under than then there their them they you your we our i me my give find tell please clear short description named name include included using use'.split(' '));
 
 const clean = s => String(s ?? '').replace(/<[^>]+>/g, ' ').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/\s+/g, ' ').trim();

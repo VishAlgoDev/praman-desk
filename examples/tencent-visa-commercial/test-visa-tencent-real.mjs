@@ -11,12 +11,12 @@ console.log('--- Testing Visa TAP RFC 9421 + #10/#11/#12 Procurement + Tencent #
 // 1. Visa TAP RFC 9421 Ed25519 sign & verify + tamper detection
 const tapPayload = { vendor: 'Siemens Aktiengesellschaft', amount: 10000 };
 const signed = signVisaTapRequest({
-  url: 'https://praman-desk.vercel.app/api/mission/visa-procurement',
+  url: 'https://praman-desk-live.vercel.app/api/mission/visa-procurement',
   method: 'POST',
   body: tapPayload
 });
 const okCheck = verifyVisaTapSignature({
-  url: 'https://praman-desk.vercel.app/api/mission/visa-procurement',
+  url: 'https://praman-desk-live.vercel.app/api/mission/visa-procurement',
   method: 'POST',
   headers: signed.headers,
   rawBody: tapPayload,
@@ -25,7 +25,7 @@ const okCheck = verifyVisaTapSignature({
 assert.equal(okCheck.verified, true, 'RFC 9421 TAP signature should verify cleanly');
 
 const tamperCheck = verifyVisaTapSignature({
-  url: 'https://praman-desk.vercel.app/api/mission/visa-procurement',
+  url: 'https://praman-desk-live.vercel.app/api/mission/visa-procurement',
   method: 'POST',
   headers: signed.headers,
   rawBody: { vendor: 'Siemens Aktiengesellschaft', amount: 999999 },

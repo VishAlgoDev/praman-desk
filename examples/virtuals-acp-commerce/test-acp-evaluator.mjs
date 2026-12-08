@@ -2,7 +2,7 @@
 /**
  * Integration test for Praman Virtuals ACP v2 Agent & Evaluator.
  * Validates real SDK bindings, PramanViemEvmAcpProvider construction, and live HTTP
- * ACCEPT/REJECT evaluation against https://praman-desk.vercel.app (zero mock tx hashes).
+ * ACCEPT/REJECT evaluation against https://praman-desk-live.vercel.app (zero mock tx hashes).
  */
 import assert from 'node:assert/strict';
 import { base, baseSepolia } from 'viem/chains';

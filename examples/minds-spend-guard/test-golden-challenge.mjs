@@ -26,7 +26,7 @@ async function runTest(title, request, expectedVerdict, expectedDiscrepancy) {
 
   const bundle = await evaluateCounterpartyClaims(request, {
     maxBudgetUsdc: 0.25,
-    endpoint: process.env.PRAMAN_DESK_ENDPOINT || 'https://praman-desk.vercel.app'
+    endpoint: process.env.PRAMAN_DESK_ENDPOINT || 'https://praman-desk-live.vercel.app'
   });
 
   const payload = bundle.payload;

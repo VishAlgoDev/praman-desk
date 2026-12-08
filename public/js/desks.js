@@ -121,7 +121,7 @@
   const copyMcpBtn = $("#copy-mcp-json-btn");
   if (copyMcpBtn) {
     copyMcpBtn.addEventListener("click", () => {
-      const cfg = JSON.stringify({ mcpServers: { "praman-desk": { url: "https://praman-desk.vercel.app/api/mcp" } } }, null, 2);
+      const cfg = JSON.stringify({ mcpServers: { "praman-desk": { url: "https://praman-desk-live.vercel.app/api/mcp" } } }, null, 2);
       if (window.PramanShell) window.PramanShell.copyText(cfg, copyMcpBtn);
     });
   }

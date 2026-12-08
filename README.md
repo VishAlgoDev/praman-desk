@@ -2,13 +2,13 @@
 
 Praman Desk checks a payment before it is released. It compares a purchase order, an invoice and a delivery receipt, screens the counterparty against OFAC sanctions lists and company registries, inspects Solana transactions before an agent signs, and issues a signed memo.
 Buyers: procurement and accounts-payable teams running trade escrow (our worked example is an Alibaba and Cainiao order), and developers of AI agents that hold wallets.
-Live app (no wallet, no API key): https://praman-desk.vercel.app. Judge runbook: [JUDGE.md](JUDGE.md).
-Mining verification for Queensland sites: https://praman-desk.vercel.app/gold-rush.
+Live app (no wallet, no API key): https://praman-desk-live.vercel.app. Judge runbook: [JUDGE.md](JUDGE.md).
+Mining verification for Queensland sites: https://praman-desk-live.vercel.app/gold-rush.
 Telegraph miner: Devnode **#6314** (`praman-compliance-miner`, 94 bonded intents) on the Sepolia Diamond `0x72a70e949362670Bf8bceAd24eFC5b8f950aa08b`. Status: https://devnode.telegraphprotocol.com/api/miners/6314.
 Latest pin: tx `0x774d6490e4108c2e13e63db7eb178015e5159e7143d49cd92b05a11018123726`, block 12265603, `miner.yaml` at commit `9034a25` (current values in `evidence/miner-registration-live.json`).
-MCP server (29 tools, no key): https://praman-desk.vercel.app/api/mcp. Setup: [CONNECT_YOUR_AGENT.md](CONNECT_YOUR_AGENT.md).
+MCP server (29 tools, no key): https://praman-desk-live.vercel.app/api/mcp. Setup: [CONNECT_YOUR_AGENT.md](CONNECT_YOUR_AGENT.md).
 Reproduce: `git clone https://github.com/VishAlgoDev/praman-desk.git && cd praman-desk && npm install && npm test`.
-Videos: [85 seconds](https://praman-desk.vercel.app/praman-s2.mp4) and [3 min 59 s](https://praman-desk.vercel.app/praman-desk-walkthrough.mp4).
+Videos: [85 seconds](https://praman-desk-live.vercel.app/praman-s2.mp4) and [3 min 59 s](https://praman-desk-live.vercel.app/praman-desk-walkthrough.mp4).
 All on-chain activity is on Ethereum Sepolia and Solana Devnet with test tokens.
 
 ---
@@ -17,13 +17,13 @@ All on-chain activity is on Ethereum Sepolia and Solana Devnet with test tokens.
 
 | Desk or page | Customer | What it returns |
 |---|---|---|
-| [Trade assurance](https://praman-desk.vercel.app/desks#trade-assurance) | Buyers and suppliers with escrowed purchase orders | Release, split, hold or refund, based on the receipt. Example: PO-ALI-9021, 100 units billed, 80 delivered, $80,000 released and $20,000 refunded. |
-| [Spend guard](https://praman-desk.vercel.app/desks#spend-guard) | Teams running AI agents with wallets | Allow or block a payment: sanctioned recipients, arithmetic mismatches, spend caps, Solana Token-2022 hazards, a compromised `@solana/web3.js` release. |
-| [Gold Rush](https://praman-desk.vercel.app/gold-rush) | Mining companies and investors | A dossier for a Queensland mine or goldfield from Geological Survey of Queensland records, with sources, sanctions screen and downloadable JSON and Markdown reports. |
-| [Settlement ledger](https://praman-desk.vercel.app/ledger) | Anyone auditing our Telegraph usage | 30 paid miner calls and 2 escrow settlements on Sepolia, each with a transaction link. |
-| [Receipt verifier](https://praman-desk.vercel.app/verify?case=po-ali-9021) | Auditors | Recomputes a memo's SHA-256 digest and recovers the signer in the browser. |
+| [Trade assurance](https://praman-desk-live.vercel.app/desks#trade-assurance) | Buyers and suppliers with escrowed purchase orders | Release, split, hold or refund, based on the receipt. Example: PO-ALI-9021, 100 units billed, 80 delivered, $80,000 released and $20,000 refunded. |
+| [Spend guard](https://praman-desk-live.vercel.app/desks#spend-guard) | Teams running AI agents with wallets | Allow or block a payment: sanctioned recipients, arithmetic mismatches, spend caps, Solana Token-2022 hazards, a compromised `@solana/web3.js` release. |
+| [Gold Rush](https://praman-desk-live.vercel.app/gold-rush) | Mining companies and investors | A dossier for a Queensland mine or goldfield from Geological Survey of Queensland records, with sources, sanctions screen and downloadable JSON and Markdown reports. |
+| [Settlement ledger](https://praman-desk-live.vercel.app/ledger) | Anyone auditing our Telegraph usage | 30 paid miner calls and 2 escrow settlements on Sepolia, each with a transaction link. |
+| [Receipt verifier](https://praman-desk-live.vercel.app/verify?case=po-ali-9021) | Auditors | Recomputes a memo's SHA-256 digest and recovers the signer in the browser. |
 | [Network service assurance](docs/STATSEEKER_SERVICE_ASSURANCE.md) | Enterprises and MSPs buying WAN circuits under SLAs (Statseeker #39-#44) | Which SLA credit claims are valid, partially valid or invalid and why, the recoverable credit per carrier, early warnings of failing circuits, and recovery order by revenue at risk. `GET /api/mission/statseeker-assurance?mode=full`. Telemetry is simulated in Statseeker API format. |
-| [Commercial suites](https://praman-desk.vercel.app/desks#commercial-suites) | Telegraph partner use cases #01 to #58 | Runnable checks grouped by partner (Tencent, ByteDance, Visa, NVIDIA, StatSeeker, Ethereum, Alibaba). |
+| [Commercial suites](https://praman-desk-live.vercel.app/desks#commercial-suites) | Telegraph partner use cases #01 to #58 | Runnable checks grouped by partner (Tencent, ByteDance, Visa, NVIDIA, StatSeeker, Ethereum, Alibaba). |
 
 Checks used: a 651-byte WebAssembly comparator for line-item arithmetic (1,043 test vectors), US Treasury OFAC SDN and Non-SDN lists (20,000+ entries loaded at startup), GLEIF and ASIC company registries, SEC EDGAR, public EVM and Solana RPCs, and the Telegraph miner network for second opinions.
 
@@ -41,15 +41,15 @@ Checks used: a 651-byte WebAssembly comparator for line-item arithmetic (1,043 t
 ## Try it
 
 ```bash
-curl -s -X POST https://praman-desk.vercel.app/api/spend-guard/evaluate \
+curl -s -X POST https://praman-desk-live.vercel.app/api/spend-guard/evaluate \
   -H "Content-Type: application/json" -d '{"scenario":"arithmetic_overcharge"}'
-curl -s "https://praman-desk.vercel.app/api/verify/mine-dossier?siteNo=494270"
+curl -s "https://praman-desk-live.vercel.app/api/verify/mine-dossier?siteNo=494270"
 ```
 
 MCP configuration for Cursor, Claude Code or Minds:
 
 ```json
-{ "mcpServers": { "praman-spend-guard": { "url": "https://praman-desk.vercel.app/api/mcp" } } }
+{ "mcpServers": { "praman-spend-guard": { "url": "https://praman-desk-live.vercel.app/api/mcp" } } }
 ```
 
 Run locally without the hosted site:
@@ -93,7 +93,7 @@ Standalone apps built on the same miner, each with its own repository and Telegr
 ## Telegraph Season II tracks
 
 - **Track 01, apps and agents:** this site, the two-agent Minds workflow, the Alibaba trade assurance desk, Gold Rush, and the MCP server.
-- **Track 02, miners and providers:** Devnode miner #6314, with the intent catalogue in `miner.yaml` and a registry at [`/api/mission/ecosystem-directory`](https://praman-desk.vercel.app/api/mission/ecosystem-directory) mapping use cases #01 to #58.
+- **Track 02, miners and providers:** Devnode miner #6314, with the intent catalogue in `miner.yaml` and a registry at [`/api/mission/ecosystem-directory`](https://praman-desk-live.vercel.app/api/mission/ecosystem-directory) mapping use cases #01 to #58.
 - **Track 03, evaluators:** a stateless batch sanctions evaluator (`POST /api/evaluator/sanctions-batch`), the WASM comparator, and 388 signed EvalPool pairs across 38 intents. Our MiniCheck LoRA adapter registrations (#295 to #300, #302, #322) were rejected by Devnode and have no active champion.
 
 Anjoman apps: [`praman-desk`](https://anjoman.ai/dashboard/apps/praman-desk) and [`praman-desk-2`](https://anjoman.ai/dashboard/apps/praman-desk-2).

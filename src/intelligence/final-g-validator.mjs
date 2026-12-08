@@ -1,5 +1,5 @@
 // Ethereum validator lookups via public beacon-chain REST nodes (beaconcha.in now requires an API key).
-const UA = { 'User-Agent': 'PramanDesk/1.0 (+https://praman-desk.vercel.app)', Accept: 'application/json' };
+const UA = { 'User-Agent': 'PramanDesk/1.0 (+https://praman-desk-live.vercel.app)', Accept: 'application/json' };
 const BEACON_NODES = ['https://ethereum-beacon-api.publicnode.com', 'https://lodestar-mainnet.chainsafe.io'];
 const GENESIS_UNIX = 1606824023;
 const SLOTS_PER_EPOCH = 32;

@@ -164,7 +164,7 @@ export async function runCrossChainCommerce(params = {}, deps = {}) {
 /** ERC-8004 agent identity + x402 settlement hook metadata (no live payment unless caller opts in) */
 export function buildErc8004X402Hooks(params = {}) {
   const agentId = String(params.agentId || 'praman-spend-guard-5281').trim();
-  const mcpUrl = String(params.mcpUrl || 'https://praman-desk.vercel.app/api/mcp');
+  const mcpUrl = String(params.mcpUrl || 'https://praman-desk-live.vercel.app/api/mcp');
   return {
     erc8004: {
       agentRegistry: 'eip155:11155111',

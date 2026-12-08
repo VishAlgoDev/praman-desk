@@ -4,7 +4,7 @@
  * GLEIF by LEI. Reports company name, domain, legal entity, LEI, business ID, registered and headquarters location, industry,
  * founding date, description and social profiles that the free sources hold, and says plainly what could not be verified.
  */
-const UA = { 'User-Agent': 'PramanMiner/1.0 (https://praman-desk.vercel.app)', Accept: 'application/json' };
+const UA = { 'User-Agent': 'PramanMiner/1.0 (https://praman-desk-live.vercel.app)', Accept: 'application/json' };
 const clean = s => String(s ?? '').replace(/\s+/g, ' ').trim();
 
 async function getJson(url, ms = 3500) {
@@ -30,7 +30,12 @@ function parseTarget(params) {
 
 async function wikidataCompany(domain, company) {
   const root = domain ? domain.split('.').slice(-2, -1)[0] || domain.split('.')[0] : '';
-  const terms = [...new Set([root, root.replace(/(?:group|global|corp|inc|holdings?|intl|international)$/i, ''), company].filter(t => t && t.length > 2))];
+  const cleanCo = clean(company)
+    .replace(/\b(?:Designated Activity Company|Public Limited Company|Aktiengesellschaft|Incorporated|Corporation|Company|Limited|Holdings?|Group|GmbH|Inc|Corp|Ltd|LLC|LLP|PLC|AG|SE|SA|NV|B\.?V\.?|DAC)\b\.?/gi, '')
+    .replace(/[.,]+$/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const terms = [...new Set([root, root.replace(/(?:group|global|corp|inc|holdings?|intl|international)$/i, ''), company, cleanCo].filter(t => t && t.length > 2))];
   const ids = [];
   const searches = await Promise.all(terms.map(t => getJson(`https://www.wikidata.org/w/api.php?action=wbsearchentities&search=${encodeURIComponent(t)}&language=en&type=item&limit=8&format=json&origin=*`)));
   for (const s of searches) for (const r of s?.search || []) if (!ids.includes(r.id)) ids.push(r.id);
@@ -38,17 +43,43 @@ async function wikidataCompany(domain, company) {
   const j = await getJson(`https://www.wikidata.org/w/api.php?action=wbgetentities&ids=${ids.slice(0, 12).join('|')}&props=claims|labels|descriptions|sitelinks&languages=en&sitefilter=enwiki&format=json&origin=*`);
   const ents = Object.values(j?.entities || {});
   const norm = u => String(u || '').toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/[/?#].*$/, '');
+  const firstToken = (cleanCo || company || '').toLowerCase().split(/\s+/).find(w => w.length > 2) || '';
   let best = null;
   for (const e of ents) {
     const sites = claim(e, 'P856').map(norm);
     const siteHit = domain && sites.some(s => s === domain || s.endsWith('.' + domain) || domain.endsWith('.' + s));
-    const isOrg = claim(e, 'P31').some(v => ['Q4830453', 'Q783794', 'Q891723', 'Q6881511', 'Q43229', 'Q1664720', 'Q167037', 'Q1058914', 'Q5621421', 'Q1589009', 'Q870', 'Q2085381'].includes(entId(v))) || claim(e, 'P1278').length || claim(e, 'P452').length;
-    const nameHit = company && String(e.labels?.en?.value || '').toLowerCase().includes(company.toLowerCase().split(/\s+/)[0]);
+    const isOrg = claim(e, 'P31').some(v => ['Q4830453', 'Q783794', 'Q891723', 'Q6881511', 'Q43229', 'Q1664720', 'Q167037', 'Q1058914', 'Q5621421', 'Q1589009', 'Q870', 'Q2085381', 'Q249556', 'Q46970', 'Q18388277'].includes(entId(v))) || claim(e, 'P1278').length || claim(e, 'P452').length || (claim(e, 'P856').length && claim(e, 'P749').length);
+    const lbl = String(e.labels?.en?.value || '').toLowerCase();
+    const nameHit = (company && lbl.includes(company.toLowerCase().split(/\s+/)[0])) || (firstToken && lbl.includes(firstToken));
     const score = (siteHit ? 10 : 0) + (isOrg ? 2 : 0) + (nameHit ? 3 : 0) + (claim(e, 'P1278').length ? 1 : 0);
     if (score > 0 && (!best || score > best.score)) best = { e, score, siteHit };
   }
-  if (!best || (!best.siteHit && best.score < 5)) return null;
+  if (!best || (!best.siteHit && best.score < 4)) return null;
   return best;
+}
+
+async function gleifSearchByName(name) {
+  if (!name || name.length < 3) return null;
+  const j = await getJson(`https://api.gleif.org/api/v1/lei-records?filter[entity.legalName]=${encodeURIComponent(name)}&page[size]=3`, 4000);
+  const rec = j?.data?.[0];
+  if (!rec) return null;
+  const a = rec.attributes;
+  const addr = x => x ? [...(x.addressLines || []), x.city, x.region, x.postalCode, x.country].filter(Boolean).join(', ') : null;
+  return {
+    lei: rec.id,
+    legal_name: a?.entity?.legalName?.name,
+    jurisdiction: a?.entity?.jurisdiction,
+    status: a?.entity?.status,
+    registration_status: a?.registration?.status,
+    business_id: a?.entity?.registeredAs || null,
+    registry_authority: a?.entity?.registeredAt?.id || null,
+    legal_form: a?.entity?.legalForm?.other || a?.entity?.legalForm?.id || null,
+    legal_address: addr(a?.entity?.legalAddress),
+    hq_address: addr(a?.entity?.headquartersAddress),
+    hq_city: a?.entity?.headquartersAddress?.city,
+    hq_country: a?.entity?.headquartersAddress?.country,
+    url: `https://search.gleif.org/#/record/${rec.id}`
+  };
 }
 
 async function labelsFor(ids) {
@@ -103,9 +134,12 @@ export async function enrichB2BDirect(params = {}, baseFn = null) {
   const wd = await wikidataCompany(domain, company).catch(() => null);
   let lei = wd ? claim(wd.e, 'P1278')[0] : null;
   if (!lei && base?.lei && base?.found && (!wd || wd.siteHit)) lei = base.lei;
-  const [gl] = await Promise.all([lei ? gleifByLei(lei) : null]);
+  let gl = lei ? await gleifByLei(lei) : null;
+  if (!gl && !wd && company) {
+    gl = await gleifSearchByName(company).catch(() => null);
+  }
 
-  if (!wd && !(base && base.found)) {
+  if (!wd && !gl && !(base && base.found)) {
     const t = `Could not identify a company for ${domain || company}. No Wikidata entry with that official website and no GLEIF legal-entity match was found, so the legal name, LEI, headquarters and industry cannot be verified from free public sources.`;
     return shape(t, 'Unverified', 0.2, { domain, domain_valid: base?.domain_valid ?? null });
   }
@@ -189,6 +223,6 @@ export async function enrichB2BDirect(params = {}, baseFn = null) {
     mx_valid: base?.mx_valid ?? null,
     registrar: base?.registrar ?? null,
     undisclosed_fields: missing,
-    sources: [wd ? `https://www.wikidata.org/wiki/${e.id}` : null, gl?.url, domain ? `https://rdap.org/domain/${domain}` : null].filter(Boolean)
+    sources: [wd?.e?.id ? `https://www.wikidata.org/wiki/${wd.e.id}` : null, gl?.url, domain ? `https://rdap.org/domain/${domain}` : null].filter(Boolean)
   });
 }

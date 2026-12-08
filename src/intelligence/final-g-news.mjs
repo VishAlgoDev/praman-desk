@@ -1,5 +1,5 @@
 // Topic-aware news headline lookup (Google News RSS) used by NEWS_HEADLINES_GENERAL and NEWS_SEARCH_GENERAL.
-const UA = { 'User-Agent': 'PramanDesk/1.0 (+https://praman-desk.vercel.app)' };
+const UA = { 'User-Agent': 'PramanDesk/1.0 (+https://praman-desk-live.vercel.app)' };
 
 export function topicFromQuery(raw) {
   let s = String(raw || '').trim();

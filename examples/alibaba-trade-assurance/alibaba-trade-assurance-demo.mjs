@@ -48,7 +48,7 @@ async function runAlibabaScenario() {
   console.log(`▶ CASE A: Supplier Invoices Full $100,000.00 (Discrepancy / Overbilling)`);
   console.log(`========================================================================`);
 
-  const endpoint = process.env.PRAMAN_ENDPOINT || 'https://praman-desk.vercel.app';
+  const endpoint = process.env.PRAMAN_ENDPOINT || 'https://praman-desk-live.vercel.app';
   const resA = await fetch(`${endpoint}/api/spend-guard/evaluate`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },

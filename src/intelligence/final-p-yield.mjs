@@ -1,7 +1,7 @@
 // CRYPTO_YIELD_RATE_GENERAL: strict DefiLlama pool matching.
 // Never presents a different pool as the answer: chain -> project -> exact symbol, else "Pool not found" + closest candidates.
 
-const UA = { 'User-Agent': 'PramanDesk/1.0 (+https://praman-desk.vercel.app)' };
+const UA = { 'User-Agent': 'PramanDesk/1.0 (+https://praman-desk-live.vercel.app)' };
 const CACHE_MS = 10 * 60_000;
 
 let cache = null;

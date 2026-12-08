@@ -3,7 +3,7 @@
  * Used by RESEARCH_SYNTHESIS_GENERAL when the question is a literature/findings question.
  */
 
-const UA = { 'User-Agent': 'PramanDesk/2.0 (+https://praman-desk.vercel.app)' };
+const UA = { 'User-Agent': 'PramanDesk/2.0 (+https://praman-desk-live.vercel.app)' };
 const STOP = new Set('what which who how why when where whether are is was were the a an and or of on in to for with from about main key major findings finding evidence research studies study literature review summarize summarise synthesis synthesize overview current state know known say says tell give list does do did can could should would there their its this that these those latest recent results result'.split(' '));
 
 export function topicTerms(q) {

@@ -80,7 +80,7 @@ export class TtlLruCache {
 
 export const marketSwrCache = new TtlLruCache({ maxEntries: 600, defaultTtlMs: 20000 });
 
-const UA = { 'User-Agent': 'PramanDesk/1.0 (+https://praman-desk.vercel.app)' };
+const UA = { 'User-Agent': 'PramanDesk/1.0 (+https://praman-desk-live.vercel.app)' };
 
 function extractQueryString(params = {}) {
   return String(
@@ -999,7 +999,7 @@ function haversineKm(a, b, c, d) {
 export async function nearestMetarObservation(lat, lon) {
   const d = 0.6;
   const url = `https://aviationweather.gov/api/data/metar?bbox=${(lat - d).toFixed(3)},${(lon - d).toFixed(3)},${(lat + d).toFixed(3)},${(lon + d).toFixed(3)}&format=json`;
-  const res = await fetch(url, { headers: { 'User-Agent': 'PramanDesk/1.0 (+https://praman-desk.vercel.app)' }, signal: AbortSignal.timeout(3500) });
+  const res = await fetch(url, { headers: { 'User-Agent': 'PramanDesk/1.0 (+https://praman-desk-live.vercel.app)' }, signal: AbortSignal.timeout(3500) });
   if (!res.ok) return null;
   const rows = await res.json();
   if (!Array.isArray(rows)) return null;

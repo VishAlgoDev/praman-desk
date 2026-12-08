@@ -6,7 +6,7 @@ hard client-side spend caps.
 The package has two layers:
 
 - **Core client** (`httpx` only): `PramanMcpClient` calls the Praman Desk
-  Streamable HTTP MCP endpoint (`POST https://praman-desk.vercel.app/api/mcp`,
+  Streamable HTTP MCP endpoint (`POST https://praman-desk-live.vercel.app/api/mcp`,
   JSON-RPC 2.0, methods `tools/list` and `tools/call`).
 - **NAT plugin** (optional, `nvidia-nat`): registers a `praman` function group
   that wraps the tools for NAT agents.
@@ -124,7 +124,7 @@ NAT workflow YAML:
 function_groups:
   praman:
     _type: praman
-    base_url: https://praman-desk.vercel.app
+    base_url: https://praman-desk-live.vercel.app
     timeout: 30
     max_single_usdc: 500
     max_session_usdc: 5000

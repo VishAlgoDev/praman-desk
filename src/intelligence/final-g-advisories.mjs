@@ -1,7 +1,7 @@
 // Frozen-snapshot PHP advisory review (FriendsOfPHP/security-advisories) for SECURITY_REVIEW_GENERAL.
 // Pure public data: GitHub contents API (jsDelivr listing fallback) + raw.githubusercontent.com YAML files.
 
-const UA = { 'User-Agent': 'PramanDesk/1.0 (+https://praman-desk.vercel.app)', Accept: 'application/vnd.github+json' };
+const UA = { 'User-Agent': 'PramanDesk/1.0 (+https://praman-desk-live.vercel.app)', Accept: 'application/vnd.github+json' };
 const advisoryCache = new Map();
 
 function cmpParts(a, b) {

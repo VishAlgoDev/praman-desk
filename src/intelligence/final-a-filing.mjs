@@ -16,7 +16,7 @@ function cikLink(f) {
 
 const FIN_TOPIC_RE = /\bwhat\s+(?:does|did)\s+it\s+say\b|\bhighlights?\b|\brevenue\b|\bexpenses?\b|\bsegment\b|\bR&D\b|\bmargin\b|\bincome\b|\bguidance\b|\bitems?\b/i;
 
-const SEC_UA = 'PramanDesk research contact@praman-desk.vercel.app';
+const SEC_UA = 'PramanDesk research contact@praman-desk-live.vercel.app';
 const CACHE = new Map();
 const CACHE_TTL_MS = 10 * 60 * 1000;
 

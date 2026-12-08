@@ -4,7 +4,7 @@
   "spec": "openclaw-hermes-v1",
   "description": "Autonomous Pre-Payment Spend Firewall & Counterparty Clearing Desk wrapping Praman Desk's 29-tool keyless Streamable HTTP MCP.",
   "transport": "streamable-http",
-  "mcpEndpoint": "https://praman-desk.vercel.app/api/mcp",
+  "mcpEndpoint": "https://praman-desk-live.vercel.app/api/mcp",
   "localMcpCommand": "node mcp/server.mjs",
   "toolCount": 29,
   "tools": [
@@ -38,5 +38,5 @@
     "detect_wash_trading",
     "answer_telegraph_knowledge"
   ],
-  "shareableCaseEndpoint": "https://praman-desk.vercel.app/api/audit/case"
+  "shareableCaseEndpoint": "https://praman-desk-live.vercel.app/api/audit/case"
 }

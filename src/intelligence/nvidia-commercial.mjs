@@ -13,7 +13,7 @@ const NVIDIA_API_KEY = process.env.NVIDIA_API_KEY || '';
 const TELEGRAPH_DEVNODE = process.env.TELEGRAPH_NODE_URL || 'https://devnode.telegraphprotocol.com';
 import { readFileSync as _readRegFile } from 'node:fs';
 const ACTIVE_MINER_ID = (() => { try { return JSON.parse(_readRegFile(new URL('../../evidence/miner-registration-live.json', import.meta.url), 'utf8')).registrationId; } catch { return '6314'; } })();
-const UA = { 'User-Agent': 'PramanDesk/1.0 (+https://praman-desk.vercel.app)' };
+const UA = { 'User-Agent': 'PramanDesk/1.0 (+https://praman-desk-live.vercel.app)' };
 
 async function fetchDevnodeFrontierBaseline() {
   try {
@@ -276,13 +276,13 @@ export async function runNvidiaNemoBridge(params = {}, deps = {}) {
     useCase: 'NVIDIA_23_NEMO_AGENT_TOOLKIT_TELEGRAPH',
     summary,
     dataLabel,
-    mcpEndpoint: 'https://praman-desk.vercel.app/api/mcp',
+    mcpEndpoint: 'https://praman-desk-live.vercel.app/api/mcp',
     nemoConfigSnippet: {
       function_groups: {
         telegraph_praman: {
           _type: 'mcp_client',
           transport: 'streamable-http',
-          url: 'https://praman-desk.vercel.app/api/mcp'
+          url: 'https://praman-desk-live.vercel.app/api/mcp'
         }
       },
       llms: {

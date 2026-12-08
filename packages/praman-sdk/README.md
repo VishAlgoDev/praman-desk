@@ -22,7 +22,7 @@ npm install praman-sdk
 ```typescript
 import { PramanDesk } from 'praman-sdk';
 
-const praman = new PramanDesk({ endpoint: 'https://praman-desk.vercel.app' });
+const praman = new PramanDesk({ endpoint: 'https://praman-desk-live.vercel.app' });
 
 // 1-line Pre-Payment Spend Guard
 const verdict = await praman.clearSpend({
@@ -43,7 +43,7 @@ console.log(verdict.summary); // "Zero OFAC hits. WASM match bit-exact."
 ```python
 from praman import PramanDesk
 
-praman = PramanDesk(endpoint="https://praman-desk.vercel.app")
+praman = PramanDesk(endpoint="https://praman-desk-live.vercel.app")
 
 # Pre-Payment Spend Guard
 verdict = praman.clear_spend(
@@ -66,7 +66,7 @@ To let Cursor or any MCP-enabled AI assistant autonomously verify invoices and s
 {
   "mcpServers": {
     "praman-desk": {
-      "url": "https://praman-desk.vercel.app/api/mcp"
+      "url": "https://praman-desk-live.vercel.app/api/mcp"
     }
   }
 }

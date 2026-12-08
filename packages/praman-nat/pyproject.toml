@@ -18,7 +18,7 @@ nat = [
 ]
 
 [project.urls]
-documentation = "https://praman-desk.vercel.app/api/mcp"
+documentation = "https://praman-desk-live.vercel.app/api/mcp"
 
 # NAT discovers third-party components through the nat.plugins group.
 # https://docs.nvidia.com/nemo/agent-toolkit/latest/extend/third-party-plugins.html

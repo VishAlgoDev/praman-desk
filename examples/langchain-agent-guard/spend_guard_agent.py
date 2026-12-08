@@ -18,7 +18,7 @@ import urllib.request
 import urllib.error
 from typing import Dict, Any, Optional
 
-PRAMAN_GUARD_ENDPOINT = "https://praman-desk.vercel.app/api/spend-guard/evaluate"
+PRAMAN_GUARD_ENDPOINT = "https://praman-desk-live.vercel.app/api/spend-guard/evaluate"
 
 class SpendGuardException(Exception):
     """Raised when the pre-payment firewall halts a transaction."""

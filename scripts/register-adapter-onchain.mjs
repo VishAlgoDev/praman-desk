@@ -47,8 +47,8 @@ const INTENT = argVal('--intent') || process.env.WASM_INTENT || 'SANCTIONS_SCREE
 const WASM_HASH = argVal('--hash') || process.env.WASM_HASH || '0x0000000000000000000000000000000000000000000000000000000000000000';
 const WASM_URL = argVal('--url') || process.env.WASM_URL || `https://raw.githubusercontent.com/VishAlgoDev/praman-desk/main/packages/${INTENT}_v8.safetensors`;
 const WASM_FEE_ADDRESS = '0x98021b20Efdb7ae2C57366010a6E0fDE207b4466';
-const WASM_RUNNABLE_URL = argVal('--runnable') || process.env.WASM_RUNNABLE_URL || `https://karadakash1-praman-trainer-v7.hf.space/${INTENT}`;
-const FOUNDATION_HASH = '675c4647469e021e184631ad5bf2b68ca518fcdc192100eee439a420a757300c';
+const WASM_RUNNABLE_URL = argVal('--runnable') || process.env.WASM_RUNNABLE_URL || `https://karadakash1-praman-sanctions-evaluator.hf.space/${INTENT}_V10`;
+const FOUNDATION_HASH = 'ec915083f2861de46875bfafee1a9c93070d81d71a91cb22689a4adb4705b726';
 const TOKENIZER_HASH = '8bfb874b90f3b3ea9481289bf351eef77462f0935f526ea107f53789708cc5d4';
 
 async function main() {

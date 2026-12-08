@@ -1,6 +1,6 @@
 # Judge runbook (10 minutes, no wallet, no API key)
 
-Live site: https://praman-desk.vercel.app. Repo: https://github.com/VishAlgoDev/praman-desk.
+Live site: https://praman-desk-live.vercel.app. Repo: https://github.com/VishAlgoDev/praman-desk.
 
 Commands use `curl` in a bash-style shell. On Windows PowerShell, call `curl.exe` and read JSON bodies from a file: `curl.exe -s -X POST <url> -H "Content-Type: application/json" --data-binary "@body.json"`.
 
@@ -10,11 +10,11 @@ All amounts on-chain are test USDC on Ethereum Sepolia or Solana Devnet. The $10
 
 | Page | What to do | What you should see |
 |---|---|---|
-| [/](https://praman-desk.vercel.app/) | Click the three memo tabs (PO-ALI-9021, Shortfall Halt, Token-2022 Halt). | A signed memo for each case. "Verify the signature" opens the in-browser verifier. |
-| [/desks](https://praman-desk.vercel.app/desks) | Open Trade Assurance and run each case A to E. Open Spend Guard and run a preset. | A release, split, hold or refund verdict, with a printable certificate. |
-| [/gold-rush](https://praman-desk.vercel.app/gold-rush) | Click Mount Morgan, then Kidston Gold Mine, then Unknown site 999999. | Mount Morgan: Verified. Kidston: public survey match, not reconciled. 999999: Unverified. Each result has a JSON and Markdown download. |
-| [/ledger](https://praman-desk.vercel.app/ledger) | Filter by `contradicted`. | 32 Sepolia entries (30 paid miner calls, 2 escrow settlements) with Etherscan links. |
-| [/verify?case=po-ali-9021](https://praman-desk.vercel.app/verify?case=po-ali-9021) | Edit one character in the memo, then click "Recompute SHA-256 & Verify Signer". | Verification fails. Restore the character and it passes. |
+| [/](https://praman-desk-live.vercel.app/) | Click the three memo tabs (PO-ALI-9021, Shortfall Halt, Token-2022 Halt). | A signed memo for each case. "Verify the signature" opens the in-browser verifier. |
+| [/desks](https://praman-desk-live.vercel.app/desks) | Open Trade Assurance and run each case A to E. Open Spend Guard and run a preset. | A release, split, hold or refund verdict, with a printable certificate. |
+| [/gold-rush](https://praman-desk-live.vercel.app/gold-rush) | Click Mount Morgan, then Kidston Gold Mine, then Unknown site 999999. | Mount Morgan: Verified. Kidston: public survey match, not reconciled. 999999: Unverified. Each result has a JSON and Markdown download. |
+| [/ledger](https://praman-desk-live.vercel.app/ledger) | Filter by `contradicted`. | 32 Sepolia entries (30 paid miner calls, 2 escrow settlements) with Etherscan links. |
+| [/verify?case=po-ali-9021](https://praman-desk-live.vercel.app/verify?case=po-ali-9021) | Edit one character in the memo, then click "Recompute SHA-256 & Verify Signer". | Verification fails. Restore the character and it passes. |
 
 ## 2. API checks (4 minutes)
 
@@ -22,13 +22,13 @@ Each command below was run against the live site on 2026-12-03 and returned the 
 
 **Service health and miner identity**
 ```bash
-curl -s https://praman-desk.vercel.app/api/health
+curl -s https://praman-desk-live.vercel.app/api/health
 ```
 Expected: `"ok": true`, `"minerId": 6314`, `"wasmLoaded": true`, `sdnEntriesLoaded` above 20,000.
 
 **Trade assurance, delivery matches (dry run, no funds move)**
 ```bash
-curl -s -X POST https://praman-desk.vercel.app/api/trade-assurance/audit \
+curl -s -X POST https://praman-desk-live.vercel.app/api/trade-assurance/audit \
   -H "Content-Type: application/json" \
   -d '{"scenario":"alibaba_reconciled","poNumber":"PO-ALI-9021","pierPassReceiptId":"CN-LAX-88201","disputeResolutionAuthorized":true,"reconciledDisbursementUsdc":80000}'
 ```
@@ -36,7 +36,7 @@ Expected: `"status": "APPROVED"`, `"verdict": "CLEAR_FOR_PAYMENT"`, $80,000 to t
 
 **Trade assurance, 100 units billed but 80 delivered**
 ```bash
-curl -s -X POST https://praman-desk.vercel.app/api/trade-assurance/audit \
+curl -s -X POST https://praman-desk-live.vercel.app/api/trade-assurance/audit \
   -H "Content-Type: application/json" \
   -d '{"scenario":"alibaba_trade","poNumber":"PO-ALI-9021","pierPassReceiptId":"CN-LAX-88201"}'
 ```
@@ -45,7 +45,7 @@ Expected: `"status": "HALTED"`, `"verdict": "HALT_AND_FREEZE"`, headline "$20,00
 **Agent spend guard: sanctioned recipient, arithmetic mismatch, clean payout**
 ```bash
 for s in phishing_sanctions arithmetic_overcharge compliant_payout; do
-  curl -s -X POST https://praman-desk.vercel.app/api/spend-guard/evaluate \
+  curl -s -X POST https://praman-desk-live.vercel.app/api/spend-guard/evaluate \
     -H "Content-Type: application/json" -d "{\"scenario\":\"$s\"}" | grep -E '^  "(status|verdict)"'
 done
 ```
@@ -53,14 +53,14 @@ Expected: `HALTED` / `HALT_AND_FREEZE` (address matches the Lazarus Group OFAC e
 
 **Mining verification: a known mine and an unknown site**
 ```bash
-curl -s "https://praman-desk.vercel.app/api/verify/mine-dossier?siteNo=494270" | grep -E '^  "(verdict|siteName)"'
-curl -s "https://praman-desk.vercel.app/api/verify/mine-dossier?siteNo=999999" | grep -E '^  "(verdict|confidence)"'
+curl -s "https://praman-desk-live.vercel.app/api/verify/mine-dossier?siteNo=494270" | grep -E '^  "(verdict|siteName)"'
+curl -s "https://praman-desk-live.vercel.app/api/verify/mine-dossier?siteNo=999999" | grep -E '^  "(verdict|confidence)"'
 ```
 Expected: `PRAMAN_VERIFIED` for Mount Morgan Mine, and `UNVERIFIED_PROSPECT` with confidence 0.2 for 999999.
 
 **Agent output check (Tencent #01/#03)**
 ```bash
-curl -s -X POST https://praman-desk.vercel.app/api/agent/verify-output \
+curl -s -X POST https://praman-desk-live.vercel.app/api/agent/verify-output \
   -H "Content-Type: application/json" \
   -d '{"vendor":"Siemens AG","agentOutput":"4 units at USD 6.25 each; tax USD 0.00; total USD 30.00","claimedTotal":30.00,"expectedTotal":25.00}' | grep -E '"(verdict|financialExposurePreventedUsd)"'
 ```
@@ -68,7 +68,7 @@ Expected: `"verdict": "NO_GO"` and `"financialExposurePreventedUsd": 5`.
 
 **MCP server (29 tools, no key)**
 ```bash
-curl -s -X POST https://praman-desk.vercel.app/api/mcp \
+curl -s -X POST https://praman-desk-live.vercel.app/api/mcp \
   -H "Content-Type: application/json" -H "Accept: application/json, text/event-stream" \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | grep -o '"name":"[a-z_]*"' | head -5
 ```
@@ -76,7 +76,7 @@ Expected: the first tool is `verify_counterparty`. The full list has 29 tools.
 
 **Live data feed**
 ```bash
-curl -s "https://praman-desk.vercel.app/api/miner/gas-price?chain=ethereum" | grep -E '"(gas_gwei|verdict)"'
+curl -s "https://praman-desk-live.vercel.app/api/miner/gas-price?chain=ethereum" | grep -E '"(gas_gwei|verdict)"'
 ```
 Expected: the current Ethereum base fee in gwei.
 

@@ -1,6 +1,6 @@
 // FINANCIAL_DATA_GENERAL: answers market-cap / volume questions for crypto assets and quarterly revenue / net income for US-listed companies.
-const UA = { 'User-Agent': 'PramanDesk/1.0 (+https://praman-desk.vercel.app; contact: praman@praman-desk.vercel.app)', Accept: 'application/json' };
-const SEC_UA = { 'User-Agent': 'PramanDesk research contact praman@praman-desk.vercel.app', Accept: 'application/json' };
+const UA = { 'User-Agent': 'PramanDesk/1.0 (+https://praman-desk-live.vercel.app; contact: praman@praman-desk-live.vercel.app)', Accept: 'application/json' };
+const SEC_UA = { 'User-Agent': 'PramanDesk research contact praman@praman-desk-live.vercel.app', Accept: 'application/json' };
 
 const CRYPTO = {
   eth: { id: 'ethereum', paprika: 'eth-ethereum', name: 'Ethereum' }, ethereum: { id: 'ethereum', paprika: 'eth-ethereum', name: 'Ethereum' },

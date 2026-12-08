@@ -9,7 +9,7 @@ from praman import PramanDesk
 
 def main():
     print("=== Testing Praman Desk Python SDK ===")
-    client = PramanDesk(endpoint=os.environ.get("PRAMAN_ENDPOINT", "https://praman-desk.vercel.app"), timeout=12.0)
+    client = PramanDesk(endpoint=os.environ.get("PRAMAN_ENDPOINT", "https://praman-desk-live.vercel.app"), timeout=12.0)
 
     print("1. Testing screen_sanctions (Lazarus Group EVM)...")
     sdn = client.screen_sanctions(address="0x098B716B8Aaf21512996dC57EB0615e2383E2f96")

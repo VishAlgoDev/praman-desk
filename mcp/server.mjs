@@ -933,7 +933,7 @@ export const TOOLS = [
     description: 'SSL_VERIFICATION_CERT: Perform live TLS handshake to verify certificate trust, issuer, expiry, and days remaining.',
     inputSchema: {
       type: 'object',
-      properties: { host: { type: 'string', description: 'Hostname to verify (e.g. "praman-desk.vercel.app").' } },
+      properties: { host: { type: 'string', description: 'Hostname to verify (e.g. "praman-desk-live.vercel.app").' } },
       required: ['host'],
     },
   },

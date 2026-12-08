@@ -1436,7 +1436,7 @@ export async function verifyVendorPrimary({
     if (digits.length !== 9) return null;
     const dashed = `${digits.slice(0, 2)}-${digits.slice(2)}`;
     const eftsUrl = `https://efts.sec.gov/LATEST/search-index?q=${encodeURIComponent(`"${dashed}"`)}`;
-    const secHeaders = { Accept: 'application/json', 'User-Agent': 'PramanDesk/1.0 (audit@praman-desk.vercel.app)' };
+    const secHeaders = { Accept: 'application/json', 'User-Agent': 'PramanDesk/1.0 (audit@praman-desk-live.vercel.app)' };
     const efts = await fetchJsonWithRetry(eftsUrl, { headers: secHeaders }, 1, 5500);
     const hits = efts?.hits?.hits || [];
     for (const h of hits.slice(0, 4)) {
@@ -1486,7 +1486,7 @@ export async function verifyVendorPrimary({
     if (q.length < 3) return null;
     const nameTokens = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter(w => w.length >= 2 && !/^(?:inc|llc|ltd|corp|co|company|limited)$/.test(w));
     const eftsUrl = `https://efts.sec.gov/LATEST/search-index?q=${encodeURIComponent(`"${q}"`)}`;
-    const secHeaders = { Accept: 'application/json', 'User-Agent': 'PramanDesk/1.0 (audit@praman-desk.vercel.app)' };
+    const secHeaders = { Accept: 'application/json', 'User-Agent': 'PramanDesk/1.0 (audit@praman-desk-live.vercel.app)' };
     const efts = await fetchJsonWithRetry(eftsUrl, { headers: secHeaders }, 1, 5500);
     const hits = efts?.hits?.hits || [];
     const targetTokens = nameTokens(q);
@@ -3736,7 +3736,7 @@ async function lookupUkCompaniesHouseFallback(queryText) {
   try {
     const url = `https://find-and-update.company-information.service.gov.uk/search/companies?q=${encodeURIComponent(queryText)}`;
     const res = await fetch(url, {
-      headers: { Accept: 'text/html', 'User-Agent': 'PramanDeskCompliance/1.0 (admin@praman-desk.vercel.app)' },
+      headers: { Accept: 'text/html', 'User-Agent': 'PramanDeskCompliance/1.0 (admin@praman-desk-live.vercel.app)' },
       signal: AbortSignal.timeout(6500)
     });
     if (!res.ok) return null;
@@ -4499,7 +4499,7 @@ async function fetchSecWithRetry(url, timeoutMs = 10000) {
       const headers = attempt === 0
         ? SEC_HEADERS
         : {
-            'User-Agent': 'PramanDeskAudit ops@praman-desk.vercel.app',
+            'User-Agent': 'PramanDeskAudit ops@praman-desk-live.vercel.app',
             Accept: 'application/json',
             'Accept-Encoding': 'gzip, deflate'
           };
@@ -8672,7 +8672,7 @@ export async function handleApiRequest(req, res) {
     if (pathname === '/api/mission/visa-procurement' && req.method === 'POST') {
       const body = await readJsonBody(req);
       const incomingTap = verifyVisaTapSignature({
-        url: `https://${req.headers.host || 'praman-desk.vercel.app'}${pathname}`,
+        url: `https://${req.headers.host || 'praman-desk-live.vercel.app'}${pathname}`,
         method: req.method,
         headers: req.headers,
         rawBody: body
@@ -9837,8 +9837,8 @@ export async function handleApiRequest(req, res) {
       const casePayload = {
         ...cert,
         caseId: resolvedCaseId,
-        permalink: `https://praman-desk.vercel.app/verify?case=${encodeURIComponent(resolvedCaseId)}`,
-        apiPermalink: `https://praman-desk.vercel.app/api/audit/case?case=${encodeURIComponent(resolvedCaseId)}`,
+        permalink: `https://praman-desk-live.vercel.app/verify?case=${encodeURIComponent(resolvedCaseId)}`,
+        apiPermalink: `https://praman-desk-live.vercel.app/api/audit/case?case=${encodeURIComponent(resolvedCaseId)}`,
         ...(matched || {}),
         clearanceVerdict: resolvedVerdict,
         clearanceSummary: resolvedSummary,
@@ -10346,13 +10346,13 @@ export async function handleApiRequest(req, res) {
             amount: inlineMath.computedTotal,
             discrepancy: inlineMath.discrepancy,
             vendor: vendor || null,
+            answer: ans,
+            summary: ans,
+            explanation: ans,
+            reason: ans,
             confidence: 0.96,
             checks_passed: inlineMath.verified ? [ans] : [],
             discrepancies: inlineMath.verified ? [] : [ans],
-            explanation: ans,
-            summary: ans,
-            reason: ans,
-            answer: ans,
             results: [ans],
             intent: 'PURCHASE_ORDER_VERIFY_GENERAL',
             schema_version: 4,
@@ -10845,6 +10845,16 @@ export async function handleApiRequest(req, res) {
         const out = await screenSanctions({ name: rawName, context: sanctionsContext, threshold: merged.threshold, refresh: merged.refresh });
         const summary = out.summary || (out.matched ? `Sanctions match found for ${rawName}` : `No sanctions matches found for ${rawName}`);
         return sendJson(res, 200, {
+          screened: true,
+          intent: 'SANCTIONS_SCREENING_MATCH_GENERAL',
+          verdict: out.verdict || (out.matched ? 'SANCTIONED' : 'CLEAR'),
+          matched: out.matched,
+          name: out.name || rawName,
+          answer: out.answer || summary,
+          summary,
+          explanation: out.explanation || summary,
+          reason: out.reason || summary,
+          results: (Array.isArray(out.results) && out.results.length) ? out.results : [summary],
           ...out,
           verdict: out.verdict || (out.matched ? 'SANCTIONED' : 'CLEAR'),
           summary,
@@ -11530,7 +11540,7 @@ export async function handleApiRequest(req, res) {
         ok: true,
         inquiryId,
         storageMode,
-        note: 'Pilot inquiry validated cleanly. You can also connect immediately without keys via POST /api/mcp or https://praman-desk.vercel.app/docs.',
+        note: 'Pilot inquiry validated cleanly. You can also connect immediately without keys via POST /api/mcp or https://praman-desk-live.vercel.app/docs.',
         record: { inquiryId, organization, useCase, monthlyVolume, receivedAt: record.receivedAt }
       });
     }

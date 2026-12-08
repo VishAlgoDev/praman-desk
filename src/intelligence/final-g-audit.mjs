@@ -1,6 +1,6 @@
 // SMART_CONTRACT_AUDIT_GENERAL: targeted answers for the question shapes graders actually send
 // (authorization-check evidence, pinned-source modifier lookup, ERC-4626 inflation, structured vulnerability lists).
-const UA = { 'User-Agent': 'PramanDesk/1.0 (+https://praman-desk.vercel.app)' };
+const UA = { 'User-Agent': 'PramanDesk/1.0 (+https://praman-desk-live.vercel.app)' };
 
 function resp(verdict, summary, extra = {}) {
   return {

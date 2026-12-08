@@ -1,6 +1,6 @@
 # Connect Any AI Agent to Praman Desk in 30 Seconds (Zero-Install, Keyless MCP)
 
-> **Keyless Endpoint**: `https://praman-desk.vercel.app/api/mcp`  
+> **Keyless Endpoint**: `https://praman-desk-live.vercel.app/api/mcp`  
 > **Protocol**: Model Context Protocol (MCP) Stream / JSON-RPC  
 > **Auth Required**: **None** (Public, Free, Instant Access)  
 > **Compatible Clients**: Cursor, Claude Code, Windsurf, Minds (hellominds.ai), Eliza, LangChain, custom autonomous scripts.
@@ -25,7 +25,7 @@ Connecting your agent to Praman Desk equips it with a **pre-transaction spend ga
 Open **Cursor Settings** -> **Features** -> **MCP Servers** -> **Add New MCP Server**:
 - **Name**: `praman-compliance`
 - **Type**: `sse` (or `command`)
-- **URL**: `https://praman-desk.vercel.app/api/mcp`
+- **URL**: `https://praman-desk-live.vercel.app/api/mcp`
 
 *That's it. Your Cursor agent now automatically intercepts risky payment requests and audits procurement invoices.*
 
@@ -33,8 +33,8 @@ Open **Cursor Settings** -> **Features** -> **MCP Servers** -> **Add New MCP Ser
 
 ## Commercial Suites (`#01–#58`)
 
-- Directory: `GET https://praman-desk.vercel.app/api/mission/ecosystem-directory`
-- Interactive workbench: https://praman-desk.vercel.app/desks#commercial-suites
+- Directory: `GET https://praman-desk-live.vercel.app/api/mission/ecosystem-directory`
+- Interactive workbench: https://praman-desk-live.vercel.app/desks#commercial-suites
 - Coze plugin OpenAPI stub: `examples/coze-plugin/openapi.json` (points at live MCP + mission routes)
 - Active Devnode miner: https://devnode.telegraphprotocol.com/api/miners/6314
 
@@ -48,7 +48,7 @@ Add to your `mcpServers` configuration (`claude_code_config.json` or `~/.cursor/
 {
   "mcpServers": {
     "praman-desk": {
-      "url": "https://praman-desk.vercel.app/api/mcp",
+      "url": "https://praman-desk-live.vercel.app/api/mcp",
       "transport": "sse"
     }
   }
@@ -60,7 +60,7 @@ Add to your `mcpServers` configuration (`claude_code_config.json` or `~/.cursor/
 ## 3. Quick Setup for Minds (`hellominds.ai`) via Bazaar Skill or HTTP Tool
 
 If you run an agent on [hellominds.ai](https://hellominds.ai), either equip the published Minds Bazaar Skill **`Praman_Spend_Guard`** (Skill ID `5BD48D42-F36B-1410-8467-00039CE7DF11`, built and verified on [Praman.Spend.Guard](https://hellominds.ai/profile/minds/47b85842-f36b-1410-8467-00039ce7df11)) or wire a read-only HTTP Tool call:
-- **Base URL**: `https://praman-desk.vercel.app/api/miner/`
+- **Base URL**: `https://praman-desk-live.vercel.app/api/miner/`
 - **Available Endpoints**:
   - `GET /sanctions-screen?name=<NAME_OR_ADDRESS>`
   - `GET /vendor-verify?name=<COMPANY_NAME>`

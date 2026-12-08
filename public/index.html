@@ -36,11 +36,11 @@
   <title>Praman Desk | Payment checks for trade escrow and AI agent wallets</title>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <meta name="description" content="Praman Desk checks purchase orders, invoices, delivery receipts, sanctions lists and company registries before an escrow releases or an AI agent signs a payment.">
-  <link rel="canonical" href="https://praman-desk.vercel.app/">
+  <link rel="canonical" href="https://praman-desk-live.vercel.app/">
   <meta property="og:title" content="Praman Desk | Payment checks for trade escrow and AI agent wallets">
   <meta property="og:description" content="Hold, release or split a payment based on independent evidence. Signed memos, Solana spend guard, and Telegraph miner receipts.">
   <meta property="og:type" content="website">
-  <meta property="og:url" content="https://praman-desk.vercel.app/">
+  <meta property="og:url" content="https://praman-desk-live.vercel.app/">
   <link rel="stylesheet" href="/styles/praman-tokens.css">
   <link rel="stylesheet" href="/styles/praman-shell.css">
   <style>
@@ -862,7 +862,7 @@
           </a>
           <a class="flowing-row" href="/docs#mcp-integration">
             <span class="flowing-row-title">04 / MCP server (29 tools, no key)</span>
-            <span class="flowing-row-sub">https://praman-desk.vercel.app/api/mcp</span>
+            <span class="flowing-row-sub">https://praman-desk-live.vercel.app/api/mcp</span>
           </a>
         </div>
       </div>
@@ -939,7 +939,7 @@
             </div>
             <button type="button" class="btn" id="copy-quickstart-btn" style="background:var(--island-bg);color:var(--island-ink);border-color:var(--island-border)">Copy snippet</button>
           </div>
-          <pre class="code-pre" id="quickstart-code">curl -X POST https://praman-desk.vercel.app/api/trade-assurance/audit \
+          <pre class="code-pre" id="quickstart-code">curl -X POST https://praman-desk-live.vercel.app/api/trade-assurance/audit \
   -H "Content-Type: application/json" \
   -d '{
     "scenario": "alibaba_reconciled",
@@ -1067,6 +1067,10 @@
   </div>
 
   <!-- Native Theater Dialog for Walkthrough Video -->
+  <style>
+    dialog:modal { overscroll-behavior: contain; }
+    dialog::backdrop { overflow: hidden; overscroll-behavior: contain; background: rgba(11, 17, 32, 0.56); backdrop-filter: blur(2px); }
+  </style>
   <dialog id="walkthrough-dialog" closedby="any" aria-labelledby="walkthrough-dialog-title" style="width:min(960px,94vw);padding:1rem;border:1px solid var(--border, #d9d4cb);border-radius:var(--radius-lg, 14px);background:var(--surface, #fff);color:var(--ink, #0f172a);box-shadow:0 24px 64px rgba(15,23,42,0.28)">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;flex-wrap:wrap;margin-bottom:0.75rem">
       <div>
@@ -1074,14 +1078,15 @@
         <h3 id="walkthrough-dialog-title" style="margin:0.15rem 0 0;font-size:1.05rem">PO-ALI-9021, Solana Spend Guard, Gold Rush &amp; Anjoman Routing</h3>
       </div>
       <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap">
-        <a class="btn" href="/praman-desk-walkthrough.mp4" target="_blank" rel="noopener" style="min-block-size:1.9rem;padding:0.25rem 0.65rem">Long version (3 min 59 s)</a>
-        <a class="btn" href="/praman-s2.mp4" target="_blank" rel="noopener" style="min-block-size:1.9rem;padding:0.25rem 0.65rem">Short version (85 s)</a>
-        <button type="button" class="btn" id="close-walkthrough-dialog" style="min-block-size:1.9rem;padding:0.25rem 0.65rem">Esc</button>
+        <button type="button" class="btn" data-switch-video="/praman-s2.mp4" data-switch-track="/captions/s2-showcase.en.vtt" aria-pressed="true" style="min-block-size:1.9rem;padding:0.25rem 0.65rem">Short showcase (85 s)</button>
+        <button type="button" class="btn" data-switch-video="/praman-desk-walkthrough.mp4" data-switch-track="/captions/walkthrough.en.vtt" aria-pressed="false" style="min-block-size:1.9rem;padding:0.25rem 0.65rem">Technical deep dive (~3m 40s)</button>
+        <a class="btn" id="walkthrough-direct-link" href="/praman-s2.mp4" target="_blank" rel="noopener" style="min-block-size:1.9rem;padding:0.25rem 0.65rem">Open MP4</a>
+        <button type="button" class="btn" id="close-walkthrough-dialog" autofocus style="min-block-size:1.9rem;padding:0.25rem 0.65rem">Close</button>
       </div>
     </div>
     <video id="walkthrough-modal-video" controls preload="none" width="1920" height="1080" style="width:100%;height:auto;border-radius:var(--radius-md, 10px);border:1px solid var(--border, #d9d4cb);background:#0b1120;display:block">
-      <source src="/praman-s2.mp4" type="video/mp4">
-      <track kind="captions" src="/captions/walkthrough.en.vtt" srclang="en" label="English" default>
+      <source id="walkthrough-video-src" src="/praman-s2.mp4" type="video/mp4">
+      <track id="walkthrough-video-track" kind="captions" src="/captions/s2-showcase.en.vtt" srclang="en" label="English" default>
     </video>
   </dialog>
 
@@ -1089,6 +1094,9 @@
     (() => {
       const dlg = document.getElementById('walkthrough-dialog');
       const vid = document.getElementById('walkthrough-modal-video');
+      const srcEl = document.getElementById('walkthrough-video-src');
+      const trkEl = document.getElementById('walkthrough-video-track');
+      const directLink = document.getElementById('walkthrough-direct-link');
       const launcher = document.getElementById('walkthrough-launcher');
       const dismissBtn = document.getElementById('dismiss-walkthrough-launcher');
       const closeBtn = document.getElementById('close-walkthrough-dialog');
@@ -1099,12 +1107,33 @@
           vid.play().catch(() => {});
         });
       });
+      document.querySelectorAll('[data-switch-video]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const nextSrc = btn.getAttribute('data-switch-video');
+          const nextTrk = btn.getAttribute('data-switch-track');
+          document.querySelectorAll('[data-switch-video]').forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+          if (srcEl && nextSrc) srcEl.setAttribute('src', nextSrc);
+          if (trkEl && nextTrk) trkEl.setAttribute('src', nextTrk);
+          if (directLink && nextSrc) directLink.setAttribute('href', nextSrc);
+          vid.load();
+          vid.play().catch(() => {});
+        });
+      });
       const closeModal = () => {
         vid.pause();
         if (dlg.open) dlg.close();
       };
       if (closeBtn) closeBtn.addEventListener('click', closeModal);
       dlg.addEventListener('close', () => vid.pause());
+      if (!('closedBy' in HTMLDialogElement.prototype)) {
+        const outside = (e) => {
+          const r = dlg.getBoundingClientRect();
+          return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+        };
+        let pressedOutside = false;
+        dlg.addEventListener('pointerdown', (e) => { pressedOutside = outside(e); });
+        dlg.addEventListener('pointerup', (e) => { if (pressedOutside && outside(e)) closeModal(); });
+      }
       if (dismissBtn && launcher) {
         dismissBtn.addEventListener('click', () => { launcher.style.display = 'none'; });
       }

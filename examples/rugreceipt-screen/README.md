@@ -46,7 +46,7 @@ RugReceipt x Praman Desk Screen Verified 100% Deterministic.
 ---
 
 ## MCP Integration
-Call tool `rugreceipt_contract_screen` via Streamable HTTP MCP at `https://praman-desk.vercel.app/api/mcp` or stdio CLI:
+Call tool `rugreceipt_contract_screen` via Streamable HTTP MCP at `https://praman-desk-live.vercel.app/api/mcp` or stdio CLI:
 ```json
 {
   "name": "rugreceipt_contract_screen",

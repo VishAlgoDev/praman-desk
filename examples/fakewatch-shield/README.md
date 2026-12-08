@@ -63,4 +63,4 @@ For agents using MCP (Cursor, Claude Code, ElizaOS), invoke tool:
   }
 }
 ```
-Available on keyless Streamable HTTP MCP at `https://praman-desk.vercel.app/api/mcp`.
+Available on keyless Streamable HTTP MCP at `https://praman-desk-live.vercel.app/api/mcp`.

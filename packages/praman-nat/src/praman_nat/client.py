@@ -13,7 +13,7 @@ import httpx
 
 from .guard import SpendGuard
 
-DEFAULT_BASE_URL = "https://praman-desk.vercel.app"
+DEFAULT_BASE_URL = "https://praman-desk-live.vercel.app"
 
 
 class PramanError(Exception):

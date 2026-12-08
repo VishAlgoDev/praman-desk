@@ -120,7 +120,7 @@ async function queryAnjomanSkill(prompt, timeoutMs = 60000) {
     }
   }
   return {
-    source: 'Praman Desk Live Specialist API (Devnode #6164 / https://praman-desk.vercel.app/api/mcp)',
+    source: 'Praman Desk Live Specialist API (Devnode #6164 / https://praman-desk-live.vercel.app/api/mcp)',
     raw: null,
     success: false
   };

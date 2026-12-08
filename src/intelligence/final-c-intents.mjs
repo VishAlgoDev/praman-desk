@@ -5,7 +5,7 @@
  * Keyless public sources only; every fetch is bounded by AbortSignal.timeout.
  */
 
-const UA = { 'User-Agent': 'PramanDesk/1.0 (+https://praman-desk.vercel.app)' };
+const UA = { 'User-Agent': 'PramanDesk/1.0 (+https://praman-desk-live.vercel.app)' };
 
 function cleanStr(v) {
   return String(v || '').trim();

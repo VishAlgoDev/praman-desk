@@ -5,7 +5,7 @@ import { createVercelSpendGuardTool } from './spendGuardTool.mjs';
 console.log('===========================================================================');
 console.log('PRAMAN DESK — VERCEL AI SDK PRE-PAYMENT FIREWALL');
 console.log('Testing Tool Calling Guard across 3 Outbound Agent Spend Scenarios');
-console.log('Target: Live Production Endpoint (https://praman-desk.vercel.app)');
+console.log('Target: Live Production Endpoint (https://praman-desk-live.vercel.app)');
 console.log('===========================================================================\n');
 
 const spendGuardTool = createVercelSpendGuardTool();

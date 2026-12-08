@@ -5,7 +5,7 @@
  * Every figure returned carries the source it came from. Nothing is inferred.
  */
 
-const UA = { 'User-Agent': 'PramanDesk/1.0 (+https://praman-desk.vercel.app; mining intelligence)', Accept: 'application/json' };
+const UA = { 'User-Agent': 'PramanDesk/1.0 (+https://praman-desk-live.vercel.app; mining intelligence)', Accept: 'application/json' };
 const GSQ_BASE = 'https://spatial-gis.information.qld.gov.au/arcgis/rest/services/GeoscientificInformation/MiningResources/MapServer/';
 const GSQ_LAYERS = [14, 15, 16, 17];
 const GSQ_FIELDS = 'site_no,occur_name,site_locality,latitude,longitude,mine_status,explore_status,deposit_size,main_commodity,all_commodities,main_occur_size,main_occur_size_def,work_extent,date_current';

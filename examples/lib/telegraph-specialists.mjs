@@ -6,7 +6,7 @@ import { PramanDesk } from '../../packages/praman-sdk/index.js';
 
 export function createPramanTelegraphClient(options = {}) {
   return new PramanDesk({
-    endpoint: options.endpoint || process.env.PRAMAN_DESK_ENDPOINT || 'https://praman-desk.vercel.app',
+    endpoint: options.endpoint || process.env.PRAMAN_DESK_ENDPOINT || 'https://praman-desk-live.vercel.app',
     timeout: options.timeout || Number(process.env.PRAMAN_DESK_TIMEOUT_MS || 15000)
   });
 }

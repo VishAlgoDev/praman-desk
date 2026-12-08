@@ -19,7 +19,7 @@ const MIN = 60000;
 const HOUR = 3600000;
 const DAY = 86400000;
 const EXTERNAL_TIMEOUT_MS = 4000;
-const DEFAULT_MINER_BASE = 'https://praman-desk.vercel.app';
+const DEFAULT_MINER_BASE = 'https://praman-desk-live.vercel.app';
 const MODES = ['sla', 'predict', 'prioritise', 'full'];
 const BREACH_TYPES = ['availability', 'latency', 'packet_loss'];
 

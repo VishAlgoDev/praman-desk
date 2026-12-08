@@ -31,7 +31,7 @@ import { reserveSufficiencyAnswer as l1ReserveAnswer, sufficiencyDisclaimer as l
 import { l1ExtractKeywords, l1ExtractEntities } from './final-l1-extract.mjs';
 import { answerCryptoYield } from './final-p-yield.mjs';
 
-const UA = { 'User-Agent': 'PramanDesk/1.0 (+https://praman-desk.vercel.app)' };
+const UA = { 'User-Agent': 'PramanDesk/1.0 (+https://praman-desk-live.vercel.app)' };
 const FETCH_MS = 4500;
 
 function cleanStr(v) {
@@ -2037,7 +2037,7 @@ export async function checkApiHealth(params = {}) {
 export async function monitorServerUptime(params = {}) {
   const rawInput = cleanStr(params.host || params.url || extractQuery(params));
   const explicitUrl = (rawInput.match(/https?:\/\/[^\s"'<>)]+/i) || [])[0];
-  const dom = explicitUrl ? parseDomainOnly(explicitUrl) : parseDomainOnly(rawInput || 'praman-desk.vercel.app');
+  const dom = explicitUrl ? parseDomainOnly(explicitUrl) : parseDomainOnly(rawInput || 'praman-desk-live.vercel.app');
   if (!explicitUrl && !dom) return fail('SERVER_UPTIME_MONITOR_GENERAL', 'No valid public server host or URL supplied.');
   const url = explicitUrl ? explicitUrl.replace(/[.,;?!)]+$/, '') : `https://${dom}/`;
   const host = dom || new URL(url).hostname;

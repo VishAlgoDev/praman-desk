@@ -11,7 +11,7 @@ import urllib.parse
 from typing import Dict, Any, Optional
 
 class PramanDesk:
-    def __init__(self, endpoint: str = "https://praman-desk.vercel.app", timeout: float = 8.0):
+    def __init__(self, endpoint: str = "https://praman-desk-live.vercel.app", timeout: float = 8.0):
         self.endpoint = endpoint.rstrip("/")
         self.timeout = timeout
 

@@ -201,8 +201,8 @@ export async function runMerchantIntel(params = {}, deps = {}) {
       name: 'praman_merchant_intel',
       description: 'Vet an international merchant (sanctions, legal-entity registry, storefront safety) before a listing goes live.',
       auth: 'none',
-      openapi: { method: 'POST', url: 'https://praman-desk.vercel.app/api/mission/bytedance-suite', requestBody: { mode: '35', merchants: [{ name: 'string', country: 'ISO-3166 alpha-2', url: 'https://...' }] }, responseFields: ['summary', 'merchants[].decision', 'merchants[].reasons', 'totals'] },
-      mcp: 'https://praman-desk.vercel.app/api/mcp'
+      openapi: { method: 'POST', url: 'https://praman-desk-live.vercel.app/api/mission/bytedance-suite', requestBody: { mode: '35', merchants: [{ name: 'string', country: 'ISO-3166 alpha-2', url: 'https://...' }] }, responseFields: ['summary', 'merchants[].decision', 'merchants[].reasons', 'totals'] },
+      mcp: 'https://praman-desk-live.vercel.app/api/mcp'
     },
     timestamp: new Date().toISOString()
   };

@@ -9,7 +9,7 @@
  * 4. Yields cryptographic attestation seal or triggers circuit-breaker halt
  */
 
-export const PRAMAN_GUARD_ENDPOINT = "https://praman-desk.vercel.app/api/spend-guard/evaluate";
+export const PRAMAN_GUARD_ENDPOINT = "https://praman-desk-live.vercel.app/api/spend-guard/evaluate";
 
 /**
  * Evaluates an outbound spend request against Praman Desk policy firewall.

@@ -1010,10 +1010,20 @@ export function analyzeMediaBytes(buf) {
 }
 async function handleMediaAuthenticity(params) {
   const intent = 'MEDIA_AUTHENTICITY_CHECK_GENERAL';
-  const qAll = [promptOf(params), pick(params, 'url', 'media', 'media_url', 'image', 'image_url', 'video', 'video_url', 'src', 'link', 'file')].filter(Boolean).join(' ');
+  const qRaw = promptOf(params);
+  const qAll = [qRaw, pick(params, 'url', 'media', 'media_url', 'image', 'image_url', 'video', 'video_url', 'src', 'link', 'file')].filter(Boolean).join(' ');
   const direct = pick(params, 'url', 'media', 'media_url', 'image', 'image_url', 'video', 'video_url', 'src', 'link', 'file');
   const url = (/^https?:\/\//i.test(direct) ? direct : '') || (qAll.match(/https?:\/\/[^\s"'<>)]+/i) || [])[0] || '';
   if (!url) {
+    // Handle conceptual or inline metadata provenance queries when no binary URL is provided
+    if (qRaw && /\b(c2pa|content credentials|jumbf|exif|xmp|metadata|watermark|synthid|sha-?256|tamper|deepfake|photoshop|dalle|midjourney)\b/i.test(qRaw)) {
+      const mentionsNoC2pa = /\b(?:no|without|missing|absent|stripped)\s+(?:a\s+)?(?:c2pa|content credentials|jumbf|cryptographic)/i.test(qRaw);
+      const mentionsExif = /\bexif\b/i.test(qRaw);
+      const ans = mentionsNoC2pa
+        ? `No cryptographic Content Credentials (C2PA/JUMBF) are present when a file has no C2PA JUMBF box${mentionsExif ? '; standard EXIF tags (such as Software) are unauthenticated plaintext and can be edited or forged without invalidating any signature' : ''}. Without embedded C2PA assertions or the original signed asset URL, cryptographic provenance cannot be verified.`
+        : 'Provenance assessment: standard EXIF/XMP metadata is unauthenticated plaintext that platforms routinely strip and editors can alter. Cryptographic Content Credentials require a valid C2PA JUMBF manifest signed by an issuer key; supply a direct media URL to inspect the binary chunks directly.';
+      return pack(intent, mentionsNoC2pa ? 'No cryptographic C2PA credentials' : 'Inconclusive without media file', 0.45, ans, { ok: true, c2pa_present: mentionsNoC2pa ? false : null, exif_present: mentionsExif || null, source: 'inline-metadata-analysis' });
+    }
     return pack(intent, 'No media supplied', 0, 'No media supplied. Give a direct image or video URL to inspect its provenance metadata (C2PA/Content Credentials, EXIF, generator tags). Without the file, no authenticity judgement is possible.', { ok: false, source: 'none' });
   }
   let host = '';
@@ -1202,8 +1212,9 @@ function detectCarrier(q) {
   return null;
 }
 function detectFare(q, carrierId) {
+  if (!carrierId) return null;
   const ql = q.toLowerCase();
-  const list = FARES.filter((f) => !carrierId || f.carrier === carrierId);
+  const list = FARES.filter((f) => f.carrier === carrierId);
   let best = null;
   for (const f of list) {
     for (const a of f.aliases) {

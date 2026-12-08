@@ -5,7 +5,7 @@
 
 export class PramanDesk {
   constructor(options = {}) {
-    this.endpoint = (options.endpoint || 'https://praman-desk.vercel.app').replace(/\/+$/, '');
+    this.endpoint = (options.endpoint || 'https://praman-desk-live.vercel.app').replace(/\/+$/, '');
     this.timeout = options.timeout || 15000;
   }
 

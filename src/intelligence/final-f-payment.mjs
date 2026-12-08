@@ -123,9 +123,19 @@ export function reshapePaymentAnswer(base, params = {}) {
   else verdict = failed ? 'Not verified' : undetermined ? 'Partly confirmed' : 'Confirmed';
 
   return {
-    ...base,
-    verdict,
+    ok: base.ok ?? true,
+    status: base.status || 'ok',
+    intent: base.intent || 'PAYMENT_METHOD_VERIFY_GENERAL',
     valid: !failed,
+    verdict,
+    answer: text,
+    summary: text,
+    explanation: text,
+    reason: text,
+    results: [text],
+    ...base,
+    valid: !failed,
+    verdict,
     summary: text,
     explanation: text,
     reason: text,

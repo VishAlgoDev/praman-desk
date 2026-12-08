@@ -8,7 +8,7 @@ import { checkWeatherTemperature } from './comparator-market-intents.mjs';
 import { withNarrative, money } from './mission-summary.mjs';
 import { readFileSync } from 'node:fs';
 
-const UA = { 'User-Agent': 'PramanDesk/1.0 (+https://praman-desk.vercel.app)' };
+const UA = { 'User-Agent': 'PramanDesk/1.0 (+https://praman-desk-live.vercel.app)' };
 const FETCH_MS = 4500;
 
 function modeFromParams(params = {}) {
@@ -52,7 +52,7 @@ async function probeHttpEndpoint(domain) {
 /** #39 — Retail network uptime & weather-correlated SLA template */
 async function runRetailTemplate(params = {}) {
   const siteId = String(params.siteId || params.storeId || 'STORE-RET-001').trim();
-  const domain = String(params.domain || 'praman-desk.vercel.app').trim();
+  const domain = String(params.domain || 'praman-desk-live.vercel.app').trim();
   const location = String(params.location || params.city || 'Chicago').trim();
   const [weather, dns, httpProbe] = await Promise.all([
     checkWeatherTemperature({ location }),
@@ -86,7 +86,7 @@ async function runRetailTemplate(params = {}) {
 /** #40 — Pharmacy cold-chain & DNS security template */
 async function runPharmacyTemplate(params = {}) {
   const pharmacyId = String(params.pharmacyId || 'PHARM-COLD-4401').trim();
-  const domain = String(params.domain || 'praman-desk.vercel.app').trim();
+  const domain = String(params.domain || 'praman-desk-live.vercel.app').trim();
   const location = String(params.location || 'Boston').trim();
   const [weather, dns] = await Promise.all([
     checkWeatherTemperature({ location }),
@@ -114,7 +114,7 @@ async function runPharmacyTemplate(params = {}) {
 /** #41 — Multi-signal outage root cause (DNS + optional CVE on declared stack) */
 async function runRootCause(params = {}) {
   const incidentId = String(params.incidentId || 'INC-2026-041').trim();
-  const domain = String(params.domain || params.affectedHost || 'praman-desk.vercel.app').trim();
+  const domain = String(params.domain || params.affectedHost || 'praman-desk-live.vercel.app').trim();
   const cveId = String(params.cve || params.cveId || '').trim();
   const signals = [];
   const dns = await dnsHealthForDomain(domain);

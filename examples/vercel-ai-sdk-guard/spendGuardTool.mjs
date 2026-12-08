@@ -53,7 +53,7 @@ export async function executeSpendGuard({
   vendorName,
   invoiceTotal,
   lineItems = [],
-  endpoint = 'https://praman-desk.vercel.app/api/spend-guard/evaluate'
+  endpoint = 'https://praman-desk-live.vercel.app/api/spend-guard/evaluate'
 }) {
   const normItems = lineItems.map(item => ({
     desc: item.description || item.desc || 'Line item',

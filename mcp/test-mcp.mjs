@@ -492,8 +492,8 @@ async function runTests() {
   console.log('   PASS: audit_creative_qa succeeded.\n');
 
   // Test 25: verify_ssl_certificate (Expansion SSL_VERIFICATION_CERT)
-  console.log('25. Testing tool: verify_ssl_certificate (praman-desk.vercel.app)...');
-  const resSsl = await client.callTool({ name: 'verify_ssl_certificate', arguments: { host: 'praman-desk.vercel.app' } });
+  console.log('25. Testing tool: verify_ssl_certificate (praman-desk-live.vercel.app)...');
+  const resSsl = await client.callTool({ name: 'verify_ssl_certificate', arguments: { host: 'praman-desk-live.vercel.app' } });
   const sslParsed = JSON.parse(resSsl.content[0].text);
   if (!sslParsed.certificate_valid) throw new Error(`Expected valid SSL cert, got ${JSON.stringify(sslParsed)}`);
   console.log(`   Result: issuer=${sslParsed.issuer} days=${sslParsed.days_remaining}`);

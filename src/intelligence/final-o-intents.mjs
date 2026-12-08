@@ -9,7 +9,7 @@
 import { handleFinalD } from './final-d-intents.mjs';
 import { llmAsk, parseKeyed, clean } from './final-l1-llm.mjs';
 
-const UA = { 'User-Agent': 'PramanDesk/2.0 (+https://praman-desk.vercel.app)' };
+const UA = { 'User-Agent': 'PramanDesk/2.0 (+https://praman-desk-live.vercel.app)' };
 
 function pack(intent, verdict, text, extra = {}) {
   return {
@@ -358,7 +358,7 @@ export async function oCodePatch(params = {}) {
 // CONTENT VERIFICATION (SEC accession, survey claims)
 // ---------------------------------------------------------------------------------------------
 const CONTENT = 'CONTENT_VERIFICATION_GENERAL';
-const SEC_UA = { 'User-Agent': 'Praman Desk Miner support@praman-desk.vercel.app', Accept: 'application/json' };
+const SEC_UA = { 'User-Agent': 'Praman Desk Miner support@praman-desk-live.vercel.app', Accept: 'application/json' };
 
 function stated(text) {
   const iso = text.match(/\b(20\d\d-\d\d-\d\d)\b/);

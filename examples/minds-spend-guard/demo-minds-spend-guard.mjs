@@ -12,7 +12,7 @@
 
 import { PramanDesk, createAgentSpendMiddleware, PramanSpendGuardError } from '../../packages/praman-sdk/index.js';
 
-const PRAMAN_ENDPOINT = process.env.PRAMAN_ENDPOINT || 'https://praman-desk.vercel.app';
+const PRAMAN_ENDPOINT = process.env.PRAMAN_ENDPOINT || 'https://praman-desk-live.vercel.app';
 
 console.log(`
 ╔════════════════════════════════════════════════════════════════════════════════════════╗

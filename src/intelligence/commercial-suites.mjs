@@ -114,7 +114,7 @@ export function listEcosystemDirectory(query = {}) {
     filtered: items.length,
     partners,
     items,
-    mcpUrl: 'https://praman-desk.vercel.app/api/mcp',
+    mcpUrl: 'https://praman-desk-live.vercel.app/api/mcp',
     timestamp: new Date().toISOString()
   };
 }

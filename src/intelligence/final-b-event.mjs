@@ -4,7 +4,7 @@
  * from the Wikipedia draw page wikitext: in bracket templates a bolded ('''...''') entry won that match.
  */
 
-const UA = { 'User-Agent': 'PramanDesk/2.0 (+https://praman-desk.vercel.app)' };
+const UA = { 'User-Agent': 'PramanDesk/2.0 (+https://praman-desk-live.vercel.app)' };
 
 const TOURNAMENT_ALIASES = [
   [/\bmontreal\b|\btoronto\b|canadian open|national bank open|rogers cup/i, 'National Bank Open'],

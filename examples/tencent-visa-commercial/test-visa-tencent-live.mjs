@@ -10,12 +10,12 @@ import { lookupCveCvss } from '../../src/intelligence/expansion-intents.mjs';
 
 // 1. Real Ed25519 RFC 9421 TAP signature roundtrip + tamper rejection
 const tapSigned = signVisaTapRequest({
-  url: 'https://praman-desk.vercel.app/api/mission/visa-procurement',
+  url: 'https://praman-desk-live.vercel.app/api/mission/visa-procurement',
   method: 'POST',
   body: { vendor: 'Siemens Aktiengesellschaft', poAmount: 100000 }
 });
 const tapOk = verifyVisaTapSignature({
-  url: 'https://praman-desk.vercel.app/api/mission/visa-procurement',
+  url: 'https://praman-desk-live.vercel.app/api/mission/visa-procurement',
   method: 'POST',
   headers: tapSigned.headers,
   rawBody: { vendor: 'Siemens Aktiengesellschaft', poAmount: 100000 },
@@ -25,7 +25,7 @@ assert.equal(tapOk.present, true);
 assert.equal(tapOk.verified, true);
 
 const tapTampered = verifyVisaTapSignature({
-  url: 'https://praman-desk.vercel.app/api/mission/visa-procurement',
+  url: 'https://praman-desk-live.vercel.app/api/mission/visa-procurement',
   method: 'POST',
   headers: tapSigned.headers,
   rawBody: { vendor: 'Siemens Aktiengesellschaft', poAmount: 999999 },

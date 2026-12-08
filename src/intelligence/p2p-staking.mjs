@@ -5,7 +5,7 @@
 import { verifyValidatorPerformance, verifyCrossChainState } from './catalog-expansion-intents.mjs';
 import { withNarrative } from './mission-summary.mjs';
 
-const UA = { 'User-Agent': 'PramanDesk/1.0 (+https://praman-desk.vercel.app)' };
+const UA = { 'User-Agent': 'PramanDesk/1.0 (+https://praman-desk-live.vercel.app)' };
 const FETCH_MS = 6000;
 
 const SEPOLIA_RPCS = [

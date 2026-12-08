@@ -4,7 +4,7 @@
  * the Finnish PRH open data (FI) and GLEIF (everywhere; UK Companies House needs a key), and answers active / dissolved
  * with the registry ID and date.
  */
-const UA = { 'User-Agent': 'PramanMiner/1.0 (https://praman-desk.vercel.app)', Accept: 'application/json' };
+const UA = { 'User-Agent': 'PramanMiner/1.0 (https://praman-desk-live.vercel.app)', Accept: 'application/json' };
 const clean = s => String(s ?? '').replace(/\s+/g, ' ').trim();
 
 async function getJson(url, ms = 4500) {

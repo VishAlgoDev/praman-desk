@@ -37,7 +37,7 @@ export async function verifyOpenClawHermesSkill() {
   assert.equal(manifest.toolCount, TOOLS.length);
   assert.equal(manifest.tools.length, TOOLS.length);
   assert.deepEqual(manifest.tools, TOOLS.map(t => t.name), 'Skill manifest tools must match mcp/server.mjs exactly');
-  assert(skillMd.includes('https://praman-desk.vercel.app/api/mcp'));
+  assert(skillMd.includes('https://praman-desk-live.vercel.app/api/mcp'));
 
   // Verify live MCP HTTP handler registers all 29 tools
   const toolsListRes = await invokeMcpMethod('tools/list');

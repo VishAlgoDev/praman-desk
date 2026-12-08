@@ -18,7 +18,7 @@ export const MINERS = {
     devnodeId: 6314,
     diamondRegId: 6314,
     slug: 'praman-compliance-miner',
-    endpoint: 'https://praman-desk.vercel.app/api/miner/sanctions-screen',
+    endpoint: 'https://praman-desk-live.vercel.app/api/miner/sanctions-screen',
     devnodeAsk: 'https://devnode.telegraphprotocol.com/engine/v1/ask/6314',
     diamondRegistered: true
   },

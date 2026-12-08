@@ -5,7 +5,7 @@ Run with either:
     python packages/praman-nat/tests/test_praman_nat.py
 
 Offline tests use httpx.MockTransport and a fake sanctions client. The live test
-calls https://praman-desk.vercel.app/api/mcp and is skipped when the network is
+calls https://praman-desk-live.vercel.app/api/mcp and is skipped when the network is
 unavailable.
 """
 
