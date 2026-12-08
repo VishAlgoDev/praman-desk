@@ -11,7 +11,7 @@ description: >-
   TLS/CVE/threat intelligence, maritime shipment delay modeling, and WASM contract auditing
   without paid API keys. Fails closed with confidence 0.0 when an upstream feed
   is unreachable. Standard response keys: verdict, confidence, reason, summary, answer, as_of.
-base_url: https://praman-desk.vercel.app
+base_url: https://praman-desk-live.vercel.app
 
 auth:
   type: none

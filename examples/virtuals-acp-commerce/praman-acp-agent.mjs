@@ -85,7 +85,7 @@ export class PramanViemEvmAcpProvider extends ViemProviderAdapter {
  * before deciding ACCEPT (`session.complete`) vs REJECT (`session.reject`).
  */
 export async function evaluateAcpDeliverable(deliverablePayload, opts = {}) {
-  const endpoint = opts.pramanEndpoint || process.env.PRAMAN_ENDPOINT || 'https://praman-desk.vercel.app';
+  const endpoint = opts.pramanEndpoint || process.env.PRAMAN_ENDPOINT || 'https://praman-desk-live.vercel.app';
   let parsed = deliverablePayload;
   if (typeof deliverablePayload === 'string') {
     try {
