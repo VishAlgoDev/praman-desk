@@ -1,0 +1,15 @@
+{
+  "timestamp": "2026-12-08T10:42:50.559Z",
+  "event": "registerWasm",
+  "intent": "PURCHASE_ORDER_VERIFY",
+  "wasmHash": "0x88f55daa18294f6eb3d40a991f3efe5a6435c27d28c41869e779979524521bda",
+  "wasmUrl": "https://huggingface.co/karadakash1/praman-minicheck-v10/resolve/main/PURCHASE_ORDER_VERIFY_v10.safetensors",
+  "wasmRunnableUrl": "https://karadakash1-praman-sanctions-evaluator.hf.space/PURCHASE_ORDER_VERIFY_V10",
+  "feeAddress": "0x98021b20Efdb7ae2C57366010a6E0fDE207b4466",
+  "submitter": "0x98021b20Efdb7ae2C57366010a6E0fDE207b4466",
+  "txHash": "0xdeb7d6a1f7ecfb2b9901aaca18f6170cd4075b2e3eaa19690bcc66e1f07882a5",
+  "blockNumber": "12294914",
+  "status": "success",
+  "predictedRegistrationId": "1280",
+  "etherscanUrl": "https://sepolia.etherscan.io/tx/0xdeb7d6a1f7ecfb2b9901aaca18f6170cd4075b2e3eaa19690bcc66e1f07882a5"
+}

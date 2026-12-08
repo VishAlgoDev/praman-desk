@@ -1,15 +1,15 @@
 {
-  "timestamp": "2026-12-03T17:21:04.555Z",
+  "timestamp": "2026-12-08T16:07:37.085Z",
   "event": "registerWasm",
-  "intent": "FRAUD_RISK",
-  "wasmHash": "0xce9bae94c4099e1c466305faf635af4f1bdb356f3518c9826f147764bd63c6d8",
-  "wasmUrl": "https://huggingface.co/karadakash1/praman-minicheck-v9/resolve/main/FRAUD_RISK_v9.safetensors",
-  "wasmRunnableUrl": "https://karadakash1-praman-sanctions-evaluator.hf.space/FRAUD_RISK_V9",
+  "intent": "DOCUMENT_AUTHENTICITY",
+  "wasmHash": "0xf9f232f5d76d23f2136bd903aaed7f2f12720166022055487754e9644c313cb4",
+  "wasmUrl": "https://huggingface.co/karadakash1/praman-minicheck-v10/resolve/main/DOCUMENT_AUTHENTICITY_v10.safetensors",
+  "wasmRunnableUrl": "https://karadakash1-praman-sanctions-evaluator.hf.space/DOCUMENT_AUTHENTICITY_V10",
   "feeAddress": "0x98021b20Efdb7ae2C57366010a6E0fDE207b4466",
   "submitter": "0x98021b20Efdb7ae2C57366010a6E0fDE207b4466",
-  "txHash": "0x4bdb4674e2b13c2be4f12b054b06de18e833dfeabd2c06a4174bcbbe2997d164",
-  "blockNumber": "12264335",
+  "txHash": "0xe095078bc2352c15b1a77e28718f325e2e04a73d855c3bdfc967946b0b80b4b3",
+  "blockNumber": "12296444",
   "status": "success",
-  "predictedRegistrationId": "797",
-  "etherscanUrl": "https://sepolia.etherscan.io/tx/0x4bdb4674e2b13c2be4f12b054b06de18e833dfeabd2c06a4174bcbbe2997d164"
+  "predictedRegistrationId": "1291",
+  "etherscanUrl": "https://sepolia.etherscan.io/tx/0xe095078bc2352c15b1a77e28718f325e2e04a73d855c3bdfc967946b0b80b4b3"
 }

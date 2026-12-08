@@ -1,0 +1,15 @@
+{
+  "timestamp": "2026-12-08T10:43:12.009Z",
+  "event": "registerWasm",
+  "intent": "B2B_IDENTITY_ENRICHMENT",
+  "wasmHash": "0xed7137d298c33b431aeb91d75d844b2979776e0b17b26d9ddc253e69a7d3bbe7",
+  "wasmUrl": "https://huggingface.co/karadakash1/praman-minicheck-v10/resolve/main/B2B_IDENTITY_ENRICHMENT_v10.safetensors",
+  "wasmRunnableUrl": "https://karadakash1-praman-sanctions-evaluator.hf.space/B2B_IDENTITY_ENRICHMENT_V10",
+  "feeAddress": "0x98021b20Efdb7ae2C57366010a6E0fDE207b4466",
+  "submitter": "0x98021b20Efdb7ae2C57366010a6E0fDE207b4466",
+  "txHash": "0x016aeae0226d67cf1d29cc13f455fb3ad7cff6885808984d3933d018fdb38286",
+  "blockNumber": "12294916",
+  "status": "success",
+  "predictedRegistrationId": "1281",
+  "etherscanUrl": "https://sepolia.etherscan.io/tx/0x016aeae0226d67cf1d29cc13f455fb3ad7cff6885808984d3933d018fdb38286"
+}

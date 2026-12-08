@@ -1,15 +1,15 @@
 {
-  "timestamp": "2026-11-28T05:21:46.815Z",
+  "timestamp": "2026-12-08T10:49:38.866Z",
   "event": "registerWasm",
   "intent": "INVOICE_LEDGER_RECONCILE",
-  "wasmHash": "0x40f97f1f6a083c8ebb1074cb3e6cbf86e1a59b12b242e28cbaee36839a216fc7",
-  "wasmUrl": "https://raw.githubusercontent.com/VishAlgoDev/praman-desk/main/packages/INVOICE_LEDGER_RECONCILE_v8.safetensors",
-  "wasmRunnableUrl": "https://karadakash1-praman-trainer-v7.hf.space/INVOICE_LEDGER_RECONCILE",
+  "wasmHash": "0x3d8644ec230403265573a2793a3abc36d522504e797895f089e89bb9d917d631",
+  "wasmUrl": "https://huggingface.co/karadakash1/praman-minicheck-v10/resolve/main/INVOICE_LEDGER_RECONCILE_v10.safetensors",
+  "wasmRunnableUrl": "https://karadakash1-praman-sanctions-evaluator.hf.space/INVOICE_LEDGER_RECONCILE_V10",
   "feeAddress": "0x98021b20Efdb7ae2C57366010a6E0fDE207b4466",
   "submitter": "0x98021b20Efdb7ae2C57366010a6E0fDE207b4466",
-  "txHash": "0xc9e619d49fe7845befa9bcb08f21872869ec5c59af26cafc1d41f531dfd5f269",
-  "blockNumber": "12228046",
+  "txHash": "0xd14170a714b8792a45583fd6b717a170effacf6cea16e31444b4e5c8cefe596b",
+  "blockNumber": "12294948",
   "status": "success",
-  "predictedRegistrationId": "296",
-  "etherscanUrl": "https://sepolia.etherscan.io/tx/0xc9e619d49fe7845befa9bcb08f21872869ec5c59af26cafc1d41f531dfd5f269"
+  "predictedRegistrationId": "1283",
+  "etherscanUrl": "https://sepolia.etherscan.io/tx/0xd14170a714b8792a45583fd6b717a170effacf6cea16e31444b4e5c8cefe596b"
 }
