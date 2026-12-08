@@ -50,3 +50,5 @@ memory/
 
 docs/LEGACY_SCRIPTED_BENCHMARK_REPORT.md
 *.egg-info/
+.vercel
+.env*
