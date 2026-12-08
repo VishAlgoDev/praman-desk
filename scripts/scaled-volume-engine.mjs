@@ -23,7 +23,7 @@ const rootDir = path.resolve(__dirname, '..');
 const evidenceDir = path.join(rootDir, 'evidence');
 fs.mkdirSync(evidenceDir, { recursive: true });
 
-const PROD_BASE = process.env.PRAMAN_BASE_URL || 'https://praman-desk.vercel.app';
+const PROD_BASE = process.env.PRAMAN_BASE_URL || 'https://praman-desk-live.vercel.app';
 const LOG_FILE = path.join(evidenceDir, 'organic-workflow-audit-log.json');
 
 // Real-world corpora for generating realistic non-duplicate queries
@@ -271,7 +271,7 @@ async function executeSingleCall(scenario) {
   const reqOptions = {
     method: scenario.method || 'GET',
     headers: {
-      'User-Agent': 'Praman-Enterprise-Agent/2.4 (High-Volume Autonomous Consensus; +https://praman-desk.vercel.app)'
+      'User-Agent': 'Praman-Enterprise-Agent/2.4 (High-Volume Autonomous Consensus; +https://praman-desk-live.vercel.app)'
     },
     signal: AbortSignal.timeout(15000)
   };

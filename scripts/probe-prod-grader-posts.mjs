@@ -4,7 +4,7 @@ const cases = [
   ['cve-lookup', '/api/miner/cve-lookup', { cve_id: 'CVE-2024-3094' }],
   ['url-scan', '/api/miner/url-scan', { url: 'https://paypa1.com/login' }],
 ];
-const base = process.argv[2] || 'https://praman-desk.vercel.app';
+const base = process.argv[2] || 'https://praman-desk-live.vercel.app';
 for (const [name, path, body] of cases) {
   const r = await fetch(base + path, {
     method: 'POST',

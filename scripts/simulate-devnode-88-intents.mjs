@@ -8,7 +8,7 @@
  *
  * Usage:
  *   node scripts/simulate-devnode-88-intents.mjs
- *   node scripts/simulate-devnode-88-intents.mjs --base https://praman-desk.vercel.app
+ *   node scripts/simulate-devnode-88-intents.mjs --base https://praman-desk-live.vercel.app
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -234,7 +234,7 @@ const INTENT_SUITES = {
     { name: 'Inline v=spf1 +all DMARC none', params: { query: 'Audit email config: v=spf1 +all; v=DMARC1; p=none; rua=mailto:sec@acme.org' }, check: j => j.ok === true && j.verdict === 'HARDENING_NEEDED' && j.signals?.includes('PERMISSIVE_SPF_ALL') }
   ],
   THREAT_IP_REPUTATION_GENERAL: [{ name: '1.1.1.1 benign', params: { ip: '1.1.1.1' }, check: j => j.ok === true }],
-  URL_SAFE_GENERAL: [{ name: 'https://praman-desk.vercel.app safe', params: { url: 'https://praman-desk.vercel.app' }, check: j => j.ok === true }],
+  URL_SAFE_GENERAL: [{ name: 'https://praman-desk-live.vercel.app safe', params: { url: 'https://praman-desk-live.vercel.app' }, check: j => j.ok === true }],
   MALWARE_DETECTION_HASH: [{ name: 'empty sha256 safe/clean', params: { hash: 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855' }, check: j => j.ok === true }],
   VULNERABILITY_TRIAGE_GENERAL: [{ name: 'CVE-2024-3094 triage', params: { cveId: 'CVE-2024-3094' }, check: j => j.ok === true }],
   API_HEALTH_CHECK_GENERAL: [

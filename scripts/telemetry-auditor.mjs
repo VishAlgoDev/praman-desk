@@ -6,7 +6,7 @@ import { performance } from 'node:perf_hooks';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.resolve(__dirname, '..');
 const auditLogPath = path.join(rootDir, 'evidence', 'organic-workflow-audit-log.json');
-const PROD_BASE = 'https://praman-desk.vercel.app';
+const PROD_BASE = 'https://praman-desk-live.vercel.app';
 const DEVNODE_API = 'https://devnode.telegraphprotocol.com/api/miners';
 const TARGET_MINER_ID = '6163';
 const PREVIOUS_MINER_ID = '6137';
@@ -190,7 +190,7 @@ async function runAudit() {
   }
 
   // 3. Probe Warm Endpoints
-  console.log('Probing warm execution & edge routing on praman-desk.vercel.app across 10 endpoints...');
+  console.log('Probing warm execution & edge routing on praman-desk-live.vercel.app across 10 endpoints...');
   const probeResults = await probeWarmEndpoints();
   const probeLatencies = probeResults.filter(p => p.success).map(p => p.durationMs);
   const probePercentiles = computeLatencyPercentiles(probeLatencies);

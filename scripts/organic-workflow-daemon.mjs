@@ -8,7 +8,7 @@ const rootDir = path.resolve(__dirname, '..');
 const evidenceDir = path.join(rootDir, 'evidence');
 fs.mkdirSync(evidenceDir, { recursive: true });
 
-const PROD_BASE = process.env.PRAMAN_BASE_URL || 'https://praman-desk.vercel.app';
+const PROD_BASE = process.env.PRAMAN_BASE_URL || 'https://praman-desk-live.vercel.app';
 const LOG_FILE = path.join(evidenceDir, 'organic-workflow-audit-log.json');
 
 // Authentic dataset of real-world corporate, compliance, and energy scenarios
@@ -393,7 +393,7 @@ async function executeSingleWorkflow(scenario, index, total) {
   let reqOptions = {
     method: scenario.method || 'GET',
     headers: {
-      'User-Agent': 'Praman-Enterprise-Agent/2.4 (Ecosystem Workflow Consensus; +https://praman-desk.vercel.app)'
+      'User-Agent': 'Praman-Enterprise-Agent/2.4 (Ecosystem Workflow Consensus; +https://praman-desk-live.vercel.app)'
     },
     signal: AbortSignal.timeout(15000)
   };

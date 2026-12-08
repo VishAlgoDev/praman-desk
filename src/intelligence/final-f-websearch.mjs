@@ -4,6 +4,8 @@
  * Sources of evidence (all keyless): Gemini with Google Search grounding (when GEMINI_API_KEY / LLM_API_KEY is present),
  * Wikipedia search + MediaWiki revision API, Stack Exchange, Google News RSS. Degrades to deterministic sentence ranking.
  */
+import { answerTelegraphKnowledge } from './telegraph-knowledge.mjs';
+
 const UA = { 'User-Agent': 'PramanMiner/1.0 (https://praman-desk-live.vercel.app)' };
 const STOP = new Set('a an the of in on at to for from by with and or is are was were be been being what which who whom whose when where why how does do did can could should would will may might must it its this that these those as about into over under than then there their them they you your we our i me my give find tell please clear short description named name include included using use'.split(' '));
 
@@ -221,6 +223,14 @@ function shape(q, verdict, answer, sources, confidence, found) {
 export async function answerWebSearch(params = {}, baseFn = null) {
   const q = String(params.question || params.query || params.prompt || params.text || params.q || '').trim();
   if (!q) return baseFn ? baseFn(params) : shape('', 'No query', 'No search query was provided. Send the question as ?question= or ?query=.', [], 0, false);
+
+  if (/\b(?:telegraph\s+protocol|anjoman\.ai|devnode\.telegraphprotocol)\b/i.test(q)) {
+    const tk = await answerTelegraphKnowledge({ question: q });
+    if (tk?.ok && tk.answer) {
+      const srcs = (tk.sources || []).map(u => ({ title: new URL(u).hostname.replace(/^www\./, ''), url: u }));
+      return { ...tk, ...shape(q, 'Found', tk.answer, srcs, tk.confidence ?? 0.9, true), sources: tk.sources };
+    }
+  }
 
   // Live-data questions (weather, spot price) and mining-survey dossiers stay with the specialised base handler.
   const live = /\b(?:weather|temperature|forecast)\b|\b(?:price|spot|trading at|worth)\b.*\b(?:btc|bitcoin|eth|ethereum|sol|solana|bnb|xrp|doge|ada|avax)\b|\b(?:btc|bitcoin|eth|ethereum|sol|solana|bnb|xrp|doge|ada|avax)\b.*\b(?:price|spot|trading at)\b/i.test(q);

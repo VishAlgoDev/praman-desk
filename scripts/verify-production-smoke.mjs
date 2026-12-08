@@ -1,9 +1,9 @@
 /**
- * Post-deploy smoke against https://praman-desk.vercel.app (exit 0 = all pass).
+ * Post-deploy smoke against https://praman-desk-live.vercel.app (exit 0 = all pass).
  */
 import { readFileSync } from 'node:fs';
 const ACTIVE_REG_ID = Number(JSON.parse(readFileSync(new URL('../evidence/miner-registration-live.json', import.meta.url), 'utf8')).registrationId);
-const BASE = process.env.PRAMAN_PROD_URL || 'https://praman-desk.vercel.app';
+const BASE = process.env.PRAMAN_PROD_URL || 'https://praman-desk-live.vercel.app';
 
 const checks = [
   { path: '/', expect: 200 },

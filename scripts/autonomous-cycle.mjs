@@ -7,7 +7,7 @@ const rootDir = path.resolve(__dirname, '..');
 const scratchDir = path.join(rootDir, 'scratch');
 const statePath = path.join(scratchDir, 'autonomous-state.json');
 
-const PROD_BASE = process.env.PRAMAN_BASE_URL || 'https://praman-desk.vercel.app';
+const PROD_BASE = process.env.PRAMAN_BASE_URL || 'https://praman-desk-live.vercel.app';
 const DEVNODE_BASE = 'https://devnode.telegraphprotocol.com';
 const GITHUB_REPO = 'VishAlgoDev/praman-desk';
 

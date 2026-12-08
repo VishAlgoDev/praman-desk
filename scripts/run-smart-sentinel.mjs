@@ -23,10 +23,10 @@ async function executeSentinelCycle() {
 
   // Step 2: Probe production endpoints
   const endpoints = [
-    'https://praman-desk.vercel.app',
-    'https://praman-desk.vercel.app/api/mcp',
-    'https://praman-desk.vercel.app/api/miner/vendor-verify?name=Siemens%20AG',
-    'https://praman-desk.vercel.app/api/miner/sanctions-screen?name=Siemens%20AG'
+    'https://praman-desk-live.vercel.app',
+    'https://praman-desk-live.vercel.app/api/mcp',
+    'https://praman-desk-live.vercel.app/api/miner/vendor-verify?name=Siemens%20AG',
+    'https://praman-desk-live.vercel.app/api/miner/sanctions-screen?name=Siemens%20AG'
   ];
 
   const probeResults = [];
@@ -36,7 +36,7 @@ async function executeSentinelCycle() {
       const res = await fetch(url, { signal: AbortSignal.timeout(15000) });
       const lat = Date.now() - start;
       probeResults.push({ url, status: res.status, latencyMs: lat, ok: res.ok });
-      console.log(`   ✓ Probed ${url.split('?')[0].replace('https://praman-desk.vercel.app', '') || '/'} -> HTTP ${res.status} (${lat}ms)`);
+      console.log(`   ✓ Probed ${url.split('?')[0].replace('https://praman-desk-live.vercel.app', '') || '/'} -> HTTP ${res.status} (${lat}ms)`);
     } catch (err) {
       probeResults.push({ url, status: 0, error: err.message, ok: false });
       console.log(`   ✗ Probed ${url} -> ERROR: ${err.message}`);

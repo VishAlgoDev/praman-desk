@@ -56,14 +56,14 @@ async function runHealthCheck() {
 
   // 4. Live Vercel Production Deployment
   try {
-    const corp = await fetch('https://praman-desk.vercel.app/api/miner/corporate-registry?query=Is%20Siemens%20AG%20an%20active%20company%20in%20Germany%3F').then(r => r.json());
-    const reg = await fetch('https://praman-desk.vercel.app/api/miner/regulatory-filing?query=How%20many%20Federal%20Register%20documents%20mention%20Boeing%20in%20the%20last%2012%20months%3F').then(r => r.json());
+    const corp = await fetch('https://praman-desk-live.vercel.app/api/miner/corporate-registry?query=Is%20Siemens%20AG%20an%20active%20company%20in%20Germany%3F').then(r => r.json());
+    const reg = await fetch('https://praman-desk-live.vercel.app/api/miner/regulatory-filing?query=How%20many%20Federal%20Register%20documents%20mention%20Boeing%20in%20the%20last%2012%20months%3F').then(r => r.json());
     
     const corpOk = corp.found === true && corp.legal_name === 'Siemens Aktiengesellschaft';
     const regOk = reg.found === true && reg.filing_count === 188;
 
     if (corpOk && regOk) {
-      console.log('\n✅ 4. Live Vercel Production (https://praman-desk.vercel.app): HEALTHY');
+      console.log('\n✅ 4. Live Vercel Production (https://praman-desk-live.vercel.app): HEALTHY');
       console.log('   - Corporate Registry NL Query: Siemens AG -> ' + corp.legal_name + ' (' + corp.registration_id + ') [OK]');
       console.log('   - Federal Register NL Query: Boeing 12m -> ' + reg.filing_count + ' filings [OK]');
     } else {

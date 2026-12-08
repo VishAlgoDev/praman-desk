@@ -17,7 +17,7 @@
 import { writeFileSync, existsSync, readFileSync } from 'fs';
 import { createHash } from 'crypto';
 
-const PRAMAN_BASE = 'https://praman-desk.vercel.app';
+const PRAMAN_BASE = 'https://praman-desk-live.vercel.app';
 
 // ─── Ground-Truth Test Cases ──────────────────────────────────────────────────
 // Each case has: question, intent, ground_truth (what correct answer MUST include),
@@ -266,7 +266,7 @@ const markdown = `# Praman Desk vs Frontier Foundation Models: Empirical Halluci
 
 > **Run Date**: ${runDate}
 > **Standard**: Ground truth verified against GLEIF, OFAC SDN, Sepolia Etherscan, and live exchange tickers
-> **Praman Desk Environment**: Live production deployment on [praman-desk.vercel.app](https://praman-desk.vercel.app) (Devnode Miner ID: 6164)
+> **Praman Desk Environment**: Live production deployment on [praman-desk-live.vercel.app](https://praman-desk-live.vercel.app) (Devnode Miner ID: 6164)
 
 ## Summary Scores
 

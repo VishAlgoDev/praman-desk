@@ -3,7 +3,7 @@ import { performance } from 'node:perf_hooks';
 const ROUTES = ['/', '/desks', '/verify', '/docs', '/roadmap'];
 
 async function checkFrontend() {
-  const baseUrl = process.env.PRAMAN_BASE_URL || 'https://praman-desk.vercel.app';
+  const baseUrl = process.env.PRAMAN_BASE_URL || 'https://praman-desk-live.vercel.app';
   console.log(`Checking multi-page frontend at: ${baseUrl}...`);
   const seenAssets = new Set();
 

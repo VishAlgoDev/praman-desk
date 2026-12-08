@@ -5,7 +5,7 @@
  * Usage: node scripts/prod-sweep.mjs [base]
  */
 import fs from 'node:fs';
-const BASE = process.argv[2] || 'https://praman-desk.vercel.app';
+const BASE = process.argv[2] || 'https://praman-desk-live.vercel.app';
 const rows = fs.readFileSync('scratch/grader-calls.jsonl', 'utf8').split(/\n/).filter(Boolean).map(l => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean).reverse();
 const seen = new Set();
 const pick = rows.filter(r => { const p = r.url.split('?')[0]; if (seen.has(p)) return false; seen.add(p); return true; });

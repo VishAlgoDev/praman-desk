@@ -39,7 +39,7 @@ const TEST_QUERIES = [
   { intent: 'URL_SCAN_VERDICT', path: '/api/miner/url-scan?url=https%3A%2F%2Funiswap.org', check: j => j.ok === true && typeof j.safe === 'boolean' && j.safe === true },
   { intent: 'THREAT_INTELLIGENCE_INDICATOR', path: '/api/miner/threat-intel?indicator=FnvLGtucz4E1ppJHRTev6Qv4X7g8Pw6WPStHCcbAKbfx', check: j => j.ok === true && j.malicious === true },
   { intent: 'TRANSACTION_RISK_GENERAL', path: '/api/miner/transaction-risk?transaction=0x976d78bb84e2f9ff131ae137646f3faa2640a81b7b77c7829feb222f1eb27f13&chain=sepolia', check: j => j.ok === true && ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'].includes(j.risk_level) && typeof j.risk_score === 'number' },
-  { intent: 'SSL_VERIFICATION_CERT', path: '/api/miner/ssl-verify?host=praman-desk.vercel.app', check: j => j.ok === true && j.certificate_valid === true },
+  { intent: 'SSL_VERIFICATION_CERT', path: '/api/miner/ssl-verify?host=praman-desk-live.vercel.app', check: j => j.ok === true && j.certificate_valid === true },
   { intent: 'CVE_LOOKUP_CVSS', path: '/api/miner/cve-lookup?cve_id=CVE-2024-3094', check: j => j.ok === true && Number(j.cvss_score) >= 9 && j.severity === 'CRITICAL' },
   { intent: 'SHIPMENT_DELAY_RISK_GENERAL', path: '/api/miner/shipment-delay?shipment=Shanghai%20to%20Los%20Angeles%20container%20vessel', check: j => j.ok === true && ['low', 'moderate', 'high', 'severe'].includes(j.risk_level) && typeof j.delay_probability === 'number' },
   { intent: 'IP_GEOLOCATION_GENERAL', path: '/api/miner/ip-geolocation?ip=8.8.8.8', check: j => j.ok === true && /United States/i.test(String(j.country || '')) && typeof j.latitude === 'number' },

@@ -1,4 +1,4 @@
-const BASE_URL = (process.env.BASE_URL || 'https://praman-desk.vercel.app').replace(/\/+$/, '');
+const BASE_URL = (process.env.BASE_URL || 'https://praman-desk-live.vercel.app').replace(/\/+$/, '');
 const ADAPTER_URL = process.env.WASM_RUNNABLE_URL || 'https://sport-mill-since-link.trycloudflare.com';
 
 async function deepProbe() {

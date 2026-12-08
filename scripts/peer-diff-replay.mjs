@@ -9,7 +9,7 @@
 import fs from 'node:fs';
 
 const arg = (k, d) => { const i = process.argv.indexOf(`--${k}`); return i > 0 ? process.argv[i + 1] : d; };
-const BASE = arg('base', 'https://praman-desk.vercel.app');
+const BASE = arg('base', 'https://praman-desk-live.vercel.app');
 const ONLY = (arg('only', '') || '').split(',').filter(Boolean);
 const PER = Number(arg('per', '2'));
 const NPEERS = Number(arg('peers', '2'));

@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const PROD_BASE = process.env.PRAMAN_BASE_URL || 'https://praman-desk.vercel.app';
+const PROD_BASE = process.env.PRAMAN_BASE_URL || 'https://praman-desk-live.vercel.app';
 
 const TEST_MATRIX = [
   {
@@ -154,7 +154,7 @@ async function runVerification() {
     const opts = {
       method: item.method,
       headers: {
-        'User-Agent': 'Praman-Enterprise-Agent/2.4 (Schema-Conformance-Auditor; +https://praman-desk.vercel.app)',
+        'User-Agent': 'Praman-Enterprise-Agent/2.4 (Schema-Conformance-Auditor; +https://praman-desk-live.vercel.app)',
         ...(item.body ? { 'Content-Type': 'application/json' } : {})
       },
       body: item.body ? JSON.stringify(item.body) : undefined
