@@ -58,12 +58,12 @@ jobs:
       - name: Run Adversarial Endpoint & Chrysolite Regression Suite
         run: node scripts/test-endpoints-local.mjs
 
-      - name: Probe Live Production Endpoints (https://praman-desk.vercel.app)
+      - name: Probe Live Production Endpoints (https://praman-desk-live.vercel.app)
         run: |
           node -e '
             const assert = require("node:assert/strict");
             (async () => {
-              const base = "https://praman-desk.vercel.app";
+              const base = "https://praman-desk-live.vercel.app";
               const health = await fetch(base + "/api/health").then(r => r.json());
               assert.equal(health.ok, true, "health.ok");
               const biz = await fetch(base + "/api/business").then(r => r.json());
