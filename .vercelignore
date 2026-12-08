@@ -17,3 +17,6 @@ eval-data
 *.bak*
 examples/minds-spend-guard/test-bundles
 .archify
+scratch
+.agents
+.tmp-esbuild
