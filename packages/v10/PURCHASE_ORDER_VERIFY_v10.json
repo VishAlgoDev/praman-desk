@@ -1,0 +1,60 @@
+{
+  "ok": true,
+  "intent": "PURCHASE_ORDER_VERIFY",
+  "class": "judgment",
+  "foundation_hash": "ec915083f2861de46875bfafee1a9c93070d81d71a91cb22689a4adb4705b726",
+  "engine_hash": "7927d9c857e575ac21b3f2a7b6d5b2fa0d1af8f2c8dd68ef75078ff56ef9a5e8",
+  "tokenizer_hash": "8bfb874b90f3b3ea9481289bf351eef77462f0935f526ea107f53789708cc5d4",
+  "val_accuracy": 1.0,
+  "val_loss": 0.001554,
+  "verdict": "PASS",
+  "keccak256": "0x88f55daa18294f6eb3d40a991f3efe5a6435c27d28c41869e779979524521bda",
+  "sha256": "6fb82422d02ac32952c7a276bfd0ea9ac47bf76fa7b04a8da5eea9544cfcc203",
+  "build": {
+    "intent": "PURCHASE_ORDER_VERIFY",
+    "class": "judgment",
+    "keccak256": "0x88f55daa18294f6eb3d40a991f3efe5a6435c27d28c41869e779979524521bda",
+    "sha256": "6fb82422d02ac32952c7a276bfd0ea9ac47bf76fa7b04a8da5eea9544cfcc203",
+    "bytes": 3162928,
+    "package_path": "/tmp/v10_minicheck/packages/PURCHASE_ORDER_VERIFY_v10.safetensors",
+    "manifest_path": "/tmp/v10_minicheck/packages/PURCHASE_ORDER_VERIFY_v10.safetensors.manifest.json",
+    "score_hex": "0xbfc58c9b",
+    "manifest": {
+      "schema": 1,
+      "builder": "github.com/telegraphprotocol/telegraph-wasm-baseline/cmd/adapterbuild",
+      "builder_version": "adapterbuild/2 702b82c89e62+dirty",
+      "intent": "PURCHASE_ORDER_VERIFY",
+      "class": "judgment",
+      "abi": "lora-v2",
+      "foundation": {
+        "hash": "ec915083f2861de46875bfafee1a9c93070d81d71a91cb22689a4adb4705b726",
+        "version": "minicheck-deberta-v3-large"
+      },
+      "tokenizer_hash": "8bfb874b90f3b3ea9481289bf351eef77462f0935f526ea107f53789708cc5d4",
+      "rank": 8,
+      "alpha": 16,
+      "target_modules": [
+        "attn.query",
+        "attn.value"
+      ],
+      "max_tokens": 512,
+      "tensors": 98,
+      "delta_bytes": 3153928,
+      "package": {
+        "file": "PURCHASE_ORDER_VERIFY_v10.safetensors",
+        "sha256": "6fb82422d02ac32952c7a276bfd0ea9ac47bf76fa7b04a8da5eea9544cfcc203",
+        "bytes": 3162928
+      },
+      "keccak256": "0x88f55daa18294f6eb3d40a991f3efe5a6435c27d28c41869e779979524521bda",
+      "verification": {
+        "stage1": true,
+        "loaded": true,
+        "score_hex": "0xbfc58c9b",
+        "repeats": 2,
+        "seconds": "14.642",
+        "input": "provided-or-smoke"
+      },
+      "built_at": "2026-12-08T10:40:12Z"
+    }
+  }
+}

@@ -404,17 +404,23 @@ function buildInvoicePairs(vendors, count, prefix) {
       ? `Three-way tie-out finds overbilling: ${accepted} accepted units * USD ${unit.toFixed(2)} + ${taxPct}% tax = USD ${expectedTotal.toFixed(2)}, leaving USD ${diff.toFixed(2)} discrepancy vs billed USD ${billedTotal.toFixed(2)}.`
       : `Three-way tie-out reconciles cleanly: ${accepted} accepted units * USD ${unit.toFixed(2)} + ${taxPct}% tax equals USD ${expectedTotal.toFixed(2)} matching billed USD ${billedTotal.toFixed(2)} with 0.00 variance.`;
 
+    const mismatchAcc = isDiscrepancy ? accepted : Math.max(2, qty - randInt(4, 20));
+    const mismatchExp = isDiscrepancy
+      ? expectedTotal
+      : Number((mismatchAcc * unit * (1 + taxPct / 100)).toFixed(2));
+    const mismatchDiff = Number(Math.abs(billedTotal - mismatchExp).toFixed(2));
+
     const mismatchView = {
       tag: 'DISCREPANCY / HOLD',
       verdict: 'DISCREPANCY_HOLD',
       ref: inv,
-      headline: `Ledger Reconcile (${inv}): DISCREPANCY - Shortfall USD ${diff.toFixed(2)}`,
+      headline: `Ledger Reconcile (${inv}): DISCREPANCY - Shortfall USD ${mismatchDiff.toFixed(2)}`,
       bullets: [
-        `Billed ${qty} units (USD ${billedTotal.toFixed(2)}) exceeds ${accepted} accepted units (USD ${expectedTotal.toFixed(2)})`,
-        `Vendor ${vendor} invoice has USD ${diff.toFixed(2)} unverified overcharge`,
-        `Action: Prorate release to USD ${expectedTotal.toFixed(2)} and refund discrepancy`
+        `Billed ${qty} units (USD ${billedTotal.toFixed(2)}) exceeds ${mismatchAcc} accepted units (USD ${mismatchExp.toFixed(2)})`,
+        `Vendor ${vendor} invoice has USD ${mismatchDiff.toFixed(2)} unverified overcharge`,
+        `Action: Prorate release to USD ${mismatchExp.toFixed(2)} and refund discrepancy`
       ],
-      prose: `${inv} against ${po} has a USD ${diff.toFixed(2)} discrepancy (${qty} billed vs ${accepted} accepted); hold overcharge and prorate to USD ${expectedTotal.toFixed(2)}.`
+      prose: `${inv} against ${po} has a USD ${mismatchDiff.toFixed(2)} discrepancy (${qty} billed vs ${mismatchAcc} accepted); hold overcharge and prorate to USD ${mismatchExp.toFixed(2)}.`
     };
     const matchView = {
       tag: 'RECONCILED / EXACT',

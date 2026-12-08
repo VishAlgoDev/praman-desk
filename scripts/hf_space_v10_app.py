@@ -114,8 +114,7 @@ def ensure_setup():
             for key in ("train", "val"):
                 fn = spec[key]
                 dest = DATA_DIR / fn
-                if not dest.exists():
-                    urllib.request.urlretrieve(f"{DS_BASE}/{fn}", str(dest))
+                urllib.request.urlretrieve(f"{DS_BASE}/{fn}", str(dest))
             pkg_p = PKG_DIR / f"{ik}_v10.safetensors"
             meta_p = PKG_DIR / f"{ik}_v10.json"
             if not pkg_p.exists():
@@ -170,7 +169,7 @@ def ensure_runner(intent_key: str) -> int:
     raise TimeoutError(f"adapterexec failed to bind {port} for {intent_key}")
 
 
-@spaces.GPU(duration=120)
+@spaces.GPU(duration=90)
 def gpu_train_one(intent_key: str) -> dict:
     import traceback
     intent_key = intent_key.upper().removesuffix("_V10")
