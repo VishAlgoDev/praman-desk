@@ -28,30 +28,67 @@ function parseTarget(params) {
   return { q, domain, company };
 }
 
+const B2B_LEGAL_STOP = /\b(?:designated|activity|public|limited|aktiengesellschaft|incorporated|corporation|company|holdings?|group|gmbh|inc|corp|ltd|llc|llp|plc|ag|se|sa|nv|bv|dac|oy|sro|pvt|pte|apS|the|and|of)\b/gi;
+function sigTokens(name) {
+  return String(name || '')
+    .toLowerCase()
+    .replace(B2B_LEGAL_STOP, ' ')
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .split(/\s+/)
+    .filter(w => w.length >= 2);
+}
+
+function isPlausibleGleifMatch(targetName, candidateName) {
+  if (!targetName || !candidateName) return false;
+  if (/\b(?:401\(k\)|pension|master\s+trust|capital\s+management)\b/i.test(candidateName) && !/\b(?:pension|trust|capital)\b/i.test(targetName)) {
+    return false;
+  }
+  const t = sigTokens(targetName);
+  const c = sigTokens(candidateName);
+  if (!t.length || !c.length) return false;
+  if (!c.includes(t[0])) return false;
+  const matched = t.filter(w => c.includes(w));
+  return matched.length === t.length || (matched.length >= 2 && matched.length / t.length >= 0.66);
+}
+
 async function wikidataCompany(domain, company) {
   const root = domain ? domain.split('.').slice(-2, -1)[0] || domain.split('.')[0] : '';
+  const rootBrand = root.replace(/(?:group|global|corp|inc|holdings?|intl|international)$/i, '');
   const cleanCo = clean(company)
     .replace(/\b(?:Designated Activity Company|Public Limited Company|Aktiengesellschaft|Incorporated|Corporation|Company|Limited|Holdings?|Group|GmbH|Inc|Corp|Ltd|LLC|LLP|PLC|AG|SE|SA|NV|B\.?V\.?|DAC)\b\.?/gi, '')
     .replace(/[.,]+$/g, '')
     .replace(/\s+/g, ' ')
     .trim();
-  const terms = [...new Set([root, root.replace(/(?:group|global|corp|inc|holdings?|intl|international)$/i, ''), company, cleanCo].filter(t => t && t.length > 2))];
+  const terms = [...new Set([root, rootBrand, company, cleanCo].filter(t => t && t.length > 2))];
   const ids = [];
-  const searches = await Promise.all(terms.map(t => getJson(`https://www.wikidata.org/w/api.php?action=wbsearchentities&search=${encodeURIComponent(t)}&language=en&type=item&limit=8&format=json&origin=*`)));
+  const srDomainIds = new Set();
+  const [searches, srDomain] = await Promise.all([
+    Promise.all(terms.map(t => getJson(`https://www.wikidata.org/w/api.php?action=wbsearchentities&search=${encodeURIComponent(t)}&language=en&type=item&limit=8&format=json&origin=*`))),
+    domain ? getJson(`https://www.wikidata.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(domain)}&srlimit=5&format=json&origin=*`) : Promise.resolve(null)
+  ]);
+  for (const r of srDomain?.query?.search || []) {
+    if (r?.title && /^Q\d+$/.test(r.title)) {
+      srDomainIds.add(r.title);
+      if (!ids.includes(r.title)) ids.push(r.title);
+    }
+  }
   for (const s of searches) for (const r of s?.search || []) if (!ids.includes(r.id)) ids.push(r.id);
   if (!ids.length) return null;
-  const j = await getJson(`https://www.wikidata.org/w/api.php?action=wbgetentities&ids=${ids.slice(0, 12).join('|')}&props=claims|labels|descriptions|sitelinks&languages=en&sitefilter=enwiki&format=json&origin=*`);
+  const j = await getJson(`https://www.wikidata.org/w/api.php?action=wbgetentities&ids=${ids.slice(0, 14).join('|')}&props=claims|labels|descriptions|sitelinks&languages=en&sitefilter=enwiki&format=json&origin=*`);
   const ents = Object.values(j?.entities || {});
   const norm = u => String(u || '').toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/[/?#].*$/, '');
   const firstToken = (cleanCo || company || '').toLowerCase().split(/\s+/).find(w => w.length > 2) || '';
   let best = null;
   for (const e of ents) {
     const sites = claim(e, 'P856').map(norm);
-    const siteHit = domain && sites.some(s => s === domain || s.endsWith('.' + domain) || domain.endsWith('.' + s));
+    const exactSiteHit = domain && sites.some(s => s === domain || s.endsWith('.' + domain) || domain.endsWith('.' + s));
+    const stemSiteHit = Boolean(domain && rootBrand.length >= 4 && srDomainIds.has(e.id) && sites.some(s => s.split('.')[0] === rootBrand || s.includes(rootBrand)));
+    const siteHit = Boolean(exactSiteHit || stemSiteHit);
     const isOrg = claim(e, 'P31').some(v => ['Q4830453', 'Q783794', 'Q891723', 'Q6881511', 'Q43229', 'Q1664720', 'Q167037', 'Q1058914', 'Q5621421', 'Q1589009', 'Q870', 'Q2085381', 'Q249556', 'Q46970', 'Q18388277'].includes(entId(v))) || claim(e, 'P1278').length || claim(e, 'P452').length || (claim(e, 'P856').length && claim(e, 'P749').length);
     const lbl = String(e.labels?.en?.value || '').toLowerCase();
     const nameHit = (company && lbl.includes(company.toLowerCase().split(/\s+/)[0])) || (firstToken && lbl.includes(firstToken));
-    const score = (siteHit ? 10 : 0) + (isOrg ? 2 : 0) + (nameHit ? 3 : 0) + (claim(e, 'P1278').length ? 1 : 0);
+    const srBonus = srDomainIds.has(e.id) && isOrg ? 4 : 0;
+    const score = (exactSiteHit ? 10 : stemSiteHit ? 9 : 0) + (isOrg ? 2 : 0) + (nameHit ? 3 : 0) + (claim(e, 'P1278').length ? 1 : 0) + srBonus;
     if (score > 0 && (!best || score > best.score)) best = { e, score, siteHit };
   }
   if (!best || (!best.siteHit && best.score < 4)) return null;
@@ -167,16 +204,17 @@ export async function enrichB2BDirect(params = {}, baseFn = null) {
   const wiki = e?.sitelinks?.enwiki?.title ? `https://en.wikipedia.org/wiki/${encodeURIComponent(e.sitelinks.enwiki.title.replace(/ /g, '_'))}` : null;
 
   const parts = [];
-  const legalName = gl?.legal_name || base?.legal_entity || null;
+  const baseEntityMatchesTarget = Boolean(base?.legal_entity && isPlausibleGleifMatch(company || name, base.legal_entity));
+  const legalName = gl?.legal_name || (baseEntityMatchesTarget ? base.legal_entity : null);
   const nameKey = s => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-  const registryNameMatch = Boolean(gl && company && (nameKey(gl.legal_name).includes(nameKey(company).slice(0, 12)) || nameKey(company).includes(nameKey(gl.legal_name).slice(0, 12))));
-  const inactive = Boolean(gl && /INACTIVE|RETIRED|LAPSED|DUPLICATE/i.test(`${gl.status} ${gl.registration_status}`));
+  const registryNameMatch = Boolean(gl && company && (isPlausibleGleifMatch(company, gl.legal_name) || nameKey(gl.legal_name).includes(nameKey(company).slice(0, 12)) || nameKey(company).includes(nameKey(gl.legal_name).slice(0, 12))));
+  const inactive = Boolean(gl && /INACTIVE|DISSOLVED|LIQUIDATED/i.test(String(gl.status || '')));
   if (wd) parts.push(`${domain ? `${domain} belongs to ` : ''}${name}${desc ? `, ${desc}` : ''}.`);
   else if (gl && registryNameMatch) parts.push(`${/^\s*(?:is|does|can)\b|\breal\b|\bexist/i.test(q) ? (inactive ? 'Yes, it is a registered legal entity, but it is no longer active. ' : 'Yes, it is a registered legal entity. ') : ''}${gl.legal_name} is recorded in the GLEIF registry.`);
   else parts.push(`No Wikidata or registry record confirms which company owns ${domain || company}.`);
   if (gl && (wd || registryNameMatch)) parts.push(`Legal entity: ${gl.legal_name} (LEI ${gl.lei}, LEI registration ${String(gl.registration_status || 'n/a').toLowerCase()}, entity status ${String(gl.status || 'n/a').toLowerCase()}, jurisdiction ${gl.jurisdiction}${gl.business_id ? `, registry business ID ${gl.business_id}` : ''}).`);
-  else if (base?.found && base.legal_entity) parts.push(`Closest GLEIF legal entity: ${base.legal_entity}${base.lei ? ` (LEI ${base.lei})` : ''}${base.jurisdiction ? `, jurisdiction ${base.jurisdiction}` : ''}; this match is by name only and is not confirmed to be the company that owns ${domain || 'the domain'}.`);
-  else parts.push('No GLEIF legal-entity record could be tied to this company, so the legal entity name and LEI are not verified.');
+  else if (base?.found && base.legal_entity && baseEntityMatchesTarget) parts.push(`Closest GLEIF legal entity: ${base.legal_entity}${base.lei ? ` (LEI ${base.lei})` : ''}${base.jurisdiction ? `, jurisdiction ${base.jurisdiction}` : ''}; this match is by name only and is not confirmed to be the company that owns ${domain || 'the domain'}.`);
+  else parts.push('No exact GLEIF legal-entity record matched this specific entity name, so the legal entity name and LEI are omitted.');
   const hqLine = [];
   if (hqWd) hqLine.push(`headquarters ${hqWd}${countryWd ? `, ${countryWd}` : ''} (Wikidata)`);
   if (gl?.hq_address) hqLine.push(`GLEIF headquarters address ${gl.hq_address}`);
@@ -189,6 +227,9 @@ export async function enrichB2BDirect(params = {}, baseFn = null) {
   if (Object.keys(social).length) parts.push(`Social profiles: ${Object.entries(social).map(([k, v]) => `${k} ${v}`).join(', ')}.`);
   if (base?.domain_valid != null && domain) parts.push(`Domain ${domain}: ${base.domain_valid ? 'resolves (RDAP/MX records present)' : 'no RDAP or MX evidence'}.`);
   const missing = [];
+  if (/\b(?:STB|Surface Transportation Board|BTS|Bureau of Transportation Statistics)\b/i.test(q)) {
+    missing.push('period-specific STB Part 1246 / BTS carrier workforce tables (not indexed in Wikidata/GLEIF)');
+  }
   if (!emp) missing.push('employee count');
   if (!industry) missing.push('industry');
   if (!hqWd && !gl?.hq_address) missing.push('headquarters');
@@ -203,7 +244,7 @@ export async function enrichB2BDirect(params = {}, baseFn = null) {
     company_name: name,
     description: desc,
     legal_entity: legalName,
-    lei: gl?.lei || lei || base?.lei || null,
+    lei: gl?.lei || lei || (baseEntityMatchesTarget ? base?.lei : null) || null,
     business_id: gl?.business_id || null,
     entity_status: gl?.status || base?.entity_status || null,
     jurisdiction: gl?.jurisdiction || base?.jurisdiction || null,

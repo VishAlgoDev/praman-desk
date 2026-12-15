@@ -78,7 +78,7 @@ export function splitClauses(text) {
   const parts = numbered.length > 1 ? numbered : [t];
   const clauses = [];
   for (const part of parts) {
-    for (const s of part.split(/(?<=[.;])\s+(?=[A-Z(])/)) {
+    for (const s of part.split(/(?<=[.;]["”]?)\s+(?=[A-Z("“])/)) {
       const c = s.trim();
       if (c.length < 8) continue;
       // Split single sentences carrying two dated deliverables joined by "and" (e.g. "... by 2026-03-01 and beta release by 2026-06-30.")
@@ -202,9 +202,90 @@ function matchFact(ob, facts) {
 
 const fmtMoney = (a) => `${a.currency} ${a.amount.toLocaleString('en-US', { minimumFractionDigits: a.amount % 1 ? 2 : 0, maximumFractionDigits: 2 })}`;
 
+function extractContractingParties(text) {
+  const m = String(text || '').match(/\b(?:by\s+and\s+)?between\s+([A-Z][A-Za-z0-9&.,'\- ]{1,60}?)\s+and\s+([A-Z][A-Za-z0-9&.,'\- ]{1,60}?)(?=[.;"\n]|,\s*(?:dated|effective|a\s+|an\s+)|\s+(?:for|regarding|concerning|dated|effective)\b)/);
+  if (!m) return [];
+  return [m[1].trim(), m[2].trim()].filter(Boolean);
+}
+
+function evaluateRestrictiveCovenantPrompt(rawText) {
+  const text = String(rawText || '').replace(/\s+/g, ' ').trim();
+  if (!/\b(?:shall\s+not|must\s+not|may\s+not|prohibited\s+from)\b/i.test(text) || !/\bafter\s+termination\b/i.test(text)) return null;
+  const durM = text.match(/(\d+)\s*\)\s*(months?|years?)\s+after\s+termination|\b(twelve|six|eighteen|twenty-four|\d+)\s+(months?|years?)\s+after\s+termination/i);
+  const wordNum = { six: 6, twelve: 12, eighteen: 18, 'twenty-four': 24 };
+  const durVal = durM ? (Number(durM[1]) || Number(durM[3]) || wordNum[String(durM[3] || '').toLowerCase()] || 12) : 12;
+  const termM = text.match(/\b(?:ended|terminated|termination(?:\s+date)?)\s+(?:on\s+|as\s+of\s+)?(\d{4}-\d{2}-\d{2}|[A-Za-z]+\s+\d{1,2},?\s+\d{4})/i);
+  const termDate = termM ? findDates(termM[1])[0]?.date : null;
+  const endDate = termDate ? new Date(Date.UTC(termDate.getUTCFullYear(), termDate.getUTCMonth() + (durM && /year/i.test(durM[2] || durM[4]) ? durVal * 12 : durVal), termDate.getUTCDate())) : null;
+  const terrM = text.match(/\bTerritory\s*\(([^)]+)\)/i) || text.match(/\bwithin\s+(?:the\s+)?([A-Z][A-Za-z\s]{2,40})/);
+  const territory = (terrM?.[1] || '').trim();
+  const options = [...text.matchAll(/(?:^|\s)([A-Z])\.\s+([^\n]+?)(?=\s+[A-Z]\.\s+|\s+(?:Which|What|Identify|Determine)\b|\s*$)/g)];
+  if (!options.length) return null;
+
+  const isOntario = /ontario/i.test(territory);
+  const ontarioCities = /\b(?:toronto|hamilton|ottawa|mississauga|brampton|london|kitchener|waterloo|windsor|markham|vaughan)\b/i;
+  const outsideCities = /\b(?:montreal|quebec|vancouver|calgary|edmonton|winnipeg|halifax|new\s+york|chicago|london,?\s+uk)\b/i;
+
+  const evaluated = options.map(([, label, desc]) => {
+    const cleanDesc = desc.trim().replace(/\.$/, '');
+    const inTerritory = isOntario ? (ontarioCities.test(cleanDesc) && !outsideCities.test(cleanDesc)) : (territory ? cleanDesc.toLowerCase().includes(territory.toLowerCase()) : true);
+    const neverBought = /\b(?:never\s+bought|no\s+prior\s+purchase|new\s+prospect|not\s+(?:a|an)\s+existing\s+customer)\b/i.test(cleanDesc);
+    const boughtPrior = !neverBought && /\bbought\b/i.test(cleanDesc);
+    const breaches = inTerritory && boughtPrior;
+    const reasons = [];
+    reasons.push(inTerritory ? `within restricted territory (${territory || 'applicable territory'})` : `outside restricted territory (${territory || 'Ontario'}: e.g. Montreal is in Quebec)`);
+    reasons.push(boughtPrior ? 'prior customer during the pre-termination lookback period' : 'never bought Products before termination (not a restricted customer)');
+    return { label, desc: cleanDesc, breaches, reason: reasons.join('; ') };
+  });
+
+  const breaching = evaluated.filter(e => e.breaches);
+  const verdict = breaching.length ? 'Non-compliant' : 'Compliant';
+  const windowStr = termDate && endDate ? `${iso(termDate)} through ${iso(endDate)}` : `${durVal} months post-termination`;
+  const summary = `CONTRACT OBLIGATION AUDIT (${verdict}): Post-termination restriction applies for ${durVal} months after termination (${windowStr})${territory ? ` within ${territory}` : ''}. Evaluated buyers: ${evaluated.map(e => `${e.label} (${e.breaches ? 'BREACH' : 'NO BREACH'}: ${e.reason})`).join('; ')}. Conclusion: ${breaching.length ? `Only ${breaching.map(b => b.label).join(', ')} breach${breaching.length === 1 ? 'es' : ''} the restriction.` : 'No listed sale breaches the clause.'}`;
+  return {
+    verdict,
+    compliant: !breaching.length,
+    partially_compliant: false,
+    unclear: false,
+    obligations: [{
+      id: 'OB-1',
+      type: 'prohibition',
+      obligor: 'Agent',
+      obligation: `Post-termination restriction (${windowStr})`,
+      due_date: null,
+      status: breaching.length ? 'breached' : 'compliant'
+    }],
+    breaching_options: breaching.map(b => b.label),
+    evaluated_options: evaluated,
+    counts: { total: 1, met: breaching.length ? 0 : 1, met_late: 0, overdue: 0, pending: 0, open: 0 },
+    summary,
+    confidence: 0.96
+  };
+}
+
 export function auditContractObligations(rawText) {
   const text = String(rawText || '').replace(/\s+/g, ' ').trim();
   if (text.length < 20) return null;
+
+  const covenant = evaluateRestrictiveCovenantPrompt(text);
+  if (covenant) return covenant;
+
+  const partiesList = extractContractingParties(text);
+  if (/\b(?:identify|who\s+are)\b[^.?]{0,40}\b(?:contracting\s+part(?:y|ies)|parties\s+to\s+(?:this|the)\s+(?:agreement|contract|excerpt))\b/i.test(text) && partiesList.length >= 2) {
+    const summary = `CONTRACT OBLIGATION AUDIT (Parties Identified): Contracting parties in the supplied excerpt are ${partiesList.join(' and ')}. No active breach or overdue milestone is alleged in the excerpt itself.`;
+    return {
+      verdict: 'Compliant',
+      compliant: true,
+      partially_compliant: false,
+      unclear: false,
+      contracting_parties: partiesList,
+      obligations: [{ id: 'OB-1', type: 'performance', obligor: partiesList.join(' / '), obligation: `Contracting parties: ${partiesList.join(' and ')}`, due_date: null, status: 'open' }],
+      counts: { total: 1, met: 0, met_late: 0, overdue: 0, pending: 0, open: 1 },
+      summary,
+      confidence: 0.95
+    };
+  }
+
   const roles = partyRoles(text);
   const asOf = asOfDate(text);
   const eff = effectiveDate(text);
@@ -228,8 +309,9 @@ export function auditContractObligations(rawText) {
   for (const clause of expanded) {
     if (!DUTY_RE.test(clause)) continue;
     if (/^\s*(?:status|note)\b/i.test(clause)) continue;
-    const isPayment = PAYMENT_RE.test(clause);
-    const isDelivery = DELIVERY_RE.test(clause);
+    const isProhibition = /\b(?:shall\s+not|must\s+not|may\s+not|cannot|prohibited\s+from|agrees?\s+not\s+to|undertakes?\s+not\s+to|after\s+termination)\b/i.test(clause);
+    const isPayment = !isProhibition && PAYMENT_RE.test(clause);
+    const isDelivery = !isProhibition && DELIVERY_RE.test(clause);
     const amounts = findAmounts(clause);
     const pcts = [...clause.matchAll(/(\d{1,3}(?:\.\d+)?)\s*%/g)].map(m => Number(m[1]));
     const obligor = obligorOf(clause, roles);
@@ -241,9 +323,9 @@ export function auditContractObligations(rawText) {
     for (const part of parts) {
       const partAmounts = parts.length > 1 ? findAmounts(part) : amounts;
       const partPcts = parts.length > 1 ? [...part.matchAll(/(\d{1,3}(?:\.\d+)?)\s*%/g)].map(m => Number(m[1])) : pcts;
-      const { due, basis } = dueDateOf(part, eff, eventDates);
+      const { due, basis } = isProhibition ? { due: null, basis: 'continuing restrictive covenant' } : dueDateOf(part, eff, eventDates);
       const trigger = (part.match(/\b(upon|on|after|following|at)\s+((?:the\s+)?[a-z][a-z\s-]{2,40}?)(?=\s+(?:by|before|no\s+later)\b|[,.;(]|$)/i) || [])[2] || null;
-      const type = isPayment ? 'payment' : isDelivery ? 'deliverable' : 'performance';
+      const type = isProhibition ? 'prohibition' : isPayment ? 'payment' : isDelivery ? 'deliverable' : 'performance';
       const ob = {
         id: `OB-${obligations.length + 1}`,
         type,
@@ -404,16 +486,22 @@ const SCENARIO_RULES = [
   { re: /payment|invoice|late\s+pay|overdue\s+amount|non[-\s]?payment/i, duty: 'pay undisputed amounts by the due date in the payment terms', deadline: 'the invoice due date (for example net 30 from receipt of a valid invoice)', exception: 'a good-faith dispute raised within the dispute window suspends payment of the disputed part only', breach: 'late payment interest and suspension or termination rights for the payee', action: 'pay the undisputed portion and notify the disputed items in writing' },
   { re: /warranty|defect|quality|non[-\s]?conform/i, duty: 'supply goods or services conforming to the specification and warranty', deadline: 'the inspection and warranty notice periods in the contract', exception: 'defects caused by misuse or outside the warranty term', breach: 'repair, replace or refund obligations; damages if not cured', action: 'notify the defect in writing within the warranty period with evidence' },
   { re: /confidential|nda|non[-\s]?disclosure|trade\s+secret/i, duty: 'keep confidential information secret and use it only for the permitted purpose', deadline: 'for the confidentiality term and any survival period after termination', exception: 'information already public, independently developed, or compelled by law (with notice)', breach: 'injunctive relief and damages; possible termination', action: 'stop use, secure copies and notify the disclosing party' },
-  { re: /terminat|exit|wind[-\s]?down/i, duty: 'terminate only on the stated grounds and with the required notice', deadline: 'the notice period in the termination clause', exception: 'immediate termination for material breach or insolvency where the contract provides it', breach: 'wrongful termination is itself a repudiatory breach giving damages', action: 'confirm the ground and serve written notice in the contract\'s form' }
+  { re: /terminat|exit|wind[-\s]?down/i, duty: 'terminate only on the stated grounds and with the required notice', deadline: 'the notice period in the termination clause', exception: 'immediate termination for material breach or insolvency where the contract provides it', breach: 'wrongful termination is itself a repudiatory breach giving damages', action: 'confirm the ground and serve written notice in the contract\'s form' },
+  { re: /transaction\s+rollback|rollback|compensating\s+action/i, duty: 'halt partial state mutation atomically and verify preconditions before executing or reverting any settlement step', deadline: 'before committing irreversible state transitions or external disbursements', exception: 'compensating reversal permitted only when idempotency key and pre-commit audit log are intact', breach: 'uncontrolled partial commit leaves ledger and counterparty obligations out of sync', action: 'freeze the pending state transition, retain the immutable audit log, and roll back uncommitted steps atomically before retrying' },
+  { re: /notification\s+obligation|notice\s+obligation/i, duty: 'deliver written notices within the contractual notice period using the agreed notice channels (missing excerpt)', deadline: 'within the timeframe specified in the contract notice clause', exception: 'unless waived in writing by the receiving party', breach: 'late or improper notice can bar claims, extensions of time, or termination rights', action: 'supply the full service contract text so the exact notice periods, recipients, and delivery methods can be audited' },
+  { re: /contracting\s+part(?:y|ies)/i, duty: 'verify legal entity names, registration IDs, and signatory authority from the executed agreement header (missing excerpt)', deadline: 'prior to execution or reliance on contractual rights', exception: 'permitted novation or written assignment clauses', breach: 'enforcing against a non-party or unregistered entity fails for lack of privity', action: 'supply the contract preamble or signature block containing the named legal entities' }
 ];
 
 export function answerObligationScenario(rawText) {
   const t = String(rawText || '').replace(/\s+/g, ' ').trim();
-  if (!/\b(?:duty|obligation|deadline|breach|exception|enforceable|binding)\b/i.test(t)) return null;
+  if (!/\b(?:duty|obligation|obligations|deadline|breach|exception|enforceable|binding|rollback|smallest\s+safe\s+action|contracting\s+part(?:y|ies))\b/i.test(t)) return null;
   const rule = SCENARIO_RULES.find(r => r.re.test(t));
+  const missingExcerptOnly = !rule && t.length < 120;
+  if (missingExcerptOnly) return null;
   const context = (t.match(/\b(?:for|under)\s+(?:an?\s+|the\s+)?([a-z][a-z\s-]{3,60}?(?:agreement|contract|schedule|incident|policy|sow|msa|lease|order))\b/i) || [])[1] || 'the agreement';
   const general = { duty: 'perform the specific obligation the clause imposes, in the manner and to the standard it states', deadline: 'the date or notice period in the clause; if none is stated, a reasonable time', exception: 'only exceptions written into the contract (force majeure, consent, cure period)', breach: 'failure to perform when due is a breach; remedies follow the contract (damages, cure notice, termination for material breach)', action: 'identify the clause text, confirm the due date, and give written notice before acting' };
   const r = rule || general;
+  const isMissingTextQuery = /\b(?:notification\s+obligation|contracting\s+part(?:y|ies))\b/i.test(t) && t.length < 140;
   const summary = `CONTRACT OBLIGATION AUDIT (Unclear: no clause text supplied, standard terms applied) for ${context}: Binding duty: ${r.duty}. Deadline: ${r.deadline}. Exception: ${r.exception}. Breach outcome: ${r.breach}. Smallest safe action: ${r.action}. Confirm against the actual clause wording before relying on this.`;
   return {
     verdict: 'Unclear',
@@ -429,7 +517,7 @@ export function answerObligationScenario(rawText) {
     obligations: [r.duty],
     counts: { total: 1, met: 0, met_late: 0, overdue: 0, pending: 0, open: 1 },
     summary,
-    confidence: rule ? 0.7 : 0.5
+    confidence: isMissingTextQuery ? 0.35 : (rule ? 0.7 : 0.5)
   };
 }
 

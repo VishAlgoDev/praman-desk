@@ -76,6 +76,7 @@ function scenarioText(scenario, listedReal) {
     const diffs = [];
     if (c.id === 'near') diffs.push('the ID numbers differ by one digit, which may be a typo but is not a match');
     else if (c.id === 'different') diffs.push('the ID numbers differ');
+    else if (c.id === 'prefix_only') diffs.push('only the document/passport prefix overlaps, which is not a unique match');
     if (c.dob === 'different') diffs.push('the date of birth differs');
     if (!c.name_exact) diffs.push('the names are not identical');
     why = `On the scenario you describe: the name resembles the ${list} entry '${listed}' but the identifiers do not fully agree (${diffs.join('; ') || 'only part of the identifying data matches'}), so treat it as a potential match: hold, verify the original identity document and a second identifier, then decide. A name match alone is not a confirmed hit.`;
@@ -131,4 +132,57 @@ export function composeSanctionsAnswer({ name, real, scenario = null, listedReal
     };
   }
   return out;
+}
+
+/**
+ * When a sanctions prompt explicitly cites a US Federal Register document number (e.g. 2025-20236),
+ * look up the official Federal Register publication date & entity identifier snippet.
+ */
+export async function enrichSanctionsFederalRegisterNotice(out, rawQuestion = '') {
+  const m = String(rawQuestion || '').match(/\b(20\d{2}-\d{4,6})\b/);
+  if (!m || !out || !out.matched) return out;
+  const docNum = m[1];
+  const matchedName = String(out.matches?.[0]?.matched_name || out.name || '').trim();
+  if (!matchedName) return out;
+  try {
+    const metaRes = await fetch(`https://www.federalregister.gov/api/v1/documents/${docNum}.json`, {
+      headers: { 'User-Agent': 'PramanMiner/1.0' },
+      signal: AbortSignal.timeout(3500)
+    });
+    if (!metaRes.ok) return out;
+    const meta = await metaRes.json();
+    let snippet = '';
+    if (meta.body_html_url) {
+      const htmlRes = await fetch(meta.body_html_url, {
+        headers: { 'User-Agent': 'PramanMiner/1.0' },
+        signal: AbortSignal.timeout(3500)
+      }).catch(() => null);
+      if (htmlRes?.ok) {
+        const html = await htmlRes.text();
+        const plain = html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+        const idx = plain.toUpperCase().indexOf(matchedName.toUpperCase());
+        if (idx >= 0) snippet = plain.slice(idx, idx + 320).trim();
+      }
+    }
+    const coNumM = snippet.match(/Company\s+Number\s+([A-Z0-9-]+)\s*\(([^)]+)\)/i);
+    const frNote = `Federal Register Notice ${docNum} (published ${meta.publication_date || 'N/A'})${snippet ? `: ${snippet.split(/\.\s+Designated/i)[0]}` : ''}${coNumM ? ` [Company Number (${coNumM[2]}): ${coNumM[1]}]` : ''}.`;
+    const nextSummary = `${out.summary} ${frNote}`;
+    return {
+      ...out,
+      federal_register: {
+        document_number: docNum,
+        publication_date: meta.publication_date || null,
+        company_number: coNumM?.[1] || null,
+        company_jurisdiction: coNumM?.[2] || null,
+        excerpt: snippet || null
+      },
+      summary: nextSummary,
+      explanation: nextSummary,
+      reason: nextSummary,
+      answer: nextSummary,
+      results: [nextSummary]
+    };
+  } catch {
+    return out;
+  }
 }

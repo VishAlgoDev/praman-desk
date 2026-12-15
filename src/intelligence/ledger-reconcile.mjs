@@ -103,11 +103,15 @@ export function reconcileSettlement(text) {
       lines.push(`Terms ${terms[1]}/${terms[2]} net ${terms[3]}: paid on day ${daysPaid[1]}, ${within ? 'inside' : 'OUTSIDE'} the ${terms[2]}-day discount window${within ? '' : ', so the discount was not earned'}.`);
     }
   }
+  const writeOffM = t.match(/\b(?:differences?|variances?|discrepanc(?:y|ies)|tolerance|shortfalls?|rounding)\s+(?:of\s+)?(?:under|below|within|up\s+to|<=?|less\s+than)\s+(?:[A-Z]{3}\s*)?[$€£₹]?\s?(-?\d[\d,]*(?:\.\d+)?)\b/i);
+  const writeOffStrictLess = /\b(?:under|below|less\s+than)\b/i.test(writeOffM?.[0] || '');
+  const writeOffCap = writeOffM && /\b(?:written\s+off|write[- ]?off|fx\s+rounding|rounding|tolerat(?:ed|e)|ignored|waived)\b/i.test(t) ? toMicro(writeOffM[1]) : null;
   const settled = paid + disc;
   const open = T - settled;
   lines.push(`Settlement: receipts ${money(ccy, paid)}${disc ? ` + discount ${money(ccy, disc)}` : ''} = ${money(ccy, settled)} against total ${money(ccy, T)}; open balance ${money(ccy, open)}.`);
   let status;
   let reconciled;
+  const withinWriteOff = writeOffCap !== null && open !== 0n && (writeOffStrictLess ? abs(open) < writeOffCap : abs(open) <= writeOffCap);
   if (instal) {
     const k = Number(instal[1]);
     const n = Number(instal[2]);
@@ -118,15 +122,19 @@ export function reconcileSettlement(text) {
     reconciled = ok && open > 0n;
     status = reconciled ? 'partial_payment_reconciled' : 'discrepancy';
     lines.push(`${ok ? 'Yes, it reconciles as a partial payment' : 'It does not reconcile'}: the invoice is ${ok ? 'correctly stated' : 'misstated'} and ${money(ccy, open)} remains outstanding${k < n ? ` for instalment${n - k > 1 ? 's' : ''} ${k + 1}${n - k > 1 ? `-${n}` : ''} of ${n}` : ''}; the receipt is booked against the right invoice.`);
+  } else if (withinWriteOff) {
+    reconciled = ok;
+    status = reconciled ? 'reconciled_fx_rounding_writeoff' : 'discrepancy';
+    lines.push(`FX rounding tolerance: ${money(ccy, abs(open))} variance is within the stated ${money(ccy, writeOffCap)} write-off threshold and is written off to FX rounding.`);
   } else {
     reconciled = ok && centsEq(open, 0n);
     status = reconciled ? 'fully_settled' : centsEq(open, 0n) ? 'discrepancy' : open > 0n ? 'short_paid' : 'over_paid';
   }
   const verdict = status === 'partial_payment_reconciled' ? 'PARTIAL_PAYMENT_RECONCILED' : reconciled ? 'RECONCILED' : 'DISCREPANCY_DETECTED';
-  const head = verdict === 'RECONCILED' ? 'RECONCILED' : verdict === 'PARTIAL_PAYMENT_RECONCILED' ? `PARTIALLY PAID (${money(ccy, open)} OUTSTANDING)` : `DISCREPANCY (${money(ccy, open)} ${open > 0n ? 'UNDERPAID' : 'OVERPAID'})`;
+  const head = withinWriteOff && reconciled ? `RECONCILED (${money(ccy, abs(open))} WRITTEN OFF TO FX ROUNDING)` : verdict === 'RECONCILED' ? 'RECONCILED' : verdict === 'PARTIAL_PAYMENT_RECONCILED' ? `PARTIALLY PAID (${money(ccy, open)} OUTSTANDING)` : `DISCREPANCY (${money(ccy, open)} ${open > 0n ? 'UNDERPAID' : 'OVERPAID'})`;
   return result({
     reconciled, verdict, status,
-    discrepancy: arithDiff ? Number(toCents(arithDiff)) / 100 : Number(toCents(open)) / 100,
+    discrepancy: arithDiff ? Number(toCents(arithDiff)) / 100 : (withinWriteOff && reconciled ? 0 : Number(toCents(open)) / 100),
     details: { currency: ccy, total: Number(toCents(T)) / 100, receipts: Number(toCents(paid)) / 100, discount: Number(toCents(disc)) / 100, open_balance: Number(toCents(open)) / 100, remaining_balance: Number(toCents(open)) / 100 },
     explanation: `RECONCILIATION STATUS: ${head}. ${lines.join(' ')}`
   });

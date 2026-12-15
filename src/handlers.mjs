@@ -41,6 +41,7 @@ import { auditContractObligations, auditMinimumCommitment, auditSingleDeadline, 
 import { evaluateVendorPillars } from './intelligence/vendor-pillars.mjs';
 import { validateSpanishTaxId, checkSpanishVendor, assessVendorProfile, assessVendorRedFlags } from './intelligence/vendor-profile.mjs';
 import { evaluateDocumentEvidence } from './intelligence/document-evidence.mjs';
+import { inspectPdfCmsAudit } from './intelligence/pdf-cms-audit.mjs';
 import { reconcileLedgerQuestion } from './intelligence/ledger-reconcile.mjs';
 import { verifyAgainstSuppliedRegister, answerErpExistenceQuestion } from './intelligence/po-register.mjs';
 import { reasonListEntryScenario, screenCryptoAddresses } from './intelligence/sanctions-scenario.mjs';
@@ -1991,6 +1992,10 @@ export function evaluateInvoiceReconcilePrompt(rawText = '') {
     };
   }
 
+  // Generalized structured & multi-currency settlement reconciliation across joined fields (question + invoice + ledger)
+  const ledgerDynamic = reconcileLedgerQuestion(text);
+  if (ledgerDynamic) return ledgerDynamic;
+
   // Dynamic generalized reconciliation for arbitrary / novel prompts (curing the score illusion)
   const dynamicResult = parseDynamicInvoiceReconciliation(text);
   if (dynamicResult) return dynamicResult;
@@ -2516,17 +2521,17 @@ function evaluatePoGovernancePrompt(rawText = '') {
     };
   }
 
-  const hasGovKeywords = /\b(?:DOA|Delegation of Authority|Segregation of Duties|SoD|Blanket|BPO|Escrow|RERA|split-order|split-requisition|CapEx|monsoon|emergency|forged|unreleased|Performance Bank Guarantee|subtotal|discount|line\s*\d+)\b|[x×*]\s*(?:[A-Z]{3}\s*|[$€£¥₹]\s*)?[\d.,]+\s*=/i.test(text);
+  const hasGovKeywords = /\b(?:DOA|Delegation of Authority|Segregation of Duties|SoD|Blanket|BPO|Escrow|RERA|split-order|split-requisition|CapEx|monsoon|emergency|forged|unreleased|Performance Bank Guarantee|subtotal|discount|line\s*\d+|approval\s+ceiling|uncommitted(?:\s+budget)?|PO\s+Notional)\b|[x×*]\s*(?:[A-Z]{3}\s*|[$€£¥₹]\s*)?[\d.,]+\s*=/i.test(text);
   if (!hasGovKeywords) return null;
 
   const poMatch = text.match(/\b((?:[EB]?PO|RO)-[A-Za-z0-9_-]+)\b/i);
   const poNumber = poMatch ? poMatch[1] : null;
 
-  const vendorMatch = text.match(/Vendor\s*=\s*(?:V-\d+\s*\(([^)]+)\)|([^,\n;]+))/i) ||
+  const vendorMatch = text.match(/Vendor\s*=\s*(?:V-\d+\s*\(([^)]+)\)|([^,\n;()]+))/i) ||
                       text.match(/Vendor\s+(?:V-\d+\s*\(([^)]+)\)|([A-Za-z0-9\s.,&-]+?)(?:,|\s+Status|\s+Approved|\s+Amount))/i);
   const vendor = vendorMatch ? (vendorMatch[1] || vendorMatch[2] || '').trim() : null;
 
-  const amtMatch = text.match(/(?:PO Net Value|PO Value|PO Amount|Amount|Net Value)\s*=\s*(INR|USD|EUR|GBP|\$|€|£)?\s*([0-9,]+(?:\.\d+)?)/i);
+  const amtMatch = text.match(/(?:PO Notional|Total PO Value|PO Net Value|PO Value|PO Amount|Amount|Net Value)\s*=\s*(INR|USD|EUR|GBP|\$|€|£)?\s*([0-9,]+(?:\.\d+)?)/i);
   let amount = null;
   if (amtMatch) amount = parseNumber(amtMatch[2]);
 
@@ -2652,19 +2657,54 @@ function evaluatePoGovernancePrompt(rawText = '') {
     };
   }
 
-  // Dynamic Rule Fallback 8: General DOA Matrix Breach
-  if (/\b(?:DOA|Delegation of Authority)\b/i.test(text) && /\b(?:exceeds|violates|breach|lacks the mandatory|requires CFO)\b/i.test(text)) {
-    const summary = 'VERIFICATION VERDICT: INVALID / UNAPPROVED DOA BREACH. Purchase Order value exceeds authorized management approval thresholds and lacks mandatory joint executive sign-off required by the Delegation of Authority (DOA) matrix.';
+  // Dynamic Rule Fallback 8: Quantitative Uncommitted Budget & DOA Matrix Validation
+  const ccyLabel = amtMatch?.[1] === '$' ? 'USD' : amtMatch?.[1] === '€' ? 'EUR' : amtMatch?.[1] === '£' ? 'GBP' : (amtMatch?.[1] || 'USD');
+  const fmtAmt = (n) => `${ccyLabel} ${Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const uncommM = text.match(/\bUncommitted(?:\s+Budget)?\s*(?:=|:|is)?\s*(?:INR|USD|EUR|GBP|\$|€|£)?\s*([0-9,]+(?:\.\d+)?)/i);
+  const appBudM = text.match(/\bApproved(?:\s+Annual)?\s+Budget\s*(?:=|:|is)?\s*(?:INR|USD|EUR|GBP|\$|€|£)?\s*([0-9,]+(?:\.\d+)?)/i);
+  const commM = text.match(/\b(?:YTD|Year-to-Date)\s+Committed\s*(?:=|:|is)?\s*(?:INR|USD|EUR|GBP|\$|€|£)?\s*([0-9,]+(?:\.\d+)?)/i);
+  const uncommittedBudget = uncommM ? parseNumber(uncommM[1]) : (appBudM && commM ? Math.max(0, parseNumber(appBudM[1]) - parseNumber(commM[1])) : NaN);
+  const ceilingM = text.match(/\b(?:approval\s+ceiling|DOA\s+(?:ceiling|limit|threshold)|tier[-\s]*\d+\s+ceiling|commitments?\s*(?:>|above|exceeding))\s*(?:is|=|:)?\s*(?:INR|USD|EUR|GBP|\$|€|£)?\s*([0-9,]+(?:\.\d+)?)/i);
+  const doaCeiling = ceilingM ? parseNumber(ceilingM[1]) : NaN;
+  const partialSignoff = /\b(?:records?\s+only|only\s+[A-Z]+\s+approval|missing\s+(?:CFO|joint|mandatory)|lacks?\s+(?:CFO|joint|mandatory)|without\s+CFO)\b/i.test(text);
+  const explicitDoaBreach = /\b(?:DOA|Delegation of Authority)\b/i.test(text) && /\b(?:exceeds|violates|breach|lacks the mandatory|requires CFO)\b/i.test(text);
+
+  const quantChecksPassed = [];
+  const quantDiscrepancies = [];
+  if (Number.isFinite(amount) && Number.isFinite(uncommittedBudget)) {
+    if (amount > uncommittedBudget) {
+      quantDiscrepancies.push(`Insufficient uncommitted cost-center budget: ${poNumber || 'PO'} notional ${fmtAmt(amount)} exceeds uncommitted budget ${fmtAmt(uncommittedBudget)} by ${fmtAmt(amount - uncommittedBudget)}.`);
+    } else {
+      quantChecksPassed.push(`Uncommitted cost-center budget sufficient (${fmtAmt(uncommittedBudget)} available vs ${fmtAmt(amount)}).`);
+    }
+  }
+  if (Number.isFinite(amount) && Number.isFinite(doaCeiling) && amount > doaCeiling) {
+    if (partialSignoff || /\brequire\s+joint\b/i.test(text)) {
+      quantDiscrepancies.push(`DOA ceiling breach: ${fmtAmt(amount)} exceeds single-approver ceiling of ${fmtAmt(doaCeiling)} and lacks mandatory joint/higher-tier executive sign-off (workflow records only partial approval).`);
+    }
+  } else if (explicitDoaBreach) {
+    quantDiscrepancies.push('Approval hierarchy breaches Delegation of Authority (DOA) monetary threshold', 'Missing mandatory Tier-3 executive dual sign-off');
+  }
+
+  if (quantDiscrepancies.length > 0) {
+    const verdict = quantDiscrepancies.length > 1
+      ? 'INVALID / UNAPPROVED (DOA & BUDGET BREACH)'
+      : /budget/i.test(quantDiscrepancies[0]) && !/DOA/i.test(quantDiscrepancies[0])
+        ? 'INVALID / BUDGET OVERRUN'
+        : 'INVALID / UNAPPROVED DOA BREACH';
+    const summary = `VERIFICATION VERDICT: ${verdict}. ${poNumber || 'Purchase Order'}${vendor ? ` (${vendor})` : ''} cannot be cleared: ${quantDiscrepancies.join(' ')}${quantChecksPassed.length ? ` Passed checks: ${quantChecksPassed.join(' ')}` : ''}`;
     return {
       po_number: poNumber,
       verified: false,
-      verdict: 'INVALID / UNAPPROVED DOA BREACH',
-      status: 'doa_breach',
+      verdict,
+      status: quantDiscrepancies.some(d => /DOA/i.test(d)) ? 'doa_breach' : 'budget_overrun',
       amount,
+      uncommitted_budget: Number.isFinite(uncommittedBudget) ? uncommittedBudget : null,
+      doa_ceiling: Number.isFinite(doaCeiling) ? doaCeiling : null,
       vendor,
       confidence: 0.99,
-      checks_passed: ['Vendor active in vendor master', 'WBS budget line has uncommitted funds'],
-      discrepancies: ['Approval hierarchy breaches Delegation of Authority (DOA) monetary threshold', 'Missing mandatory Tier-3 executive dual sign-off'],
+      checks_passed: quantChecksPassed,
+      discrepancies: quantDiscrepancies,
       explanation: summary
     };
   }
@@ -6013,7 +6053,7 @@ export async function evaluateDocumentEndpoint(merged) {
   // Live URL inspection when document input supplies an external link (SSRF-hardened DNS + manual redirect + 5 MB cap)
   const urlMatch = docText.match(/https?:\/\/[^\s"'<>)]+/i);
   if (urlMatch) {
-    const targetUrl = urlMatch[0];
+    const targetUrl = urlMatch[0].replace(/[.,;!?]+$/, '');
     const safe = await isSafePublicHttpUrl(targetUrl);
     if (!safe) {
       return {
@@ -6027,25 +6067,21 @@ export async function evaluateDocumentEndpoint(merged) {
         as_of: new Date().toISOString()
       };
     }
-    const textWithoutUrl = docText.replace(targetUrl, ' ');
+    const textWithoutUrl = docText.replace(urlMatch[0], ' ');
     const inlineExpectedMatch = textWithoutUrl.match(/\b(?:0x)?([0-9a-fA-F]{64})\b/);
     const explicitExpectedRaw = merged.expected_sha256 || merged.sha256 || merged.hash || (inlineExpectedMatch ? inlineExpectedMatch[1] : '');
     const cleanExpected = String(explicitExpectedRaw || '').replace(/^0x/i, '').trim().toLowerCase();
     const expectedHash = /^[0-9a-f]{64}$/.test(cleanExpected) ? cleanExpected : '';
 
-    try {
-      const r = await fetch(targetUrl, { method: 'GET', redirect: 'manual', signal: AbortSignal.timeout(4000) });
+    const streamFetchUrl = async (fetchTarget) => {
+      const r = await fetch(fetchTarget, {
+        method: 'GET',
+        redirect: 'manual',
+        headers: { 'User-Agent': 'PramanMiner/1.0 (https://praman-desk-live.vercel.app)' },
+        signal: AbortSignal.timeout(5000)
+      });
       if (r.status >= 300 && r.status < 400) {
-        return {
-          document: targetUrl,
-          authentic: false,
-          verdict: 'Inconclusive',
-          anomalies: ['blocked_http_redirect'],
-          evidence: [`Blocked HTTP redirect (${r.status}) from remote document URL to prevent SSRF bypass.`],
-          intent: 'DOCUMENT_AUTHENTICITY_GENERAL',
-          schema_version: 4,
-          as_of: new Date().toISOString()
-        };
+        return { blockedRedirect: r.status };
       }
       const MAX_FETCH_BYTES = 5 * 1024 * 1024;
       const chunks = [];
@@ -6053,24 +6089,53 @@ export async function evaluateDocumentEndpoint(merged) {
       if (r.body) {
         for await (const chunk of r.body) {
           totalBytes += chunk.length;
-          if (totalBytes > MAX_FETCH_BYTES) {
-            return {
-              document: targetUrl,
-              authentic: false,
-              verdict: 'Inconclusive',
-              anomalies: ['remote_document_exceeds_5mb_limit'],
-              evidence: [`Remote document exceeded 5 MB streaming cap; aborted hashing.`],
-              intent: 'DOCUMENT_AUTHENTICITY_GENERAL',
-              schema_version: 4,
-              as_of: new Date().toISOString()
-            };
-          }
+          if (totalBytes > MAX_FETCH_BYTES) return { exceededCap: true };
           chunks.push(chunk);
         }
       }
-      const buf = Buffer.concat(chunks);
+      return { r, buf: Buffer.concat(chunks), contentType: r.headers.get('content-type') || 'unknown' };
+    };
+
+    try {
+      let fetched = await streamFetchUrl(targetUrl);
+      let fetchNote = null;
+      const wbMatch = targetUrl.match(/^https?:\/\/web\.archive\.org\/web\/\d+(?:[a-z_]+)?\/(https?:\/\/.+)$/i);
+      if (wbMatch && (!fetched.r?.ok || fetched.r?.status === 429 || fetched.r?.status >= 500 || !fetched.buf?.length)) {
+        const originUrl = wbMatch[1];
+        if (await isSafePublicHttpUrl(originUrl)) {
+          const originRes = await streamFetchUrl(originUrl).catch(() => null);
+          if (originRes?.r?.ok && originRes.buf?.length) {
+            fetchNote = `Wayback Machine (${targetUrl}) returned HTTP ${fetched.r?.status ?? 'error'}; fetched exact canonical origin ${originUrl} cleanly.`;
+            fetched = originRes;
+          }
+        }
+      }
+      if (fetched.blockedRedirect) {
+        return {
+          document: targetUrl,
+          authentic: false,
+          verdict: 'Inconclusive',
+          anomalies: ['blocked_http_redirect'],
+          evidence: [`Blocked HTTP redirect (${fetched.blockedRedirect}) from remote document URL to prevent SSRF bypass.`],
+          intent: 'DOCUMENT_AUTHENTICITY_GENERAL',
+          schema_version: 4,
+          as_of: new Date().toISOString()
+        };
+      }
+      if (fetched.exceededCap) {
+        return {
+          document: targetUrl,
+          authentic: false,
+          verdict: 'Inconclusive',
+          anomalies: ['remote_document_exceeds_5mb_limit'],
+          evidence: [`Remote document exceeded 5 MB streaming cap; aborted hashing.`],
+          intent: 'DOCUMENT_AUTHENTICITY_GENERAL',
+          schema_version: 4,
+          as_of: new Date().toISOString()
+        };
+      }
+      const { r, buf, contentType } = fetched;
       const sha = crypto.createHash('sha256').update(buf).digest('hex');
-      const contentType = r.headers.get('content-type') || 'unknown';
       if (r.ok && buf.length > 0) {
         if (expectedHash) {
           const matchesDigest = sha === expectedHash;
@@ -6084,6 +6149,7 @@ export async function evaluateDocumentEndpoint(merged) {
             byte_length: buf.length,
             anomalies: matchesDigest ? [] : ['sha256_digest_mismatch'],
             evidence: [
+              ...(fetchNote ? [fetchNote] : []),
               `HTTP ${r.status} (${contentType}, ${buf.length} bytes) retrieved from ${targetUrl}`,
               matchesDigest
                 ? `SHA-256 digest 0x${sha} matches expected reference digest.`
@@ -6095,6 +6161,9 @@ export async function evaluateDocumentEndpoint(merged) {
           };
         }
 
+        const pdfAudit = await inspectPdfCmsAudit(buf, sha, targetUrl, fetchNote);
+        if (pdfAudit) return pdfAudit;
+
         return {
           document: targetUrl,
           authentic: false,
@@ -6104,6 +6173,7 @@ export async function evaluateDocumentEndpoint(merged) {
           byte_length: buf.length,
           anomalies: ['uncorroborated_remote_document_no_reference_digest'],
           evidence: [
+            ...(fetchNote ? [fetchNote] : []),
             `Fetched HTTP ${r.status} (${contentType}, ${buf.length} bytes, SHA-256: 0x${sha}) from ${targetUrl}, but no reference cryptographic digest or primary registry signature was provided to corroborate document authenticity.`
           ],
           intent: 'DOCUMENT_AUTHENTICITY_GENERAL',

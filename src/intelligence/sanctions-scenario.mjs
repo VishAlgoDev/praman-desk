@@ -76,7 +76,7 @@ export function reasonListEntryScenario(rawText) {
     };
   }
 
-  let entry = t.match(/\b((?:[A-Z][a-z]+(?:'s)?\s+)?(?:the\s+)?(?:OFAC|SDN|UN|EU|UK|HMT|OFSI|sanctions?|watch)\s*list)\s+(?:has|lists|contains|shows|includes)\s+['"‘“]([^'"’”]+)['"’”]/i);
+  let entry = t.match(/\b((?:[A-Z][a-z]+(?:'s)?\s+)?(?:the\s+)?(?:OFAC|SDN|UN|EU|UK|HMT|OFSI|sanctions?|watch)(?:\s*list)?)\s+(?:has|lists|contains|shows|includes|records)\s+['"‘“]([^'"’”]+)['"’”]/i);
   let unquotedListEntry = null;
   if (!entry) {
     unquotedListEntry = t.match(/\b(?:against|vs\.?|versus|and)\s+(?:the\s+)?((?:OFAC|SDN|UN|EU|UK|HMT|OFSI)\s*(?:SDN\s*)?(?:list|entry|record|listing))\s+(?:for\s+)?['"‘“]?([A-Z][A-Za-z0-9,.' -]{2,55}?)(?=['"’”]|\s+(?:born|dob|b\.|nationality|passport|id|imo|cnic|nina)\b|,?\s+\d{4}|$)/i);
@@ -107,7 +107,8 @@ export function reasonListEntryScenario(rawText) {
   const listSubset = listTok.length && listTok.every(w => subTok.includes(w));
   const subSubset = subTok.length >= 2 && subTok.every(w => listTok.includes(w));
   const idS = ids(subjSide)[0] || null;
-  const sameIdPrompt = /\bsame\s+(?:NINA|CNIC|ID|passport|IMO|tax\s*ID)\b|\bvessel\s+registry\s+matches\b/i.test(t);
+  const samePrefixPrompt = /\bsame\s+(?:[a-z]+\s+)?prefix\b/i.test(t);
+  const sameIdPrompt = !samePrefixPrompt && /\bsame\s+(?:NINA|CNIC|ID|passport(?!\s+prefix)|IMO|tax\s*ID)\b|\bvessel\s+registry\s+matches\b/i.test(t);
   const idL = ids(listSide)[0] || (sameIdPrompt && idS ? idS : null);
   const dS = fullDates(subjSide)[0] || null; const dL = fullDates(listSide)[0] || (/\bsame\s+DOB\b|DOB\s+matches/i.test(t) ? dS : null);
   const yS = yearsIn(subjSide)[0] || null; const yL = yearsIn(listSide)[0] || null;
@@ -126,6 +127,8 @@ export function reasonListEntryScenario(rawText) {
     else { idRel = 'different'; score -= 3; facts.push('the ID numbers are different'); }
   } else if (sameIdPrompt) {
     idRel = 'same'; score += 4; facts.push('primary identifier / vessel registry matches');
+  } else if (samePrefixPrompt) {
+    idRel = 'prefix_only'; score += 1; facts.push('passport/document prefix matches, which is a partial overlap and not conclusive on its own');
   }
   let dobRel = null;
   if (dS && dL) { dobRel = digits(dS) === digits(dL) ? 'same' : 'different'; score += dobRel === 'same' ? 2 : -3; facts.push(`date of birth ${dobRel === 'same' ? 'matches' : 'differs'} (${dS} vs ${dL})`); }
@@ -146,8 +149,8 @@ export function reasonListEntryScenario(rawText) {
 
   let decision; let verdict;
   if (idRel === 'same' || (nameExact && (dobRel === 'same' || !idRel))) { verdict = 'SANCTIONED'; decision = 'TRUE MATCH: block the transaction, freeze any funds, and file the required report (OFAC blocked-property report within 10 business days for US persons).'; }
-  else if (dobRel === 'different' && (idRel === 'different' || cS.length || !idRel)) { verdict = 'LIKELY_FALSE_POSITIVE'; decision = 'LIKELY FALSE POSITIVE: the name matches or collides, but the supplied date of birth / birth year clearly differs. Record the disambiguation with identity documentation and clear, retaining audit evidence.'; }
-  else { verdict = 'NEAR_MISS_REVIEW'; decision = 'POTENTIAL MATCH, ESCALATE: do not auto-clear and do not auto-block. Hold the transaction, obtain and verify the original identity document (and a second identifier such as full DOB, place of birth or address), and have compliance compare it with the full list entry; a one-digit ID difference can be a transcription error on either side.'; }
+  else if (dobRel === 'different' && idRel !== 'prefix_only' && (idRel === 'different' || cS.length || !idRel)) { verdict = 'LIKELY_FALSE_POSITIVE'; decision = 'LIKELY FALSE POSITIVE: the name matches or collides, but the supplied date of birth / birth year clearly differs. Record the disambiguation with identity documentation and clear, retaining audit evidence.'; }
+  else { verdict = 'NEAR_MISS_REVIEW'; decision = 'POTENTIAL MATCH, ESCALATE: do not auto-clear and do not auto-block. Hold the transaction, obtain and verify the original identity document (and a second identifier such as full DOB, place of birth or address), and have compliance compare it with the full list entry; a one-digit ID difference, middle initial mismatch, or shared passport prefix can indicate either a false positive or identity variation/typo.'; }
 
   const summary = `VERDICT: ${verdict.replace(/_/g, ' ')}. Screening '${subject || '(subject)'}' against ${listName} '${listed}': ${facts.join('; ')}. ${decision}`;
   return {

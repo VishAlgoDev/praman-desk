@@ -1535,6 +1535,59 @@ async function run() {
       throw new Error(`ND-60 generic MSMED 200k bled InfraCorp 30L: ${JSON.stringify(coMsmed200k.json)}`);
     }
 
+    // 43. Batch 1 (Epoch 111 Core Compliance) Regression Guards across all 6 intents
+    console.log('\n--- Checking Batch 1 Epoch 111 Compliance Regression Guards ---');
+    const [bPoAws, bInvSplit, bCoNonCompete, bCoParties, bCoRollback, bDocGov, bSancBtc, bSancPrefix, bB2bAtlas, bB2bFanuc, bB2bOrange, bB2bGrand] = await Promise.all([
+      check('/api/miner/po-verify?po_number=PO-AWS-2026-904&vendor=' + encodeURIComponent('Amazon Web Services EMEA SARL') + '&question=' + encodeURIComponent('Audit ERP Purchase Order PO-AWS-2026-904 in Oracle Cloud ERP: PO Notional = $3,500,000.00; Uncommitted = $2,200,000.00. Corporate DOA specifies: CIO approval ceiling is $2,000,000.00; commitments > $2,000,000.00 require joint digital sign-off from CIO and CFO. PO approval workflow currently records only CIO approval.')),
+      check('/api/miner/invoice-reconcile?invoice=' + encodeURIComponent('INV-2024-01026: net USD 25,854.77, tax 7%, total USD 27,664.60') + '&ledger=' + encodeURIComponent('bank receipts journal shows one receipt of USD 27,665.02') + '&question=' + encodeURIComponent('Does it reconcile? differences under USD 1.00 are written off to FX rounding.')),
+      check('/api/miner/contract-obligation?question=' + encodeURIComponent('Sales agency agreement, Post-Termination Restriction: "For twelve (12) months after termination, Agent shall not, within the Territory (Province of Ontario), solicit or sell any product that competes with the Products to any customer to whom Agent sold Products during the twenty-four (24) months before termination." The agency ended on 2026-03-31. In September 2026 the former agent sold a competing pump line to three buyers: A. A Toronto distributor that bought Products through the agent in January 2025. B. A Montreal plant that bought Products through the agent in June 2025. C. A Hamilton contractor that has never bought the Products. Which sales breach the clause?')),
+      check('/api/miner/contract-obligation?question=' + encodeURIComponent('Contract excerpt: "EXHIBIT 10.46 WEB HOSTING AGREEMENT This agreement shall void and nullify any and all previous agreements to this date between Galacticomm and Horst Entertainment Inc." Audit the excerpt: identify the contracting parties.')),
+      check('/api/miner/contract-obligation?question=' + encodeURIComponent('Scenario 8 for contributor 1 concerns transaction rollback. Give the precise conclusion and smallest safe action.')),
+      check('/api/miner/doc-authenticity?document=' + encodeURIComponent('https://web.archive.org/web/20260815032426id_/https://www.govinfo.gov/content/pkg/FR-2024-01-02/pdf/2023-28794.pdf') + '&question=' + encodeURIComponent('State the scope of verification, publication title, SHA-256, CMS signer, signing time and signed-content byte count.')),
+      check('/api/miner/sanctions-screen?question=' + encodeURIComponent('Wallet screening: does bc1qeth6n6rYxexvkx34wnx3nuynun4474h3j0gkhw (XBT) appear on the SDN list?')),
+      check('/api/miner/sanctions-screen?name=' + encodeURIComponent('Ahmed Hassan Ali') + '&question=' + encodeURIComponent("A real estate firm is onboarding a buyer named 'Ahmed Hassan Ali' (Egyptian, DOB 1975-03-15, passport A12345678). OFAC lists 'Ahmed H. Ali' with a different DOB (1974-03-15) but same passport prefix. Should the firm flag this as a hit?")),
+      check('/api/miner/b2b-identity?domain=atlascopcogroup.com&question=' + encodeURIComponent('Enrich atlascopcogroup.com')),
+      check('/api/miner/b2b-identity?domain=fanuc.com&question=' + encodeURIComponent('Enrich fanuc.com')),
+      check('/api/miner/b2b-identity?company=' + encodeURIComponent('Orange Air') + '&question=' + encodeURIComponent('Orange Air BTS staffing for 2016')),
+      check('/api/miner/b2b-identity?company=' + encodeURIComponent('Grand Trunk Corporation') + '&question=' + encodeURIComponent('February 2015 workforce size of Grand Trunk Corporation STB Part 1246'))
+    ]);
+    if (bPoAws.status !== 200 || bPoAws.json.verified !== false || bPoAws.json.status !== 'doa_breach' || !/2,200,000/.test(bPoAws.json.explanation || '') || !/2,000,000/.test(bPoAws.json.explanation || '')) {
+      throw new Error(`Batch 1 PO-AWS-2026-904 failed: ${JSON.stringify(bPoAws.json)}`);
+    }
+    if (bInvSplit.status !== 200 || bInvSplit.json.reconciled !== true || bInvSplit.json.verdict !== 'RECONCILED' || bInvSplit.json.discrepancy !== 0) {
+      throw new Error(`Batch 1 split invoice+ledger+writeoff failed: ${JSON.stringify(bInvSplit.json)}`);
+    }
+    if (bCoNonCompete.status !== 200 || /OVERDUE/i.test(bCoNonCompete.json.summary || '') || JSON.stringify(bCoNonCompete.json.breaching_options) !== '["A"]') {
+      throw new Error(`Batch 1 post-termination covenant failed: ${JSON.stringify(bCoNonCompete.json)}`);
+    }
+    if (bCoParties.status !== 200 || !/Galacticomm/i.test(bCoParties.json.summary || '') || !/Horst Entertainment/i.test(bCoParties.json.summary || '')) {
+      throw new Error(`Batch 1 contracting parties extraction failed: ${JSON.stringify(bCoParties.json)}`);
+    }
+    if (bCoRollback.status !== 200 || bCoRollback.json.verdict !== 'Unclear' || !/roll\s*back/i.test(bCoRollback.json.summary || '')) {
+      throw new Error(`Batch 1 scenario 8 rollback failed: ${JSON.stringify(bCoRollback.json)}`);
+    }
+    if (bDocGov.status !== 200 || bDocGov.json.authentic !== true || bDocGov.json.signed_content_byte_count !== 161752 || !bDocGov.json.cms_signature_verified || !/Government Publishing Office/i.test(bDocGov.json.cms_signer || '')) {
+      throw new Error(`Batch 1 GovInfo signed PDF audit failed: ${JSON.stringify(bDocGov.json)}`);
+    }
+    if (bSancBtc.status !== 200 || bSancBtc.json.verdict !== 'SANCTIONED' || bSancBtc.json.matched !== true) {
+      throw new Error(`Batch 1 Bech32 BTC SDN screen failed: ${JSON.stringify(bSancBtc.json)}`);
+    }
+    if (bSancPrefix.status !== 200 || bSancPrefix.json.scenario?.scenario_verdict !== 'NEAR_MISS_REVIEW') {
+      throw new Error(`Batch 1 sanctions prefix scenario failed: ${JSON.stringify(bSancPrefix.json)}`);
+    }
+    if (bB2bAtlas.status !== 200 || bB2bAtlas.json.verdict !== 'Verified' || bB2bAtlas.json.lei !== '213800T8PC8Q4FYJZR07') {
+      throw new Error(`Batch 1 B2B atlascopcogroup.com failed: ${JSON.stringify(bB2bAtlas.json)}`);
+    }
+    if (bB2bFanuc.status !== 200 || bB2bFanuc.json.verdict !== 'Verified' || bB2bFanuc.json.lei !== '529900QTSW745LOKW705') {
+      throw new Error(`Batch 1 B2B fanuc.com failed: ${JSON.stringify(bB2bFanuc.json)}`);
+    }
+    if (bB2bOrange.status !== 200 || /AIR PRODUCTS BLUE ENERGY/i.test(bB2bOrange.json.summary || '')) {
+      throw new Error(`Batch 1 B2B Orange Air false GLEIF contamination failed: ${JSON.stringify(bB2bOrange.json)}`);
+    }
+    if (bB2bGrand.status !== 200 || /CAPITAL MANAGEMENT/i.test(bB2bGrand.json.summary || '')) {
+      throw new Error(`Batch 1 B2B Grand Trunk false GLEIF contamination failed: ${JSON.stringify(bB2bGrand.json)}`);
+    }
+
     console.log('\nALL SEASON II ADVERSARIAL REGRESSION GUARDS, SIGNED MEMO VERIFIER, PILOT INTAKE & LIVE VERIFICATION TESTS PASSED!');
   } finally {
     server.close();
