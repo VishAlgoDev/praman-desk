@@ -43,7 +43,7 @@ const __dirname = path.dirname(__filename);
 const rootDir = path.resolve(__dirname, '..');
 
 const client = new PramanDesk({
-  endpoint: process.env.PRAMAN_ENDPOINT || 'https://praman-desk.vercel.app'
+  endpoint: process.env.PRAMAN_ENDPOINT || 'https://praman-desk-live.vercel.app'
 });
 
 const NODE_URL = process.env.TELEGRAPH_NODE_URL || 'https://devnode.telegraphprotocol.com';

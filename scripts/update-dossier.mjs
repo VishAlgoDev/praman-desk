@@ -24,8 +24,8 @@ const replacement = `**Submission Tracks**:
 - **Empirical Benchmark**: "With vs Without Telegraph" ($79,373 Capital Loss Averted across 5 Adversarial Scenarios, 100% Catch Rate vs 0% Raw LLM)  
 - **Main Competition Deadline**: December 1, 2026, 23:59 UTC  
 - **GitHub Repository**: [https://github.com/VishAlgoDev/praman-desk](https://github.com/VishAlgoDev/praman-desk)  
-- **Live Application**: [https://praman-desk.vercel.app](https://praman-desk.vercel.app)  
-- **Official Showcase Video**: [https://praman-desk.vercel.app/praman_minds_benchmark_showcase.mp4](https://praman-desk.vercel.app/praman_minds_benchmark_showcase.mp4)  
+- **Live Application**: [https://praman-desk-live.vercel.app](https://praman-desk-live.vercel.app)  
+- **Official Showcase Video**: [https://praman-desk-live.vercel.app/praman_minds_benchmark_showcase.mp4](https://praman-desk-live.vercel.app/praman_minds_benchmark_showcase.mp4)  
 - **Starred Bounties Repo Account**: \`VishAlgoDev\` (Verified HTTP 204 Star on \`telegraphprotocol/bounties\`)
 
 ---

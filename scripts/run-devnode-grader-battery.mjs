@@ -3,6 +3,8 @@
  * Replay Devnode-shaped grader prompts (vendor governance, URL val sample, CVE, wash).
  */
 import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { verifyVendorPrimary } from '../src/handlers.mjs';
 import { scanUrlVerdict, lookupCveCvss, detectWashTrading } from '../src/intelligence/expansion-intents.mjs';
 import { checkWeatherTemperature } from '../src/intelligence/comparator-market-intents.mjs';
@@ -62,11 +64,26 @@ const VENDOR = [
   ]
 ];
 
-const URL_LINES = readFileSync(new URL('../eval-data/v8_url_scan_val.jsonl', import.meta.url), 'utf8')
-  .trim()
-  .split('\n')
-  .slice(0, 8)
-  .map((l) => JSON.parse(l).prompt);
+// eval-data/*.jsonl is gitignored, so a fresh clone has no URL sample. Regenerate it
+// from the committed deterministic builder instead of failing the whole suite.
+function loadUrlPrompts() {
+  const file = fileURLToPath(new URL('../eval-data/v8_url_scan_val.jsonl', import.meta.url));
+  const read = () => readFileSync(file, 'utf8').trim().split('\n').slice(0, 8).map((l) => JSON.parse(l).prompt);
+  try {
+    return read();
+  } catch (err) {
+    if (err.code !== 'ENOENT') throw err;
+    try {
+      execFileSync(process.execPath, [fileURLToPath(new URL('./build-minicheck-v8-datasets.mjs', import.meta.url))], { stdio: 'ignore' });
+      return read();
+    } catch {
+      console.warn('WARN: eval-data/v8_url_scan_val.jsonl missing and could not be generated; skipping URL sample.');
+      return [];
+    }
+  }
+}
+
+const URL_LINES = loadUrlPrompts();
 
 const CVE = [
   'Look up CVSS v3 severity and score for CVE-2024-3094 (XZ Utils backdoor in liblzma 5.6.0/5.6.1).',

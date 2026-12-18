@@ -19,7 +19,7 @@ Live across 4 commercial missions:
 
 651-byte zero-import WASM engine. 57 verified on-chain Sepolia settlements.
 
-🌐 Live App: https://praman-desk.vercel.app
+🌐 Live App: https://praman-desk-live.vercel.app
 🎬 Watch 1080p Studio Walkthrough: 👇
 [ATTACH: `public/praman-desk-walkthrough.mp4`]
 

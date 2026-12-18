@@ -2,9 +2,9 @@
 
 **Praman Desk — Telegraph Season II (Track 01–03)**
 
-Live: https://praman-desk.vercel.app · MCP: https://praman-desk.vercel.app/api/mcp · Commercial workbench: https://praman-desk.vercel.app/desks#commercial-suites
+Live: https://praman-desk-live.vercel.app · MCP: https://praman-desk-live.vercel.app/api/mcp · Commercial workbench: https://praman-desk-live.vercel.app/desks#commercial-suites
 
-- **Track 02:** Devnode **#6314** — live grading status at https://devnode.telegraphprotocol.com/api/miners/6314 (`node scripts/poll-devnode-miner.mjs`). **35 bonded + 66 HTTP** routes (`GAS_PRICE_GENERAL` is HTTP expansion, not bonded). Pin `67cb211` · tx `0xad7f8783432f4815de078522fa23f6e44e4d3d07b67f0b36191bd19bf716c004` · Reproduce: `JUDGE.md` + `npm test`
+- **Track 02:** Devnode **#6314** — live grading status at https://devnode.telegraphprotocol.com/api/miners/6314 (`node scripts/poll-devnode-miner.mjs`). **94 bonded + 99 HTTP** routes (5 are HTTP-only expansions). Pin `83f1323b` · tx `0xaa48078ea4709058d69e1149a5eb5fae748323f1709030d6b543e909a12d7c9b` · Reproduce: `JUDGE.md` + `npm test`
 - **Track 01:** Alibaba Trade Assurance + **Commercial Suites #01–#58** (`GET /api/mission/ecosystem-directory`), Solana Spend Guard, Tencent/Visa/ByteDance/NVIDIA missions, Sepolia `PramanEscrow` receipts on `/desks#settlement-ledger`
 - **Track 03:** 651-byte WASM comparator **1,043/1,043**; EvalPool history + deterministic MCP (29 tools)
 

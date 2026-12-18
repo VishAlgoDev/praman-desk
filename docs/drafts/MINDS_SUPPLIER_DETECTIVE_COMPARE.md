@@ -24,8 +24,8 @@ node examples/minds-spend-guard/test-two-minds.mjs
 node examples/general-purpose-mind/test-general-purpose-mind.mjs
 ```
 
-Both hit **production** `praman-desk.vercel.app`, not local handler imports (Ahmed criterion #1).
+Both hit **production** `praman-desk-live.vercel.app`, not local handler imports (Ahmed criterion #1).
 
 **Limitations (honest):** Devnode **#6269** card shows **28/35 approved** (4 rejects on vendor/wash/url/cve being fixed via re-pin); catalog intents **36–66** HTTP-only until Diamond allowlist expands. We are not claiming rank-1 miner volume — we claim **reproducible spend safety + on-chain settlement trail**.
 
-**Coords:** Devnode **#6269** · Judge `JUDGE.md` · Public ledger `https://praman-desk.vercel.app/ledger`
+**Coords:** Devnode **#6269** · Judge `JUDGE.md` · Public ledger `https://praman-desk-live.vercel.app/ledger`

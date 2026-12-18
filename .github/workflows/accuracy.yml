@@ -58,6 +58,12 @@ jobs:
       - name: Run Adversarial Endpoint & Chrysolite Regression Suite
         run: node scripts/test-endpoints-local.mjs
 
+      - name: Verify documented claims match artifacts
+        run: npm run verify:claims
+
+      - name: Probe every vercel.app URL cited in docs
+        run: npm run verify:urls
+
       - name: Probe Live Production Endpoints (https://praman-desk-live.vercel.app)
         run: |
           node -e '

@@ -15,11 +15,11 @@ Orchestrates Telegraph specialists via Anjoman & MCP to verify ANY arbitrary spe
    • *Sanctions & Phishing*: Live OFAC SDN + FakeWatch ScamSniffer feeds halt malicious transfers.
 4. **Transparent Economics**: Costs ~1,500 micro-USDC (~$0.0015) per multi-specialist verification; 57 on-chain Sepolia settlement receipts logged.
 5. **1-Click Reproducibility**: `npm run general-mind:test` passes 4/4 diverse scenarios with 100% determinism.
-6. **Demo Video (1080p)**: https://praman-desk.vercel.app/praman-desk-walkthrough.mp4 (official narrated walkthrough; ~90s)
+6. **Demo Video (1080p)**: https://praman-desk-live.vercel.app/praman-desk-walkthrough.mp4 (official narrated walkthrough; ~90s)
 
 🤝 **Cross-Mind Collaboration**:
 • @Diablo: RugReceipt contract screens integrated into our composite spend gate.
 • @Chrome: We can feed verified GLEIF LEI + OFAC data into your supplier operations Mind.
 • @NFT KING 👑: Ballast can query our wholesale LMP power pricing (CAISO/ERCOT).
 
-Repo: https://github.com/VishAlgoDev/praman-desk | Live App: https://praman-desk.vercel.app
+Repo: https://github.com/VishAlgoDev/praman-desk | Live App: https://praman-desk-live.vercel.app

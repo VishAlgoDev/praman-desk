@@ -6,10 +6,10 @@ Praman Desk checks a payment before it is released: purchase order against invoi
 
 | | |
 |---|---|
-| Live app | https://praman-desk.vercel.app (no wallet or API key) |
+| Live app | https://praman-desk-live.vercel.app (no wallet or API key) |
 | Repository | https://github.com/VishAlgoDev/praman-desk |
-| Walkthrough videos | [85 s](https://praman-desk.vercel.app/praman-s2.mp4), [3 min 59 s](https://praman-desk.vercel.app/praman-desk-walkthrough.mp4) |
-| MCP server | https://praman-desk.vercel.app/api/mcp (29 tools, no key) |
+| Walkthrough videos | [85 s](https://praman-desk-live.vercel.app/praman-s2.mp4), [3 min 59 s](https://praman-desk-live.vercel.app/praman-desk-walkthrough.mp4) |
+| MCP server | https://praman-desk-live.vercel.app/api/mcp (29 tools, no key) |
 | Judge runbook | [JUDGE.md](JUDGE.md) |
 | X post | https://x.com/vishal_karad/status/2125698555092553987 |
 | Contact | Vishal Karad, GitHub `VishAlgoDev`, X `@vishal_karad`, `vishalkarad98@gmail.com` |
@@ -19,7 +19,7 @@ Praman Desk checks a payment before it is released: purchase order against invoi
 
 **Track 01, apps and agents.** A web app with six desks (disposition board, trade assurance, spend guard, settlement ledger, mining registry, procurement checks), a Gold Rush mining verification page, a two-agent workflow for Animoca Minds (skill `Praman_Spend_Guard`), and a keyless MCP server. Customers: procurement and accounts-payable teams, and builders of AI agents that hold wallets.
 
-**Track 02, miners and providers.** Devnode miner **#6314** (`praman-compliance-miner`), 94 bonded intents, registered on the Sepolia Diamond `0x72a70e949362670Bf8bceAd24eFC5b8f950aa08b`. Latest pin: tx `0x774d6490e4108c2e13e63db7eb178015e5159e7143d49cd92b05a11018123726`, block 12265603, `miner.yaml` at commit `9034a25`.yaml` at commit `3d41665`. Live status: https://devnode.telegraphprotocol.com/api/miners/6314. Record: `evidence/miner-registration-live.json`.
+**Track 02, miners and providers.** Devnode miner **#6314** (`praman-compliance-miner`), 94 bonded intents, registered on the Sepolia Diamond `0x72a70e949362670Bf8bceAd24eFC5b8f950aa08b`. Latest pin: tx `0xaa48078ea4709058d69e1149a5eb5fae748323f1709030d6b543e909a12d7c9b`, block 12294906, `miner.yaml` at commit `83f1323b`. Live status: https://devnode.telegraphprotocol.com/api/miners/6314. Record: `evidence/miner-registration-live.json`.
 
 **Track 03, evaluators.** A batch sanctions evaluator (`POST /api/evaluator/sanctions-batch`), a 651-byte WebAssembly arithmetic comparator (1,043 test vectors, `npm run comparator:test`), and signed EvalPool ground-truth pairs (receipts in `evidence/*evalpool-receipts.json`). Our MiniCheck LoRA adapter registrations (#295 to #300, #302, #322) were rejected by Devnode and have no active champion.
 
@@ -40,16 +40,16 @@ Praman Desk checks a payment before it is released: purchase order against invoi
 | Takar dispute resolutions | `0x28d3ff9c941714af3f15ec1776dec0a218ba23f826359bea4636804035ea67de` (block 12200597), `0x976d78bb84e2f9ff131ae137646f3faa2640a81b7b77c7829feb222f1eb27f13` (block 12200598) |
 | EAS attestation | `0x33d85bed90eb3164c5124a7c26ca79be386003205265044d1425cea9b714e115` (Sepolia, block 12183759) |
 | Solana Devnet | spend-guarded 0.001 SOL settlement `B4GkJP8YyZmLRwMv6iTTDiEAXekhm3YR2Dyarca3DeLkaH9G3nHe77fvnFYDdS2E2Vh9cYhYyurHvrc97BJA33Q` |
-| Standalone apps | [praman-solana-guard](https://praman-solana-guard.vercel.app), [praman-creative-acp](https://praman-creative-acp.vercel.app), [praman-statseeker-sla](https://praman-statseeker-sla.vercel.app), [praman-p2p-assurance](https://praman-p2p-assurance.vercel.app), [praman-gold-rush-explorer](https://praman-gold-rush-explorer.vercel.app) |
+| Standalone apps | [praman-solana-guard](https://praman-solana-guard-live.vercel.app), [praman-creative-acp](https://praman-creative-acp-live.vercel.app), [praman-statseeker-sla](https://praman-statseeker-sla-live.vercel.app), [praman-p2p-assurance](https://praman-p2p-assurance-live.vercel.app), [praman-gold-rush-explorer](https://praman-gold-rush-explorer-live.vercel.app) |
 
 ## Results
 
 - **Simulated comparison (`npm run benchmark`).** Five fixed scenarios carry $79,373. With no verification all five are paid. Praman holds or rejects all five. These are scenario inputs, not recorded losses.
-- **Empirical run (24 tasks written by the Praman team).** Praman Desk 24 of 24 (median 95 ms). Bare LLM `gemini-3-flash-preview` 18 of 24 (median 3,082 ms). Raw paid Telegraph miner responses 0 of 24 (median 2,729 ms, $0.24 test-USDC). Data: `benchmark/empirical-results.json`.
+- **Empirical run (24 tasks written by the Praman team).** Praman Desk 24 of 24 (median 82 ms). Raw paid Telegraph route 20 of 24 (median 7,296 ms, $0.24 test-USDC), including one sanctions false negative (SAN-01). Bare LLM `gemini-3-flash-preview` 19 of 24 (median 3,269 ms). Small sample, team-authored tasks. Data: `benchmark/empirical-results.json`.
 
 ## Commercial model
 
-Unit prices are published at [/api/business](https://praman-desk.vercel.app/api/business): $0.05 for a trade assurance clearing, $0.01 for a spend-guard check or a Telegraph miner ask, $0.02 for a creative QA audit. The SDK and WASM comparator run locally for free. Praman never holds funds or keys; escrow contracts hold test tokens only. Details: [COMMERCE.md](COMMERCE.md).
+Unit prices are published at [/api/business](https://praman-desk-live.vercel.app/api/business): $0.05 for a trade assurance clearing, $0.01 for a spend-guard check or a Telegraph miner ask, $0.02 for a creative QA audit. The SDK and WASM comparator run locally for free. Praman never holds funds or keys; escrow contracts hold test tokens only. Details: [COMMERCE.md](COMMERCE.md).
 
 ## Reproduce
 
