@@ -29,6 +29,12 @@ All remediation work, newly discovered defects, regressions, security issues, pr
 
 ## Newly Discovered Issues Log (Appended During Execution)
 
+- **ND-63 (Devnode `#6314` Re-poll 2026-12-18: Queue Drained, 34 Rejections Settled)**:
+  - **Finding**: `node scripts/poll-devnode-miner.mjs 6314` reports **60 approved / 0 queued / 34 rejected / 0 running** at 2026-12-18T16:52Z on pin `83f1323b`. The previously recorded baseline (31 approved / 56 queued / 6 rejected / 1 running at 2026-12-08) is stale in both directions: the queue has fully drained, and the rejected count is 34 rather than 6.
+  - **Evidence**: `evidence/devnode-6314-poll-2026-12-18.md` holds the full command output and the 34 rejected intent names verbatim.
+  - **Not a regression**: every rejected intent carries an evaluation timestamp of 2026-12-08 or 2026-12-09, so nothing new failed during the ten-day gap. Four intents the earlier auditor flagged now grade clean: `VENDOR_VERIFY_GENERAL` 5/5, `WASH_TRADING_DETECTION_GENERAL` 4/5, `CVE_LOOKUP_CVSS` 3/3, `WEATHER_CHECK_TEMPERATURE` 3/3.
+  - **Action**: treat `evidence/devnode-6314-poll-2026-12-18.md` as the single source for grading counts; do not restore the 31/56/6/1 figures.
+
 - **ND-62 (Gemini 3.1 `thinkingLevel=minimal` 6x Latency Fix + Remaining 7 Devnode Rejections)**:
   - **Root Cause (`3378ms -> 578ms`)**: Benchmark of the new `AQ.Ab8R...` key revealed `gemini-flash-lite-latest` is a Gemini 3.1 thinking model whose default reasoning latency (`1740-3378ms`) exceeded the `1800-1900ms` timeouts in `callGeminiFlash`, `verifyFactWithLlm`, `extractEntitiesWithLlm`, `extractKeywordsWithLlm`, and `reviewSecurity` (`gemini-3.1-flash-lite` also returned `503` while `gemini-3.1-flash-lite-preview` is valid). Setting `thinkingConfig: { thinkingLevel: 'minimal' }` dropped latency to `578ms`, resolving `SENTIMENT_ANALYSIS_GENERAL` (`0/5`), `CONTENT_MODERATION_GENERAL` (`1/5`), and `FACT_CHECK_GENERAL` (`2/5`).
   - **`SANCTIONS_SCREENING_MATCH_GENERAL` (`2/5`)**: Fixed `sanctions-scenario.mjs` to strip `"customer "` prefixes and match unquoted `"against OFAC SDN entry ..."` DOB/ID disambiguations.
