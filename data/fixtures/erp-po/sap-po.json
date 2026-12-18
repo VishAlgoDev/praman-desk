@@ -1,0 +1,28 @@
+{
+  "EBELN": "4500012345",
+  "LIFNR": "Siemens AG",
+  "WAERS": "EUR",
+  "items": [
+    {
+      "EBELP": "00010",
+      "MATNR": "MTR-3300",
+      "MENGE": 3,
+      "NETPR": 250.0,
+      "NETWR": 750.0,
+      "WEMNG": 3
+    },
+    {
+      "EBELP": "00020",
+      "MATNR": "MTR-3310",
+      "MENGE": 2,
+      "NETPR": 1000.0,
+      "NETWR": 2000.0,
+      "WEMNG": 2
+    }
+  ],
+  "NETWR": 2750.0,
+  "MWSBT": 275.0,
+  "FRKST": 0,
+  "grand_total": 3025.0,
+  "approval_cap": 10000
+}

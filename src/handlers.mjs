@@ -19,6 +19,7 @@ import { executeWebSearch, lookupOnchainTx, verifyTokenTotalSupply, checkWalletB
 import { SolanaSpendGuard, screenSolanaRecipient, loadInMemorySdnDatabase, MALICIOUS_DRAINER_ADDRESSES, SYSTEM_PROGRAM_ID, TOKEN_PROGRAM_ID, TOKEN_2022_PROGRAM_ID } from '../packages/praman-sdk/solana.js';
 import { enrichB2BIdentity, scoreFraudRisk, verifyPaymentMethod } from './intelligence/commercial-trust-intents.mjs';
 import { verifyEnterpriseAgentOutput } from './intelligence/agent-output-verifier.mjs';
+import { normalizePurchaseOrder, auditPurchaseOrder, verifyErpSignature, configuredSecrets, readRawBody, SIGNATURE_HEADER, TIMESTAMP_HEADER } from './integrations/erp-po.mjs';
 import { invokeHunyuanBrief, runTencentContinuousMonitor } from './intelligence/tencent-hunyuan.mjs';
 import { runNvidiaPerformanceEconomics, runNvidiaNemoBridge } from './intelligence/nvidia-commercial.mjs';
 import { CATALOG_DOMINATION_ROUTES, CATALOG_DOMINATION_HANDLERS, callGeminiFlash } from './intelligence/catalog-domination-intents.mjs';
@@ -8890,6 +8891,135 @@ export async function handleApiRequest(req, res) {
       const body = await readJsonBody(req);
       const out = await runCommercialSuiteMission('nvidia', body.mode, body, commercialDeps);
       return sendJson(res, 200, out);
+    }
+
+    // ERP purchase-order ingestion: signed webhook that feeds the PO engine.
+    if (pathname === '/api/integrations/erp/po') {
+      const secrets = configuredSecrets();
+
+      if (req.method === 'GET') {
+        return sendJson(res, 200, {
+          ok: true,
+          route: '/api/integrations/erp/po',
+          accepts: 'POST',
+          configured: secrets.length > 0,
+          configured_secrets: secrets.map(s => s.name),
+          signature: 'HMAC-SHA256 over `<x-praman-timestamp>.<raw body>`, hex encoded, sent in x-praman-signature (a sha256= prefix is accepted)',
+          timestamp_window_seconds: 300,
+          max_body_bytes: 256 * 1024,
+          supported_shapes: [
+            'netsuite: { tranid, entity, currency, item[], subtotal, taxTotal, shippingCost, total }',
+            'sap: { EBELN, LIFNR, WAERS, items[], NETWR, MWSBT, FRKST, grand_total }'
+          ],
+          answers: 'PURCHASE_ORDER_VERIFY_GENERAL',
+          as_of: new Date().toISOString()
+        });
+      }
+
+      if (req.method !== 'POST') {
+        res.setHeader('Allow', 'GET, POST');
+        return sendJson(res, 405, { ok: false, error: 'method_not_allowed', detail: 'Use GET to probe or POST to ingest a purchase order.' });
+      }
+
+      if (secrets.length === 0) {
+        return sendJson(res, 503, {
+          ok: false,
+          error: 'webhook_not_configured',
+          detail: 'Set ERP_PO_WEBHOOK_SECRET (or a per-vendor ERP_PO_WEBHOOK_SECRET_<VENDOR>) before sending purchase orders. An unsigned ingest path is never opened.',
+          as_of: new Date().toISOString()
+        });
+      }
+
+      let raw;
+      try {
+        raw = await readRawBody(req);
+      } catch (err) {
+        return sendJson(res, err.statusCode || 400, { ok: false, error: 'body_unreadable', detail: err.message });
+      }
+
+      const auth = verifyErpSignature({
+        rawBody: raw,
+        signature: req.headers[SIGNATURE_HEADER],
+        timestamp: req.headers[TIMESTAMP_HEADER],
+        secrets
+      });
+      if (!auth.ok) {
+        return sendJson(res, 401, {
+          ok: false,
+          error: auth.reason,
+          detail: auth.reason === 'webhook_not_configured'
+            ? 'No webhook secret is configured on this deployment.'
+            : 'The request was not accepted. Check the signature, the timestamp window and the shared secret.',
+          as_of: new Date().toISOString()
+        });
+      }
+
+      let payload;
+      try {
+        payload = JSON.parse(raw);
+      } catch {
+        return sendJson(res, 400, { ok: false, error: 'invalid_json', detail: 'The signed body is not valid JSON.' });
+      }
+
+      const normalized = normalizePurchaseOrder(payload);
+      if (!normalized.ok) {
+        return sendJson(res, 200, {
+          ok: true,
+          intent: 'PURCHASE_ORDER_VERIFY_GENERAL',
+          verified: false,
+          verdict: 'insufficient_evidence',
+          reason: normalized.reason,
+          detail: normalized.detail,
+          auth: { scheme: 'hmac-sha256', secret: auth.secretName },
+          as_of: new Date().toISOString()
+        });
+      }
+
+      const po = normalized.po;
+      const audit = auditPurchaseOrder(po);
+      const capStated = po.approval_cap !== null;
+      const governance = verifyPurchaseOrderPrimary({
+        poNumber: po.po_number || 'PO-UNSPECIFIED',
+        vendor: po.vendor || 'unspecified vendor',
+        poAmount: po.grand_total !== null ? po.grand_total : audit.computed_subtotal,
+        approvalCap: capStated ? po.approval_cap : Number.MAX_SAFE_INTEGER,
+        currency: po.currency,
+        text: `Purchase order ${po.po_number || ''} from ${po.vendor || ''} totalling ${po.grand_total ?? audit.computed_subtotal} ${po.currency}`
+      });
+
+      let verdict = audit.verdict;
+      if (verdict === 'VERIFIED' && governance.verified === false) verdict = 'HELD';
+      const summary = verdict === audit.verdict
+        ? audit.summary
+        : `${audit.summary} The amount check did not pass: ${governance.explanation || governance.verdict || 'see governance detail'}`;
+
+      return sendJson(res, 200, {
+        ok: true,
+        intent: 'PURCHASE_ORDER_VERIFY_GENERAL',
+        source: po.source,
+        po_number: po.po_number,
+        vendor: po.vendor,
+        currency: po.currency,
+        verified: verdict === 'VERIFIED',
+        verdict,
+        reason: audit.reason,
+        discrepancies: audit.discrepancies,
+        computed_subtotal: audit.computed_subtotal,
+        lines_checked: audit.lines_checked,
+        cap_stated: capStated,
+        governance: {
+          verified: governance.verified,
+          verdict: governance.verdict,
+          status: governance.status,
+          checks_passed: governance.checks_passed,
+          discrepancies: governance.discrepancies
+        },
+        summary,
+        explanation: summary,
+        answer: summary,
+        auth: { scheme: 'hmac-sha256', secret: auth.secretName },
+        as_of: new Date().toISOString()
+      });
     }
 
     // 0h. POST /api/evaluator/sanctions-batch (Track 3 Option A: Stateless Deterministic Batch Evaluator)
