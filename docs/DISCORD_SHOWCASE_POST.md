@@ -23,4 +23,4 @@ Tested 5 adversarial vectors (Inverted FX, Lapsed LEI, Phishing domain, Sub-cent
 - 💎 `CORPORATE_REGISTRY_LOOKUP_GENERAL`: **Rank #6 Globally** (Score: 1.0000)
 
 **4. Track 3 Evaluator Datasets & PR #217**:
-Opened upstream PR #217 (https://github.com/telegraphprotocol/bounties/pull/217) for Mission 04 Legal evaluator adapter. 62 eligible rows attested in Devnode EvalPool.
+Opened upstream PR #217 (https://github.com/telegraphprotocol/bounties/pull/217) for the Mission 04 legal evaluator adapter; it was closed without merge on the maintainer side (all six of #217-#222 are closed, `merged_at: null`, verified 2026-12-18 in `evidence/upstream-pr-states-2026-12-18.md`). The credit that stands is the evaluation material itself: 62 eligible rows attested in Devnode EvalPool.
