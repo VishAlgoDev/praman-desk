@@ -13,6 +13,20 @@ import { TOOLS } from '../mcp/server.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
+
+// Lines between these markers quote superseded values on purpose (corrections
+// sections); they are excluded from drift checks but still visible to readers.
+function docText(p) {
+  let skip = false;
+  return read(p)
+    .split('\n')
+    .filter((line) => {
+      if (/claims-ignore:start/.test(line)) { skip = true; return false; }
+      if (/claims-ignore:end/.test(line)) { skip = false; return false; }
+      return !skip;
+    })
+    .join('\n');
+}
 const results = [];
 
 async function check(name, fn) {
@@ -41,7 +55,7 @@ await check('benchmark claims match benchmark/empirical-results.json', () => {
     ['docs/HACKATHON_SUBMISSION_BLURB.md', '/']
   ];
   for (const [file, style] of targets) {
-    const text = read(file);
+    const text = docText(file);
     for (const arm of ['A', 'B', 'C']) {
       const needle = style === 'of' ? `${passes[arm]} of ${total}` : `${passes[arm]}/${total}`;
       must(text.includes(needle), `${file} is missing "${needle}" (arm ${arm})`);
@@ -59,10 +73,10 @@ await check('MCP tool count matches mcp/server.mjs', () => {
   const n = TOOLS.length;
   const pattern = new RegExp(`\\b${n}\\b[^\\n]{0,24}tools|tools[^\\n]{0,24}\\b${n}\\b`, 'i');
   for (const file of ['README.md', 'JUDGE.md', 'SUBMISSION_DOSSIER.md', 'docs/HACKATHON_SUBMISSION_BLURB.md']) {
-    must(pattern.test(read(file)), `${file} does not state the live tool count (${n})`);
+    must(pattern.test(docText(file)), `${file} does not state the live tool count (${n})`);
   }
   for (const file of ['README.md', 'JUDGE.md', 'SUBMISSION_DOSSIER.md', 'docs/HACKATHON_SUBMISSION_BLURB.md', '.agents/skills/telegraph-hackathon/SKILL.md']) {
-    must(!/\b18\s+(?:keyless\s+)?tools\b|all 18 tools/i.test(read(file)), `${file} still says 18 tools`);
+    must(!/\b18\s+(?:keyless\s+)?tools\b|all 18 tools/i.test(docText(file)), `${file} still says 18 tools`);
   }
   return `${n} tools`;
 });
@@ -72,7 +86,7 @@ const snapshot = JSON.parse(read('data/sdn-snapshot.json'));
 await check('sanctions corpus claims match data/sdn-snapshot.json', () => {
   const formatted = snapshot.count.toLocaleString('en-US');
   for (const file of ['README.md', 'JUDGE.md', 'SUBMISSION_DOSSIER.md', 'COMMERCE.md', 'public/diagrams/system-architecture.html', 'public/diagrams/clearing-workflow.html']) {
-    must(!read(file).includes('19,629'), `${file} still cites the superseded 19,629 SDN-only count`);
+    must(!docText(file).includes('19,629'), `${file} still cites the superseded 19,629 SDN-only count`);
   }
   for (const file of ['public/diagrams/system-architecture.html', 'public/diagrams/clearing-workflow.html']) {
     must(read(file).includes(formatted), `${file} does not show ${formatted}`);
@@ -104,7 +118,7 @@ await check('comparator claim matches comparator/test-comparator.mjs', () => {
 await check('bonded intent claim matches Devnode #6314', async () => {
   const current = ['README.md', 'JUDGE.md', 'SUBMISSION_DOSSIER.md', 'docs/HACKATHON_SUBMISSION_BLURB.md', 'docs/DISCORD_SHOWCASE_SINGLE_POST.md', 'docs/ANJOMAN_LISTING_REFRESH.md'];
   for (const file of current) {
-    must(!/\b(?:35|66)\b[^\n]{0,20}(?:bonded|HTTP)/i.test(read(file)), `${file} still cites the superseded 35/66 intent counts`);
+    must(!/\b(?:35|66)\b[^\n]{0,20}(?:bonded|HTTP)/i.test(docText(file)), `${file} still cites the superseded 35/66 intent counts`);
   }
   let miner;
   try {
@@ -120,7 +134,7 @@ await check('bonded intent claim matches Devnode #6314', async () => {
   );
   must(declared.size >= n, `miner.yaml declares ${declared.size} intents, fewer than the ${n} registered`);
   for (const file of ['README.md', 'JUDGE.md', 'SUBMISSION_DOSSIER.md']) {
-    must(new RegExp(`\\b${n}\\b[^\\n]{0,24}(bonded|intents)`).test(read(file)), `${file} does not state the live bonded intent count (${n})`);
+    must(new RegExp(`\\b${n}\\b[^\\n]{0,24}(bonded|intents)`).test(docText(file)), `${file} does not state the live bonded intent count (${n})`);
   }
   return `${n} registered, ${declared.size} declared in miner.yaml`;
 });
@@ -157,7 +171,7 @@ await check('no current doc points at the disabled deployment', () => {
     if (HISTORICAL.some((re) => re.test(rel))) continue;
     if (!/\.(md|html|js|mjs|json|ya?ml|txt)$/.test(rel)) continue;
     if (fs.statSync(path.join(root, rel)).size > 2_000_000) continue;
-    if (read(rel).includes(dead)) offenders.push(rel);
+    if (docText(rel).includes(dead)) offenders.push(rel);
   }
   must(offenders.length === 0, `points at the disabled deployment: ${offenders.slice(0, 8).join(', ')}`);
   return 'all current docs use praman-desk-live.vercel.app';
