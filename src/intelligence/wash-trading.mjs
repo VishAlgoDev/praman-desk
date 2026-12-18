@@ -237,7 +237,12 @@ export async function resolvePools(subject) {
     if (all.length) return { pools: all, mode: quote ? 'pair' : 'token', token: { address: addr, symbol: base, chain: 'ethereum' } };
   }
   const terms = [quote ? `${base}/${quote}` : base];
-  if (chain) terms.unshift(quote ? `${base}/${quote} ${chain}` : `${base} ${chain}`, `${base} ${chain}`);
+  if (chain) {
+    terms.unshift(quote ? `${base}/${quote} ${chain}` : `${base} ${chain}`, `${base} ${chain}`);
+    // DexScreener's "<ticker> <chain>" phrase search is sparse and can miss the canonical
+    // token entirely; the bare ticker is queried too and results are filtered by chain below.
+    terms.push(base);
+  }
   // DexScreener search returns a small, shifting sample; with no chain named, sample the main chains too.
   else terms.push(...['ethereum', 'base', 'solana', 'bsc'].map(c => `${quote ? `${base}/${quote}` : base} ${c}`));
   const found = (await Promise.all(terms.map(t => getJson(`https://api.dexscreener.com/latest/dex/search?q=${encodeURIComponent(t)}`)))).flatMap(pairsOf);
@@ -263,8 +268,9 @@ export async function resolvePools(subject) {
     const key = `${p.chainId}:${String(side?.address || '').toLowerCase()}`;
     const g = byToken.get(key) || { chain: p.chainId, address: side?.address, symbol: side?.symbol, pools: [], weight: 0 };
     g.pools.push(p);
-    // Volume-weighted: copycat tokens can post huge unbacked 'liquidity' with no trades.
-    g.weight += vol(p) + 0.01 * liqOf(p) + 50 * Number((p?.txns?.h24?.buys || 0) + (p?.txns?.h24?.sells || 0));
+    // Volume and trade count dominate: copycat tokens can post huge unbacked 'liquidity'
+    // with a single trade, so liquidity is only a tiebreaker here.
+    g.weight += vol(p) + 50 * Number((p?.txns?.h24?.buys || 0) + (p?.txns?.h24?.sells || 0)) + 0.001 * liqOf(p);
     byToken.set(key, g);
   }
   const best = [...byToken.values()].sort((a, b) => b.weight - a.weight)[0];

@@ -428,7 +428,7 @@ export async function checkThreatIndicator(params = {}, { screenSanctions, check
   if (typeof screenSanctions === 'function') {
     try {
       const sdn = await screenSanctions({ name: raw });
-      sources.push('US Treasury OFAC SDN (19,629 entries)');
+      sources.push('US Treasury OFAC SDN (20,022 entries)');
       if (sdn?.matched) {
         malicious = true;
         signals.push(`OFAC_SDN_SANCTIONED:${sdn.matches?.[0]?.matched_name || raw}`);

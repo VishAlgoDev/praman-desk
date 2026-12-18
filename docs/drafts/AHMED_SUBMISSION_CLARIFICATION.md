@@ -8,7 +8,7 @@ Hey @1xAhmed — quick logistics check for **@antikunpiece** / Praman Desk befor
 
 1. **Official form:** When the Season II entry form goes live on the Anjoman dashboard, is it **one submission listing all three tracks** (Apps/Agents + Miners + Evaluators) or **separate forms per track**?
 2. **GitHub workflow:** Do our `/claim` + `/progress` comments on bounties issues **#190–#192, #199–#200** plus open PRs **#217–#222** count toward evaluator eligibility, or must we still complete the **dashboard form** as the only official entry?
-3. **Mission 12 (#200):** We ship live `GRID_POWER_PRICE` + `MINING_INTELLIGENCE` on https://praman-desk.vercel.app (Route #5281). Any preferred proof format for mining/power beyond callable endpoints + evaluator PRs #218/#222?
+3. **Mission 12 (#200):** We ship live `GRID_POWER_PRICE` + `MINING_INTELLIGENCE` on https://praman-desk-live.vercel.app (Route #5281). Any preferred proof format for mining/power beyond callable endpoints + evaluator PRs #218/#222?
 
 **Our triple-track snapshot (single entry, if helpful):**
 - **App:** Two-Mind spend guard + general-purpose verification Mind (Minds thread posted today)

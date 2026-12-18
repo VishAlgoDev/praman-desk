@@ -27,14 +27,14 @@ One call reads Statseeker telemetry, carrier contracts, incident records, mainte
 
 ```bash
 # Full assessment: SLA + claims + prediction + prioritisation
-curl -s -X POST https://praman-desk.vercel.app/api/mission/statseeker-assurance \
+curl -s -X POST https://praman-desk-live.vercel.app/api/mission/statseeker-assurance \
   -H "Content-Type: application/json" -d '{"mode":"full"}'
 
 # SLA and claims only
-curl -s "https://praman-desk.vercel.app/api/mission/statseeker-assurance?mode=sla"
+curl -s "https://praman-desk-live.vercel.app/api/mission/statseeker-assurance?mode=sla"
 
 # Adjudicate your own claim against the monitored estate
-curl -s -X POST https://praman-desk.vercel.app/api/mission/statseeker-assurance \
+curl -s -X POST https://praman-desk-live.vercel.app/api/mission/statseeker-assurance \
   -H "Content-Type: application/json" -d '{
     "mode":"sla","external":false,
     "claims":[{"claimId":"X-1","circuitId":"CIR-BPC-REN-03","period":"2026-11","breach":"availability",

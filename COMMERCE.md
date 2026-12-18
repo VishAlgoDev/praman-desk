@@ -1,6 +1,6 @@
 # Praman Desk — Commercial Architecture & Unit Economics (`COMMERCE.md`)
 
-> Live telemetry JSON: [`GET /api/business`](https://praman-desk.vercel.app/api/business) · Settlement Ledger: [`GET /api/ledger`](https://praman-desk.vercel.app/api/ledger)
+> Live telemetry JSON: [`GET /api/business`](https://praman-desk-live.vercel.app/api/business) · Settlement Ledger: [`GET /api/ledger`](https://praman-desk-live.vercel.app/api/ledger)
 
 ## 1. Product Catalog & Unit Economics
 
@@ -16,7 +16,7 @@
 Every automated clearance combines:
 1. **Local Deterministic Compute (`~$0.0001` amortized):** 651-byte AssemblyScript WASM math comparator (`1,043/1,043` bit-exact) + in-memory `20,022`-record OFAC SDN + Non-SDN index plus `7,311` EU and UN list records + phonetic transliteration check (`<25ms`).
 2. **Authoritative Zero-Key Public Registries (`$0.00` upstream fee):** GLEIF Global LEI (`api.gleif.org`), SEC EDGAR, US Federal Register, UK Companies House, CAISO OASIS, ECB Statistical Data Warehouse, and public EVM/Solana JSON-RPC + DexScreener/GeckoTerminal liquidity checks.
-3. **Optional Peer / Telegraph Verification (`$0.01/ask`):** When autonomous agents purchase multi-miner corroboration on Telegraph (`x402` / Sepolia escrow or Base Virtuals ACP), gross revenue vs. Telegraph protocol cost (`margin = revenueUsd - telegraphSpendUsd`) is tracked transparently at [`GET /api/business`](https://praman-desk.vercel.app/api/business).
+3. **Optional Peer / Telegraph Verification (`$0.01/ask`):** When autonomous agents purchase multi-miner corroboration on Telegraph (`x402` / Sepolia escrow or Base Virtuals ACP), gross revenue vs. Telegraph protocol cost (`margin = revenueUsd - telegraphSpendUsd`) is tracked transparently at [`GET /api/business`](https://praman-desk-live.vercel.app/api/business).
 
 ## 3. Honest Rail Separation (Testnet vs. Production Data)
 

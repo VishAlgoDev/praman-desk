@@ -4,7 +4,7 @@
 
 **Track(s):** Apps & Agents, Miners / Providers, Evaluators
 
-**Provider (live):** https://praman-desk.vercel.app
+**Provider (live):** https://praman-desk-live.vercel.app
 - **Devnode route #5281** / **Sepolia Diamond reg #6142** (verified `GET /api/status`)
 - **9 intents bonded on Diamond** incl. `GRID_POWER_PRICE_GENERAL`
 - **Pin tx:** https://sepolia.etherscan.io/tx/0x31f127785ae58f6b9a71b6816ef3005531a7af527d6f490be446a2ba84b62619 (block 12175886, yaml git `59454bd`)

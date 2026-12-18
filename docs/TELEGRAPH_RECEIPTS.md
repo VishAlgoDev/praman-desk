@@ -23,12 +23,12 @@ Four of the five purchases were answered by other teams' miners. The fifth was r
 
 ## Paid ledger (Sepolia)
 
-`GET https://praman-desk.vercel.app/api/ledger` lists 32 paid Telegraph calls ($0.30 total test USDC) from wallet `0x98021b20Efdb7ae2C57366010a6E0fDE207b4466`, each with its intent, the miner that answered and a Sepolia Etherscan link. The page `/ledger` shows the same entries.
+`GET https://praman-desk-live.vercel.app/api/ledger` lists 32 paid Telegraph calls ($0.30 total test USDC) from wallet `0x98021b20Efdb7ae2C57366010a6E0fDE207b4466`, each with its intent, the miner that answered and a Sepolia Etherscan link. The page `/ledger` shows the same entries.
 
 ## Reproduce
 
 ```bash
 # One purchase via the Telegraph MCP / ask endpoint (requires a funded Telegraph escrow)
-curl -s https://praman-desk.vercel.app/api/ledger | head -c 600
+curl -s https://praman-desk-live.vercel.app/api/ledger | head -c 600
 cat evidence/escrow-specialist-5apps.json | head -80
 ```

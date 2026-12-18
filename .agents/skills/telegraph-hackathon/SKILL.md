@@ -67,13 +67,13 @@ We do not engage in petty zero-sum mud fights with specialized miners. Instead, 
 ## 5. Technical Specifications: Praman Desk Execution Standard
 
 ### Triple-Track Full-Spectrum Footprint:
-- **Track 1 (Apps & Agents - 40%)**: Two-Mind Autonomous Pre-Payment Firewall (Investigator Mind + Reviewer Mind fulfilling Co-Founder Ahmed Ali's Golden Challenge). Live on `https://praman-desk.vercel.app` with sub-500ms latency.
-- **Track 2 (Miners - 25%)**: Devnode Diamond Registration **#6142 (ACTIVE)** with 9 bonded intents, commit `59454bd`. Rank #1 in `INVOICE_LEDGER_RECONCILE` (0.9996) and Rank #3 in `DOCUMENT_AUTHENTICITY` (0.9969).
+- **Track 1 (Apps & Agents - 40%)**: Two-Mind Autonomous Pre-Payment Firewall (Investigator Mind + Reviewer Mind fulfilling Co-Founder Ahmed Ali's Golden Challenge). Live on `https://praman-desk-live.vercel.app` with sub-500ms latency.
+- **Track 2 (Miners - 25%)**: Devnode Diamond Registration **#6314 (ACTIVE)** with 94 bonded intents, commit `83f1323b`. Rank #1 in `INVOICE_LEDGER_RECONCILE` (0.9996) and Rank #3 in `DOCUMENT_AUTHENTICITY` (0.9969).
 - **Track 3 (Evaluators - 25%)**: 68/68 eligible rows on Sepolia EvalPool, solving the protocol-wide evaluator drought exposed by Issue #227 with a 651-byte zero-libc AssemblyScript WASM comparator.
 - **Developer Activation (20 Points)**: Dual-door MCP server, mutual EAS Sepolia cross-attestation with Takar/Bangdrop, and documented SDK quickstarts.
 
-### All 18 Deterministic MCP Tools:
-Both keyless **Streamable HTTP JSON-RPC 2.0** (`https://praman-desk.vercel.app/api/mcp`) and **stdio CLI** (`npx -y --package=github:VishAlgoDev/praman-desk praman-spend-guard-mcp`) expose all 18 tools:
+### All 29 Deterministic MCP Tools:
+Both keyless **Streamable HTTP JSON-RPC 2.0** (`https://praman-desk-live.vercel.app/api/mcp`) and **stdio CLI** (`npx -y --package=github:VishAlgoDev/praman-desk praman-spend-guard-mcp`) expose all 29 tools:
 1. `verify_counterparty`: Verify counterparty legal identity, LEI status, and jurisdiction.
 2. `reconcile_invoice`: Deterministic 3-way line item match via 651-byte zero-libc WASM comparator.
 3. `verify_spend_authorization`: Validate spend against organizational approval delegation caps.
@@ -99,7 +99,7 @@ Both keyless **Streamable HTTP JSON-RPC 2.0** (`https://praman-desk.vercel.app/a
 On every scheduled `*/30 * * * *` daemon wakeup (or manual audit invocation), execute this exact loop:
 1. **Run Telemetry, Cross-Epoch & Endpoint Audit**:
    - Execute `node scripts/autonomous-cycle.mjs` inside `c:\Users\Public\My Agent\telegraph-h2`.
-   - Inspect live probe failures, latency (<500ms), cross-epoch score/rank regressions on Diamond #6142, and GitHub repository activity (`VishAlgoDev/praman-desk`).
+   - Inspect live probe failures, latency (<500ms), cross-epoch score/rank regressions on Diamond #6314, and GitHub repository activity (`VishAlgoDev/praman-desk`).
 2. **Inspect Community Channels & Bounties (Zero-Spam Rule)**:
    - Check `telegraphprotocol/bounties` open issues and `anjoman.ai/dashboard/apps` epoch state.
    - Inspect Telegraph Discord `#showcase`, `#gold-rush`, `#hackathon`, and our showcase thread (`1569379402360553692`) for replies from judges, maintainers, or peer builders.

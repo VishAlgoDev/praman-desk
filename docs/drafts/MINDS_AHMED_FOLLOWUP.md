@@ -17,6 +17,6 @@
 **Reproduce (no wallet):**
 `node examples/minds-spend-guard/test-two-minds.mjs` — hits **production** specialists, not local imports (commit post Nov 20 sprint).
 
-**What we fixed today:** Investigator + general-purpose Mind orchestration via live `praman-desk.vercel.app` HTTP API (aligns with your “use Anjoman/Telegraph integrations” rule).
+**What we fixed today:** Investigator + general-purpose Mind orchestration via live `praman-desk-live.vercel.app` HTTP API (aligns with your “use Anjoman/Telegraph integrations” rule).
 
 Happy to run the same Siemens case side-by-side with Supplier Detective for an apples-to-apples demo if useful.

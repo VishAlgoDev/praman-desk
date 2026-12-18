@@ -95,10 +95,14 @@ git clone https://github.com/VishAlgoDev/praman-desk.git
 cd praman-desk
 npm install
 npm test                  # full suite, no keys needed
+npm run verify:claims     # every number in these docs re-derived from its artifact
+npm run verify:urls       # every vercel.app link in these docs answers
 npm run comparator:test   # 1,043 WASM test vectors
 npm run benchmark         # simulated with/without comparison, $79,373 across 5 scenarios
 npm start                 # serves the site on http://127.0.0.1:3402
 ```
+
+Claim sources are listed in [`docs/CLAIMS.md`](docs/CLAIMS.md), including the known deltas we chose not to hide.
 
 ## What is real and what is simulated
 
