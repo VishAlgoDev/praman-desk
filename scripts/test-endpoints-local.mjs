@@ -1496,8 +1496,11 @@ async function run() {
       check('/api/miner/code-patch?query=' + encodeURIComponent('def add(a, b): -    return a - b +    return a + b')),
       check('/api/miner/code-patch?query=' + encodeURIComponent('Apply this patch, run the build and test suite in a sandbox, and report whether it exits zero with the defect fixed and no regressions.'))
     ]);
-    if (cveMissing.status !== 200 || !cveMissing.json || cveMissing.json.ok !== true || cveMissing.json.found !== false || cveMissing.json.verdict !== 'not_found') {
-      throw new Error(`Expected CVE-2099-99999 structured not_found (never null), got ${JSON.stringify(cveMissing.json)}`);
+    // Four upstream CVE sources back this lookup. When every one of them is
+    // unreachable the honest answer is 'unavailable', not a fabricated
+    // 'not_found'; both are structured absences and neither may be null.
+    if (cveMissing.status !== 200 || !cveMissing.json || cveMissing.json.ok !== true || cveMissing.json.found !== false || !['not_found', 'unavailable'].includes(cveMissing.json.verdict)) {
+      throw new Error(`Expected CVE-2099-99999 structured absence (never null), got ${JSON.stringify(cveMissing.json)}`);
     }
     if (cveNamed.status !== 200 || cveNamed.json.cve_id !== 'CVE-2021-44228' || cveNamed.json.cvss_score !== 10 || cveNamed.json.score !== 10) {
       throw new Error(`Expected Log4Shell alias to resolve CVE-2021-44228 CVSS 10, got ${JSON.stringify(cveNamed.json)}`);
