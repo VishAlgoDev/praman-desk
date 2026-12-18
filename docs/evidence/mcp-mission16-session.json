@@ -1,0 +1,40 @@
+{
+  "captured_at": "2026-12-18T12:19:32.245700+00:00",
+  "endpoint": "https://praman-desk-live.vercel.app/api/mcp",
+  "protocol": "MCP JSON-RPC over streamable HTTP",
+  "server": {
+    "name": "praman-spend-guard",
+    "version": "1.0.0"
+  },
+  "tool_count": 29,
+  "calls": [
+    {
+      "consumer_request": "supplier due diligence on a sanctioned entity",
+      "tool": "screen_sanctions",
+      "arguments": {
+        "name": "Rosoboronexport"
+      },
+      "is_error": false,
+      "response_excerpt": "{\n  \"screened\": true,\n  \"name\": \"Rosoboronexport\",\n  \"matched\": true,\n  \"near_miss\": false,\n  \"review_required\": true,\n  \"verdict\": \"SANCTIONED\",\n  \"confidence\": 1,\n  \"matches\": [\n    {\n      \"sdn_uid\": \"18782\",\n      \"matched_name\": \"ROSOBORONEKSPORT OAO\",\n      \"match_type\": \"Entity\",\n      \"programs\": \"UKRAINE-EO13662] [IRAN-CON-ARMS-EO] [RUSSIA-EO14024\",\n      \"list\": \"SDN+NON_SDN_CONSOLIDATED\",\n      \"similarity_score\": 0.97,\n      \"matched_via\": \"alias\",\n      \"matched_alias\": \"ROSOBORONEXPORT JSC\"\n    },\n    {\n      \"sdn_uid\": \"EU-137718\",\n      \"matched_name\": \"JSC ROSOBORONEXPORT\",\n      \"match_type\": \"Entity\",\n      \"programs\": \"UKR\",\n      \"list\": \"EU_CONSOLIDATED\",\n      \"similar"
+    },
+    {
+      "consumer_request": "supplier due diligence on a clean German bearing maker",
+      "tool": "lookup_corporate_registry",
+      "arguments": {
+        "company": "Schaeffler AG",
+        "jurisdiction": "DE"
+      },
+      "is_error": false,
+      "response_excerpt": "{\n  \"verdict\": \"found\",\n  \"found\": true,\n  \"company\": \"Schaeffler AG\",\n  \"legal_name\": \"Schaeffler AG\",\n  \"registration_id\": \"549300Q7E782X7GC1P43\",\n  \"active\": true,\n  \"entity_status\": \"ACTIVE\",\n  \"registration_status\": \"ISSUED\",\n  \"jurisdiction\": \"DE\",\n  \"registered_address\": \"Industriestr. 1 - 3, Herzogenaurach, DE-BY, 91074, DE\",\n  \"incorporated\": \"2014-10-23\",\n  \"status_active\": 1,\n  \"confidence\": 0.96,\n  \"result_count\": 15,\n  \"results\": [\n    {\n      \"lei\": \"549300Q7E782X7GC1P43\",\n      \"legal_name\": \"Schaeffler AG\",\n      \"jurisdiction\": \"DE\",\n      \"entity_status\": \"ACTIVE\",\n      \"status\": \"ISSUED\",\n      \"active\": true,\n      \"status_active\": 1,\n      \"legal_form\": \"6QQB\",\n      \"r"
+    },
+    {
+      "consumer_request": "counterparty verification for a purchase",
+      "tool": "verify_counterparty",
+      "arguments": {
+        "vendor": "Siemens AG"
+      },
+      "is_error": false,
+      "response_excerpt": "{\n  \"vendor\": \"Siemens AG\",\n  \"vat_number\": null,\n  \"valid\": true,\n  \"vat_valid\": null,\n  \"tax_id_valid\": null,\n  \"vat_entity_match\": null,\n  \"status\": \"verified\",\n  \"registered_name\": \"Siemens Aktiengesellschaft\",\n  \"registered_address\": \"Werner-von-Siemens-Str. 1, M\u00fcnchen, DE-BY, 80333, DE\",\n  \"gleif_name\": \"Siemens Aktiengesellschaft\",\n  \"gleif_address\": \"Werner-von-Siemens-Str. 1, M\u00fcnchen, DE-BY, 80333, DE\",\n  \"lei\": \"W38RGI023J3WT1HWRP32\",\n  \"registration_status\": \"ISSUED\",\n  \"jurisdiction\": \"DE\",\n  \"tax_format\": \"Not provided (LEI verification)\",\n  \"tax_format_valid\": null,\n  \"source\": \"GLEIF Global LEI Index (api.gleif.org)\",\n  \"source_url\": \"https://search.gleif.org/#/record/W38RGI02"
+    }
+  ]
+}

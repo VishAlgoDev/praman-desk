@@ -1,0 +1,42 @@
+{
+  "version": "1",
+  "kind": "miner",
+  "slug": "truth-kraken-spot",
+  "protocol": "generic",
+  "name": "Kraken public ticker - spot price in USD",
+  "description": "Free, public, keyless market-data API. Answers CRYPTO_PRICE_USD with the last trade price result.<PAIR>.c[0] for the <symbol>USD pair.",
+  "base_url": "https://api.kraken.com",
+  "auth": {
+    "type": "none"
+  },
+  "endpoints": [
+    {
+      "path": "/0/public/Ticker",
+      "external_path": "/0/public/Ticker",
+      "method": "GET",
+      "description": "Last trade price for a USD pair. The answer is the first element of the c array in the single result object.",
+      "intents": [
+        "CRYPTO_PRICE_USD"
+      ],
+      "params": {
+        "query": {
+          "required": [
+            {
+              "name": "pair",
+              "type": "string",
+              "intents": [
+                "*"
+              ],
+              "description": "Kraken pair code built from the intent's symbol ask, e.g. ETHUSD or BTCUSD."
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "semantics": {
+    "supported_intents": [
+      "CRYPTO_PRICE_USD"
+    ]
+  }
+}

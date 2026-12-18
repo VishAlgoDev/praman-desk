@@ -20,6 +20,7 @@ import { SolanaSpendGuard, screenSolanaRecipient, loadInMemorySdnDatabase, MALIC
 import { enrichB2BIdentity, scoreFraudRisk, verifyPaymentMethod } from './intelligence/commercial-trust-intents.mjs';
 import { verifyEnterpriseAgentOutput } from './intelligence/agent-output-verifier.mjs';
 import { normalizePurchaseOrder, auditPurchaseOrder, verifyErpSignature, configuredSecrets, readRawBody, SIGNATURE_HEADER, TIMESTAMP_HEADER } from './integrations/erp-po.mjs';
+import { runWarehouseInventory, runSkuInStock } from './intelligence/inventory-ops.mjs';
 import { invokeHunyuanBrief, runTencentContinuousMonitor } from './intelligence/tencent-hunyuan.mjs';
 import { runNvidiaPerformanceEconomics, runNvidiaNemoBridge } from './intelligence/nvidia-commercial.mjs';
 import { CATALOG_DOMINATION_ROUTES, CATALOG_DOMINATION_HANDLERS, callGeminiFlash } from './intelligence/catalog-domination-intents.mjs';
@@ -10298,6 +10299,14 @@ export async function handleApiRequest(req, res) {
         merged.query = merged.query || merged.input.trim();
         merged.question = merged.question || merged.input.trim();
         merged.prompt = merged.prompt || merged.input.trim();
+      }
+
+      if (pathname === '/api/miner/warehouse-inventory') {
+        return sendJson(res, 200, { ...runWarehouseInventory(merged), schema_version: 4 });
+      }
+
+      if (pathname === '/api/miner/sku-in-stock') {
+        return sendJson(res, 200, { ...runSkuInStock(merged), schema_version: 4 });
       }
 
       if (pathname === '/api/miner/invoice-reconcile') {
