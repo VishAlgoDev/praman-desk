@@ -96,6 +96,61 @@ endpoints:
             intents: ["*"]
             description: "Verbatim evaluation prompt string"
 
+  - path: /api/miner/warehouse-inventory
+    external_path: /api/miner/warehouse-inventory
+    method: GET
+    intents:
+      - WAREHOUSE_INVENTORY
+    description: >-
+      Computes days of cover, stockout risk within a stated horizon and a priority list from a
+      supplied stock snapshot (sku, location, on_hand, weekly_demand, lead_time_days, observed_at).
+      Records older than max_age_hours are reported stale rather than used as current stock.
+      Returns unverified when no records are supplied; nothing is estimated.
+    params:
+      query:
+        optional:
+          - name: records
+            type: string
+            intents: ["*"]
+            description: "JSON array of stock records with sku, location, on_hand, weekly_demand and observed_at"
+          - name: horizon_weeks
+            type: number
+            intents: ["*"]
+            description: "Stockout horizon in weeks (default 4)"
+          - name: max_age_hours
+            type: number
+            intents: ["*"]
+            description: "Records older than this are reported stale (default 24)"
+          - name: question
+            type: string
+            intents: ["*"]
+            description: "Verbatim inventory question text"
+
+  - path: /api/miner/sku-in-stock
+    external_path: /api/miner/sku-in-stock
+    method: GET
+    intents:
+      - SKU_IN_STOCK
+    description: >-
+      Reports in-stock status per SKU and location from a supplied snapshot, distinguishing
+      in stock, out of stock, stale and unknown instead of collapsing them. Accepts an explicit
+      in_stock flag or on_hand quantity. Returns unverified when no records are supplied.
+    params:
+      query:
+        optional:
+          - name: records
+            type: string
+            intents: ["*"]
+            description: "JSON array of records with sku, location, in_stock or on_hand, and observed_at"
+          - name: max_age_hours
+            type: number
+            intents: ["*"]
+            description: "Records older than this are reported unknown (default 24)"
+          - name: question
+            type: string
+            intents: ["*"]
+            description: "Verbatim in-stock question text"
+
   - path: /api/miner/vendor-verify
     external_path: /api/miner/vendor-verify
     method: GET

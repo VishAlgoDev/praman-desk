@@ -1,0 +1,50 @@
+{
+  "version": "1",
+  "kind": "miner",
+  "slug": "truth-open-meteo-current",
+  "protocol": "generic",
+  "name": "Open-Meteo - current air temperature",
+  "description": "Free, public, keyless weather API. Answers WEATHER_CHECK_TEMPERATURE with current.temperature_2m in degrees Celsius. Requires coordinates, which the node's material check completes for a named place.",
+  "base_url": "https://api.open-meteo.com",
+  "auth": {
+    "type": "none"
+  },
+  "endpoints": [
+    {
+      "path": "/v1/forecast",
+      "external_path": "/v1/forecast?current=temperature_2m",
+      "method": "GET",
+      "description": "Current air temperature at a coordinate pair, in Celsius.",
+      "intents": [
+        "WEATHER_CHECK_TEMPERATURE"
+      ],
+      "params": {
+        "query": {
+          "required": [
+            {
+              "name": "latitude",
+              "type": "number",
+              "intents": [
+                "*"
+              ],
+              "description": "Latitude of the named location."
+            },
+            {
+              "name": "longitude",
+              "type": "number",
+              "intents": [
+                "*"
+              ],
+              "description": "Longitude of the named location."
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "semantics": {
+    "supported_intents": [
+      "WEATHER_CHECK_TEMPERATURE"
+    ]
+  }
+}
