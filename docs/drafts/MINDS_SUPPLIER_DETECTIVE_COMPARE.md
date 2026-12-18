@@ -26,6 +26,6 @@ node examples/general-purpose-mind/test-general-purpose-mind.mjs
 
 Both hit **production** `praman-desk-live.vercel.app`, not local handler imports (Ahmed criterion #1).
 
-**Limitations (honest):** Devnode **#6269** card shows **28/35 approved** (4 rejects on vendor/wash/url/cve being fixed via re-pin); catalog intents **36–66** HTTP-only until Diamond allowlist expands. We are not claiming rank-1 miner volume — we claim **reproducible spend safety + on-chain settlement trail**.
+**Limitations (honest):** Devnode **#6314** card shows **60 approved / 34 rejected** at 2026-12-18 (`evidence/devnode-6314-poll-2026-12-18.md`; earlier registration #6269 is historical); catalog intents **36–66** HTTP-only until Diamond allowlist expands. We are not claiming rank-1 miner volume — we claim **reproducible spend safety + on-chain settlement trail**.
 
-**Coords:** Devnode **#6269** · Judge `JUDGE.md` · Public ledger `https://praman-desk-live.vercel.app/ledger`
+**Coords:** Devnode **#6314** · Judge `JUDGE.md` · Public ledger `https://praman-desk-live.vercel.app/ledger`

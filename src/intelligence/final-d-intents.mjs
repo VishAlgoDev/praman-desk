@@ -1024,7 +1024,7 @@ async function handleMediaAuthenticity(params) {
         : 'Provenance assessment: standard EXIF/XMP metadata is unauthenticated plaintext that platforms routinely strip and editors can alter. Cryptographic Content Credentials require a valid C2PA JUMBF manifest signed by an issuer key; supply a direct media URL to inspect the binary chunks directly.';
       return pack(intent, mentionsNoC2pa ? 'No cryptographic C2PA credentials' : 'Inconclusive without media file', 0.45, ans, { ok: true, c2pa_present: mentionsNoC2pa ? false : null, exif_present: mentionsExif || null, source: 'inline-metadata-analysis' });
     }
-    return pack(intent, 'No media supplied', 0, 'No media supplied. Give a direct image or video URL to inspect its provenance metadata (C2PA/Content Credentials, EXIF, generator tags). Without the file, no authenticity judgement is possible.', { ok: false, source: 'none' });
+    return pack(intent, 'insufficient_evidence', 0, 'No media supplied. Give a direct image or video URL to inspect its provenance metadata (C2PA/Content Credentials, EXIF, generator tags). Without the file, no authenticity judgement is possible.', { found: false, source: 'none' });
   }
   let host = '';
   try {
