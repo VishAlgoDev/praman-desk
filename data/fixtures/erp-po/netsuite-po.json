@@ -1,0 +1,28 @@
+{
+  "tranid": "NS-PO-10482",
+  "entity": {
+    "name": "Schaeffler AG"
+  },
+  "currency": "EUR",
+  "item": [
+    {
+      "item": "BRG-6205",
+      "quantity": 10,
+      "rate": 120.5,
+      "amount": 1205.0,
+      "quantityreceived": 10
+    },
+    {
+      "item": "BRG-6206",
+      "quantity": 4,
+      "rate": 89.99,
+      "amount": 359.96,
+      "quantityreceived": 4
+    }
+  ],
+  "subtotal": 1564.96,
+  "taxTotal": 125.2,
+  "shippingCost": 45.0,
+  "total": 1735.16,
+  "approval_cap": 5000
+}

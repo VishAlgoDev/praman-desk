@@ -1,4 +1,6 @@
 import http from 'node:http';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
 import { handleApiRequest, evaluateMinerAgreement, PRAMAN_ACTIVE_MINER_REGISTRATION_ID as ACTIVE_REG_ID } from '../src/handlers.mjs';
 
 const server = http.createServer(async (req, res) => {
@@ -1412,6 +1414,65 @@ async function run() {
     if (payZero.status !== 200 || !payZero.json.ok || !(payZero.json.confidence > 0) || !payZero.json.verdict) {
       throw new Error(`Expected payment-verify $0 token ok:true with non-zero confidence, got ${JSON.stringify(payZero.json)}`);
     }
+
+    // 42. ERP purchase-order ingestion (HMAC-signed webhook)
+    console.log('\n--- Checking ERP purchase-order ingestion ---');
+    const erpSecret = 'local-test-erp-secret';
+    process.env.ERP_PO_WEBHOOK_SECRET = erpSecret;
+    const erpFixture = (name) => fs.readFileSync(`data/fixtures/erp-po/${name}`, 'utf8');
+    const erpSign = (raw, ts, secret = erpSecret) => crypto.createHmac('sha256', secret).update(`${ts}.${raw}`).digest('hex');
+    const postErp = async (raw, { tamper = false, ts = Math.floor(Date.now() / 1000) } = {}) => {
+      const signature = erpSign(tamper ? `${raw} ` : raw, ts);
+      const res = await fetch('http://127.0.0.1:3499/api/integrations/erp/po', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-praman-signature': signature, 'x-praman-timestamp': String(ts) },
+        body: raw
+      });
+      return { status: res.status, json: await res.json().catch(() => ({})) };
+    };
+
+    const erpProbe = await check('/api/integrations/erp/po');
+    if (erpProbe.status !== 200 || erpProbe.json.configured !== true || erpProbe.json.route !== '/api/integrations/erp/po') {
+      throw new Error(`ERP probe failed: ${JSON.stringify(erpProbe.json)}`);
+    }
+
+    const erpNetSuite = await postErp(erpFixture('netsuite-po.json'));
+    if (erpNetSuite.status !== 200 || erpNetSuite.json.verified !== true || erpNetSuite.json.verdict !== 'VERIFIED' || erpNetSuite.json.source !== 'netsuite' || erpNetSuite.json.po_number !== 'NS-PO-10482') {
+      throw new Error(`NetSuite fixture did not verify: ${JSON.stringify(erpNetSuite.json)}`);
+    }
+
+    const erpSap = await postErp(erpFixture('sap-po.json'));
+    if (erpSap.status !== 200 || erpSap.json.verified !== true || erpSap.json.source !== 'sap' || erpSap.json.computed_subtotal !== 2750) {
+      throw new Error(`SAP fixture did not verify: ${JSON.stringify(erpSap.json)}`);
+    }
+
+    const erpUnder = await postErp(erpFixture('under-delivery.json'));
+    if (erpUnder.status !== 200 || erpUnder.json.verdict !== 'PARTIAL_DELIVERY' || !JSON.stringify(erpUnder.json.discrepancies).includes('shortfall 40')) {
+      throw new Error(`Under-delivery fixture did not split: ${JSON.stringify(erpUnder.json)}`);
+    }
+
+    const erpUnknown = await postErp(erpFixture('unknown-shape.json'));
+    if (erpUnknown.status !== 200 || erpUnknown.json.verdict !== 'insufficient_evidence' || erpUnknown.json.reason !== 'unknown_shape') {
+      throw new Error(`Unknown shape was not rejected cleanly: ${JSON.stringify(erpUnknown.json)}`);
+    }
+
+    const erpTampered = await postErp(erpFixture('netsuite-po.json'), { tamper: true });
+    if (erpTampered.status !== 401 || erpTampered.json.error !== 'signature_mismatch') {
+      throw new Error(`Tampered body was not rejected: ${JSON.stringify(erpTampered)}`);
+    }
+
+    const erpStale = await postErp(erpFixture('netsuite-po.json'), { ts: Math.floor(Date.now() / 1000) - 4000 });
+    if (erpStale.status !== 401 || erpStale.json.error !== 'timestamp_out_of_window') {
+      throw new Error(`Stale timestamp was not rejected: ${JSON.stringify(erpStale)}`);
+    }
+
+    delete process.env.ERP_PO_WEBHOOK_SECRET;
+    const erpUnconfigured = await postErp(erpFixture('netsuite-po.json'));
+    process.env.ERP_PO_WEBHOOK_SECRET = erpSecret;
+    if (erpUnconfigured.status !== 503 || erpUnconfigured.json.error !== 'webhook_not_configured') {
+      throw new Error(`Unconfigured deployment did not fail closed: ${JSON.stringify(erpUnconfigured)}`);
+    }
+    console.log('ERP fixtures: netsuite + sap verified, under-delivery split, unknown shape abstained, tampered/stale/unconfigured rejected');
 
     // 41. Dec 3 Devnode #6314 Rejection Fixes (CVE_LOOKUP_CVSS, SLA_COMPLIANCE_GENERAL, CODE_PATCH_VERIFY_GENERAL)
     console.log('\n--- Checking Dec 3 Devnode Rejection Fixes ---');

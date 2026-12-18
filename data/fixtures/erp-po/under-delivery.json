@@ -1,0 +1,20 @@
+{
+  "tranid": "NS-PO-10517",
+  "entity": {
+    "name": "Bosch Rexroth"
+  },
+  "currency": "EUR",
+  "item": [
+    {
+      "item": "SEAL-88",
+      "quantity": 100,
+      "rate": 2.0,
+      "amount": 200.0,
+      "quantityreceived": 60
+    }
+  ],
+  "subtotal": 200.0,
+  "taxTotal": 0,
+  "shippingCost": 0,
+  "total": 200.0
+}
