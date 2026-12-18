@@ -55,7 +55,7 @@ export function reshapePaymentAnswer(base, params = {}) {
   if (!bin && !aba && !iban) {
     const s = String(base.summary || '');
     if (/zero[-\s]dollar|\$0|setupintent/i.test(q)) label = 'No guarantee';
-    else if (/tok_/i.test(q)) label = 'Cannot verify';
+    else if (/tok_/i.test(q)) label = 'Cannot verify card token';
     else label = base.verdict;
     const adjusted = /^Cannot verify/.test(s) ? `Cannot confirm. ${s.replace(/^Cannot verify:\s*/, '')}` : s;
     return { ...base, verdict: label, summary: adjusted, explanation: adjusted, reason: adjusted, answer: adjusted, results: [adjusted] };

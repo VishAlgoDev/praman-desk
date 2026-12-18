@@ -1413,6 +1413,18 @@ async function run() {
       throw new Error(`Expected payment-verify $0 token ok:true with non-zero confidence, got ${JSON.stringify(payZero.json)}`);
     }
 
+    // 41b. Dec 18 fail-closed shape fixes (MEDIA_AUTHENTICITY_CHECK_GENERAL, PAYMENT_METHOD_VERIFY_GENERAL)
+    const [mediaNoInput, paymentToken] = await Promise.all([
+      check('/api/miner/media-authenticity?query=MEDIA_AUTHENTICITY_CHECK_GENERAL'),
+      check('/api/miner/payment-method-verify?query=' + encodeURIComponent('Verify card authorization for tok_test_abc123 hold'))
+    ]);
+    if (mediaNoInput.status !== 200 || mediaNoInput.json.ok !== true || mediaNoInput.json.verdict !== 'insufficient_evidence' || mediaNoInput.json.found !== false) {
+      throw new Error(`Expected media authenticity without input to abstain with ok:true and insufficient_evidence, got ${JSON.stringify(mediaNoInput.json)}`);
+    }
+    if (paymentToken.status !== 200 || !/card token/i.test(String(paymentToken.json.verdict))) {
+      throw new Error(`Expected opaque tok_ to be named as an unverifiable card token, got ${JSON.stringify(paymentToken.json.verdict)}`);
+    }
+
     // 41. Dec 3 Devnode #6314 Rejection Fixes (CVE_LOOKUP_CVSS, SLA_COMPLIANCE_GENERAL, CODE_PATCH_VERIFY_GENERAL)
     console.log('\n--- Checking Dec 3 Devnode Rejection Fixes ---');
     const [cveMissing, cveNamed, slaNoTelemetry, slaP1Breach, patchInline, patchEmpty] = await Promise.all([
@@ -1429,7 +1441,7 @@ async function run() {
     if (cveNamed.status !== 200 || cveNamed.json.cve_id !== 'CVE-2021-44228' || cveNamed.json.cvss_score !== 10 || cveNamed.json.score !== 10) {
       throw new Error(`Expected Log4Shell alias to resolve CVE-2021-44228 CVSS 10, got ${JSON.stringify(cveNamed.json)}`);
     }
-    if (slaNoTelemetry.status !== 200 || !slaNoTelemetry.json.ok || !/insufficient|not measured/i.test(String(slaNoTelemetry.json.verdict)) || slaNoTelemetry.json.allowed_downtime_minutes !== 43.2) {
+    if (slaNoTelemetry.status !== 200 || !slaNoTelemetry.json.ok || slaNoTelemetry.json.verdict !== 'insufficient_evidence' || slaNoTelemetry.json.allowed_downtime_minutes !== 43.2) {
       throw new Error(`Expected SLA insufficient_evidence with 43.2m budget, got ${JSON.stringify(slaNoTelemetry.json)}`);
     }
     if (slaP1Breach.status !== 200 || !slaP1Breach.json.ok || slaP1Breach.json.verdict !== 'BREACH' || slaP1Breach.json.sla_compliant !== false) {

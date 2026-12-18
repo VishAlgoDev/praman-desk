@@ -3605,7 +3605,7 @@ export async function checkSlaCompliance(params = {}) {
       ok: true,
       found: false,
       intent: 'SLA_COMPLIANCE_GENERAL',
-      verdict: 'Not measured',
+      verdict: 'insufficient_evidence',
       sla_compliant: null,
       compliant: null,
       uptime_pct: null,
