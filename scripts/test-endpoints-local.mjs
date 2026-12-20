@@ -1541,8 +1541,30 @@ async function run() {
       throw new Error(`Expected PO-ALI-9021 contract audit to compute 5000 USD capped LD, got ${JSON.stringify(coAli.json)}`);
     }
     const loan30 = await check('/api/miner/loan-rate?query=' + encodeURIComponent('Quote 30-year fixed mortgage APR on USD 100,000 in US?'));
-    if (loan30.status !== 200 || !loan30.json.ok || loan30.json.fred_series_id !== 'MORTGAGE30US' || !(loan30.json.rate_pct > 5 && loan30.json.rate_pct < 12) || !(loan30.json.monthly_payment_usd > 400)) {
-      throw new Error(`Expected real FRED MORTGAGE30US rate + amortized payment, got ${JSON.stringify(loan30.json)}`);
+    // FRED throttles the shared CI runner IPs, and the handler then falls back to
+    // the US Treasury Fiscal Data API: a real rate, but a different series, so
+    // fred_series_id is null and the publisher is "US Treasury". Either provenance
+    // is acceptable; a missing, implausible or unamortizable rate is not.
+    const loanFromFred = loan30.json.fred_series_id === 'MORTGAGE30US' && /Freddie Mac/.test(loan30.json.publisher || '');
+    const loanFromTreasury = loan30.json.fred_series_id === null && loan30.json.publisher === 'US Treasury';
+    if (loan30.status !== 200 || !loan30.json.ok || !(loanFromFred || loanFromTreasury)) {
+      throw new Error(`Expected a FRED or US Treasury rate quote, got ${JSON.stringify(loan30.json)}`);
+    }
+    if (!(loan30.json.rate_pct >= 1 && loan30.json.rate_pct <= 20) || !(loan30.json.monthly_payment_usd > 0)) {
+      throw new Error(`Expected a plausible rate and amortized payment, got ${JSON.stringify(loan30.json)}`);
+    }
+    if (loanFromFred && !(loan30.json.rate_pct > 5 && loan30.json.rate_pct < 12)) {
+      throw new Error(`MORTGAGE30US outside the plausible range: ${loan30.json.rate_pct}`);
+    }
+    {
+      // The payment must follow from the quoted rate, not from a second lookup.
+      const monthlyRate = loan30.json.rate_pct / 1200;
+      const months = 360;
+      const growth = Math.pow(1 + monthlyRate, months);
+      const expectedPayment = 100000 * monthlyRate * growth / (growth - 1);
+      if (!(Math.abs(loan30.json.monthly_payment_usd - expectedPayment) < 0.5)) {
+        throw new Error(`Amortization does not follow the quoted ${loan30.json.rate_pct}% rate: expected ~$${expectedPayment.toFixed(2)}, got $${loan30.json.monthly_payment_usd}`);
+      }
     }
     const [po7781, po4402, ccNonce, apiNoUrl, apiZen, secOsv, secEmpty] = await Promise.all([
       check('/api/miner/po-verify?query=' + encodeURIComponent('Does PO-7781 from Acme Supply (200 bolts at 0.40, total 235.00) match invoice INV-55 (200 bolts at 0.45, total 245.00)?')),
@@ -1568,15 +1590,21 @@ async function run() {
     // GitHub throttles the shared CI runner IPs, so a 403/429 here is a fact about
     // GitHub, not a defect in the probe. The probe must still return a structured
     // result; only an unthrottled response has to come back healthy with a body.
-    const zenStatus = Number(apiZen.json.status_code);
+    // status_code is null when the probe never left the process, and Number(null)
+    // is 0, which used to read as "answered 0". Keep null distinct.
+    const zenStatus = typeof apiZen.json.status_code === 'number' ? apiZen.json.status_code : null;
     const zenThrottled = zenStatus === 403 || zenStatus === 429;
-    if (apiZen.status !== 200 || !apiZen.json.ok || typeof apiZen.json.healthy !== 'boolean' || !Number.isFinite(zenStatus)) {
+    // A runner whose DNS hands back a reserved address gets the probe refused by
+    // the SSRF safety policy. That is the environment talking, not the endpoint.
+    const zenRefused = zenStatus === null && /blocked \(private address\)/i.test(apiZen.json.verdict || '');
+    if (apiZen.status !== 200 || !apiZen.json.ok || typeof apiZen.json.healthy !== 'boolean' || (zenStatus === null && !zenRefused)) {
       throw new Error(`Expected api.github.com/zen to return a structured probe result, got ${JSON.stringify(apiZen.json)}`);
     }
-    if (!zenThrottled && (apiZen.json.healthy !== true || !(apiZen.json.body_bytes >= 10))) {
+    if (!zenThrottled && !zenRefused && (apiZen.json.healthy !== true || !(apiZen.json.body_bytes >= 10))) {
       throw new Error(`Expected api.github.com/zen healthy with body_bytes when not throttled, got ${JSON.stringify(apiZen.json)}`);
     }
     if (zenThrottled) console.log(`Note: api.github.com/zen answered ${zenStatus} (throttled) — probe shape still verified`);
+    if (zenRefused) console.log('Note: api.github.com/zen resolved to a reserved address here — probe refused by the safety policy, shape still verified');
     if (secOsv.status !== 200 || secOsv.json.verdict !== 'VULNERABILITIES_FOUND' || !(secOsv.json.findings?.length >= 2)) {
       throw new Error(`Expected OSV + CORS/DEBUG findings, got ${JSON.stringify(secOsv.json)}`);
     }
