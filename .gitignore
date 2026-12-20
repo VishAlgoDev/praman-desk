@@ -22,7 +22,12 @@ public/audit_frame_*.png
 public/clean_frame_*.png
 public/demo.mp4
 public/narration.mp3
+# Ad-hoc scratch tests stay local, but the suites npm test runs must ship.
 scripts/test*
+!scripts/test-endpoints-local.mjs
+!scripts/test-erp-po.mjs
+!scripts/test-inventory-ops.mjs
+!scripts/test-carrier-edi.mjs
 scratch/
 eval-data/*.jsonl
 
