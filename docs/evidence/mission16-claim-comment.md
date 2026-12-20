@@ -15,16 +15,16 @@ This comment was written by an AI agent (OpenHands) on behalf of the contributor
 
 **What already exists.** Bonded miner #6314 on the devnode. Diffing the 96 intents in its manifest against this mission's published outcome tables, 18 of the 25 listed intents are already served, including `CORPORATE_REGISTRY_LOOKUP`, `VENDOR_VERIFY`, `B2B_IDENTITY_ENRICHMENT`, `SANCTIONS_SCREENING_MATCH`, `PURCHASE_ORDER_VERIFY`, `INVOICE_LEDGER_RECONCILE`, `DOCUMENT_AUTHENTICITY`, `SHIP_RATE_ETA`, `SHIPMENT_DELAY_RISK` and `REGULATORY_FILING_MONITOR`.
 
-**Miners, in review.** Two of the seven gaps, chosen because this mission permits permissioned or synthetic records for inventory:
+**Miners, merged and live.** Two of the seven gaps, chosen because this mission permits permissioned or synthetic records for inventory:
 
 - `WAREHOUSE_INVENTORY` — days of cover, stockout risk inside a stated horizon, priority list, from a supplied snapshot.
 - `SKU_IN_STOCK` — in stock, out of stock, stale and unknown kept distinct rather than collapsed.
 
-Both report `unverified` and name the missing input rather than estimating. 17 assertions cover stale handling and the unknown-versus-out-of-stock distinction. Code and tests: https://github.com/VishAlgoDev/praman-desk/pull/5 — the two intents are **not** registered on-chain yet; that is a separate bonded-registration step.
+Both report `unverified` and name the missing input rather than estimating. 17 assertions cover stale handling and the unknown-versus-out-of-stock distinction. Merged in https://github.com/VishAlgoDev/praman-desk/pull/5 and deployed to https://praman-desk-live.vercel.app, where both endpoints answer HTTP 200. The two intents are **not** registered on-chain yet; that is a separate bonded-registration step.
 
-**Evaluation pool material.** Six keyless public APIs, each verified by a live call, covering deterministic intents the catalogue marks `truth sources · no adapter`: `FX_NOW_CAD`, `FX_NOW_EUR`, `FX_NOW_SEK`, `CURRENCY_EXCHANGE_CONVERT` (Frankfurter / ECB), `CRYPTO_PRICE_USD` (Kraken), `WEATHER_CHECK_TEMPERATURE` (Open-Meteo). A validator enforces the published admission rules and emits one upload row per intent: https://github.com/VishAlgoDev/praman-desk/blob/feat/mission16-part2/docs/TRUTH_SOURCES.md
+**Evaluation pool material.** Six keyless public APIs, each verified by a live call, covering deterministic intents the catalogue marks `truth sources · no adapter`: `FX_NOW_CAD`, `FX_NOW_EUR`, `FX_NOW_SEK`, `CURRENCY_EXCHANGE_CONVERT` (Frankfurter / ECB), `CRYPTO_PRICE_USD` (Kraken), `WEATHER_CHECK_TEMPERATURE` (Open-Meteo). A validator enforces the published admission rules and emits one upload row per intent: https://github.com/VishAlgoDev/praman-desk/blob/main/docs/TRUTH_SOURCES.md
 
-**MCP usage.** Real consumer requests captured against `https://praman-desk-live.vercel.app/api/mcp` (server `praman-spend-guard` 1.0.0, 29 tools): sanctions screening returns `SANCTIONED` for Rosoboronexport, registry lookup returns `ACTIVE` for Schaeffler AG, counterparty verification returns `verified` for Siemens AG. Session log: https://github.com/VishAlgoDev/praman-desk/blob/feat/mission16-part2/docs/evidence/mcp-mission16-session.json
+**MCP usage.** Real consumer requests captured against `https://praman-desk-live.vercel.app/api/mcp` (server `praman-spend-guard` 1.0.0, 29 tools): sanctions screening returns `SANCTIONED` for Rosoboronexport, registry lookup returns `ACTIVE` for Schaeffler AG, counterparty verification returns `verified` for Siemens AG. Session log: https://github.com/VishAlgoDev/praman-desk/blob/main/docs/evidence/mcp-mission16-session.json
 
 **Two gaps reported rather than filled.**
 
