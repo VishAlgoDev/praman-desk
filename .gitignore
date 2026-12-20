@@ -30,6 +30,7 @@ scripts/test*
 !scripts/test-carrier-edi.mjs
 !scripts/test-entity-extraction.mjs
 !scripts/test-fact-and-ship.mjs
+!scripts/test-caiso-timeout.mjs
 scratch/
 eval-data/*.jsonl
 

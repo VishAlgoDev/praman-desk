@@ -101,16 +101,24 @@ function parseCaisoCsvLmp(csvText, preferredStartMs = null) {
 }
 
 // CAISO answers bursts with an "Acceptable Use Policy Violation, retry after 5 seconds" text body.
-async function fetchOasis(url) {
+// Every attempt shares one deadline: three 9.5s attempts plus two backoffs is ~40s per URL,
+// and the hourly path can try two URLs after the daily path, which is how a call reached 60s.
+export const CAISO_BUDGET_MS = Number(process.env.CAISO_BUDGET_MS || 15000);
+
+export async function fetchOasis(url, { deadline = Date.now() + CAISO_BUDGET_MS, fetchImpl = fetch } = {}) {
   for (let attempt = 0; attempt < 3; attempt++) {
+    const remaining = deadline - Date.now();
+    if (remaining < 1500) return null;
     let resp = null;
-    try { resp = await fetch(url, { signal: AbortSignal.timeout(9500) }); } catch (e) { if (attempt === 2) throw e; }
+    try { resp = await fetchImpl(url, { signal: AbortSignal.timeout(Math.min(9500, remaining)) }); } catch { resp = null; }
     if (resp && resp.ok) {
       const buf = Buffer.from(await resp.arrayBuffer());
       if (buf[0] === 0x50 && buf[1] === 0x4b) return { ok: true, arrayBuffer: async () => buf };
       if (!/Acceptable Use/i.test(buf.toString('utf8', 0, 300))) return { ok: true, arrayBuffer: async () => buf };
     }
-    await new Promise(r => setTimeout(r, attempt === 0 ? 5200 : 6000));
+    const pause = attempt === 0 ? 5200 : 6000;
+    if (Date.now() + pause >= deadline) return null;
+    await new Promise(r => setTimeout(r, pause));
   }
   return null;
 }
@@ -191,6 +199,7 @@ export async function getLiveGridPowerPrice({
   const hasExplicitInterval = Number.isFinite(parsedExplicitMs);
   const baseDate = hasExplicitInterval ? new Date(parsedExplicitMs) : new Date(Date.now() - 2 * 3600 * 1000);
   const pad = n => String(n).padStart(2, '0');
+  const oasisDeadline = Date.now() + CAISO_BUDGET_MS;
 
   if (dayMode && Number.isInteger(dayMode.m)) {
     // Pacific operating day = 08:00 UTC to 08:00 UTC next day (PST; 07:00 in PDT months).
@@ -203,7 +212,7 @@ export async function getLiveGridPowerPrice({
     const ver = marketRun === 'RTM' ? '3' : '12';
     const url = `https://oasis.caiso.com/oasisapi/SingleZip?resultformat=6&queryname=${qn}&version=${ver}&startdatetime=${f(st)}&enddatetime=${f(en)}&market_run_id=${marketRun}&node=${encodeURIComponent(resolvedNode)}`;
     try {
-      const resp = await fetchOasis(url);
+      const resp = await fetchOasis(url, { deadline: oasisDeadline });
       if (resp) {
         const rows = allBuckets(await inflateZipSingleCsv(Buffer.from(await resp.arrayBuffer())));
         if (rows.length) {
@@ -241,7 +250,7 @@ export async function getLiveGridPowerPrice({
     }
 
     try {
-      const resp = await fetchOasis(oasisUrl);
+      const resp = await fetchOasis(oasisUrl, { deadline: oasisDeadline });
       if (resp && resp.ok) {
         const buf = Buffer.from(await resp.arrayBuffer());
         const csv = await inflateZipSingleCsv(buf);
@@ -315,7 +324,10 @@ export async function getLiveGridPowerPrice({
     };
   }
 
-  const summary = `GRID POWER LIVE FEED UNAVAILABLE: CAISO OASIS returned no LMP rows for ${resolvedNode} (${marketRun}).`;
+  const exhausted = Date.now() >= oasisDeadline;
+  const summary = exhausted
+    ? `GRID POWER LIVE FEED UNAVAILABLE: CAISO OASIS did not answer within ${Math.round(CAISO_BUDGET_MS / 1000)}s for ${resolvedNode} (${marketRun}), so the attempt was abandoned rather than left hanging. No synthetic price emitted.`
+    : `GRID POWER LIVE FEED UNAVAILABLE: CAISO OASIS returned no LMP rows for ${resolvedNode} (${marketRun}).`;
   return {
     ok: false,
     status: 'live_feed_unavailable',
