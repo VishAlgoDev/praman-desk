@@ -1590,15 +1590,21 @@ async function run() {
     // GitHub throttles the shared CI runner IPs, so a 403/429 here is a fact about
     // GitHub, not a defect in the probe. The probe must still return a structured
     // result; only an unthrottled response has to come back healthy with a body.
-    const zenStatus = Number(apiZen.json.status_code);
+    // status_code is null when the probe never left the process, and Number(null)
+    // is 0, which used to read as "answered 0". Keep null distinct.
+    const zenStatus = typeof apiZen.json.status_code === 'number' ? apiZen.json.status_code : null;
     const zenThrottled = zenStatus === 403 || zenStatus === 429;
-    if (apiZen.status !== 200 || !apiZen.json.ok || typeof apiZen.json.healthy !== 'boolean' || !Number.isFinite(zenStatus)) {
+    // A runner whose DNS hands back a reserved address gets the probe refused by
+    // the SSRF safety policy. That is the environment talking, not the endpoint.
+    const zenRefused = zenStatus === null && /blocked \(private address\)/i.test(apiZen.json.verdict || '');
+    if (apiZen.status !== 200 || !apiZen.json.ok || typeof apiZen.json.healthy !== 'boolean' || (zenStatus === null && !zenRefused)) {
       throw new Error(`Expected api.github.com/zen to return a structured probe result, got ${JSON.stringify(apiZen.json)}`);
     }
-    if (!zenThrottled && (apiZen.json.healthy !== true || !(apiZen.json.body_bytes >= 10))) {
+    if (!zenThrottled && !zenRefused && (apiZen.json.healthy !== true || !(apiZen.json.body_bytes >= 10))) {
       throw new Error(`Expected api.github.com/zen healthy with body_bytes when not throttled, got ${JSON.stringify(apiZen.json)}`);
     }
     if (zenThrottled) console.log(`Note: api.github.com/zen answered ${zenStatus} (throttled) — probe shape still verified`);
+    if (zenRefused) console.log('Note: api.github.com/zen resolved to a reserved address here — probe refused by the safety policy, shape still verified');
     if (secOsv.status !== 200 || secOsv.json.verdict !== 'VULNERABILITIES_FOUND' || !(secOsv.json.findings?.length >= 2)) {
       throw new Error(`Expected OSV + CORS/DEBUG findings, got ${JSON.stringify(secOsv.json)}`);
     }
