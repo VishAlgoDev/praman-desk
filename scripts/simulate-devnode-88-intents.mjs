@@ -251,7 +251,21 @@ const INTENT_SUITES = {
   AIR_QUALITY_INDEX_GENERAL: [{ name: 'Delhi AQI', params: { city: 'Delhi' }, check: j => j.ok === true }],
   MACRO_ECONOMIC_INDICATOR_GENERAL: [{ name: 'US CPI inflation', params: { indicator: 'CPI' }, check: j => j.ok === true }],
   FINANCIAL_DATA_GENERAL: [{ name: 'SEC MSFT revenue', params: { company: 'MSFT' }, check: j => j.ok === true }],
-  LOAN_INTEREST_RATE_QUOTE_GENERAL: [{ name: '30Y mortgage rate + math', params: { query: '$400,000 30-year mortgage rate' }, check: j => j.ok === true && /FRED|mortgage/i.test(j.summary) }],
+  // FRED throttles CI runner IPs, so the intent falls back to US Treasury. The
+  // check is that a plausible rate came back with the amortisation attached,
+  // not which publisher supplied it.
+  LOAN_INTEREST_RATE_QUOTE_GENERAL: [{
+    name: '30Y mortgage rate + math',
+    params: { query: '$400,000 30-year mortgage rate' },
+    check: j => {
+      const m = /at (\d+(?:\.\d+)?)%/.exec(j.summary || '');
+      const rate = m ? Number(m[1]) : NaN;
+      return j.ok === true
+        && /FRED|Treasury/i.test(j.summary || '')
+        && /Amortized 360-mo loan/i.test(j.summary || '')
+        && Number.isFinite(rate) && rate >= 1 && rate <= 20;
+    }
+  }],
   ACADEMIC_SEARCH_GENERAL: [{ name: 'Attention Is All You Need', params: { query: 'Attention Is All You Need transformer' }, check: j => j.ok === true }],
   FACT_CHECK_GENERAL: [
     { name: 'Water boils at 100C', params: { claim: 'Water boils at 100 degrees Celsius at standard atmospheric pressure.' }, check: j => j.ok === true && j.verdict === 'SUPPORTED' },
