@@ -46,6 +46,9 @@ const SAMPLES = {
   currency: 'EUR',
   ticker: 'AAPL',
   location: 'London',
+  query: 'protein folding',
+  cveId: 'CVE-2021-44228',
+  'filter[entity.legalName]': 'Apple Inc',
 };
 
 function buildUrl(doc, ep) {
@@ -82,6 +85,36 @@ function findNumber(intent, body) {
   if (intent === 'WEATHER_CHECK_TEMPERATURE') {
     const v = body?.current?.temperature_2m;
     if (Number.isFinite(Number(v))) return { value: Number(v), via: 'current.temperature_2m' };
+    return null;
+  }
+  if (intent === 'AIR_QUALITY_INDEX_GENERAL') {
+    const v = body?.current?.us_aqi;
+    if (Number.isFinite(Number(v))) return { value: Number(v), via: 'current.us_aqi' };
+    return null;
+  }
+  if (intent === 'MACRO_ECONOMIC_INDICATOR_GENERAL') {
+    const v = Array.isArray(body) ? body[1]?.[0]?.value : null;
+    if (Number.isFinite(Number(v))) return { value: Number(v), via: '[1][0].value' };
+    return null;
+  }
+  if (intent === 'ACADEMIC_SEARCH_GENERAL') {
+    const v = body?.message?.['total-results'];
+    if (Number.isFinite(Number(v))) return { value: Number(v), via: 'message.total-results' };
+    return null;
+  }
+  if (intent === 'CVE_LOOKUP_CVSS') {
+    const cve = body?.vulnerabilities?.[0]?.cve;
+    const v31 = cve?.metrics?.cvssMetricV31?.[0]?.cvssData?.baseScore;
+    const v2 = cve?.metrics?.cvssMetricV2?.[0]?.cvssData?.baseScore;
+    if (Number.isFinite(Number(v31))) return { value: Number(v31), via: 'metrics.cvssMetricV31[0].cvssData.baseScore' };
+    if (Number.isFinite(Number(v2))) return { value: Number(v2), via: 'metrics.cvssMetricV2[0].cvssData.baseScore' };
+    return null;
+  }
+  if (intent === 'CORPORATE_REGISTRY_LOOKUP_GENERAL') {
+    const v = body?.data?.[0]?.attributes?.registration?.validatedAs;
+    if (v !== undefined && v !== null && String(v).trim() !== '' && Number.isFinite(Number(v))) {
+      return { value: Number(v), via: 'data[0].attributes.registration.validatedAs' };
+    }
     return null;
   }
   return null;

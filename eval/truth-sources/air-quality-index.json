@@ -1,0 +1,50 @@
+{
+  "version": "1",
+  "kind": "miner",
+  "slug": "truth-open-meteo-air-quality",
+  "protocol": "generic",
+  "name": "Open-Meteo - current US AQI",
+  "description": "Free, public, keyless air-quality API. Answers AIR_QUALITY_INDEX_GENERAL with current.us_aqi, the US EPA Air Quality Index for the coordinate pair, where 0-50 is good and above 300 is hazardous.",
+  "base_url": "https://air-quality-api.open-meteo.com",
+  "auth": {
+    "type": "none"
+  },
+  "endpoints": [
+    {
+      "path": "/v1/air-quality",
+      "external_path": "/v1/air-quality?current=us_aqi",
+      "method": "GET",
+      "description": "US AQI at a coordinate pair, computed by Open-Meteo from the CAMS model.",
+      "intents": [
+        "AIR_QUALITY_INDEX_GENERAL"
+      ],
+      "params": {
+        "query": {
+          "required": [
+            {
+              "name": "latitude",
+              "type": "number",
+              "intents": [
+                "*"
+              ],
+              "description": "Latitude of the named place."
+            },
+            {
+              "name": "longitude",
+              "type": "number",
+              "intents": [
+                "*"
+              ],
+              "description": "Longitude of the named place."
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "semantics": {
+    "supported_intents": [
+      "AIR_QUALITY_INDEX_GENERAL"
+    ]
+  }
+}

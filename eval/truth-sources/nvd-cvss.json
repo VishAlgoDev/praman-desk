@@ -1,0 +1,42 @@
+{
+  "version": "1",
+  "kind": "miner",
+  "slug": "truth-nvd-cvss",
+  "protocol": "generic",
+  "name": "NIST NVD - CVSS base score for a CVE",
+  "description": "Free, public, keyless NIST National Vulnerability Database API 2.0. Answers CVE_LOOKUP_CVSS with metrics.cvssMetricV31[0].cvssData.baseScore, the CVSS v3.1 base score NVD publishes for the CVE, falling back to the v2 score when no v3.1 vector exists.",
+  "base_url": "https://services.nvd.nist.gov",
+  "auth": {
+    "type": "none"
+  },
+  "endpoints": [
+    {
+      "path": "/rest/json/cves/2.0",
+      "external_path": "/rest/json/cves/2.0",
+      "method": "GET",
+      "description": "CVSS base score and severity for one CVE identifier.",
+      "intents": [
+        "CVE_LOOKUP_CVSS"
+      ],
+      "params": {
+        "query": {
+          "required": [
+            {
+              "name": "cveId",
+              "type": "string",
+              "intents": [
+                "*"
+              ],
+              "description": "CVE identifier, for example CVE-2021-44228."
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "semantics": {
+    "supported_intents": [
+      "CVE_LOOKUP_CVSS"
+    ]
+  }
+}

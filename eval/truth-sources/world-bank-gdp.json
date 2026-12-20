@@ -1,0 +1,28 @@
+{
+  "version": "1",
+  "kind": "miner",
+  "slug": "truth-world-bank-us-gdp",
+  "protocol": "generic",
+  "name": "World Bank - US GDP (current US$)",
+  "description": "Free, public, keyless World Bank indicator API. Answers MACRO_ECONOMIC_INDICATOR_GENERAL with the most recent published annual value for US GDP in current US dollars (indicator NY.GDP.MKTP.CD), which the API returns as [metadata, [{date, value}]]. The newest year is a settled annual figure and is the same value the intent reports, so the two agree exactly rather than by rounding.",
+  "base_url": "https://api.worldbank.org",
+  "auth": {
+    "type": "none"
+  },
+  "endpoints": [
+    {
+      "path": "/v2/country/US/indicator/NY.GDP.MKTP.CD",
+      "external_path": "/v2/country/US/indicator/NY.GDP.MKTP.CD?format=json&per_page=1",
+      "method": "GET",
+      "description": "Most recent published US GDP in current US dollars.",
+      "intents": [
+        "MACRO_ECONOMIC_INDICATOR_GENERAL"
+      ]
+    }
+  ],
+  "semantics": {
+    "supported_intents": [
+      "MACRO_ECONOMIC_INDICATOR_GENERAL"
+    ]
+  }
+}
