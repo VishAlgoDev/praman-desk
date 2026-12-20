@@ -28,6 +28,7 @@ scripts/test*
 !scripts/test-erp-po.mjs
 !scripts/test-inventory-ops.mjs
 !scripts/test-carrier-edi.mjs
+!scripts/test-entity-extraction.mjs
 scratch/
 eval-data/*.jsonl
 

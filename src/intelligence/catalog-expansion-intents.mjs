@@ -30,6 +30,7 @@ import { enrichGasAnswer as l1EnrichGas } from './final-l1-gas.mjs';
 import { reserveSufficiencyAnswer as l1ReserveAnswer, sufficiencyDisclaimer as l1ReserveDisclaimer } from './final-l1-reserve.mjs';
 import { l1ExtractKeywords, l1ExtractEntities } from './final-l1-extract.mjs';
 import { answerCryptoYield } from './final-p-yield.mjs';
+import { extractEntitiesFromText, describeEntities } from './entity-extraction.mjs';
 
 const UA = { 'User-Agent': 'PramanDesk/1.0 (+https://praman-desk-live.vercel.app)' };
 const FETCH_MS = 4500;
@@ -3183,29 +3184,38 @@ export async function extractEntities(params = {}) {
   if (!raw) return fail('ENTITY_EXTRACTION_GENERAL', 'No text for entity extraction.');
   const l1Llm = Boolean(process.env.GEMINI_API_KEY || process.env.LLM_API_KEY);
   try { const l1 = await l1ExtractEntities(params, raw); if (l1) return l1; } catch {}
-  const text = raw.replace(/^(?:please\s+)?extract\s+(?:all\s+)?(?:named\s+)?entities\s*(?:from\s*(?:the\s*following)?)?\s*[:\-]?\s*/i, '').trim() || raw;
-  const emails = [...text.matchAll(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi)].map(m => m[0]);
-  const urls = [...text.matchAll(/https?:\/\/[^\s<>"']+/gi)].map(m => m[0]);
-  const titleSpans = [...text.matchAll(/\b([A-Z][a-zA-Z0-9&.-]*(?:\s+(?:of|and|for|&|[A-Z][a-zA-Z0-9&.-]*)){0,4})\b/g)]
-    .map(m => m[1].trim())
-    .filter(s => s.length >= 2 && !ENTITY_SKIP.has(s) && !/^\d+$/.test(s));
-  const acronyms = [...text.matchAll(/\b([A-Z]{2,8})\b/g)].map(m => m[1]).filter(s => !ENTITY_SKIP.has(s));
-  const llmEnt = l1Llm ? null : await extractEntitiesWithLlm(text);
-  const llmMerged = llmEnt ? [...(llmEnt.organizations || []), ...(llmEnt.people || []), ...(llmEnt.locations || [])].map(s => cleanStr(s)).filter(Boolean) : [];
-  const named = [...new Set([...llmMerged, ...titleSpans, ...acronyms])].slice(0, 15);
-  const summary = `ENTITIES (${named.length + emails.length + urls.length} total): named=[${named.join(', ') || 'none'}], emails=${emails.length}, URLs=${urls.length}.`;
+  const det = extractEntitiesFromText(raw);
+  const llmEnt = l1Llm ? null : await extractEntitiesWithLlm(raw);
+  const merge = (a, b) => [...new Set([...(a || []), ...(b || [])].map((x) => cleanStr(x)).filter(Boolean))];
+  const people = merge(det.people, llmEnt?.people);
+  const organizations = merge(det.organizations, llmEnt?.organizations);
+  const locations = merge([], llmEnt?.locations);
+  const entities = [...people, ...organizations, ...det.proper_nouns];
+  const entity_count = det.entity_count + locations.length;
+  const summary = locations.length
+    ? `${describeEntities(det).replace(/\):$/, `; locations=[${locations.join(', ')}]):`)}`
+    : describeEntities(det);
   return {
     ok: true,
     intent: 'ENTITY_EXTRACTION_GENERAL',
-    verdict: 'extracted',
-    organizations: llmEnt?.organizations || named,
-    people: llmEnt?.people || [],
-    locations: llmEnt?.locations || [],
-    entities: named,
-    emails,
-    urls,
-    entity_count: named.length + emails.length + urls.length,
-    confidence: llmEnt ? 0.92 : 0.85,
+    verdict: det.found ? 'extracted' : 'no_entities_found',
+    people,
+    organizations,
+    locations,
+    untyped: det.proper_nouns,
+    entities,
+    emails: det.emails,
+    phones: det.phones,
+    urls: det.urls,
+    domains: det.domains,
+    dates: det.dates,
+    amounts: det.amounts,
+    identifiers: det.identifiers,
+    percentages: det.percentages,
+    ips: det.ips,
+    entity_count,
+    method: llmEnt ? 'rules+llm' : 'rules',
+    confidence: llmEnt ? 0.92 : 0.9,
     summary,
     explanation: summary,
     reason: summary,
