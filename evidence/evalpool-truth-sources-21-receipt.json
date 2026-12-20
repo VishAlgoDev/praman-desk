@@ -1,0 +1,473 @@
+{
+  "timestamp": "2026-12-20T18:40:51.124Z",
+  "submitter": "0x98021b20Efdb7ae2C57366010a6E0fDE207b4466",
+  "chainId": "11155111",
+  "nodeUrl": "https://devnode.telegraphprotocol.com",
+  "total": 21,
+  "succeeded": 21,
+  "failed": 0,
+  "results": [
+    {
+      "intentId": "AIR_QUALITY_INDEX_GENERAL",
+      "status": 200,
+      "ok": true,
+      "bodySha256": "a3da91ca2047424f3e1bcd40cf1ef0bb12f566e672e9ebe8e30a3edf455ae728",
+      "nonce": "712c5cb3368072b80a1f8c6f40d3d4e0",
+      "response": {
+        "intent_id": "AIR_QUALITY_INDEX_GENERAL",
+        "submitter": "0x98021b20efdb7ae2c57366010a6e0fde207b4466",
+        "signed": true,
+        "received": 1,
+        "accepted": 1,
+        "duplicate": 0,
+        "rejected": 0,
+        "curated": 1,
+        "state_counts": {
+          "admitted": 26,
+          "eligible": 444,
+          "superseded": 46
+        }
+      }
+    },
+    {
+      "intentId": "ASSET_RESERVE_ATTESTATION_GENERAL",
+      "status": 200,
+      "ok": true,
+      "bodySha256": "b5f1ad65e5b51b6602000e3c9ef8428e6168cca44788e67f5ca9e85cb5cca116",
+      "nonce": "28bcc0b0262a2bf98c7acb7c93e1105d",
+      "response": {
+        "intent_id": "ASSET_RESERVE_ATTESTATION_GENERAL",
+        "submitter": "0x98021b20efdb7ae2c57366010a6e0fde207b4466",
+        "signed": true,
+        "received": 1,
+        "accepted": 1,
+        "duplicate": 0,
+        "rejected": 0,
+        "curated": 1,
+        "state_counts": {
+          "admitted": 193,
+          "eligible": 228,
+          "superseded": 86
+        }
+      }
+    },
+    {
+      "intentId": "CORPORATE_REGISTRY_LOOKUP_GENERAL",
+      "status": 200,
+      "ok": true,
+      "bodySha256": "68f8ee2af5eb352f2e8f525699f1ba25f1dacfdd88a680cd3d0b9749980240e6",
+      "nonce": "7f81e72b0deed6fd45ec3ea0271a2ab8",
+      "response": {
+        "intent_id": "CORPORATE_REGISTRY_LOOKUP_GENERAL",
+        "submitter": "0x98021b20efdb7ae2c57366010a6e0fde207b4466",
+        "signed": true,
+        "received": 1,
+        "accepted": 1,
+        "duplicate": 0,
+        "rejected": 0,
+        "curated": 1,
+        "state_counts": {
+          "admitted": 1,
+          "eligible": 1739,
+          "rejected": 249,
+          "superseded": 156
+        }
+      }
+    },
+    {
+      "intentId": "CRYPTO_PRICE_USD",
+      "status": 200,
+      "ok": true,
+      "bodySha256": "4c679c493a4ceafb2a376b4e994d529e76fd3cebf2204b6146db8a65c16701be",
+      "nonce": "30bf17394cd03f5f860d55e90ab3c7ee",
+      "response": {
+        "intent_id": "CRYPTO_PRICE_USD",
+        "submitter": "0x98021b20efdb7ae2c57366010a6e0fde207b4466",
+        "signed": true,
+        "received": 1,
+        "accepted": 1,
+        "duplicate": 0,
+        "rejected": 0,
+        "curated": 1,
+        "state_counts": {
+          "admitted": 2,
+          "eligible": 147,
+          "rejected": 5,
+          "superseded": 1
+        }
+      }
+    },
+    {
+      "intentId": "CURRENCY_EXCHANGE_CONVERT",
+      "status": 200,
+      "ok": true,
+      "bodySha256": "b5450f762e8fdce453df0f1b7ee7ca9bc13a2d82307b50016ae5dd6a0e749227",
+      "nonce": "f4698c94554bd88301383c758b5ca07c",
+      "response": {
+        "intent_id": "CURRENCY_EXCHANGE_CONVERT",
+        "submitter": "0x98021b20efdb7ae2c57366010a6e0fde207b4466",
+        "signed": true,
+        "received": 1,
+        "accepted": 1,
+        "duplicate": 0,
+        "rejected": 0,
+        "curated": 1,
+        "state_counts": {
+          "admitted": 2,
+          "eligible": 108,
+          "rejected": 14
+        }
+      }
+    },
+    {
+      "intentId": "CVE_LOOKUP_CVSS",
+      "status": 200,
+      "ok": true,
+      "bodySha256": "608f75664a6f56a6576180a0ea5d2ab6762a316cb7c6b9fbbcbce68d82750a57",
+      "nonce": "b8d02621d847d2212ec54f271de7841b",
+      "response": {
+        "intent_id": "CVE_LOOKUP_CVSS",
+        "submitter": "0x98021b20efdb7ae2c57366010a6e0fde207b4466",
+        "signed": true,
+        "received": 1,
+        "accepted": 1,
+        "duplicate": 0,
+        "rejected": 0,
+        "curated": 1,
+        "state_counts": {
+          "admitted": 193,
+          "eligible": 266,
+          "rejected": 78,
+          "superseded": 2
+        }
+      }
+    },
+    {
+      "intentId": "DNS_RECORD_LOOKUP_GENERAL",
+      "status": 200,
+      "ok": true,
+      "bodySha256": "789c11b01cdaa0784030b8b44c330bb4703a3a202b5f1f279a6467d3a7b52c19",
+      "nonce": "dd2bb229a55d40cef63540de2b156d74",
+      "response": {
+        "intent_id": "DNS_RECORD_LOOKUP_GENERAL",
+        "submitter": "0x98021b20efdb7ae2c57366010a6e0fde207b4466",
+        "signed": true,
+        "received": 1,
+        "accepted": 1,
+        "duplicate": 0,
+        "rejected": 0,
+        "curated": 1,
+        "state_counts": {
+          "admitted": 1,
+          "eligible": 554,
+          "rejected": 9
+        }
+      }
+    },
+    {
+      "intentId": "EMAIL_SECURITY_GENERAL",
+      "status": 200,
+      "ok": true,
+      "bodySha256": "ce99c8d08865fa3cb813be3fcaa908d57d54a8be86c142d51eb11009b6398aec",
+      "nonce": "1dc0ec4f430df4ff1c49773d9810c8b6",
+      "response": {
+        "intent_id": "EMAIL_SECURITY_GENERAL",
+        "submitter": "0x98021b20efdb7ae2c57366010a6e0fde207b4466",
+        "signed": true,
+        "received": 1,
+        "accepted": 1,
+        "duplicate": 0,
+        "rejected": 0,
+        "curated": 1,
+        "state_counts": {
+          "admitted": 42,
+          "eligible": 1086,
+          "rejected": 4,
+          "superseded": 43
+        }
+      }
+    },
+    {
+      "intentId": "FINANCIAL_DATA_GENERAL",
+      "status": 200,
+      "ok": true,
+      "bodySha256": "d13821efc1372f812ae1ada7a73c0b38c35de2e394ad2578fdada1c3a08355f0",
+      "nonce": "45293bb88ea3676925f1dc8cfc5508ae",
+      "response": {
+        "intent_id": "FINANCIAL_DATA_GENERAL",
+        "submitter": "0x98021b20efdb7ae2c57366010a6e0fde207b4466",
+        "signed": true,
+        "received": 1,
+        "accepted": 1,
+        "duplicate": 0,
+        "rejected": 0,
+        "curated": 1,
+        "state_counts": {
+          "admitted": 1,
+          "eligible": 402,
+          "quarantine": 39
+        }
+      }
+    },
+    {
+      "intentId": "FX_NOW_AUD",
+      "status": 200,
+      "ok": true,
+      "bodySha256": "8e5b63d53c0c3f3e24f0ca50d09da06cb08c34d6b04ce2cb6e1dc34728993f1b",
+      "nonce": "bfabf92688b3397590643eaa8500649a",
+      "response": {
+        "intent_id": "FX_NOW_AUD",
+        "submitter": "0x98021b20efdb7ae2c57366010a6e0fde207b4466",
+        "signed": true,
+        "received": 1,
+        "accepted": 1,
+        "duplicate": 0,
+        "rejected": 0,
+        "curated": 1,
+        "state_counts": {
+          "admitted": 1
+        }
+      }
+    },
+    {
+      "intentId": "FX_NOW_CAD",
+      "status": 200,
+      "ok": true,
+      "bodySha256": "49f38ed48007bd54c258d18470504db7f415ec0f80fb21015c2e6cfe102a3f61",
+      "nonce": "3682e0db583e128f2b271a7cafdb0513",
+      "response": {
+        "intent_id": "FX_NOW_CAD",
+        "submitter": "0x98021b20efdb7ae2c57366010a6e0fde207b4466",
+        "signed": true,
+        "received": 1,
+        "accepted": 1,
+        "duplicate": 0,
+        "rejected": 0,
+        "curated": 1,
+        "state_counts": {
+          "admitted": 2,
+          "eligible": 35,
+          "rejected": 8,
+          "superseded": 6
+        }
+      }
+    },
+    {
+      "intentId": "FX_NOW_CHF",
+      "status": 200,
+      "ok": true,
+      "bodySha256": "984173b2044a13ccbafe125141148cff10746826e2a9aeaf67a8e40768be66db",
+      "nonce": "267666a98462b6d360561c6aaef415be",
+      "response": {
+        "intent_id": "FX_NOW_CHF",
+        "submitter": "0x98021b20efdb7ae2c57366010a6e0fde207b4466",
+        "signed": true,
+        "received": 1,
+        "accepted": 1,
+        "duplicate": 0,
+        "rejected": 0,
+        "curated": 1,
+        "state_counts": {
+          "admitted": 1
+        }
+      }
+    },
+    {
+      "intentId": "FX_NOW_EUR",
+      "status": 200,
+      "ok": true,
+      "bodySha256": "ef15217bc15729ad20d94489f8169cf4eb065ce544889e9d5736f9dfd98e8363",
+      "nonce": "a1a59bebb65f1649b86bfdd087f85ef1",
+      "response": {
+        "intent_id": "FX_NOW_EUR",
+        "submitter": "0x98021b20efdb7ae2c57366010a6e0fde207b4466",
+        "signed": true,
+        "received": 1,
+        "accepted": 0,
+        "duplicate": 1,
+        "rejected": 0,
+        "curated": 0,
+        "state_counts": {
+          "admitted": 2,
+          "eligible": 37,
+          "rejected": 9,
+          "superseded": 6
+        }
+      }
+    },
+    {
+      "intentId": "FX_NOW_GBP",
+      "status": 200,
+      "ok": true,
+      "bodySha256": "3f4ed9129b1075d95727b1ad1b53375b595a69698f990ad5272650aada071dc1",
+      "nonce": "f4c053fca7992b472c1a13b13c39033a",
+      "response": {
+        "intent_id": "FX_NOW_GBP",
+        "submitter": "0x98021b20efdb7ae2c57366010a6e0fde207b4466",
+        "signed": true,
+        "received": 1,
+        "accepted": 1,
+        "duplicate": 0,
+        "rejected": 0,
+        "curated": 1,
+        "state_counts": {
+          "admitted": 1,
+          "eligible": 5,
+          "rejected": 7,
+          "superseded": 1
+        }
+      }
+    },
+    {
+      "intentId": "FX_NOW_INR",
+      "status": 200,
+      "ok": true,
+      "bodySha256": "9d1facc9e6a6e1aa02403b7b254bcc1b80540f8b6b84861baf52384c9b327e09",
+      "nonce": "1664e82424773b1a5c5a4b8c6937a82c",
+      "response": {
+        "intent_id": "FX_NOW_INR",
+        "submitter": "0x98021b20efdb7ae2c57366010a6e0fde207b4466",
+        "signed": true,
+        "received": 1,
+        "accepted": 1,
+        "duplicate": 0,
+        "rejected": 0,
+        "curated": 1,
+        "state_counts": {
+          "admitted": 1
+        }
+      }
+    },
+    {
+      "intentId": "FX_NOW_JPY",
+      "status": 200,
+      "ok": true,
+      "bodySha256": "6de669edf713b63ea6e625875f2801c00755f8467294e4970778516e8ee013ff",
+      "nonce": "f8297928bae37623a2a8fb07dba49bac",
+      "response": {
+        "intent_id": "FX_NOW_JPY",
+        "submitter": "0x98021b20efdb7ae2c57366010a6e0fde207b4466",
+        "signed": true,
+        "received": 1,
+        "accepted": 1,
+        "duplicate": 0,
+        "rejected": 0,
+        "curated": 1,
+        "state_counts": {
+          "admitted": 1
+        }
+      }
+    },
+    {
+      "intentId": "FX_NOW_SEK",
+      "status": 200,
+      "ok": true,
+      "bodySha256": "004cf09969f06025bcf3fd39e4ce6c9ac31d94adfac62d43526fe17d515a1fa4",
+      "nonce": "79847c6b062650c1c7c9c3fbb6c7dd4b",
+      "response": {
+        "intent_id": "FX_NOW_SEK",
+        "submitter": "0x98021b20efdb7ae2c57366010a6e0fde207b4466",
+        "signed": true,
+        "received": 1,
+        "accepted": 1,
+        "duplicate": 0,
+        "rejected": 0,
+        "curated": 1,
+        "state_counts": {
+          "admitted": 2,
+          "eligible": 31,
+          "rejected": 7,
+          "superseded": 6
+        }
+      }
+    },
+    {
+      "intentId": "MACRO_ECONOMIC_INDICATOR_GENERAL",
+      "status": 200,
+      "ok": true,
+      "bodySha256": "bdec34bfc444d2b2d154814433d8da390794563b3ef08d86d5cf4d2843e92fd5",
+      "nonce": "8eb06518561f64e140f4558aa98fca60",
+      "response": {
+        "intent_id": "MACRO_ECONOMIC_INDICATOR_GENERAL",
+        "submitter": "0x98021b20efdb7ae2c57366010a6e0fde207b4466",
+        "signed": true,
+        "received": 1,
+        "accepted": 1,
+        "duplicate": 0,
+        "rejected": 0,
+        "curated": 1,
+        "state_counts": {
+          "admitted": 440,
+          "eligible": 937,
+          "rejected": 30,
+          "superseded": 156
+        }
+      }
+    },
+    {
+      "intentId": "TVL_LOOKUP_GENERAL",
+      "status": 200,
+      "ok": true,
+      "bodySha256": "ab7c9ad5f368ee2e1bc00d5195c3ef0df83e98234ee457af317f6eaab0fae92b",
+      "nonce": "ebbf387bad1fb77f64804cc87ba66a03",
+      "response": {
+        "intent_id": "TVL_LOOKUP_GENERAL",
+        "submitter": "0x98021b20efdb7ae2c57366010a6e0fde207b4466",
+        "signed": true,
+        "received": 1,
+        "accepted": 1,
+        "duplicate": 0,
+        "rejected": 0,
+        "curated": 1,
+        "state_counts": {
+          "admitted": 187,
+          "eligible": 599,
+          "rejected": 19
+        }
+      }
+    },
+    {
+      "intentId": "WEATHER_CHECK_TEMPERATURE",
+      "status": 200,
+      "ok": true,
+      "bodySha256": "4d0b0644b3666b185b318554411f975bc3b1ca2431ed553a0d7be8ba8fb66c71",
+      "nonce": "4648fb9cf8a92a57b6b7f3abb4b753a6",
+      "response": {
+        "intent_id": "WEATHER_CHECK_TEMPERATURE",
+        "submitter": "0x98021b20efdb7ae2c57366010a6e0fde207b4466",
+        "signed": true,
+        "received": 1,
+        "accepted": 1,
+        "duplicate": 0,
+        "rejected": 0,
+        "curated": 1,
+        "state_counts": {
+          "admitted": 2,
+          "eligible": 32,
+          "rejected": 3
+        }
+      }
+    },
+    {
+      "intentId": "WEATHER_FORECAST_GENERAL",
+      "status": 200,
+      "ok": true,
+      "bodySha256": "2be1c00a379aaabb6e8307ec7dc657474d3c5175bfbf1e7385bd93d1fe15604c",
+      "nonce": "f7e3200582720283c0706b923d4bb438",
+      "response": {
+        "intent_id": "WEATHER_FORECAST_GENERAL",
+        "submitter": "0x98021b20efdb7ae2c57366010a6e0fde207b4466",
+        "signed": true,
+        "received": 1,
+        "accepted": 1,
+        "duplicate": 0,
+        "rejected": 0,
+        "curated": 1,
+        "state_counts": {
+          "admitted": 1,
+          "eligible": 733
+        }
+      }
+    }
+  ]
+}
