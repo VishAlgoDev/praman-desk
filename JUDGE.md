@@ -110,7 +110,7 @@ Claim sources are listed in [`docs/CLAIMS.md`](docs/CLAIMS.md), including the kn
 - Earlier drafts reported the raw Telegraph arm at 0/24. That figure came from an extractor bug: it read the answer at the top level of the Devnode response instead of inside `result`. The current run scores 20/24, and every per-task answer is in `benchmark/empirical-results.json`.
 - Bonded intent counts of 35 and HTTP route counts of 66 were stale. Devnode #6314 registers 94 bonded intents, and `/api/business` serves 99 HTTP routes.
 - Some docs said 18 MCP tools. The server exposes 29.
-- The sanctions corpus was cited as 19,629 (SDN only). The runtime loads 20,022, including non-SDN and CMIC entries.
+- The sanctions corpus was cited as 19,629 (SDN only). The bundled snapshot holds 20,022, including non-SDN and CMIC entries. The runtime also refreshes from treasury.gov at boot, so `/api/health` can report a slightly larger number than the snapshot; the snapshot is the pinned artifact, the endpoint is what is loaded.
 - Earlier drafts used `praman-desk.vercel.app` as the primary host. Vercel disabled that deployment; the working host is `praman-desk-live.vercel.app`.
 <!-- claims-ignore:end -->
 

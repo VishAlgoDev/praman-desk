@@ -21,6 +21,11 @@ memory of what the system used to do.
 
 ## Known deltas (disclosed, not hidden)
 
+- The sanctions corpus refreshes at runtime. `data/sdn-snapshot.json` holds 20,022 and is what this ledger
+  cites; `refreshSdnInBackground()` in `src/handlers.mjs` also pulls the treasury.gov CSVs at boot, so
+  `/api/health` `sdnEntriesLoaded` can report a larger number (20,028 observed on 2026-12-20, six entries
+  added upstream). Neither figure is written into prose as the live count: the snapshot is the artifact, the
+  endpoint is what is loaded, and the endpoint is authoritative for any given boot.
 - The pinned `miner.yaml` description says "20,023 runtime records". The runtime loads
   20,022 (`data/sdn-snapshot.json`). The YAML is pinned on-chain, so it is left as
   registered rather than silently re-hashed.
