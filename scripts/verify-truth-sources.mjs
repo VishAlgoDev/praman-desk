@@ -110,6 +110,16 @@ function findNumber(intent, body) {
     if (Number.isFinite(Number(v2))) return { value: Number(v2), via: 'metrics.cvssMetricV2[0].cvssData.baseScore' };
     return null;
   }
+  if (intent === 'TVL_LOOKUP_GENERAL') {
+    const v = typeof body === 'number' ? body : body?.tvl_usd;
+    if (Number.isFinite(Number(v))) return { value: Number(v), via: 'body (bare number)' };
+    return null;
+  }
+  if (intent === 'WEATHER_FORECAST_GENERAL') {
+    const v = body?.daily?.temperature_2m_max?.[0];
+    if (Number.isFinite(Number(v))) return { value: Number(v), via: 'daily.temperature_2m_max[0]' };
+    return null;
+  }
   if (intent === 'CORPORATE_REGISTRY_LOOKUP_GENERAL') {
     const v = body?.data?.[0]?.attributes?.registration?.validatedAs;
     if (v !== undefined && v !== null && String(v).trim() !== '' && Number.isFinite(Number(v))) {
@@ -210,6 +220,8 @@ for (const file of files) {
     }
   }
 
+  const clash = rows.find((r) => r.intent === intent);
+  record(!clash, `${file}: intent claimed once`, clash ? `${intent} is already declared by another document; the upload row would be overwritten` : intent);
   rows.push({ intent, row: { label_kind: 'truth_source', source: doc } });
 }
 

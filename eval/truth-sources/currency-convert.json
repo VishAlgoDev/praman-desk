@@ -4,15 +4,15 @@
   "slug": "truth-frankfurter-convert",
   "protocol": "generic",
   "name": "Frankfurter (ECB reference rates) - amount conversion",
-  "description": "Free, public, keyless conversion endpoint. Answers CURRENCY_EXCHANGE_CONVERT with rates.<to_currency>, already multiplied by the supplied amount.",
-  "base_url": "https://api.frankfurter.app",
+  "description": "Free, public, keyless conversion endpoint. Answers CURRENCY_EXCHANGE_CONVERT with rates.<to_currency>, already multiplied by the supplied amount. Frankfurter serves this from api.frankfurter.dev/v1; the legacy api.frankfurter.app host now answers 301, so the row calls the canonical host directly and the caller never sees a redirect.",
+  "base_url": "https://api.frankfurter.dev",
   "auth": {
     "type": "none"
   },
   "endpoints": [
     {
-      "path": "/latest",
-      "external_path": "/latest",
+      "path": "/v1/latest",
+      "external_path": "/v1/latest",
       "method": "GET",
       "description": "Converts a stated amount between two currencies using ECB reference rates. Echoes amount and base, returns the converted value under rates.",
       "intents": [

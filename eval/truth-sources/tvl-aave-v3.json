@@ -1,0 +1,28 @@
+{
+  "version": "1",
+  "kind": "miner",
+  "slug": "truth-defillama-aave-v3",
+  "protocol": "generic",
+  "name": "DefiLlama - Aave V3 total value locked",
+  "description": "Free, public, keyless DefiLlama API. Answers TVL_LOOKUP_GENERAL with the protocol TVL in US dollars, returned as a bare JSON number. This is the same endpoint the intent falls back to for an explicit protocol slug. TVL moves with deposits and prices, so the figure drifts by roughly a percent between calls; the row records what the upstream reports at read time, not a frozen number.",
+  "base_url": "https://api.llama.fi",
+  "auth": {
+    "type": "none"
+  },
+  "endpoints": [
+    {
+      "path": "/tvl/aave-v3",
+      "external_path": "/tvl/aave-v3",
+      "method": "GET",
+      "description": "Total value locked for Aave V3 across all chains, in US dollars.",
+      "intents": [
+        "TVL_LOOKUP_GENERAL"
+      ]
+    }
+  ],
+  "semantics": {
+    "supported_intents": [
+      "TVL_LOOKUP_GENERAL"
+    ]
+  }
+}

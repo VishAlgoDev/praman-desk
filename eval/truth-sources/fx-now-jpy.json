@@ -1,0 +1,28 @@
+{
+  "version": "1",
+  "kind": "miner",
+  "slug": "truth-frankfurter-jpy",
+  "protocol": "generic",
+  "name": "Frankfurter - USD to JPY reference rate",
+  "description": "Free, public, keyless ECB reference-rate API at its canonical host. Answers FX_NOW_JPY with rates.JPY, the number of Japanese yen per US dollar at the latest published ECB fixing. The legacy api.frankfurter.app host answers 301 to api.frankfurter.dev/v1, so this row calls the canonical host directly.",
+  "base_url": "https://api.frankfurter.dev",
+  "auth": {
+    "type": "none"
+  },
+  "endpoints": [
+    {
+      "path": "/v1/latest",
+      "external_path": "/v1/latest?from=USD&to=JPY",
+      "method": "GET",
+      "description": "Latest ECB reference rate for USD to JPY.",
+      "intents": [
+        "FX_NOW_JPY"
+      ]
+    }
+  ],
+  "semantics": {
+    "supported_intents": [
+      "FX_NOW_JPY"
+    ]
+  }
+}
