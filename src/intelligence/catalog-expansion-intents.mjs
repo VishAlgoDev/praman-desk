@@ -3473,11 +3473,15 @@ export async function checkSlaCompliance(params = {}) {
     if (/^(?:s|sec|secs|second|seconds)$/i.test(unit)) return n / 60;
     if (/^(?:ms|millisecond|milliseconds)$/i.test(unit)) return n / 60000;
     if (/^(?:h|hr|hrs|hour|hours)$/i.test(unit)) return n * 60;
+    if (/^(?:d|day|days)$/i.test(unit)) return n * 1440;
     return n;
   };
-  const slaResTargetM = text.match(/(\d+(?:\.\d+)?)\s*-?\s*(h|hr|hrs|hour|hours|m|min|mins|minute|minutes|ms)\s+(?:p1\s+)?(?:resolution|response|ack(?:nowledgement)?|mttr|recovery|latency)\s*(?:sla|target|threshold)?/i)
-    || text.match(/(?:resolution|response|mttr|latency)\s*(?:sla|target|threshold)[^0-9]{0,20}(\d+(?:\.\d+)?)\s*(h|hr|hrs|hour|hours|m|min|mins|minute|minutes|ms)/i);
-  const obsResM = text.match(/(?:resolved|resolution\s+time|response\s+time|mttr|took|p1\s+avg|p1\s+max|p95|p99)[^0-9]{0,24}(\d+(?:\.\d+)?)\s*(h|hr|hrs|hour|hours|m|min|mins|minute|minutes|ms)/i);
+  // "SLA promises 4 business hours response" — the noun may sit before the unit and
+  // the unit may be "business hours", so both sides accept that shape.
+  const slaResTargetM = text.match(/(\d+(?:\.\d+)?)\s*(?:business\s+)?-?\s*(h|hr|hrs|hour|hours|m|min|mins|minute|minutes|ms|days?|d)\s+(?:p1\s+)?(?:resolution|response|respond|reply|ack(?:nowledgement)?|mttr|recovery|latency|turnaround)\s*(?:sla|target|threshold)?/i)
+    || text.match(/(?:resolution|response|mttr|latency|turnaround)\s*(?:sla|target|threshold|promise[sd]?|commit(?:ted|ment)?|guarantee[sd]?)[^0-9]{0,20}(\d+(?:\.\d+)?)\s*(?:business\s+)?(h|hr|hrs|hour|hours|m|min|mins|minute|minutes|ms|days?|d)/i)
+    || text.match(/(?:sla|slo|promise[sd]?|guarantee[sd]?|commit(?:ted|ment)?|agreed|contract(?:ed)?)\D{0,24}(\d+(?:\.\d+)?)\s*(?:business\s+)?(h|hr|hrs|hour|hours|m|min|mins|minute|minutes|ms|days?|d)\b/i);
+  const obsResM = text.match(/(?:resolved|resolution\s+time|response\s+time|responded|replied|acknowledged|mttr|took|p1\s+avg|p1\s+max|p95|p99|actual(?:ly)?|in\s+practice)[^0-9]{0,24}(\d+(?:\.\d+)?)\s*(?:business\s+)?(h|hr|hrs|hour|hours|m|min|mins|minute|minutes|ms|days?|d)\b/i);
   const resTargetMin = slaResTargetM ? parseDurationMin(slaResTargetM[1], slaResTargetM[2]) : NaN;
   const resObsMin = obsResM ? parseDurationMin(obsResM[1], obsResM[2]) : NaN;
 
@@ -3534,6 +3538,7 @@ export async function checkSlaCompliance(params = {}) {
   if (!Number.isFinite(downtimeMin) && Number.isFinite(resTargetMin) && Number.isFinite(resObsMin)) {
     const resCompliant = resObsMin <= resTargetMin;
     const verdict = resCompliant ? 'COMPLIANT' : 'BREACH';
+    const varianceMin = Number((resObsMin - resTargetMin).toFixed(2));
     const summary = `SLA COMPLIANCE (${verdict}): Observed resolution/latency ${resObsMin >= 1 ? `${resObsMin.toFixed(1)} min (${(resObsMin / 60).toFixed(2)}h)` : `${(resObsMin * 60000).toFixed(0)} ms`} vs ${resTargetMin >= 1 ? `${resTargetMin.toFixed(1)} min (${(resTargetMin / 60).toFixed(2)}h)` : `${(resTargetMin * 60000).toFixed(0)} ms`} SLA threshold.`;
     return {
       ok: true,
@@ -3546,6 +3551,9 @@ export async function checkSlaCompliance(params = {}) {
       allowed_downtime_minutes: allowedDowntimeMin,
       resolution_target_minutes: Number(resTargetMin.toFixed(4)),
       resolution_observed_minutes: Number(resObsMin.toFixed(4)),
+      variance_minutes: varianceMin,
+      variance_hours: Number((varianceMin / 60).toFixed(2)),
+      variance: `${varianceMin > 0 ? '+' : ''}${(varianceMin / 60).toFixed(2)}h`,
       confidence: 0.96,
       summary,
       explanation: summary,

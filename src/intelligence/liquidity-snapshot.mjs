@@ -112,6 +112,12 @@ function parseOrder(text) {
   if (a) return { qty: parseNum(a[1]), symbol: a[2].toUpperCase(), side: a[3].toLowerCase() };
   const b = text.match(new RegExp(`market\\s+(buy|sell)\\s+(?:of\\s+)?(${NUM})\\s*([A-Za-z]{2,10})`, 'i'));
   if (b) return { qty: parseNum(b[2]), symbol: b[3].toUpperCase(), side: b[1].toLowerCase() };
+  // "execution cost for buying 12 DEL" / "sell 8 TOKEN" — the verb carries the side.
+  const c = text.match(new RegExp(`\\b(buying|buy|selling|sell)\\s+(?:of\\s+)?(${NUM})\\s*([A-Za-z]{2,10})\\b`, 'i'));
+  if (c) return { qty: parseNum(c[2]), symbol: c[3].toUpperCase(), side: /^sell/i.test(c[1]) ? 'sell' : 'buy' };
+  // "12 DEL to buy"
+  const d = text.match(new RegExp(`\\b(${NUM})\\s*([A-Za-z]{2,10})\\s+(?:to\\s+)?(buy|sell)\\b`, 'i'));
+  if (d) return { qty: parseNum(d[1]), symbol: d[2].toUpperCase(), side: d[3].toLowerCase() };
   return null;
 }
 
@@ -181,9 +187,11 @@ function answerBook(text, levels) {
       `The remaining ${display(walk.remaining)} ${unit} is unfilled in the snapshot. The snapshot does not show whether deeper levels are absent or omitted, so full-order slippage cannot be verified.`
     ];
   } else if (!mid) {
-    verdict = 'INCONCLUSIVE';
-    status = 'mid_unavailable';
-    confidence = 0.6;
+    // The execution cost is fully determined even with no opposite side; only the
+    // slippage-versus-mid figure is unavailable, so do not call the answer unknown.
+    verdict = 'FILL_COMPUTED';
+    status = 'cost_computed';
+    confidence = 0.85;
     const missing = bestBid ? 'ask' : 'bid';
     sentences = [
       `The ${display(order.qty)} ${unit} ${order.side} fills completely at an average of ${avgTxt} ${quote} per ${unit}, for ${costTxt} ${quote}.`,

@@ -33,6 +33,7 @@ scripts/test*
 !scripts/test-caiso-timeout.mjs
 !scripts/test-keyword-spine.mjs
 !scripts/test-commerce-intents.mjs
+!scripts/test-epoch111-fixes.mjs
 scratch/
 eval-data/*.jsonl
 

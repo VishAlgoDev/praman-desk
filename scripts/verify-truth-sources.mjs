@@ -290,7 +290,9 @@ if (LIVE && fs.existsSync(BUNDLE)) {
     try { url = buildUrl(src, ep); } catch { record(false, `live redirect ${intent}`, 'unbuildable URL'); continue; }
     try {
       const res = await fetch(url, { method: 'GET', redirect: 'manual', headers: { 'User-Agent': 'praman-desk/1.0 truth-source-check' }, signal: AbortSignal.timeout(15000) });
-      record(res.status < 300 || res.status === 304, `live redirect ${intent}`, `${res.status} from ${url.host}${url.pathname}`);
+      let shown = String(url);
+      try { const u = new URL(String(url)); shown = `${u.host}${u.pathname}`; } catch {}
+      record(res.status < 300 || res.status === 304, `live redirect ${intent}`, `${res.status} from ${shown}`);
     } catch (e) {
       record(false, `live redirect ${intent}`, e.message);
     }
