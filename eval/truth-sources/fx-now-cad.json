@@ -4,15 +4,15 @@
   "slug": "truth-frankfurter-fx-cad",
   "protocol": "generic",
   "name": "Frankfurter (ECB reference rates) - USD/CAD",
-  "description": "Free, public, keyless exchange-rate API publishing the ECB daily reference rates. Answers FX_NOW_CAD with the single numeric field rates.CAD in the response.",
-  "base_url": "https://api.frankfurter.app",
+  "description": "Free, public, keyless exchange-rate API publishing the ECB daily reference rates. Answers FX_NOW_CAD with the single numeric field rates.CAD in the response. Frankfurter serves this from api.frankfurter.dev/v1; the legacy api.frankfurter.app host now answers 301, so the row calls the canonical host directly and the caller never sees a redirect.",
+  "base_url": "https://api.frankfurter.dev",
   "auth": {
     "type": "none"
   },
   "endpoints": [
     {
-      "path": "/latest",
-      "external_path": "/latest?from=USD&to=CAD",
+      "path": "/v1/latest",
+      "external_path": "/v1/latest?from=USD&to=CAD",
       "method": "GET",
       "description": "Latest USD/CAD reference rate. The response contains exactly one rate, so the reference value is unambiguous.",
       "intents": [
