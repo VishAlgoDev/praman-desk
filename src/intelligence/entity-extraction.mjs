@@ -140,8 +140,9 @@ export function extractEntitiesFromText(text) {
   return { ...out, entity_count: total, found: total > 0 };
 }
 
-export function describeEntities(result) {
-  if (!result || !result.found) return 'ENTITIES (0): no emails, phone numbers, URLs, dates, amounts or identifiers were found in the text.';
+export function describeEntities(result, totalOverride) {
+  const total = Number.isFinite(totalOverride) ? totalOverride : (result?.entity_count || 0);
+  if (!result || total === 0) return 'ENTITIES (0): no emails, phone numbers, URLs, dates, amounts or identifiers were found in the text.';
   const parts = [];
   const add = (label, list) => { if (list && list.length) parts.push(`${label}=[${list.join(', ')}]`); };
   add('people', result.people);
@@ -156,5 +157,74 @@ export function describeEntities(result) {
   add('percentages', result.percentages);
   add('ips', result.ips);
   add('untyped', result.proper_nouns);
-  return `ENTITIES (${result.entity_count}): ${parts.join('; ')}`;
+  return `ENTITIES (${total}): ${parts.join('; ')}`;
+}
+
+
+// A model may name an organisation that is really a host. Drop those rather than
+// let a domain sit in the organisations bucket.
+function domainish(value, domains) {
+  const v = String(value || '').trim();
+  if (!v) return true;
+  if (/[@/]/.test(v) || /^https?:/i.test(v) || /\.[a-z]{2,}$/i.test(v)) return true;
+  const lower = v.toLowerCase();
+  return domains.some((d) => {
+    const dom = String(d).toLowerCase();
+    return lower === dom || lower === dom.split('.')[0] || dom.startsWith(`${lower}.`);
+  });
+}
+
+function appendUnique(base, extra) {
+  const out = [...base];
+  for (const raw of extra) {
+    const v = String(raw || '').trim();
+    if (!v) continue;
+    if (out.some((x) => x.toLowerCase() === v.toLowerCase())) continue;
+    out.push(v);
+  }
+  return out;
+}
+
+/**
+ * The deterministic result is the spine: typed buckets, counts and the verdict
+ * come from it. A model response may only add items that the spine did not
+ * find, and it may not reintroduce a domain as an organisation.
+ */
+export function mergeEntitySources(det, extra = null) {
+  const base = det || extractEntitiesFromText('');
+  const people = appendUnique(base.people || [], (extra?.people || []).filter((v) => !domainish(v, base.domains || [])));
+  const organizations = appendUnique(base.organizations || [], (extra?.organizations || []).filter((v) => !domainish(v, base.domains || [])));
+  const locations = appendUnique([], extra?.locations || []);
+  const added = (people.length - (base.people || []).length)
+    + (organizations.length - (base.organizations || []).length)
+    + locations.length;
+  const entity_count = (base.entity_count || 0) + added;
+  const verdict = entity_count > 0 ? 'extracted' : 'no_entities_found';
+  const untyped = base.proper_nouns || [];
+  const baseSummary = describeEntities({ ...base, people, organizations }, entity_count);
+  const summary = locations.length ? `${baseSummary}; locations=[${locations.join(', ')}]` : baseSummary;
+  return {
+    verdict,
+    people,
+    organizations,
+    locations,
+    untyped,
+    entities: [...people, ...organizations, ...untyped],
+    emails: base.emails || [],
+    phones: base.phones || [],
+    urls: base.urls || [],
+    domains: base.domains || [],
+    dates: base.dates || [],
+    amounts: base.amounts || [],
+    identifiers: base.identifiers || [],
+    percentages: base.percentages || [],
+    ips: base.ips || [],
+    entity_count,
+    method: extra ? 'rules+llm' : 'rules',
+    confidence: extra ? 0.92 : 0.9,
+    summary,
+    explanation: summary,
+    reason: summary,
+    answer: summary
+  };
 }
