@@ -3251,38 +3251,7 @@ async function extractKeywordsWithLlm(text, topK) {
   return null;
 }
 
-export async function extractKeywords(params = {}) {
-  const raw = cleanStr(params.text || params.document || params.content || params.passage || extractQuery(params));
-  if (!raw) return fail('KEYWORD_EXTRACTION_GENERAL', 'No text for keyword extraction.');
-  const l1KwLlm = Boolean(process.env.GEMINI_API_KEY || process.env.LLM_API_KEY);
-  try { const l1 = await l1ExtractKeywords(params, raw); if (l1) return l1; } catch {}
-  const stripped = raw
-    .replace(/^(?:please\s+)?(?:extract|find|list|return|identify|get)\s+(?:the\s+)?(?:top\s+)?(?:\d+\s+)?(?:keywords?|keyphrases?|key\s+terms?|topics?)(?:\s+and\s+(?:keywords?|keyphrases?))?\s*(?:from|in|of|for)?\s*(?:the\s+(?:following\s+)?(?:text|document|passage|article))?\s*[:\-]?\s*/i, '')
-    .trim();
-  const text = stripped || raw;
-  const topK = Math.min(20, Math.max(3, Number(params.top_k || params.max_keywords || 8) || 8));
-
-  // First try LLM noun-phrase extraction (fast, skips generic verbs)
-  const llmKeywords = l1KwLlm ? null : await extractKeywordsWithLlm(text, topK);
-  if (llmKeywords) {
-    const summary = llmKeywords.join(', ');
-    return {
-      ok: true,
-      intent: 'KEYWORD_EXTRACTION_GENERAL',
-      verdict: 'extracted',
-      keywords: llmKeywords,
-      keyword_scores: llmKeywords.map((word, idx) => ({ word, score: Number((1 - idx * 0.06).toFixed(2)) })),
-      confidence: 0.94,
-      summary: `Top keywords: ${summary}.`,
-      explanation: `Top keywords: ${summary}.`,
-      reason: `Top keywords: ${summary}.`,
-      answer: summary,
-      source: 'Gemini + deterministic fallback',
-      as_of: new Date().toISOString()
-    };
-  }
-
-  // Deterministic noun-phrase + TF/domain-weight extractor fallback
+function deterministicKeywords(text, topK) {
   const freq = new Map();
   for (const clause of text.split(/[.,;:!?()\n]+/)) {
     const origTokens = clause.replace(/[^A-Za-z0-9-\s]/g, ' ').split(/\s+/).filter(Boolean);
@@ -3313,19 +3282,71 @@ export async function extractKeywords(params = {}) {
     for (const p of parts) usedSingleWords.add(p);
     if (deduped.length >= topK) break;
   }
-  const keywordStrings = deduped.map(([word]) => word);
-  const summary = keywordStrings.join(', ') || 'none';
+  return {
+    keywords: deduped.map(([word]) => word),
+    scores: deduped.map(([word, score]) => ({ word, score: Number(score.toFixed(2)) }))
+  };
+}
+
+const escapeTermRe = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+export async function extractKeywords(params = {}, deps = {}) {
+  const raw = cleanStr(params.text || params.document || params.content || params.passage || extractQuery(params));
+  if (!raw) return fail('KEYWORD_EXTRACTION_GENERAL', 'No text for keyword extraction.');
+  const hasKey = Boolean(process.env.GEMINI_API_KEY || process.env.LLM_API_KEY);
+  const stripped = raw
+    .replace(/^(?:please\s+)?(?:extract|find|list|return|identify|get)\s+(?:the\s+)?(?:top\s+)?(?:\d+\s+)?(?:keywords?|keyphrases?|key\s+terms?|topics?)(?:\s+and\s+(?:keywords?|keyphrases?))?\s*(?:from|in|of|for)?\s*(?:the\s+(?:following\s+)?(?:text|document|passage|article))?\s*[:\-]?\s*/i, '')
+    .trim();
+  const text = stripped || raw;
+  const topK = Math.min(20, Math.max(3, Number(params.top_k || params.max_keywords || 8) || 8));
+
+  // The ranked deterministic list is the spine and always runs. A model may add
+  // terms it found in the text, but it cannot replace the list: a key being
+  // present must not turn this intent into a model transcript.
+  const det = deterministicKeywords(text, topK);
+  let extra = null;
+  // The model is consulted only when the extractor cannot fill the request, so a
+  // key never costs a call that could not change the answer.
+  if (det.keywords.length < topK) {
+    try {
+      const ask = deps.llmKeywords || (hasKey ? l1ExtractKeywords : null);
+      extra = ask ? await ask(params, raw) : await extractKeywordsWithLlm(text, topK);
+    } catch { extra = null; }
+    if (!extra && hasKey && !deps.llmKeywords) {
+      try { extra = await extractKeywordsWithLlm(text, topK); } catch { extra = null; }
+    }
+  }
+
+  const seen = new Set(det.keywords.map((k) => k.toLowerCase()));
+  const added = [];
+  const rawExtra = Array.isArray(extra) ? extra : (Array.isArray(extra?.keywords) ? extra.keywords : []);
+  const haystack = text.toLowerCase();
+  for (const item of rawExtra) {
+    const term = cleanStr(typeof item === 'string' ? item : item?.word || item?.keyword || item?.term || '');
+    if (!term || seen.has(term.toLowerCase())) continue;
+    // A model may only add a term the text actually contains.
+    if (!new RegExp(`(^|[^a-z0-9])${escapeTermRe(term.toLowerCase())}([^a-z0-9]|$)`, 'i').test(haystack)) continue;
+    seen.add(term.toLowerCase());
+    added.push(term);
+    if (det.keywords.length + added.length >= topK) break;
+  }
+
+  const keywords = [...det.keywords, ...added].slice(0, topK);
+  const scores = [...det.scores, ...added.map((word) => ({ word, score: 0.5 }))].slice(0, topK);
+  const summary = keywords.join(', ') || 'none';
   return {
     ok: true,
     intent: 'KEYWORD_EXTRACTION_GENERAL',
-    verdict: keywordStrings.length ? 'extracted' : 'empty',
-    keywords: keywordStrings,
-    keyword_scores: deduped.map(([word, score]) => ({ word, score: Number(score.toFixed(2)) })),
-    confidence: keywordStrings.length ? 0.9 : 0.4,
+    verdict: keywords.length ? 'extracted' : 'empty',
+    keywords,
+    keyword_scores: scores,
+    method: added.length ? 'rules+llm' : 'rules',
+    confidence: added.length ? 0.93 : (keywords.length ? 0.9 : 0.4),
     summary: `Top keywords: ${summary}.`,
     explanation: `Top keywords: ${summary}.`,
     reason: `Top keywords: ${summary}.`,
     answer: summary,
+    source: added.length ? 'deterministic extractor + Gemini additions' : 'deterministic extractor',
     as_of: new Date().toISOString()
   };
 }

@@ -1,0 +1,28 @@
+{
+  "version": "1",
+  "kind": "miner",
+  "slug": "truth-yahoo-aapl-quote",
+  "protocol": "generic",
+  "name": "Yahoo Finance - AAPL last price",
+  "description": "Free, public, keyless Yahoo Finance chart endpoint. Answers FINANCIAL_DATA_GENERAL with chart.result[0].meta.regularMarketPrice, the last traded price in US dollars for Apple (AAPL). This is the same upstream the intent reads, so the two agree exactly at read time; the price moves during the session, which is a property of the market rather than of the row. Yahoo rate-limits bursts from data-centre addresses, so a 429 means try later, not that the number is wrong.",
+  "base_url": "https://query1.finance.yahoo.com",
+  "auth": {
+    "type": "none"
+  },
+  "endpoints": [
+    {
+      "path": "/v8/finance/chart/AAPL",
+      "external_path": "/v8/finance/chart/AAPL?interval=1d&range=1d",
+      "method": "GET",
+      "description": "Last traded price for Apple, plus the day range and previous close.",
+      "intents": [
+        "FINANCIAL_DATA_GENERAL"
+      ]
+    }
+  ],
+  "semantics": {
+    "supported_intents": [
+      "FINANCIAL_DATA_GENERAL"
+    ]
+  }
+}

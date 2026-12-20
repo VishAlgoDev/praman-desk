@@ -1,0 +1,42 @@
+{
+  "version": "1",
+  "kind": "miner",
+  "slug": "truth-dns-google-a",
+  "protocol": "generic",
+  "name": "Google Public DNS - A records for a name",
+  "description": "Free, public, keyless DNS-over-HTTPS resolver. Answers DNS_RECORD_LOOKUP_GENERAL with the number of A records in Answer, which is the length of the records array the intent returns. Resolver answers carry a TTL and can change when a zone is edited; the count is what the intent reports, so the two are comparable directly.",
+  "base_url": "https://dns.google",
+  "auth": {
+    "type": "none"
+  },
+  "endpoints": [
+    {
+      "path": "/resolve",
+      "external_path": "/resolve?type=A",
+      "method": "GET",
+      "description": "A records for a hostname, as a DNS-over-HTTPS JSON answer.",
+      "intents": [
+        "DNS_RECORD_LOOKUP_GENERAL"
+      ],
+      "params": {
+        "query": {
+          "required": [
+            {
+              "name": "name",
+              "type": "string",
+              "intents": [
+                "*"
+              ],
+              "description": "Hostname to resolve, for example example.com."
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "semantics": {
+    "supported_intents": [
+      "DNS_RECORD_LOOKUP_GENERAL"
+    ]
+  }
+}

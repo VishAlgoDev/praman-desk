@@ -1,0 +1,28 @@
+{
+  "version": "1",
+  "kind": "miner",
+  "slug": "truth-defillama-usdc",
+  "protocol": "generic",
+  "name": "DefiLlama - USDC circulating supply",
+  "description": "Free, public, keyless DefiLlama stablecoin API. Answers ASSET_RESERVE_ATTESTATION_GENERAL with circulating.peggedUSD for the USDC entry, the dollar value of USDC in circulation across all chains. This is the upstream the intent reports as reserve_usd, so the two agree exactly at read time; supply changes as USDC is minted and redeemed.",
+  "base_url": "https://stablecoins.llama.fi",
+  "auth": {
+    "type": "none"
+  },
+  "endpoints": [
+    {
+      "path": "/stablecoins",
+      "external_path": "/stablecoins?includePrices=true",
+      "method": "GET",
+      "description": "Circulating supply for every tracked stablecoin, with the USDC entry carrying the dollar value.",
+      "intents": [
+        "ASSET_RESERVE_ATTESTATION_GENERAL"
+      ]
+    }
+  ],
+  "semantics": {
+    "supported_intents": [
+      "ASSET_RESERVE_ATTESTATION_GENERAL"
+    ]
+  }
+}
