@@ -1,0 +1,12 @@
+{
+  "container": "MSCU1234567",
+  "vessel": "MSC ISABELLA",
+  "voyage": "24E",
+  "port": "USLAX",
+  "carrier": "MSC",
+  "eta": "2026-12-28T06:00:00Z",
+  "discharge_status": "discharged",
+  "discharged_at": "2026-12-28T11:20:00Z",
+  "last_free_day": "2027-01-04",
+  "holds": ["customs_exam"]
+}

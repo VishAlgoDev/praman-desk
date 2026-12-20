@@ -17,6 +17,7 @@ import { evaluateOutputDeterministic, buildJudgePrompt } from './final-h-llmeval
 import { parseSuffixSize, approveHowTo, SPLIT_EXPLANATION, wantsExplanation, composeRouteLead, STABLES, dedupeRoute } from './final-h-route.mjs';
 import { l2SentimentLlm, deterministicSentiment, sentimentReasonFromHits, l2ModerationOpinion, looksLikeQuestionOnly, embeddedSource, l2ExtractFromProse, parseClassifyRequest, l2ClassifyLlm } from './final-l2-text.mjs';
 import { looksLikeFactualClaim, checkFactualClaim, composeClaimAnswer, analyzeDeliveryWindow, composeDeliveryAnswer } from './final-h-verify.mjs';
+import { normalizeShipment, compareToWindow } from '../integrations/carrier-edi.mjs';
 import { oEventOutcome, oCodePatch, oContentVerify } from './final-o-intents.mjs';
 
 const UA = { 'User-Agent': 'PramanDesk/2.0 (+https://praman-desk-live.vercel.app)' };
@@ -807,8 +808,57 @@ export async function verifyReturnPolicy(params = {}) {
 // 23. DELIVERY_WINDOW_VERIFY_GENERAL
 export async function verifyDeliveryWindow(params = {}) {
   const q = extractQuery(params);
-  if (!q) return failResp('DELIVERY_WINDOW_VERIFY_GENERAL', 'Supply delivery appointment window or dispatch timestamps.');
-  const info = analyzeDeliveryWindow(q, params);
+  const shipment = normalizeShipment(params);
+  if (!q && !shipment) return failResp('DELIVERY_WINDOW_VERIFY_GENERAL', 'Supply delivery appointment window or dispatch timestamps.');
+  const info = analyzeDeliveryWindow(q || '', params);
+
+  if (shipment) {
+    const window = info.windows.length ? { start: info.windows[0].start, end: info.windows[0].end, text: info.windows[0].text } : null;
+    const cmp = compareToWindow(shipment, window);
+    const carrier = shipment.carrier || info.carrier || null;
+    const last = shipment.last_event;
+    let verdict;
+    let text;
+    if (cmp.verdict === 'within_window') {
+      verdict = 'Within window';
+      text = `Delivered ${cmp.delivered_at} (${shipment.time_basis}), inside the ${window.text} appointment window.`;
+    } else if (cmp.verdict === 'outside_window') {
+      verdict = 'Outside window';
+      text = `Delivered ${cmp.delivered_at} (${shipment.time_basis}), ${cmp.minutes_outside} minutes ${cmp.direction} of the ${window.text} appointment window.`;
+    } else if (cmp.verdict === 'not_delivered' || cmp.verdict === 'held') {
+      verdict = shipment.held ? 'Held in transit' : 'Not yet delivered';
+      text = `Not delivered yet${last ? `: the latest carrier event is "${last.description}"${last.at ? ` at ${last.at}` : ''}` : ''}. `
+        + `${window ? `The ${window.text} window cannot be checked until a delivery event arrives.` : 'No appointment window was stated either.'}`;
+    } else if (cmp.verdict === 'no_window') {
+      verdict = 'Delivered, no window to check';
+      text = `Delivery recorded at ${cmp.delivered_at} (${shipment.time_basis}), but no appointment window was stated, so adherence cannot be checked.`;
+    } else {
+      verdict = 'Unreadable timestamp';
+      text = 'A delivery was reported but its timestamp could not be read, so the window cannot be checked.';
+    }
+    if (shipment.exceptions.length) text += ` Carrier exceptions: ${shipment.exceptions.join('; ')}.`;
+    if (carrier) text += ` Carrier ${carrier}.`;
+    return okResp('DELIVERY_WINDOW_VERIFY_GENERAL', text, {
+      verdict,
+      source: shipment.source,
+      carrier,
+      pro_number: shipment.pro_number || null,
+      container: shipment.container || null,
+      delivered_at: cmp.delivered_at,
+      within_window: cmp.within_window,
+      minutes_outside: cmp.minutes_outside == null ? null : cmp.minutes_outside,
+      windows: info.windows.map(w => w.text),
+      events: shipment.events,
+      exceptions: shipment.exceptions,
+      time_basis: shipment.time_basis,
+      signature_required: info.signature,
+      order_id: info.orderId,
+      route: info.route,
+      scheduled_for: info.when,
+      confidence: 0.95
+    });
+  }
+
   const ans = composeDeliveryAnswer(info);
   return okResp('DELIVERY_WINDOW_VERIFY_GENERAL', ans.text, { verdict: ans.verdict, windows: info.windows.map(w => w.text), delivery_times: info.times.map(t => t.text), signature_required: info.signature, order_id: info.orderId, carrier: info.carrier, route: info.route, scheduled_for: info.when, within_window: ans.inside ?? null, confidence: ans.confidence });
 }
@@ -816,12 +866,45 @@ export async function verifyDeliveryWindow(params = {}) {
 // 24. SHIP_RATE_ETA_GENERAL (Deterministic dimensional weight + lane transit estimator)
 export async function estimateShipRateEta(params = {}) {
   const q = extractQuery(params);
-  if (!q) return failResp('SHIP_RATE_ETA_GENERAL', 'Supply origin, destination, and weight/dimensions.');
+  const shipment = normalizeShipment(params);
+  if (!q && !shipment) return failResp('SHIP_RATE_ETA_GENERAL', 'Supply origin, destination, and weight/dimensions.');
   const wMatch = q.match(/(\d+(?:\.\d+)?)\s*(?:kg|kilograms?|lbs?|pounds?)\b/i);
   const weightKg = wMatch ? (/lb|pound/i.test(wMatch[0]) ? Number(wMatch[1]) * 0.4536 : Number(wMatch[1])) : 5;
   const intl = /\b(?:international|overseas|uk|eu|germany|china|india|australia|japan|canada)\b/i.test(q) && /\b(?:us|usa|new\s+york|los\s+angeles|miami)\b/i.test(q);
   const groundUsd = Number((12 + weightKg * 2.4 + (intl ? 38 : 0)).toFixed(2));
   const expressUsd = Number((28 + weightKg * 5.2 + (intl ? 65 : 0)).toFixed(2));
+
+  if (shipment) {
+    const eta = shipment.eta || null;
+    const last = shipment.last_event;
+    const parts = [];
+    if (shipment.carrier) parts.push(`Carrier ${shipment.carrier}`);
+    if (shipment.pro_number) parts.push(`PRO ${shipment.pro_number}`);
+    if (shipment.container) parts.push(`container ${shipment.container}`);
+    if (last) parts.push(`latest status "${last.description}"${last.at ? ` at ${last.at}` : ''}`);
+    if (eta) parts.push(`carrier ETA ${eta}`);
+    if (shipment.delivered_at) parts.push(`delivered ${shipment.delivered_at}`);
+    const modelText = q ? ` Separately, the list-rate model for ${weightKg.toFixed(1)} kg ${intl ? 'international' : 'domestic'} is ground ~$${groundUsd}, express ~$${expressUsd}.` : '';
+    const summary = `Carrier record: ${parts.join(', ')}.${modelText}${shipment.exceptions.length ? ` Exceptions: ${shipment.exceptions.join('; ')}.` : ''}`;
+    return okResp('SHIP_RATE_ETA_GENERAL', summary, {
+      source: shipment.source,
+      carrier: shipment.carrier || null,
+      pro_number: shipment.pro_number || null,
+      container: shipment.container || null,
+      eta,
+      delivered_at: shipment.delivered_at,
+      last_event: last,
+      events: shipment.events,
+      exceptions: shipment.exceptions,
+      weight_kg: q ? Number(weightKg.toFixed(2)) : null,
+      international: q ? intl : null,
+      ground_usd: q ? groundUsd : null,
+      express_usd: q ? expressUsd : null,
+      estimate_basis: q ? 'carrier EDI/manifest status plus published list-rate structure' : 'carrier EDI/manifest status',
+      confidence: 0.9
+    });
+  }
+
   const summary = `SHIP RATE & ETA ESTIMATE (${weightKg.toFixed(1)} kg, ${intl ? 'international' : 'domestic'}): Ground ~$${groundUsd} (${intl ? '5-9' : '3-5'} business days); Express ~$${expressUsd} (${intl ? '2-4' : '1-2'} business days).`;
   return okResp('SHIP_RATE_ETA_GENERAL', summary, { weight_kg: Number(weightKg.toFixed(2)), international: intl, ground_usd: groundUsd, express_usd: expressUsd, confidence: 0.85 });
 }

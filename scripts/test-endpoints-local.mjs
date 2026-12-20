@@ -1701,6 +1701,67 @@ async function run() {
       throw new Error(`Batch 1 B2B Grand Trunk false GLEIF contamination failed: ${JSON.stringify(bB2bGrand.json)}`);
     }
 
+    // --- 43. Commerce/ops intents the devnode rejected at 0/5-2/5 (2026-12-08) ---
+    // Each assertion pins behaviour that was already correct, so a later change
+    // that regresses these intents fails here rather than at the devnode.
+    const ediDelivered = fs.readFileSync(new URL('../data/fixtures/carrier-edi/214-delivered-in-window.edi', import.meta.url), 'utf8');
+    const ediHeld = fs.readFileSync(new URL('../data/fixtures/carrier-edi/214-customs-hold.edi', import.meta.url), 'utf8');
+
+    const dwText = await check('/api/miner/delivery-window?query=' + encodeURIComponent('Order #A1234 was delivered at 10:15am against a 9am-11am appointment window.'));
+    if (dwText.status !== 200 || dwText.json.verdict !== 'Within window' || dwText.json.within_window !== true) {
+      throw new Error(`DELIVERY_WINDOW text case failed: ${JSON.stringify(dwText.json)}`);
+    }
+
+    const dwEdi = await check('/api/miner/delivery-window?edi=' + encodeURIComponent(ediDelivered) + '&query=' + encodeURIComponent('Was PO-7781 delivered inside the 9am-12pm window on 2026-12-05?'));
+    if (dwEdi.status !== 200 || dwEdi.json.verdict !== 'Within window' || dwEdi.json.source !== 'edi214' || dwEdi.json.delivered_at !== '2026-12-05T10:30:00') {
+      throw new Error(`DELIVERY_WINDOW EDI case failed: ${JSON.stringify(dwEdi.json)}`);
+    }
+
+    const dwHeld = await check('/api/miner/delivery-window?edi=' + encodeURIComponent(ediHeld) + '&query=' + encodeURIComponent('Did SHP9021 arrive in the 9am-12pm window?'));
+    if (dwHeld.status !== 200 || dwHeld.json.verdict !== 'Held in transit' || dwHeld.json.within_window !== null) {
+      throw new Error(`DELIVERY_WINDOW hold case must abstain: ${JSON.stringify(dwHeld.json)}`);
+    }
+
+    const fare = await check('/api/miner/fare-rule?query=' + encodeURIComponent('Checked bag on United basic economy US domestic fare - is a free checked bag included?'));
+    if (fare.status !== 200 || !/Basic Economy/i.test(fare.json.verdict || '') || !/Personal item only/i.test(fare.json.answer || '')) {
+      throw new Error(`FARE_RULE basic economy failed: ${JSON.stringify(fare.json)}`);
+    }
+
+    const invMismatch = await check('/api/miner/invoice-reconcile?query=' + encodeURIComponent('Invoice INV-77: 10 units at 12.50 each, stated total 120.00.'));
+    if (invMismatch.status !== 200 || invMismatch.json.status !== 'discrepancy_detected' || invMismatch.json.reconciled !== false) {
+      throw new Error(`INVOICE_LEDGER must flag a 2.50 variance: ${JSON.stringify(invMismatch.json)}`);
+    }
+
+    const contractNoPerf = await check('/api/miner/contract-obligation?query=' + encodeURIComponent('Audit MSA clause: Supplier must deliver 100 valves by 2026-10-01 with 0.5% per day liquidated damages capped at 5%.'));
+    if (contractNoPerf.status !== 200 || contractNoPerf.json.verdict !== 'Unclear' || contractNoPerf.json.compliant !== false) {
+      throw new Error(`CONTRACT_OBLIGATION must abstain without performance data: ${JSON.stringify(contractNoPerf.json)}`);
+    }
+
+    const retPolicy = await check('/api/miner/return-policy?query=' + encodeURIComponent('I bought a jacket from Amazon 35 days ago and want to return it. Is it eligible?'));
+    if (retPolicy.status !== 200 || retPolicy.json.eligible !== false || retPolicy.json.verdict !== 'Not eligible') {
+      throw new Error(`RETURN_POLICY 35-day Amazon case failed: ${JSON.stringify(retPolicy.json)}`);
+    }
+
+    const sla = await check('/api/miner/sla-compliance?query=' + encodeURIComponent('Our SLA promises 99.9% uptime monthly; last month we had 43 minutes of downtime. Did we comply?'));
+    if (sla.status !== 200 || sla.json.compliant !== true || !/99\.9/.test(sla.json.answer || '')) {
+      throw new Error(`SLA_COMPLIANCE budget arithmetic failed: ${JSON.stringify(sla.json)}`);
+    }
+
+    const cardOk = await check('/api/miner/payment-method-verify?query=' + encodeURIComponent('Is card 4242424242424242 valid and what network is BIN 424242?'));
+    if (cardOk.status !== 200 || cardOk.json.valid !== true || !/Visa/i.test(cardOk.json.summary || '')) {
+      throw new Error(`PAYMENT_METHOD_VERIFY Luhn/BIN case failed: ${JSON.stringify(cardOk.json)}`);
+    }
+
+    const cardBad = await check('/api/miner/payment-method-verify?query=' + encodeURIComponent('Is card 1234567812345678 valid?'));
+    if (cardBad.status !== 200 || cardBad.json.valid !== false) {
+      throw new Error(`PAYMENT_METHOD_VERIFY must reject a Luhn failure: ${JSON.stringify(cardBad.json)}`);
+    }
+
+    const txRisk = await check('/api/miner/transaction-risk?query=' + encodeURIComponent('Transfer of 48,000 USDC from a new wallet to a mixer at 03:00 UTC - assess risk.'));
+    if (txRisk.status !== 200 || txRisk.json.risk_level !== 'CRITICAL') {
+      throw new Error(`TRANSACTION_RISK mixer case failed: ${JSON.stringify(txRisk.json)}`);
+    }
+
     console.log('\nALL SEASON II ADVERSARIAL REGRESSION GUARDS, SIGNED MEMO VERIFIER, PILOT INTAKE & LIVE VERIFICATION TESTS PASSED!');
   } finally {
     server.close();

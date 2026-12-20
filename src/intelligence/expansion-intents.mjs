@@ -15,6 +15,7 @@
 
 import tls from 'node:tls';
 import crypto from 'node:crypto';
+import { normalizeShipment, delayRiskFromShipment } from '../integrations/carrier-edi.mjs';
 
 let kevCache = null;
 let kevLoadedAt = 0;
@@ -1077,6 +1078,39 @@ const MAJOR_PORTS = [
 export async function assessShipmentDelayRisk(params = {}) {
   const originDest = (params.origin && params.destination) ? `${params.origin} to ${params.destination}` : '';
   const raw = cleanStr(params.shipment || params.route || params.tracking || params.query || params.question || params.prompt || originDest);
+
+  const carrierRecord = normalizeShipment(params);
+  if (carrierRecord) {
+    const promisedEta = params.promised_eta || params.promisedEta || params.delivery_by || null;
+    const risk = delayRiskFromShipment(carrierRecord, promisedEta);
+    const last = carrierRecord.last_event;
+    const summary = `Delay risk ${risk.risk_level} (${risk.delay_probability}) from the ${carrierRecord.source === 'edi214' ? 'carrier 214 status messages' : 'port manifest'}`
+      + `${carrierRecord.carrier ? ` for ${carrierRecord.carrier}` : ''}`
+      + `${last ? `; latest event "${last.description}"${last.at ? ` at ${last.at}` : ''}` : ''}`
+      + `${risk.factors.length ? `. Factors: ${risk.factors.join('; ')}` : ''}.`;
+    return {
+      ok: true,
+      intent: 'SHIPMENT_DELAY_RISK_GENERAL',
+      risk_level: risk.risk_level,
+      delay_probability: risk.delay_probability,
+      factors: risk.factors,
+      source: carrierRecord.source,
+      carrier: carrierRecord.carrier || null,
+      pro_number: carrierRecord.pro_number || null,
+      container: carrierRecord.container || null,
+      eta: carrierRecord.eta || null,
+      delivered_at: carrierRecord.delivered_at,
+      events: carrierRecord.events,
+      exceptions: carrierRecord.exceptions,
+      summary,
+      explanation: summary,
+      reason: summary,
+      answer: summary,
+      confidence: 0.9,
+      as_of: new Date().toISOString()
+    };
+  }
+
   if (!raw) {
     return {
       ok: false,
