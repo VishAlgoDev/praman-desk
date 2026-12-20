@@ -1,0 +1,72 @@
+version: "1"
+kind: miner
+slug: praman-erp-finance
+protocol: generic
+name: Praman ERP & Finance Desk
+description: "Purchase-order arithmetic, invoice-to-ledger reconciliation, contract obligation audit, document authenticity and SLA compliance over supplied records and verbatim prose. Deterministic, keyless, fails closed with confidence 0.0 when a record needed for the verdict is absent."
+base_url: https://praman-desk-live.vercel.app
+
+auth:
+  type: none
+
+endpoints:
+  - path: /api/miner/po-verify
+    external_path: /api/miner/po-verify
+    method: GET
+    intents:
+      - PURCHASE_ORDER_VERIFY_GENERAL
+    description: "Verifies line_total = quantity x unit_price and subtotal + tax + shipping = grand_total, plus PO vs invoice vs receipt consistency."
+    params:
+      query:
+        optional:
+          - name: question
+            type: string
+            description: "Verbatim question carrying the PO lines and totals."
+  - path: /api/miner/invoice-reconcile
+    external_path: /api/miner/invoice-reconcile
+    method: GET
+    intents:
+      - INVOICE_LEDGER_RECONCILE_GENERAL
+    description: "Reconciles invoice lines against the purchase order and the payment ledger, naming each discrepancy."
+    params:
+      query:
+        optional:
+          - name: question
+            type: string
+            description: "Verbatim question carrying invoice, PO and ledger entries."
+  - path: /api/miner/contract-obligation
+    external_path: /api/miner/contract-obligation
+    method: GET
+    intents:
+      - CONTRACT_OBLIGATION_AUDIT_GENERAL
+    description: "Extracts obligations, prohibitions and rights from contract text and judges the stated performance against them."
+    params:
+      query:
+        optional:
+          - name: question
+            type: string
+            description: "Verbatim contract clause plus the performance being tested."
+  - path: /api/miner/doc-authenticity
+    external_path: /api/miner/doc-authenticity
+    method: GET
+    intents:
+      - DOCUMENT_AUTHENTICITY_GENERAL
+    description: "Checks a document for cryptographic digest, signature or fetchable provenance and reports inconclusive when none is supplied."
+    params:
+      query:
+        optional:
+          - name: question
+            type: string
+            description: "Verbatim question naming the document and its identifiers."
+  - path: /api/miner/sla-compliance
+    external_path: /api/miner/sla-compliance
+    method: GET
+    intents:
+      - SLA_COMPLIANCE_GENERAL
+    description: "Compares a promised service level against the stated actual, in uptime percentages, downtime minutes or response times, and reports the variance."
+    params:
+      query:
+        optional:
+          - name: question
+            type: string
+            description: "Verbatim question carrying the promise and the actual performance."

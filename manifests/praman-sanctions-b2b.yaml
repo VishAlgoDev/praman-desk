@@ -1,0 +1,72 @@
+version: "1"
+kind: miner
+slug: praman-sanctions-b2b
+protocol: generic
+name: Praman Sanctions & B2B Identity Desk
+description: "OFAC SDN and Consolidated, EU Consolidated and UN Security Council screening, GLEIF legal-entity verification, corporate registry status and B2B firmographic enrichment. Deterministic, keyless, and explicit when an upstream register cannot be read."
+base_url: https://praman-desk-live.vercel.app
+
+auth:
+  type: none
+
+endpoints:
+  - path: /api/miner/sanctions-screen
+    external_path: /api/miner/sanctions-screen
+    method: GET
+    intents:
+      - SANCTIONS_SCREENING_MATCH_GENERAL
+    description: "Screens an entity name against the OFAC SDN, OFAC Consolidated Non-SDN, EU Consolidated and UN Security Council lists and reports the match or the absence of one."
+    params:
+      query:
+        optional:
+          - name: question
+            type: string
+            description: "Verbatim question naming the entity to screen."
+  - path: /api/miner/vendor-verify
+    external_path: /api/miner/vendor-verify
+    method: GET
+    intents:
+      - VENDOR_VERIFY_GENERAL
+    description: "Combines statutory registry verification with sanctions screening and reports an approved or rejected supplier verdict."
+    params:
+      query:
+        optional:
+          - name: question
+            type: string
+            description: "Verbatim question naming the vendor and jurisdiction."
+  - path: /api/miner/corporate-registry
+    external_path: /api/miner/corporate-registry
+    method: GET
+    intents:
+      - CORPORATE_REGISTRY_LOOKUP_GENERAL
+    description: "Resolves a company to its GLEIF legal entity record and reports legal name, LEI, jurisdiction and active status."
+    params:
+      query:
+        optional:
+          - name: question
+            type: string
+            description: "Verbatim question naming the company."
+  - path: /api/miner/b2b-identity
+    external_path: /api/miner/b2b-identity
+    method: GET
+    intents:
+      - B2B_IDENTITY_ENRICHMENT_GENERAL
+    description: "Enriches a company name or domain into legal name, LEI, jurisdiction, status and reachable firmographic detail."
+    params:
+      query:
+        optional:
+          - name: question
+            type: string
+            description: "Verbatim question naming the company or domain to enrich."
+  - path: /api/miner/regulatory-filing
+    external_path: /api/miner/regulatory-filing
+    method: GET
+    intents:
+      - REGULATORY_FILING_MONITOR_GENERAL
+    description: "Monitors Federal Register documents for the named issuer over the requested period, and reports an explicit upstream error rather than an empty result when a source cannot be read."
+    params:
+      query:
+        optional:
+          - name: question
+            type: string
+            description: "Verbatim question naming the issuer and the lookback period."

@@ -1,0 +1,108 @@
+version: "1"
+kind: miner
+slug: praman-security-onchain
+protocol: generic
+name: Praman Security & On-Chain Desk
+description: "CVE severity lookup, URL safety, TLS certificate validation, threat indicator correlation, wash-trading detection, order-book execution cost, transaction risk and payment-method verification. Deterministic, keyless, and explicit about which upstream feed answered."
+base_url: https://praman-desk-live.vercel.app
+
+auth:
+  type: none
+
+endpoints:
+  - path: /api/miner/cve-lookup
+    external_path: /api/miner/cve-lookup
+    method: GET
+    intents:
+      - CVE_LOOKUP_CVSS
+    description: "Reads the NVD record for a CVE and reports the CVSS base score, severity and vector."
+    params:
+      query:
+        optional:
+          - name: question
+            type: string
+            description: "Verbatim question naming the CVE."
+  - path: /api/miner/url-scan
+    external_path: /api/miner/url-scan
+    method: GET
+    intents:
+      - URL_SCAN_VERDICT
+    description: "Checks a URL for phishing, homoglyph and malware indicators and returns a safe or unsafe verdict with the signals found."
+    params:
+      query:
+        optional:
+          - name: question
+            type: string
+            description: "Verbatim question containing the URL."
+  - path: /api/miner/ssl-verify
+    external_path: /api/miner/ssl-verify
+    method: GET
+    intents:
+      - SSL_VERIFICATION_CERT
+    description: "Performs a live TLS handshake and reports certificate validity, issuer, protocol and expiry."
+    params:
+      query:
+        optional:
+          - name: question
+            type: string
+            description: "Verbatim question naming the host."
+  - path: /api/miner/threat-intel
+    external_path: /api/miner/threat-intel
+    method: GET
+    intents:
+      - THREAT_INTELLIGENCE_INDICATOR
+    description: "Correlates an IP, domain, file hash, CVE or wallet against threat feeds and reports whether it is flagged."
+    params:
+      query:
+        optional:
+          - name: question
+            type: string
+            description: "Verbatim question containing the indicator."
+  - path: /api/miner/wash-trading
+    external_path: /api/miner/wash-trading
+    method: GET
+    intents:
+      - WASH_TRADING_DETECTION_GENERAL
+    description: "Scores trading activity for wash-trading patterns and reports organic or manipulated with a risk score."
+    params:
+      query:
+        optional:
+          - name: question
+            type: string
+            description: "Verbatim question describing the trading activity."
+  - path: /api/miner/liquidity-depth
+    external_path: /api/miner/liquidity-depth
+    method: GET
+    intents:
+      - LIQUIDITY_DEPTH_VERIFY_GENERAL
+    description: "Walks the supplied order book level by level to price an order, reporting cost, average fill and unfilled remainder."
+    params:
+      query:
+        optional:
+          - name: question
+            type: string
+            description: "Verbatim question with the book levels and the order size."
+  - path: /api/miner/transaction-risk
+    external_path: /api/miner/transaction-risk
+    method: GET
+    intents:
+      - TRANSACTION_RISK_GENERAL
+    description: "Scores a transfer for counterparty, device, geography and sanctions risk and reports the signals behind the score."
+    params:
+      query:
+        optional:
+          - name: question
+            type: string
+            description: "Verbatim question describing the transfer."
+  - path: /api/miner/payment-method-verify
+    external_path: /api/miner/payment-method-verify
+    method: GET
+    intents:
+      - PAYMENT_METHOD_VERIFY_GENERAL
+    description: "Validates a card number by Luhn and BIN, or an IBAN by checksum, and reports the scheme and issuer."
+    params:
+      query:
+        optional:
+          - name: question
+            type: string
+            description: "Verbatim question containing the card or IBAN."

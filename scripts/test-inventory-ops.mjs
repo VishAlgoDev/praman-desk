@@ -60,7 +60,8 @@ ok(s.B.status === 'out_of_stock', 'sku: explicit false is out of stock');
 ok(s.C.status === 'out_of_stock', 'sku: zero on hand is out of stock');
 ok(s.D.status === 'stale' && s.D.in_stock === null, 'sku: stale record does not assert a status');
 ok(s.E.status === 'unknown' && s.E.missing.includes('in_stock or on_hand'), 'sku: missing data is unknown, not out of stock');
-ok(sku.summary.in_stock === 1 && sku.summary.out_of_stock === 2 && sku.summary.unknown === 2, 'sku: summary counts known and unknown separately');
+ok(sku.counts.in_stock === 1 && sku.counts.out_of_stock === 2 && sku.counts.unknown === 2, 'sku: counts known and unknown separately');
+ok(typeof sku.summary === 'string' && /1 in stock/.test(sku.summary), 'sku: summary is a sentence, not an object');
 
 const skuEmpty = runSkuInStock({ now: NOW });
 ok(skuEmpty.verified === false && skuEmpty.answer === 'unverified', 'sku: no records reports unverified');

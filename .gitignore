@@ -34,6 +34,9 @@ scripts/test*
 !scripts/test-keyword-spine.mjs
 !scripts/test-commerce-intents.mjs
 !scripts/test-epoch111-fixes.mjs
+!scripts/validate-manifests.mjs
+!scripts/probe-manifests.mjs
+!scripts/lib/yaml-subset.mjs
 scratch/
 eval-data/*.jsonl
 
