@@ -14,6 +14,12 @@ which keeps the keyless, serverless constraint intact. It also raises accuracy
 on intents the miner already serves, instead of adding surface area that would
 need its own claims and evidence.
 
+**Implemented 2026-12-20.** `src/integrations/carrier-edi.mjs` reads ANSI X12
+214 status messages and port manifest JSON and feeds the three intents.
+`scripts/test-carrier-edi.mjs` holds 37 assertions and
+`docs/CARRIER_EDI_INGESTION.md` states what the parser does and refuses to do.
+No manifest change, no registration, no gas.
+
 ## Deferred: persistent Postgres/AlloyDB pilot ledger
 
 This is the more valuable long-term item and the wrong next one. It requires a
