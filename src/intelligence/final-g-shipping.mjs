@@ -156,6 +156,28 @@ function intlOptions(carriers, kg, distMi, cur) {
   return { options: out, band };
 }
 
+/**
+ * The structured fields the intent contract exposes, derived from the options
+ * this handler actually computed. Prose alone left ground_usd undefined, so a
+ * caller checking a numeric rate saw nothing.
+ */
+export function structuredRates(options, currency, patterns = {}) {
+  const groundRe = patterns.ground || /ground|home|economy|expedited|saver/i;
+  const expressRe = patterns.express || /priority|express|overnight|next/i;
+  const mid = (o) => (Number.isFinite(o.est_mid) ? o.est_mid : o.est_usd);
+  const cheapest = (re) => [...options].filter((o) => re.test(o.service)).sort((a, b) => mid(a) - mid(b))[0];
+  const ground = cheapest(groundRe);
+  const express = cheapest(expressRe);
+  const usd = currency === 'USD';
+  return {
+    ground_usd: usd && ground ? Math.round(mid(ground)) : null,
+    express_usd: usd && express ? Math.round(mid(express)) : null,
+    ground_service: ground ? `${ground.carrier} ${ground.service}` : null,
+    express_service: express ? `${express.carrier} ${express.service}` : null,
+    eta_days: ground ? ground.transit_business_days : null
+  };
+}
+
 export async function shipRateAnswer(params = {}) {
   const q = clean(params.query || params.q || params.question || params.prompt || params.text);
   const routeFromParams = clean(params.origin) && clean(params.destination) ? { from: clean(params.origin), to: clean(params.destination) } : null;
@@ -192,7 +214,7 @@ export async function shipRateAnswer(params = {}) {
       + `All options: ${lines.join('; ')}. Cheapest: ${cheapest.carrier} ${cheapest.service} ≈ ${money(cheapest.est_usd, 'USD')}. Fastest: next-business-day services (${options.filter(x => x.transit_business_days === '1').map(x => `${x.carrier} ${x.service}`).join(', ')}). `
       + `These are estimates built from published retail list-rate structures by zone and weight (billable ${Math.max(1, Math.ceil(lb))} lb), not live carrier quotes: negotiated, residential, fuel and peak surcharges change the final price, and the transit days are the carriers' typical business-day windows for this zone.${assumed ? ' No weight was given, so 5 kg was assumed.' : ''}`;
     verdict = `Cheapest ${cheapest.carrier} ${cheapest.service} ~${money(cheapest.est_usd, 'USD')}`;
-    extra = { zone, ground_only: ground.map(x => x.carrier + ' ' + x.service) };
+    extra = { zone, ground_only: ground.map(x => x.carrier + ' ' + x.service), ...structuredRates(options, 'USD', { ground: /ground|home/i }) };
     options = options.map(x => ({ ...x, est_usd: x.est_usd }));
   } else {
     const cur = EUR_COUNTRIES.has(o.cc) ? 'EUR' : 'USD';
@@ -204,7 +226,7 @@ export async function shipRateAnswer(params = {}) {
       + `Cheapest: ${cheapest.carrier} ${cheapest.service} ≈ ${money(cheapest.est_mid, cur)}; fastest: express services at ${options.find(x => /express|priority/i.test(x.service))?.transit_business_days || r.band} business days. `
       + `Price ranges are estimates from published list-rate structures by lane and weight (not live carrier quotes); customs clearance, fuel and remote-area surcharges and negotiated discounts change the final price.${assumed ? ' No weight was given, so 5 kg was assumed.' : ''}`;
     verdict = `Cheapest ${cheapest.carrier} ${cheapest.service} ~${money(cheapest.est_mid, cur)}`;
-    extra = { lane: r.band, currency: cur };
+    extra = { lane: r.band, currency: cur, ...structuredRates(options, cur) };
   }
   return {
     ok: true,

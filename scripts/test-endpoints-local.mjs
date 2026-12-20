@@ -1775,6 +1775,16 @@ async function run() {
       throw new Error(`ENTITY_EXTRACTION must abstain on entity-free text: ${JSON.stringify(entEmpty.json)}`);
     }
 
+    const factCmp = await check('/api/miner/fact-check?claim=' + encodeURIComponent('Mount Everest is taller than K2.'));
+    if (factCmp.status !== 200 || factCmp.json.verdict !== 'SUPPORTED' || !(factCmp.json.subject?.value_m > factCmp.json.object?.value_m)) {
+      throw new Error(`FACT_CHECK comparative failed: ${JSON.stringify(factCmp.json)}`);
+    }
+
+    const shipIntl = await check('/api/miner/ship-rate?query=' + encodeURIComponent('Ship 10 kg package from China to Los Angeles'));
+    if (shipIntl.status !== 200 || shipIntl.json.international !== true || !(Number(shipIntl.json.ground_usd) > 40)) {
+      throw new Error(`SHIP_RATE_ETA structured rate failed: ${JSON.stringify(shipIntl.json)}`);
+    }
+
     console.log('\nALL SEASON II ADVERSARIAL REGRESSION GUARDS, SIGNED MEMO VERIFIER, PILOT INTAKE & LIVE VERIFICATION TESTS PASSED!');
   } finally {
     server.close();
