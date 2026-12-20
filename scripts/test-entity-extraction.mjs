@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import assert from 'node:assert/strict';
-import { extractEntitiesFromText, describeEntities } from '../src/intelligence/entity-extraction.mjs';
+import { extractEntitiesFromText, describeEntities, mergeEntitySources } from '../src/intelligence/entity-extraction.mjs';
 import { extractEntities } from '../src/intelligence/catalog-expansion-intents.mjs';
 
 let pass = 0;
@@ -62,5 +62,46 @@ ok(h.method === 'rules' || h.method === 'rules+llm', 'handler states which metho
 
 const hEmpty = await extractEntities({ text: 'nothing to see here at all' });
 ok(hEmpty.verdict === 'no_entities_found' && hEmpty.entity_count === 0, 'handler abstains instead of inventing entities');
+
+
+// --- model-enabled path: production has a key, so this must not bypass the spine
+const FAKE_L1 = {
+  ok: true,
+  intent: 'ENTITY_EXTRACTION_GENERAL',
+  verdict: 'none_found',
+  people: ['Acme-mfg', 'Maria Gonzalez'],
+  organizations: ['acme-mfg.com', 'Schaeffler AG'],
+  locations: ['Delhi'],
+  dates: ['2026-11-03'],
+  entities: ['Acme-mfg', 'acme-mfg.com', 'Schaeffler AG', 'Maria Gonzalez'],
+  emails: ['maria.gonzalez@acme-mfg.com'],
+  urls: [],
+  entity_count: 4,
+  confidence: 0.93,
+  summary: 'Acme-mfg, acme-mfg.com, Schaeffler AG, Maria Gonzalez.',
+  source: 'Gemini named-entity extraction over the supplied text'
+};
+
+const withLlm = await extractEntities({ text: BRIEF }, { llmEntities: async () => FAKE_L1 });
+ok(withLlm.verdict === 'extracted', 'a model response cannot downgrade the verdict');
+ok(withLlm.entity_count >= 11, 'the typed buckets are still counted when a model answers');
+ok(withLlm.amounts.includes('USD 48,250.00') && withLlm.phones.length === 1 && withLlm.identifiers.includes('INV-88213'), 'typed buckets survive a model response');
+ok(!withLlm.organizations.some((o) => /acme-mfg/i.test(o)), 'a host never reaches the organisations bucket');
+ok(withLlm.people.filter((p) => /maria gonzalez/i.test(p)).length === 1, 'a person the spine already found is not duplicated');
+ok(withLlm.locations.includes('Delhi'), 'model-only extras are still merged');
+ok(withLlm.method === 'rules+llm', 'method names the merge');
+
+const llmEmpty = await extractEntities(
+  { text: 'nothing to see here at all' },
+  { llmEntities: async () => ({ verdict: 'none_found', people: [], organizations: [], locations: [] }) }
+);
+ok(llmEmpty.verdict === 'no_entities_found' && llmEmpty.entity_count === 0, 'a model cannot make empty text look populated');
+
+const merged = mergeEntitySources(
+  extractEntitiesFromText('Order for Schaeffler AG via acme-mfg.com.'),
+  { organizations: ['acme-mfg.com', 'Acme-mfg', 'Siemens AG'] }
+);
+ok(merged.organizations.includes('Schaeffler AG') && merged.organizations.includes('Siemens AG'), 'merge keeps real organisations');
+ok(!merged.organizations.some((o) => /acme-mfg/i.test(o)), 'merge drops hosts and host stems');
 
 console.log(`\n${pass}/${pass} entity extraction assertions passed`);

@@ -30,7 +30,7 @@ import { enrichGasAnswer as l1EnrichGas } from './final-l1-gas.mjs';
 import { reserveSufficiencyAnswer as l1ReserveAnswer, sufficiencyDisclaimer as l1ReserveDisclaimer } from './final-l1-reserve.mjs';
 import { l1ExtractKeywords, l1ExtractEntities } from './final-l1-extract.mjs';
 import { answerCryptoYield } from './final-p-yield.mjs';
-import { extractEntitiesFromText, describeEntities } from './entity-extraction.mjs';
+import { extractEntitiesFromText, mergeEntitySources } from './entity-extraction.mjs';
 
 const UA = { 'User-Agent': 'PramanDesk/1.0 (+https://praman-desk-live.vercel.app)' };
 const FETCH_MS = 4500;
@@ -3179,47 +3179,28 @@ async function extractEntitiesWithLlm(text) {
   return null;
 }
 
-export async function extractEntities(params = {}) {
+export async function extractEntities(params = {}, deps = {}) {
   const raw = cleanStr(params.text || params.document || extractQuery(params));
   if (!raw) return fail('ENTITY_EXTRACTION_GENERAL', 'No text for entity extraction.');
-  const l1Llm = Boolean(process.env.GEMINI_API_KEY || process.env.LLM_API_KEY);
-  try { const l1 = await l1ExtractEntities(params, raw); if (l1) return l1; } catch {}
+
+  // The deterministic pass is the spine and always runs. A model may add items
+  // it found, but it cannot replace the typed buckets, the count or the verdict:
+  // a key being present must not turn this intent back into a model transcript.
   const det = extractEntitiesFromText(raw);
-  const llmEnt = l1Llm ? null : await extractEntitiesWithLlm(raw);
-  const merge = (a, b) => [...new Set([...(a || []), ...(b || [])].map((x) => cleanStr(x)).filter(Boolean))];
-  const people = merge(det.people, llmEnt?.people);
-  const organizations = merge(det.organizations, llmEnt?.organizations);
-  const locations = merge([], llmEnt?.locations);
-  const entities = [...people, ...organizations, ...det.proper_nouns];
-  const entity_count = det.entity_count + locations.length;
-  const summary = locations.length
-    ? `${describeEntities(det).replace(/\):$/, `; locations=[${locations.join(', ')}]):`)}`
-    : describeEntities(det);
+  const hasKey = Boolean(process.env.GEMINI_API_KEY || process.env.LLM_API_KEY);
+  let extra = null;
+  try {
+    const ask = deps.llmEntities || (hasKey ? l1ExtractEntities : extractEntitiesWithLlm);
+    extra = await ask(params, raw);
+  } catch { extra = null; }
+  if (!extra && hasKey && !deps.llmEntities) {
+    try { extra = await extractEntitiesWithLlm(raw); } catch { extra = null; }
+  }
+
   return {
     ok: true,
     intent: 'ENTITY_EXTRACTION_GENERAL',
-    verdict: det.found ? 'extracted' : 'no_entities_found',
-    people,
-    organizations,
-    locations,
-    untyped: det.proper_nouns,
-    entities,
-    emails: det.emails,
-    phones: det.phones,
-    urls: det.urls,
-    domains: det.domains,
-    dates: det.dates,
-    amounts: det.amounts,
-    identifiers: det.identifiers,
-    percentages: det.percentages,
-    ips: det.ips,
-    entity_count,
-    method: llmEnt ? 'rules+llm' : 'rules',
-    confidence: llmEnt ? 0.92 : 0.9,
-    summary,
-    explanation: summary,
-    reason: summary,
-    answer: summary,
+    ...mergeEntitySources(det, extra),
     as_of: new Date().toISOString()
   };
 }
