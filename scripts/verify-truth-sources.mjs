@@ -49,6 +49,7 @@ const SAMPLES = {
   query: 'protein folding',
   cveId: 'CVE-2021-44228',
   'filter[entity.legalName]': 'Apple Inc',
+  name: 'example.com',
 };
 
 function buildUrl(doc, ep) {
@@ -119,6 +120,21 @@ function findNumber(intent, body) {
     const v = body?.daily?.temperature_2m_max?.[0];
     if (Number.isFinite(Number(v))) return { value: Number(v), via: 'daily.temperature_2m_max[0]' };
     return null;
+  }
+  if (intent === 'FINANCIAL_DATA_GENERAL') {
+    const v = body?.chart?.result?.[0]?.meta?.regularMarketPrice;
+    if (Number.isFinite(Number(v))) return { value: Number(v), via: 'chart.result[0].meta.regularMarketPrice' };
+    return null;
+  }
+  if (intent === 'ASSET_RESERVE_ATTESTATION_GENERAL') {
+    const usdc = (body?.peggedAssets || []).find((a) => a?.symbol === 'USDC');
+    const v = usdc?.circulating?.peggedUSD;
+    if (Number.isFinite(Number(v))) return { value: Number(v), via: 'peggedAssets[USDC].circulating.peggedUSD' };
+    return null;
+  }
+  if (intent === 'DNS_RECORD_LOOKUP_GENERAL' || intent === 'EMAIL_SECURITY_GENERAL') {
+    const answers = Array.isArray(body?.Answer) ? body.Answer : [];
+    return { value: answers.length, via: 'Answer.length' };
   }
   if (intent === 'CORPORATE_REGISTRY_LOOKUP_GENERAL') {
     const v = body?.data?.[0]?.attributes?.registration?.validatedAs;
