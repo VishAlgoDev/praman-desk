@@ -196,8 +196,14 @@ const fmt = (min) => {
 export function parseWindows(q) {
   const out = [];
   const re = /\b(\d{1,2})(?::(\d{2}))?\s*(am|pm|a\.m\.|p\.m\.)?\s*(?:-|–|—|to|until|and)\s*(\d{1,2})(?::(\d{2}))?\s*(am|pm|a\.m\.|p\.m\.)?\b/gi;
+  // "2026-12-22" is a date; its hyphens must not read as a 12:00–22:00 window.
+  const dateSpans = [];
+  const dre = /\b\d{4}-\d{2}-\d{2}\b|\b\d{1,2}\/\d{1,2}\/\d{2,4}\b/g;
+  let dm;
+  while ((dm = dre.exec(q))) dateSpans.push([dm.index, dm.index + dm[0].length]);
   let m;
   while ((m = re.exec(q))) {
+    if (dateSpans.some(([ds, de]) => m.index < de && m.index + m[0].length > ds)) continue;
     const a1 = m[3] ? m[3].replace(/\./g, '') : '';
     const a2 = m[6] ? m[6].replace(/\./g, '') : '';
     if (!a1 && !a2 && !m[2] && !m[5] && Number(m[4]) > 24) continue;
@@ -214,7 +220,7 @@ export function parseWindows(q) {
 
 export function parseTimes(q, excludeSpans = []) {
   const out = [];
-  const re = /\b(?:at|around|by|arrived?|delivered|delivery|scheduled|drop(?:ped)?(?:\s*off)?|eta|dispatch(?:ed)?|picked up)\s*(?:at|:)?\s*(\d{1,2})(?::(\d{2}))\s*(am|pm)?|\b(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/gi;
+  const re = /\b(?:at|around|by|arrived?|delivered|delivery|scheduled|drop(?:ped)?(?:\s*off)?|eta|dispatch(?:ed)?|picked up)\s*(?:at|:)?\s*(?:\d{4}-\d{2}-\d{2}\s+)?(\d{1,2})(?::(\d{2}))\s*(am|pm)?|\b(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/gi;
   let m;
   while ((m = re.exec(q))) {
     const h = m[1] || m[4], mi = m[2] || m[5], ap = m[3] || m[6];
@@ -238,7 +244,7 @@ export function analyzeDeliveryWindow(q, params = {}) {
   const dayMatch = q.match(/\b(?:next\s+|this\s+|on\s+)?(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\b/i);
   const dateMatch = q.match(/\b\d{4}-\d{2}-\d{2}\b/);
   const sig = /\b(?:no\s+signature|signature\s+not\s+required|without\s+signature)\b/i.test(q) ? false : /\b(?:signature\s+required|adult\s+signature|sign(?:ed)?\s+for|id\s+required)\b/i.test(q) ? true : null;
-  const orderId = (q.match(/#\s?([A-Z0-9][A-Z0-9-]{3,})/i) || q.match(/\border\s+(?:id\s+|number\s+|no\.?\s*)?([A-Z0-9][A-Z0-9-]{4,})\b/i) || [])[1] || null;
+  const orderId = (q.match(/#\s?([A-Z0-9][A-Z0-9-]{3,})/i) || q.match(/\border\s+(?:id\s+|number\s+|no\.?\s*)?(\d{3,})\b/i) || q.match(/\border\s+(?:id\s+|number\s+|no\.?\s*)?([A-Z0-9][A-Z0-9-]{4,})\b/i) || [])[1] || null;
   const carrier = String(params.carrier || '').replace(/<nil>|null|undefined/gi, '').trim() || (q.match(/\b(FedEx|UPS|USPS|DHL|OnTrac|Amazon Logistics|XPO|Old Dominion|Estes)\b/i) || [])[1] || null;
   const route = String(params.route || '').trim() || (q.match(/\bfrom\s+([A-Z][\w .,]+?)\s+to\s+([A-Z][\w .,]+?)(?=\s+(?:scheduled|on|for|next|with|by|via)\b|[?.,]|$)/)?.slice(1, 3).join(' to ') || null);
   const when = dateMatch ? dateMatch[0] : dayMatch ? (() => { const d = /\bnext\b/i.test(dayMatch[0]) || !/\bon\b|\bthis\b/i.test(dayMatch[0]) ? nextWeekday(dayMatch[1]) : nextWeekday(dayMatch[1]); return d ? `${dayMatch[1]} ${d.toISOString().slice(0, 10)}` : dayMatch[1]; })() : null;
@@ -256,7 +262,9 @@ export function composeDeliveryAnswer(a) {
   if (a.windows.length && a.times.length) {
     const w = a.windows[0], t = a.times[0];
     const inside = t.min >= w.start && t.min <= w.end;
-    return { verdict: inside ? 'Within window' : 'Outside window', ok: true, confidence: 0.92, text: `${inside ? 'Yes, the delivery falls inside the window' : 'No, the delivery falls outside the window'}: ${fmt(t.min)} versus the ${w.text} appointment window${ctx ? ` (${ctx})` : ''}. ${sigTxt}`, inside };
+    const gap = inside ? 0 : (t.min < w.start ? w.start - t.min : t.min - w.end);
+    const drift = inside ? '' : ` (${gap} minutes ${t.min < w.start ? 'before the window opens' : 'after the window closes'})`;
+    return { verdict: inside ? 'Within window' : 'Outside window', ok: true, confidence: 0.92, text: `${inside ? 'Yes, the delivery falls inside the window' : 'No, the delivery falls outside the window'}: ${fmt(t.min)} versus the ${w.text} appointment window${drift}${ctx ? ` (${ctx})` : ''}. ${sigTxt}`, inside };
   }
   if (a.windows.length) {
     const w = a.windows[0];
