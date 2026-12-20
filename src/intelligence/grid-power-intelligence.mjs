@@ -103,9 +103,14 @@ function parseCaisoCsvLmp(csvText, preferredStartMs = null) {
 // CAISO answers bursts with an "Acceptable Use Policy Violation, retry after 5 seconds" text body.
 // Every attempt shares one deadline: three 9.5s attempts plus two backoffs is ~40s per URL,
 // and the hourly path can try two URLs after the daily path, which is how a call reached 60s.
-export const CAISO_BUDGET_MS = Number(process.env.CAISO_BUDGET_MS || 15000);
+export const CAISO_BUDGET_MS = 15000;
+// Read at call time so CAISO_BUDGET_MS set after import still applies.
+export function caisoBudgetMs() {
+  const n = Number(process.env.CAISO_BUDGET_MS);
+  return Number.isFinite(n) && n > 0 ? n : CAISO_BUDGET_MS;
+}
 
-export async function fetchOasis(url, { deadline = Date.now() + CAISO_BUDGET_MS, fetchImpl = fetch } = {}) {
+export async function fetchOasis(url, { deadline = Date.now() + caisoBudgetMs(), fetchImpl = fetch } = {}) {
   for (let attempt = 0; attempt < 3; attempt++) {
     const remaining = deadline - Date.now();
     if (remaining < 1500) return null;
@@ -199,7 +204,7 @@ export async function getLiveGridPowerPrice({
   const hasExplicitInterval = Number.isFinite(parsedExplicitMs);
   const baseDate = hasExplicitInterval ? new Date(parsedExplicitMs) : new Date(Date.now() - 2 * 3600 * 1000);
   const pad = n => String(n).padStart(2, '0');
-  const oasisDeadline = Date.now() + CAISO_BUDGET_MS;
+  const oasisDeadline = Date.now() + caisoBudgetMs();
 
   if (dayMode && Number.isInteger(dayMode.m)) {
     // Pacific operating day = 08:00 UTC to 08:00 UTC next day (PST; 07:00 in PDT months).
@@ -326,7 +331,7 @@ export async function getLiveGridPowerPrice({
 
   const exhausted = Date.now() >= oasisDeadline;
   const summary = exhausted
-    ? `GRID POWER LIVE FEED UNAVAILABLE: CAISO OASIS did not answer within ${Math.round(CAISO_BUDGET_MS / 1000)}s for ${resolvedNode} (${marketRun}), so the attempt was abandoned rather than left hanging. No synthetic price emitted.`
+    ? `GRID POWER LIVE FEED UNAVAILABLE: CAISO OASIS did not answer within ${Math.round(caisoBudgetMs() / 1000)}s for ${resolvedNode} (${marketRun}), so the attempt was abandoned rather than left hanging. No synthetic price emitted.`
     : `GRID POWER LIVE FEED UNAVAILABLE: CAISO OASIS returned no LMP rows for ${resolvedNode} (${marketRun}).`;
   return {
     ok: false,
