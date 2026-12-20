@@ -31,6 +31,7 @@ import { reserveSufficiencyAnswer as l1ReserveAnswer, sufficiencyDisclaimer as l
 import { l1ExtractKeywords, l1ExtractEntities } from './final-l1-extract.mjs';
 import { answerCryptoYield } from './final-p-yield.mjs';
 import { extractEntitiesFromText, describeEntities } from './entity-extraction.mjs';
+import { checkComparativeClaim } from './comparative-claim.mjs';
 
 const UA = { 'User-Agent': 'PramanDesk/1.0 (+https://praman-desk-live.vercel.app)' };
 const FETCH_MS = 4500;
@@ -2915,6 +2916,13 @@ async function verifyFactWithLlm(claim, evidenceText) {
 export async function runFactCheck(params = {}) {
   const claim = cleanStr(params.claim || extractQuery(params));
   if (!claim) return fail('FACT_CHECK_GENERAL', 'No claim to fact-check.');
+
+  // Runs before the model: a comparative has two numbers to compare, and a
+  // model verdict cannot cite them the way the articles do.
+  try {
+    const comparative = await checkComparativeClaim(claim);
+    if (comparative) return comparative;
+  } catch {}
   let l1Extracts = null;
   try {
     l1Extracts = await l1WikiEvidence(claim);
