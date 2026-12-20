@@ -638,8 +638,12 @@ export async function executeWebSearch({ query, question, q, prompt, text } = {}
     } catch (e) {}
   }
 
-  // 4. Google News RSS + Hacker News Algolia fallback for news/current events
-  if (!answer || answer.length < 50) {
+  // 4. Google News RSS + Hacker News Algolia fallback for news/current events.
+  // A direct factual question is not a news question: if the encyclopedic sources
+  // came back empty, an honest abstention beats unrelated headlines.
+  const isDirectFactualQuestion = /^\s*(?:what|which|who|where|when|how\s+many|how\s+much)\b/i.test(rawQuery)
+    && rawQuery.trim().length <= 140;
+  if ((!answer || answer.length < 50) && !isDirectFactualQuestion) {
     await tryGoogleNews();
   }
   if (!answer || answer.length < 40) {
@@ -734,6 +738,74 @@ function extractResearchKeywords(rawQuery = '') {
  * Execute Deep Research Query with multi-source scholarly & encyclopedic attribution
  * Conforms to Devnode RESEARCH_QUERY_GENERAL spec
  */
+// Direct factual questions ("what is the capital of France") have an exact,
+// keyless answer in Wikidata. Research papers and news headlines are the wrong
+// source for them, so resolve the relation first and skip the paper pipeline.
+const FACTUAL_RELATIONS = [
+  { re: /\bcapital(?:\s+city)?\s+of\s+([\p{L}][\p{L}0-9'’.\- ]{1,40})/iu, prop: 'P36', noun: 'capital' },
+  { re: /\bcurrency\s+of\s+([\p{L}][\p{L}0-9'’.\- ]{1,40})/iu, prop: 'P38', noun: 'currency' },
+  { re: /\bofficial\s+language\s+of\s+([\p{L}][\p{L}0-9'’.\- ]{1,40})/iu, prop: 'P37', noun: 'official language' },
+  { re: /\b(?:head\s+of\s+state|president)\s+of\s+([\p{L}][\p{L}0-9'’.\- ]{1,40})/iu, prop: 'P35', noun: 'head of state' },
+  { re: /\bhead\s+of\s+government\s+of\s+([\p{L}][\p{L}0-9'’.\- ]{1,40})/iu, prop: 'P6', noun: 'head of government' }
+];
+
+export function parseFactualRelation(rawQuery) {
+  const q = String(rawQuery || '').trim();
+  if (!q || q.length > 160) return null;
+  if (!/^\s*(?:what|which|who|where)\b/i.test(q)) return null;
+  for (const rel of FACTUAL_RELATIONS) {
+    const m = q.match(rel.re);
+    if (!m) continue;
+    const subject = m[1]
+      .replace(/\b(?:please|today|currently|now)\b/gi, ' ')
+      .replace(/[?.!,;:]+\s*$/, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (subject.length >= 2) return { subject, prop: rel.prop, noun: rel.noun };
+  }
+  return null;
+}
+
+const WIKIDATA_UA = 'PramanDeskResearch/2.0 (mailto:vishalkarad98@gmail.com)';
+const wdCache = new Map();
+
+export async function lookupFactualRelation(rawQuery) {
+  const parsed = parseFactualRelation(rawQuery);
+  if (!parsed) return null;
+  const key = `${parsed.prop}:${parsed.subject.toLowerCase()}`;
+  if (wdCache.has(key)) return wdCache.get(key);
+  const getJson = async (url) => {
+    const r = await fetch(url, { headers: { 'User-Agent': WIKIDATA_UA, Accept: 'application/json' }, signal: AbortSignal.timeout(4000) });
+    return r.ok ? r.json() : null;
+  };
+  try {
+    const search = await getJson(`https://www.wikidata.org/w/api.php?action=wbsearchentities&search=${encodeURIComponent(parsed.subject)}&language=en&uselang=en&format=json&limit=1`);
+    const entityId = search?.search?.[0]?.id;
+    if (!entityId) return null;
+    const claims = await getJson(`https://www.wikidata.org/w/api.php?action=wbgetclaims&entity=${entityId}&property=${parsed.prop}&format=json`);
+    const value = claims?.claims?.[parsed.prop]?.[0]?.mainsnak?.datavalue?.value;
+    const answerId = value?.id;
+    const answerLabel = value?.id
+      ? (await getJson(`https://www.wikidata.org/w/api.php?action=wbgetentities&ids=${value.id}&props=labels&languages=en&format=json`))?.entities?.[value.id]?.labels?.en?.value
+      : (typeof value === 'string' ? value : null);
+    if (!answerLabel) return null;
+    const subjectLabel = search?.search?.[0]?.label || parsed.subject;
+    const out = {
+      answer: `The ${parsed.noun} of ${subjectLabel} is ${answerLabel}.`,
+      subject: subjectLabel,
+      value: answerLabel,
+      noun: parsed.noun,
+      url: `https://www.wikidata.org/wiki/${entityId}`,
+      entity_id: entityId,
+      answer_id: answerId || null
+    };
+    wdCache.set(key, out);
+    return out;
+  } catch {
+    return null;
+  }
+}
+
 export async function executeResearchQuery({ query, question, q, prompt, text } = {}) {
   const rawQuery = (query || question || q || prompt || text || '').trim();
   if (!rawQuery) {
@@ -794,6 +866,25 @@ export async function executeResearchQuery({ query, question, q, prompt, text } 
         };
       }
     } catch {}
+  }
+
+  const fact = await lookupFactualRelation(rawQuery).catch(() => null);
+  if (fact) {
+    return {
+      status: 'ok',
+      query: rawQuery,
+      verdict: 'found',
+      found: true,
+      answer: fact.answer,
+      summary: fact.answer,
+      reason: fact.answer,
+      key_findings: [fact.answer],
+      sources: [fact.url],
+      citations: [fact.url],
+      evidence: [{ claim: fact.answer, source: `Wikidata (${fact.entity_id} ${fact.noun})`, url: fact.url }],
+      brief: fact.answer.slice(0, 80),
+      confidence: 0.94
+    };
   }
 
   const topic = extractResearchKeywords(rawQuery) || rawQuery;
@@ -866,6 +957,16 @@ export async function executeResearchQuery({ query, question, q, prompt, text } 
     webPromise
   ]);
 
+  // A paper that shares no term with the question is not evidence for it. Without
+  // this gate "capital of France" carried "Prospect Theory (1979)" into the answer.
+  const topicTokens = new Set(String(topic).toLowerCase().match(/[a-z0-9]{4,}/g) || []);
+  const isRelevantWork = (w) => {
+    if (!topicTokens.size) return true;
+    const hay = `${w.title || ''} ${w.abstract || ''}`.toLowerCase();
+    return [...topicTokens].some((t) => hay.includes(t));
+  };
+  const relevantWorks = [...oaWorks, ...crWorks].filter(isRelevantWork);
+
   const findings = [];
   const evidence = [];
   const allSources = [];
@@ -878,7 +979,7 @@ export async function executeResearchQuery({ query, question, q, prompt, text } 
     }
   };
 
-  for (const w of [...oaWorks, ...crWorks]) {
+  for (const w of relevantWorks) {
     if (evidence.length >= 4) break;
     pushSource(w.url);
     const yrTag = w.year ? ` (${w.year})` : '';
@@ -914,14 +1015,14 @@ export async function executeResearchQuery({ query, question, q, prompt, text } 
   }
 
   let composedAnswer = '';
-  if (webHasUsefulAnswer && oaWorks.length + crWorks.length > 0) {
+  if (webHasUsefulAnswer && relevantWorks.length > 0) {
     const leadWeb = searchRes.answer.split('\n\nSearch Context:')[0].trim().slice(0, 420);
-    const topCites = [...oaWorks, ...crWorks].slice(0, 3).map((w, idx) => `[${idx + 1}] ${w.title}${w.year ? ` (${w.year})` : ''} (${w.url})`).join(' ');
+    const topCites = relevantWorks.slice(0, 3).map((w, idx) => `[${idx + 1}] ${w.title}${w.year ? ` (${w.year})` : ''} (${w.url})`).join(' ');
     composedAnswer = `${leadWeb} Key cited research: ${topCites}`;
-  } else if (oaWorks.length + crWorks.length > 0) {
-    const leadPaper = oaWorks.find(w => w.abstract) || oaWorks[0] || crWorks[0];
+  } else if (relevantWorks.length > 0) {
+    const leadPaper = relevantWorks.find(w => w.abstract) || relevantWorks[0];
     const leadText = leadPaper?.abstract ? `${leadPaper.abstract} ` : '';
-    const citeList = [...oaWorks, ...crWorks].slice(0, 3).map((w, idx) => `[${idx + 1}] ${w.title}${w.year ? ` (${w.year})` : ''} — ${w.url}`).join(' ');
+    const citeList = relevantWorks.slice(0, 3).map((w, idx) => `[${idx + 1}] ${w.title}${w.year ? ` (${w.year})` : ''} — ${w.url}`).join(' ');
     composedAnswer = `Research synthesis for "${topic}": ${leadText}Sources: ${citeList}`;
   } else if (webHasUsefulAnswer) {
     composedAnswer = searchRes.answer;

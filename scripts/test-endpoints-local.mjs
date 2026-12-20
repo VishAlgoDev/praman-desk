@@ -1091,7 +1091,7 @@ async function run() {
     }
 
     const resFrance = await check('/api/miner/research-query?question=' + encodeURIComponent('What is the capital of France'));
-    if (resFrance.status !== 200 || /Closed-ended question/i.test(String(resFrance.json.answer || '')) || !/Paris/i.test(String(resFrance.json.answer || ''))) {
+    if (resFrance.status !== 200 || /Closed-ended question/i.test(String(resFrance.json.answer || '')) || !/Paris/i.test(String(resFrance.json.answer || '')) || /Latest reporting for/i.test(String(resFrance.json.answer || ''))) {
       throw new Error(`RESEARCH_QUERY topic ranking check failed: ${JSON.stringify(resFrance.json)}`);
     }
 
