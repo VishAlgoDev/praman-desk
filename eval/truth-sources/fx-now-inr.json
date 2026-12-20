@@ -1,0 +1,28 @@
+{
+  "version": "1",
+  "kind": "miner",
+  "slug": "truth-frankfurter-inr",
+  "protocol": "generic",
+  "name": "Frankfurter - USD to INR reference rate",
+  "description": "Free, public, keyless ECB reference-rate API. Answers FX_NOW_INR with rates.INR, the number of Indian rupees per US dollar at the latest published ECB fixing. Frankfurter's legacy api.frankfurter.app host now 301s to api.frankfurter.dev, whose v1 path takes base and symbols instead of from and to.",
+  "base_url": "https://api.frankfurter.dev",
+  "auth": {
+    "type": "none"
+  },
+  "endpoints": [
+    {
+      "path": "/v1/latest",
+      "external_path": "/v1/latest?base=USD&symbols=INR",
+      "method": "GET",
+      "description": "Latest ECB reference rate for USD to INR.",
+      "intents": [
+        "FX_NOW_INR"
+      ]
+    }
+  ],
+  "semantics": {
+    "supported_intents": [
+      "FX_NOW_INR"
+    ]
+  }
+}

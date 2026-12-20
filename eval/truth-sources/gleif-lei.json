@@ -1,0 +1,42 @@
+{
+  "version": "1",
+  "kind": "miner",
+  "slug": "truth-gleif-lei",
+  "protocol": "generic",
+  "name": "GLEIF - LEI record for a legal name",
+  "description": "Free, public, keyless GLEIF API. Answers CORPORATE_REGISTRY_LOOKUP_GENERAL with data[0].attributes.registration.validatedAs, the registration number the legal entity is registered under in its home jurisdiction - the numeric field of the record that the intent reports alongside the LEI.",
+  "base_url": "https://api.gleif.org",
+  "auth": {
+    "type": "none"
+  },
+  "endpoints": [
+    {
+      "path": "/api/v1/lei-records",
+      "external_path": "/api/v1/lei-records?page%5Bsize%5D=1",
+      "method": "GET",
+      "description": "LEI record for a legal name: LEI, jurisdiction, status and the jurisdiction registration number.",
+      "intents": [
+        "CORPORATE_REGISTRY_LOOKUP_GENERAL"
+      ],
+      "params": {
+        "query": {
+          "required": [
+            {
+              "name": "filter[entity.legalName]",
+              "type": "string",
+              "intents": [
+                "*"
+              ],
+              "description": "Legal name to match in the GLEIF registry."
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "semantics": {
+    "supported_intents": [
+      "CORPORATE_REGISTRY_LOOKUP_GENERAL"
+    ]
+  }
+}
