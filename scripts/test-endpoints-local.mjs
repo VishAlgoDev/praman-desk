@@ -1762,6 +1762,19 @@ async function run() {
       throw new Error(`TRANSACTION_RISK mixer case failed: ${JSON.stringify(txRisk.json)}`);
     }
 
+    const ent = await check('/api/miner/entity-extraction?query=' + encodeURIComponent('On 2026-11-03, Maria Gonzalez (maria.gonzalez@acme-mfg.com, +1-312-555-0147) approved invoice INV-88213 for USD 48,250.00 payable to Schaeffler AG, PO-7781.'));
+    if (ent.status !== 200 || ent.json.entity_count < 8 || !ent.json.people.includes('Maria Gonzalez') || !ent.json.organizations.includes('Schaeffler AG')) {
+      throw new Error(`ENTITY_EXTRACTION typed buckets failed: ${JSON.stringify(ent.json)}`);
+    }
+    const entFragments = [...(ent.json.people || []), ...(ent.json.organizations || []), ...(ent.json.untyped || [])].map((x) => x.toLowerCase());
+    if (entFragments.includes('ag') || entFragments.includes('po') || entFragments.some((x) => x.includes('for usd'))) {
+      throw new Error(`ENTITY_EXTRACTION leaked fragments: ${JSON.stringify(entFragments)}`);
+    }
+    const entEmpty = await check('/api/miner/entity-extraction?query=' + encodeURIComponent('nothing to see here at all'));
+    if (entEmpty.status !== 200 || entEmpty.json.entity_count !== 0 || entEmpty.json.verdict !== 'no_entities_found') {
+      throw new Error(`ENTITY_EXTRACTION must abstain on entity-free text: ${JSON.stringify(entEmpty.json)}`);
+    }
+
     console.log('\nALL SEASON II ADVERSARIAL REGRESSION GUARDS, SIGNED MEMO VERIFIER, PILOT INTAKE & LIVE VERIFICATION TESTS PASSED!');
   } finally {
     server.close();
