@@ -246,6 +246,57 @@ for (const { intent, row } of rows) {
   fs.writeFileSync(target, JSON.stringify(row) + '\n');
 }
 
+// The bundle is the single file that gets uploaded. It must be exactly the
+// per-intent rows, nothing stale and nothing twice.
+const BUNDLE = path.join(DIR, 'upload-bundle-21.jsonl');
+const BUNDLE_ROWS = 21;
+if (!fs.existsSync(BUNDLE)) {
+  record(false, 'upload bundle exists', `${BUNDLE} is missing`);
+} else {
+  const lines = fs.readFileSync(BUNDLE, 'utf8').split('\n').filter((l) => l.trim());
+  record(lines.length === BUNDLE_ROWS, 'upload bundle holds exactly 21 rows', `${lines.length} rows`);
+  let bundleRows = [];
+  try {
+    bundleRows = lines.map((l) => JSON.parse(l));
+  } catch (e) {
+    record(false, 'upload bundle is valid JSONL', e.message);
+  }
+  const bundleIntents = bundleRows.map((r) => r?.source?.semantics?.supported_intents?.[0]);
+  record(new Set(bundleIntents).size === bundleRows.length, 'no intent appears twice in the bundle', `${new Set(bundleIntents).size} distinct of ${bundleRows.length}`);
+  record(bundleRows.every((r) => r?.source?.auth?.type === 'none'), 'every bundled row is auth.type "none"');
+  record(bundleRows.every((r) => String(r?.source?.base_url || '').startsWith('https://')), 'every bundled base_url is https');
+  record(bundleRows.every((r) => (r?.source?.endpoints || []).every((e) => (e.method || 'GET').toUpperCase() === 'GET')), 'every bundled endpoint is GET');
+  record(!bundleIntents.includes('ACADEMIC_SEARCH_GENERAL'), 'the excluded intent stays out of the bundle');
+  const perIntent = new Set(rows.map((r) => r.intent));
+  record(bundleIntents.every((i) => perIntent.has(i)), 'every bundled intent has a current per-intent row');
+  const stale = bundleRows.filter((r) => {
+    const intent = r?.source?.semantics?.supported_intents?.[0];
+    const file = path.join(OUT, `${intent}.jsonl`);
+    if (!fs.existsSync(file)) return true;
+    const current = JSON.parse(fs.readFileSync(file, 'utf8').split('\n').filter((l) => l.trim())[0]);
+    return JSON.stringify(current) !== JSON.stringify(r);
+  });
+  record(stale.length === 0, 'the bundle matches the per-intent rows byte for byte', stale.length ? `${stale.length} stale row(s)` : 'no drift');
+}
+
+if (LIVE && fs.existsSync(BUNDLE)) {
+  const liveRows = fs.readFileSync(BUNDLE, 'utf8').split('\n').filter((l) => l.trim()).map((l) => JSON.parse(l));
+  for (const r of liveRows) {
+    const src = r.source || {};
+    const intent = src?.semantics?.supported_intents?.[0] || '?';
+    const ep = (src.endpoints || [])[0] || {};
+    const ext = ep.external_path || ep.path || '';
+    let url;
+    try { url = buildUrl(src, ep); } catch { record(false, `live redirect ${intent}`, 'unbuildable URL'); continue; }
+    try {
+      const res = await fetch(url, { method: 'GET', redirect: 'manual', headers: { 'User-Agent': 'praman-desk/1.0 truth-source-check' }, signal: AbortSignal.timeout(15000) });
+      record(res.status < 300 || res.status === 304, `live redirect ${intent}`, `${res.status} from ${url.host}${url.pathname}`);
+    } catch (e) {
+      record(false, `live redirect ${intent}`, e.message);
+    }
+  }
+}
+
 let failed = 0;
 for (const r of results) {
   if (r.ok) {
