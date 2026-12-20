@@ -174,13 +174,24 @@ function domainish(value, domains) {
   });
 }
 
+// A comma, semicolon or colon never belongs to a name, so it is always dropped.
+// A trailing period might: "Apple Inc." keeps it, while a sentence-final period on
+// "Schaeffler AG." must not create a second entry beside "Schaeffler AG".
+const SEP_TAIL = /[,;:]+$/;
+const dedupeKey = (v) => String(v || '').trim().replace(SEP_TAIL, '').replace(/\.+$/, '').toLowerCase();
+const stored = (v) => String(v || '').trim().replace(SEP_TAIL, '');
+const hasPeriodTail = (v) => /\.$/.test(String(v || '').trim());
+
 function appendUnique(base, extra) {
-  const out = [...base];
-  for (const raw of extra) {
-    const v = String(raw || '').trim();
+  const out = [];
+  for (const raw of [...(base || []), ...(extra || [])]) {
+    const v = stored(raw);
     if (!v) continue;
-    if (out.some((x) => x.toLowerCase() === v.toLowerCase())) continue;
-    out.push(v);
+    const key = dedupeKey(v);
+    if (!key) continue;
+    const i = out.findIndex((x) => dedupeKey(x) === key);
+    if (i < 0) { out.push(v); continue; }
+    if (hasPeriodTail(out[i]) && !hasPeriodTail(v)) out[i] = v;
   }
   return out;
 }
