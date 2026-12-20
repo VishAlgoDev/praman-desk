@@ -104,4 +104,25 @@ const merged = mergeEntitySources(
 ok(merged.organizations.includes('Schaeffler AG') && merged.organizations.includes('Siemens AG'), 'merge keeps real organisations');
 ok(!merged.organizations.some((o) => /acme-mfg/i.test(o)), 'merge drops hosts and host stems');
 
+// Live smoke test found both spellings of one organisation when the text ended a sentence.
+const punctuated = mergeEntitySources(
+  extractEntitiesFromText('Invoice INV-42 payable to Schaeffler AG'),
+  { organizations: ['Schaeffler AG.', 'Schaeffler AG', 'Siemens AG;'] }
+);
+ok(punctuated.organizations.filter((o) => /schaeffler/i.test(o)).length === 1, 'a trailing period does not duplicate an organisation');
+ok(punctuated.organizations.includes('Schaeffler AG'), 'the cleaner spelling is the one kept');
+ok(punctuated.organizations.includes('Siemens AG'), 'a trailing semicolon is stripped for comparison too');
+
+const reversedPunctuation = mergeEntitySources(
+  { ...extractEntitiesFromText('Invoice INV-42 payable to Schaeffler AG'), organizations: ['Schaeffler AG.'] },
+  { organizations: ['Schaeffler AG'] }
+);
+ok(reversedPunctuation.organizations.length === 1 && reversedPunctuation.organizations[0] === 'Schaeffler AG', 'the cleaner spelling wins whichever side carries the period');
+
+const punctuatedPeople = mergeEntitySources(
+  { ...extractEntitiesFromText('Contact Maria Gonzalez'), people: ['Maria Gonzalez:'] },
+  { people: ['Maria Gonzalez'] }
+);
+ok(punctuatedPeople.people.filter((p) => /maria gonzalez/i.test(p)).length === 1, 'people dedupe across trailing punctuation as well');
+
 console.log(`\n${pass}/${pass} entity extraction assertions passed`);
