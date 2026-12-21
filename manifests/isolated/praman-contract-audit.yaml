@@ -21,9 +21,11 @@ endpoints:
         optional:
           - name: question
             type: string
+            intents: [CONTRACT_OBLIGATION_AUDIT_GENERAL]
             description: "Verbatim clause and dates, naming the regime where one applies."
           - name: clause
             type: string
+            intents: [CONTRACT_OBLIGATION_AUDIT_GENERAL]
             description: "Clause reference, when supplied separately."
 
 semantics:

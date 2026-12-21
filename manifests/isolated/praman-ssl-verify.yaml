@@ -21,9 +21,11 @@ endpoints:
         optional:
           - name: host
             type: string
+            intents: [SSL_VERIFICATION_CERT]
             description: "Hostname to inspect on port 443."
           - name: question
             type: string
+            intents: [SSL_VERIFICATION_CERT]
             description: "Question naming the host; the hostname is taken from it when host is absent."
 
 semantics:
@@ -31,6 +33,5 @@ semantics:
     confidence_field: confidence
     label_field: verdict
     reason_field: summary
-    valid_field: certificate_valid
   supported_intents:
     - SSL_VERIFICATION_CERT

@@ -21,9 +21,11 @@ endpoints:
         optional:
           - name: question
             type: string
+            intents: [PURCHASE_ORDER_VERIFY_GENERAL]
             description: "Verbatim purchase order text with line items and totals."
           - name: po_number
             type: string
+            intents: [PURCHASE_ORDER_VERIFY_GENERAL]
             description: "Purchase order identifier, when the text does not carry one."
 
 semantics:
@@ -31,6 +33,5 @@ semantics:
     confidence_field: confidence
     label_field: verdict
     reason_field: reason
-    amount_field: discrepancy
   supported_intents:
     - PURCHASE_ORDER_VERIFY_GENERAL

@@ -21,24 +21,31 @@ endpoints:
         optional:
           - name: invoice
             type: string
+            intents: [INVOICE_LEDGER_RECONCILE_GENERAL]
             description: "Invoice identifier, amount, or payload."
           - name: ledger
             type: string
+            intents: [INVOICE_LEDGER_RECONCILE_GENERAL]
             description: "Ledger entries; several amounts may be listed and are summed."
           - name: question
             type: string
+            intents: [INVOICE_LEDGER_RECONCILE_GENERAL]
             description: "Verbatim reconciliation problem text."
           - name: billedQty
             type: number
+            intents: [INVOICE_LEDGER_RECONCILE_GENERAL]
             description: "Billed quantity, when reconciling on quantity and unit price."
           - name: acceptedQty
             type: number
+            intents: [INVOICE_LEDGER_RECONCILE_GENERAL]
             description: "Accepted quantity from the receipt."
           - name: unitPrice
             type: number
+            intents: [INVOICE_LEDGER_RECONCILE_GENERAL]
             description: "Contracted unit price."
           - name: taxRatePct
             type: number
+            intents: [INVOICE_LEDGER_RECONCILE_GENERAL]
             description: "Tax rate percentage applied to both sides."
 
 semantics:
@@ -46,6 +53,5 @@ semantics:
     confidence_field: confidence
     label_field: verdict
     reason_field: summary
-    amount_field: discrepancy
   supported_intents:
     - INVOICE_LEDGER_RECONCILE_GENERAL

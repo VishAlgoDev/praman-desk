@@ -21,9 +21,11 @@ endpoints:
         optional:
           - name: name
             type: string
+            intents: [SANCTIONS_SCREENING_MATCH_GENERAL]
             description: "Person or entity name to screen."
           - name: question
             type: string
+            intents: [SANCTIONS_SCREENING_MATCH_GENERAL]
             description: "Screening question naming the entity; the name is taken from it when name is absent."
 
 semantics:
@@ -31,6 +33,5 @@ semantics:
     confidence_field: confidence
     label_field: verdict
     reason_field: summary
-    matches_field: matches
   supported_intents:
     - SANCTIONS_SCREENING_MATCH_GENERAL

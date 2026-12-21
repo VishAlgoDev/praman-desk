@@ -21,9 +21,11 @@ endpoints:
         optional:
           - name: company
             type: string
+            intents: [CORPORATE_REGISTRY_LOOKUP_GENERAL]
             description: "Company name to resolve."
           - name: question
             type: string
+            intents: [CORPORATE_REGISTRY_LOOKUP_GENERAL]
             description: "Question naming the company; the name is taken from it when company is absent."
 
 semantics:
@@ -31,6 +33,5 @@ semantics:
     confidence_field: confidence
     label_field: verdict
     reason_field: answer
-    status_field: active
   supported_intents:
     - CORPORATE_REGISTRY_LOOKUP_GENERAL

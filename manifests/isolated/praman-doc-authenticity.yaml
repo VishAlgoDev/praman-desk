@@ -21,15 +21,19 @@ endpoints:
         optional:
           - name: question
             type: string
+            intents: [DOCUMENT_AUTHENTICITY_GENERAL]
             description: "Verbatim description of the integrity evidence: digest outcome, signature status, revocation, timestamp, post-signing edits."
           - name: document
             type: string
+            intents: [DOCUMENT_AUTHENTICITY_GENERAL]
             description: "Document text or identifier."
           - name: hash
             type: string
+            intents: [DOCUMENT_AUTHENTICITY_GENERAL]
             description: "Expected SHA-256 digest. A single digest with no bytes to compare is not evidence and yields Inconclusive."
           - name: expected_sha256
             type: string
+            intents: [DOCUMENT_AUTHENTICITY_GENERAL]
             description: "Digest recorded at signing, for comparison with a computed digest."
 
 semantics:

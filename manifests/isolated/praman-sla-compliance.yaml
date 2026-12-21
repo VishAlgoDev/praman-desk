@@ -21,12 +21,15 @@ endpoints:
         optional:
           - name: question
             type: string
+            intents: [SLA_COMPLIANCE_GENERAL]
             description: "Promise and observed result, e.g. 'promised a 2 hour response; the first reply came after 5 hours'."
           - name: targetPct
             type: number
+            intents: [SLA_COMPLIANCE_GENERAL]
             description: "Uptime target percentage, when supplied separately from the text."
           - name: periodDays
             type: number
+            intents: [SLA_COMPLIANCE_GENERAL]
             description: "Measurement window in days, defaulting to 30."
 
 semantics:
@@ -34,6 +37,5 @@ semantics:
     confidence_field: confidence
     label_field: verdict
     reason_field: summary
-    compliant_field: sla_compliant
   supported_intents:
     - SLA_COMPLIANCE_GENERAL
