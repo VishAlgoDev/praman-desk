@@ -16,6 +16,16 @@ from fastapi import Request
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.routing import APIRoute
 
+# The helper ships beside this file; make that explicit so the import does not
+# depend on the working directory the Space happens to start in.
+_APP_DIR = Path(__file__).resolve().parent
+if str(_APP_DIR) not in sys.path:
+    sys.path.insert(0, str(_APP_DIR))
+try:
+    from lib.hf_batch_tokenize import LazyTokenizer, tokenize_batch_body as _tok_batch
+except Exception:  # keep the Space bootable if the helper is not shipped
+    LazyTokenizer = _tok_batch = None
+
 os.environ["TORCH_COMPILE_DISABLE"] = "1"
 os.environ["TORCHDYNAMO_DISABLE"] = "1"
 os.environ["TOKENIZERS_PARALLELISM"] = "false"
@@ -57,6 +67,18 @@ STATE = {
 }
 _PROCS = {}
 _LOCK = threading.Lock()
+_TOKENIZER = {"lazy": LazyTokenizer(FOUNDATION_DIR / "tokenizer.json") if LazyTokenizer else None}
+
+
+def get_tokenizer():
+    """Tokenizer for turning caller text into the tokens the executor scores.
+
+    A miss before the foundation finishes downloading is not remembered: the lazy
+    loader retries while the file is absent and only caches a successful load.
+    """
+    if _TOKENIZER["lazy"] is None:
+        return None
+    return _TOKENIZER["lazy"].get()
 
 
 def log(msg: str):
@@ -311,6 +333,14 @@ async def ep_runnable(request: Request) -> Response:
     if raw_intent not in INTENT_SPECS:
         return JSONResponse({"error": f"Unknown intent {raw_intent}"}, status_code=404)
     body = await request.body()
+    # The executor scores token ids, not text: a batch item carrying only "prompt" or
+    # "text" would reach it with no tokens and come back as a scoring failure.
+    tokenizer = get_tokenizer()
+    if tokenizer is not None and _tok_batch is not None:
+        try:
+            body = _tok_batch(body, tokenizer)
+        except Exception as exc:
+            log(f"tokenize passthrough for {raw_intent}: {exc}")
     try:
         port = STATE["ports"].get(raw_intent) or await asyncio.to_thread(ensure_runner, raw_intent)
     except Exception as exc:

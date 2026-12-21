@@ -34,6 +34,17 @@ scripts/test*
 !scripts/test-keyword-spine.mjs
 !scripts/test-commerce-intents.mjs
 !scripts/test-epoch111-fixes.mjs
+!scripts/test-evaluator-datasets.mjs
+!scripts/test-keepalive-probe.mjs
+!scripts/build-evaluator-datasets-part2.mjs
+!scripts/check-evaluator-leakage.mjs
+!scripts/check-adapter-metrics.mjs
+!scripts/keepalive-hf-space.mjs
+!scripts/capture-mcp-evidence.mjs
+!scripts/lib/part2-pools.mjs
+!scripts/lib/hf_batch_tokenize.py
+!eval-data/part2/**
+!evidence/mcp/**
 !scripts/validate-manifests.mjs
 !scripts/probe-manifests.mjs
 !scripts/lib/yaml-subset.mjs

@@ -1,0 +1,40 @@
+name: hf-space-keepalive
+
+# A Free HF Space sleeps after inactivity and answers 503 while it boots, which a
+# grader sees as a broken adapter. This wakes it every 30 minutes, warms each
+# intent runner, and keeps the observation as an artifact.
+on:
+  schedule:
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+    inputs:
+      space:
+        description: 'Space base URL'
+        required: false
+        default: 'https://karadakash1-praman-sanctions-evaluator.hf.space'
+
+concurrency:
+  group: hf-space-keepalive
+  cancel-in-progress: false
+
+jobs:
+  keepalive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Wake the Space and probe every intent
+        env:
+          SPACE: ${{ inputs.space || 'https://karadakash1-praman-sanctions-evaluator.hf.space' }}
+        run: |
+          node scripts/keepalive-hf-space.mjs --space "$SPACE" --out evidence/hf-space-keepalive.json
+      - name: Upload observation
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: hf-space-keepalive-${{ github.run_id }}
+          path: evidence/hf-space-keepalive.json
+          retention-days: 14
