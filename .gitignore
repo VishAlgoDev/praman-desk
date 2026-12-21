@@ -36,6 +36,10 @@ scripts/test*
 !scripts/test-epoch111-fixes.mjs
 !scripts/test-evaluator-datasets.mjs
 !scripts/test-keepalive-probe.mjs
+!scripts/test-scoring-and-deploy.py
+!scripts/score-evaluator-lora.py
+!scripts/deploy-hf-space-bridge.py
+!notebooks/**
 !scripts/build-evaluator-datasets-part2.mjs
 !scripts/check-evaluator-leakage.mjs
 !scripts/check-adapter-metrics.mjs

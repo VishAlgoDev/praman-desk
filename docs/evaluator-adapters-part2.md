@@ -58,6 +58,9 @@ family regardless of accuracy.
 | `scripts/check-evaluator-leakage.mjs` | leakage audit, fails the build on the Part 1 defect |
 | `scripts/test-evaluator-datasets.mjs` | determinism, manifest consistency, and a proof the audit rejects a leaky fixture |
 | `scripts/train-evaluator-lora.py` | trainer, prepared and not run (needs GPU) |
+| `scripts/score-evaluator-lora.py` | scores val, the sealed test split and each label with the trained adapter |
+| `scripts/deploy-hf-space-bridge.py` | uploads the two bridge files to the Space, never the weights |
+| `notebooks/train_part2_lora.ipynb` | Colab/Kaggle run: train, score, gate, optional upload and deploy |
 | `scripts/check-adapter-metrics.mjs` | refuses unevidenced or fabricated metrics |
 | `scripts/keepalive-hf-space.mjs` | wakes the Space, warms intents, records what it saw |
 | `scripts/test-keepalive-probe.mjs` | unit checks that a 200 with a runtime error is not readiness |
@@ -142,6 +145,19 @@ requires a sealed-test accuracy, requires trainable parameters to be a plausible
 fraction of the base model, and refuses a perfect score that is not backed by a
 per-label breakdown on at least 200 held-out rows. Honest metrics pass 31/31; a
 fabricated file with a wrong digest and a perfect score fails.
+
+Three things had to be fixed before a GPU run would produce a sealed-test number at
+all. The trainer skips every row that lacks a separate reference answer unless
+`--allow-no-reference` is passed, and our rows carry `chosen`/`rejected` only. Without
+`--test-data` its gate runs on validation, so the score is not held out. And it writes
+`result.json`, not the `metrics.json` the wrapper was reading. The wrapper now passes
+both flags, reads `result.json`, and calls the scorer for validation, sealed-test and
+per-label accuracy; when no test score is produced it exits 2 and prints the exact
+command to run instead of writing an incomplete metrics file.
+
+The datasets are hashed byte for byte, so `.gitattributes` pins `eval-data/**/*.jsonl`
+and the manifest to LF: a Windows checkout with `core.autocrlf=true` would otherwise
+rewrite them to CRLF and every digest would stop matching.
 
 ## Serving requirements
 

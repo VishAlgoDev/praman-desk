@@ -1,0 +1,209 @@
+#!/usr/bin/env python3
+"""Score a trained Part 2 evaluator adapter on validation and the sealed test split.
+
+Why this exists: float_runtime.train_adapter reports a single gate score for whichever
+split it gated on. When the wrapper does not pass --test-data, that split is the
+validation set, so a run produces no sealed-test number at all — and the metrics gate
+rejects a file without one. This step loads the trained adapter and scores val, the
+sealed test split, and each row label, so the numbers in metrics.json are measured.
+
+It reuses the foundation's own loader and evaluator (float_runtime.train_adapter
+build_model / evaluate) rather than reimplementing the reward head, so the score is
+computed exactly as training computed it.
+
+Usage:
+  python scripts/score-evaluator-lora.py \
+      --intent PURCHASE_ORDER_VERIFY_GENERAL \
+      --adapter runs/part2/PURCHASE_ORDER_VERIFY_GENERAL/run/adapter \
+      --baseline /content/baseline \
+      --data-dir eval-data/part2 \
+      --out runs/part2/PURCHASE_ORDER_VERIFY_GENERAL/scores.json
+
+Prints the scores as JSON. Exits 2 with instructions when the runtime cannot be
+imported or the adapter cannot be loaded, rather than reporting a number it did not
+compute.
+"""
+import argparse
+import json
+import sys
+from pathlib import Path
+
+INTENTS = [
+    "PURCHASE_ORDER_VERIFY_GENERAL",
+    "INVOICE_LEDGER_RECONCILE_GENERAL",
+    "CONTRACT_OBLIGATION_AUDIT_GENERAL",
+    "DOCUMENT_AUTHENTICITY_GENERAL",
+    "SANCTIONS_SCREENING_MATCH_GENERAL",
+]
+
+
+def read_rows(path):
+    """Rows with their label, in file order. The trainer's loader drops the label, so
+    per-label accuracy needs this alongside the pairs it returns."""
+    rows = []
+    for line in Path(path).read_text(encoding="utf-8").splitlines():
+        if line.strip():
+            rows.append(json.loads(line))
+    return rows
+
+
+def summarize(labels, diffs):
+    """Accuracy and per-label accuracy from reward differences.
+
+    `diffs[i]` is reward(chosen) - reward(rejected) for the pair at index i; a positive
+    value means the model preferred the chosen answer. Pure arithmetic, so it is
+    tested without a GPU.
+    """
+    if not diffs:
+        return {"accuracy": None, "n": 0, "per_label_accuracy": {}}
+    wins = sum(1 for d in diffs if d > 0)
+    by_label = {}
+    for label, d in zip(labels, diffs):
+        bucket = by_label.setdefault(label, [0, 0])
+        bucket[1] += 1
+        if d > 0:
+            bucket[0] += 1
+    return {
+        "accuracy": round(wins / len(diffs), 4),
+        "n": len(diffs),
+        "per_label_accuracy": {k: round(w / n, 4) for k, (w, n) in sorted(by_label.items()) if n},
+    }
+
+
+def score_split(model, tok, runtime, rows, path, hp):
+    """Evaluate one split and return accuracy, per-label accuracy and the diffs."""
+    import torch
+
+    pairs = runtime.read_pairs_jsonl(path, allow_no_reference=True)
+    if not pairs:
+        return {"accuracy": None, "n": 0, "per_label_accuracy": {}, "pairs": 0, "rows": len(rows)}
+    if len(pairs) != len(rows):
+        raise SystemExit(
+            f"{path}: the trainer loaded {len(pairs)} pairs but the file has {len(rows)} rows; "
+            "labels cannot be aligned, so no per-label score is reported"
+        )
+    report = runtime.evaluate(model, tok, pairs, hp)
+    # Recompute the diffs to break them down by label; evaluate only returns the mean.
+    from torch.utils.data import DataLoader
+
+    device = next(model.parameters()).device
+    model.eval()
+    diffs = []
+    loader = DataLoader(pairs, batch_size=hp.eval_batch, shuffle=False,
+                        collate_fn=runtime.PairCollator(tok, hp.max_length))
+    with torch.no_grad():
+        for batch in loader:
+            rc = runtime._reward(model, batch["chosen_input_ids"].to(device), batch["chosen_attention_mask"].to(device))
+            rr = runtime._reward(model, batch["rejected_input_ids"].to(device), batch["rejected_attention_mask"].to(device))
+            diffs += (rc - rr).float().cpu().tolist()
+    labels = [r.get("label") or r.get("match_label") or "UNLABELED" for r in rows]
+    summary = summarize(labels, diffs)
+    summary["gate"] = {k: report.get(k) for k in ("pairwise_accuracy", "length_baseline", "beats_length_baseline", "verdict", "fail_reason")}
+    summary["pairs"] = len(pairs)
+    summary["rows"] = len(rows)
+    return summary
+
+
+def load_model(runtime, base_model, adapter_dir, hp):
+    """Build the foundation model, attach the trained LoRA, restore the reward head."""
+    import torch
+
+    model, tok = runtime.build_model(str(base_model), hp)
+    adapter_dir = Path(adapter_dir)
+    try:
+        from peft import PeftModel
+
+        model = PeftModel.from_pretrained(model, str(adapter_dir), is_trainable=False)
+    except Exception as exc:
+        raise SystemExit(
+            f"could not load the LoRA adapter from {adapter_dir}: {exc}\n"
+            "Pass --adapter <run>/adapter (the PEFT directory), not the .safetensors delta."
+        )
+    head_path = adapter_dir / "reward_head.pt"
+    if not head_path.exists():
+        raise SystemExit(
+            f"{head_path} is missing. The reward head is trained in full and is not part of "
+            "the LoRA delta; re-run training so float_runtime writes it next to the adapter."
+        )
+    state = torch.load(str(head_path), map_location="cpu")
+    head = None
+    for name, module in model.named_modules():
+        if isinstance(module, torch.nn.Linear) and module.out_features == 2 and (
+            name.endswith("classifier") or name.endswith("score")
+        ):
+            head = module
+    if head is None:
+        raise SystemExit("no two-class classifier head found in the loaded model")
+    with torch.no_grad():
+        head.weight.copy_(state["weight"].to(head.weight.dtype))
+        if "bias" in state and head.bias is not None:
+            head.bias.copy_(state["bias"].to(head.bias.dtype))
+    model.eval()
+    return model, tok
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--intent", required=True, choices=INTENTS)
+    ap.add_argument("--adapter", required=True, help="PEFT adapter directory written by the trainer")
+    ap.add_argument("--baseline", default="/content/baseline", help="telegraph-wasm-baseline checkout")
+    ap.add_argument("--data-dir", default="eval-data/part2")
+    ap.add_argument("--out", default=None, help="write the scores JSON here as well as stdout")
+    ap.add_argument("--max-length", type=int, default=512)
+    ap.add_argument("--lora-rank", type=int, default=8)
+    ap.add_argument("--lora-alpha", type=int, default=32)
+    args = ap.parse_args()
+
+    baseline = Path(args.baseline).resolve()
+    if not (baseline / "float_runtime" / "train_adapter.py").exists():
+        raise SystemExit(
+            f"{baseline}/float_runtime/train_adapter.py not found.\n"
+            "Clone the foundation runtime first:\n"
+            "  git clone --depth 1 https://github.com/telegraphprotocol/telegraph-wasm-baseline.git baseline"
+        )
+    sys.path.insert(0, str(baseline))
+    try:
+        import float_runtime.train_adapter as runtime
+    except Exception as exc:
+        raise SystemExit(
+            f"could not import float_runtime.train_adapter: {exc}\n"
+            "Install the runtime dependencies first:\n"
+            "  pip install -q 'transformers>=4.48,<5' 'peft==0.14.0' accelerate datasets safetensors torch"
+        )
+
+    hp = runtime.Hyperparams()
+    hp.max_length = args.max_length
+    hp.lora_rank = args.lora_rank
+    hp.lora_alpha = args.lora_alpha
+
+    base_model = Path(getattr(runtime, "TRAINING_BASE_DIR", baseline / "foundation"))
+    model, tok = load_model(runtime, base_model, args.adapter, hp)
+
+    data = Path(args.data_dir) / args.intent
+    out = {"intent": args.intent, "adapter": str(Path(args.adapter).resolve())}
+    for split in ("val", "test"):
+        path = data / f"{split}.jsonl"
+        rows = read_rows(path)
+        result = score_split(model, tok, runtime, rows, path, hp)
+        out[f"{split}_accuracy"] = result["accuracy"]
+        out[f"{split}_rows"] = result["rows"]
+        out[f"{split}_pairs"] = result["pairs"]
+        out[f"{split}_per_label_accuracy"] = result["per_label_accuracy"]
+        out[f"{split}_gate"] = result.get("gate")
+        print(f"{split}: accuracy {result['accuracy']} on {result['n']} pairs "
+              f"({', '.join(f'{k} {v}' for k, v in result['per_label_accuracy'].items())})", file=sys.stderr)
+
+    out["per_label_accuracy"] = out["test_per_label_accuracy"]
+    out["trainable_params"] = sum(p.numel() for p in model.parameters() if p.requires_grad)
+    out["total_params"] = sum(p.numel() for p in model.parameters())
+    if out["test_accuracy"] is None:
+        raise SystemExit("the sealed test split scored nothing; check that test.jsonl is not empty")
+
+    text = json.dumps(out, indent=2)
+    if args.out:
+        Path(args.out).write_text(text + "\n")
+    print(text)
+
+
+if __name__ == "__main__":
+    main()

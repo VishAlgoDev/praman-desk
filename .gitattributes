@@ -1,0 +1,10 @@
+# Evaluator datasets are hashed byte for byte: metrics.json records a sha256 over
+# train/val/test, and scripts/check-adapter-metrics.mjs recomputes it from disk. A
+# Windows checkout with core.autocrlf=true would rewrite these to CRLF and every
+# digest would stop matching, so the line ending is pinned here rather than left to
+# the client's git config.
+eval-data/**/*.jsonl text eol=lf
+eval-data/part2/manifest.json text eol=lf
+
+# Notebooks are JSON too: keep them byte-stable across platforms.
+notebooks/**/*.ipynb text eol=lf

@@ -104,18 +104,23 @@ def main():
         f"TORCH_COMPILE_DISABLE=1 python -m float_runtime.train_adapter --intent {args.intent} "
         f"--data '{data_dir / args.intent / 'train.jsonl'}' "
         f"--val-data '{data_dir / args.intent / 'val.jsonl'}' "
+        f"--test-data '{data_dir / args.intent / 'test.jsonl'}' "
         f"--out '{run}' --no-grad-checkpointing --max-length {args.max_length} "
         f"--batch-size 4 --grad-accum 4 --lora-rank {args.lora_rank} "
-        f"--lora-alpha {args.lora_alpha} --epochs {args.epochs} --lr {args.lr} --seed {args.seed}",
+        f"--lora-alpha {args.lora_alpha} --epochs {args.epochs} --lr {args.lr} --seed {args.seed} "
+        # Our rows carry chosen/rejected but no separate reference answer, and the
+        # trainer drops every row that lacks one unless this flag is set.
+        f"--allow-no-reference",
         cwd=str(baseline),
     )
 
-    # The trainer writes its own held-out scores; read them rather than inventing any.
+    # The trainer writes result.json; its gate report is the held-out score it measured.
     trainer_metrics = {}
-    for candidate in (run / "metrics.json", run / "train_metrics.json"):
+    for candidate in (run / "result.json", run / "metrics.json", run / "train_metrics.json"):
         if candidate.exists():
             trainer_metrics = json.loads(candidate.read_text())
             break
+    gate_split = trainer_metrics.get("gate_split")
 
     adapter_dir = run / "adapter"
     delta = out_dir / f"{args.intent}.safetensors"
@@ -123,12 +128,31 @@ def main():
        f"--manifest foundation/foundation.json --class judgment --intent {args.intent} "
        f"--max-tokens {args.max_length} --out '{delta}'", cwd=str(baseline))
 
-    trainable = total = None
+    # The trainer reports one gate score. Score val, the sealed test split and each
+    # label here so metrics.json carries measured numbers for both splits.
+    scores = {}
+    scorer = Path(__file__).resolve().parent / "score-evaluator-lora.py"
+    score_out = out_dir / "scores.json"
+    scored = subprocess.run(
+        f"python '{scorer}' --intent {args.intent} --adapter '{adapter_dir}' "
+        f"--baseline '{baseline}' --data-dir '{data_dir}' --out '{score_out}' "
+        f"--max-length {args.max_length} --lora-rank {args.lora_rank} --lora-alpha {args.lora_alpha}",
+        shell=True, capture_output=True, text=True)
+    if scored.returncode == 0:
+        try:
+            scores = json.loads(scored.stdout)
+        except json.JSONDecodeError:
+            scores = {}
+    else:
+        print(scored.stderr[-2000:], file=sys.stderr)
+
+    trainable = scores.get("trainable_params")
+    total = scores.get("total_params")
     adapter_cfg = adapter_dir / "adapter_config.json"
     if adapter_cfg.exists():
         cfg = json.loads(adapter_cfg.read_text())
-        trainable = cfg.get("trainable_params") or cfg.get("num_trainable_parameters")
-        total = cfg.get("total_params") or cfg.get("num_parameters")
+        trainable = trainable or cfg.get("trainable_params") or cfg.get("num_trainable_parameters")
+        total = total or cfg.get("total_params") or cfg.get("num_parameters")
 
     metrics = {
         "intent": args.intent,
@@ -138,7 +162,7 @@ def main():
         "lora_rank": args.lora_rank,
         "lora_alpha": args.lora_alpha,
         "lora_dropout": 0.05,
-        "target_modules": ["query_proj", "key_proj", "value_proj", "dense"],
+        "target_modules": ["query_proj", "value_proj"],
         "trainable_params": trainable,
         "total_params": total,
         "epochs": args.epochs,
@@ -149,8 +173,11 @@ def main():
         "val_rows": sum(1 for _ in open(data_dir / args.intent / "val.jsonl")),
         "test_rows": sum(1 for _ in open(data_dir / args.intent / "test.jsonl")),
         "dataset_sha256": dataset_digest(data_dir, args.intent),
-        "val_accuracy": trainer_metrics.get("val_accuracy"),
-        "test_accuracy": trainer_metrics.get("test_accuracy"),
+        "val_accuracy": scores.get("val_accuracy", trainer_metrics.get("val_accuracy")),
+        "test_accuracy": scores.get("test_accuracy", trainer_metrics.get("test_accuracy")),
+        "per_label_accuracy": scores.get("per_label_accuracy", trainer_metrics.get("per_label_accuracy")),
+        "gate_split": gate_split,
+        "trainer_gate": trainer_metrics.get("verdict"),
         "adapter_sha256": sha256_file(delta) if delta.exists() else None,
         "adapter_bytes": delta.stat().st_size if delta.exists() else None,
         "git_commit": subprocess.run("git rev-parse HEAD", shell=True, capture_output=True, text=True).stdout.strip(),
@@ -158,9 +185,19 @@ def main():
     (out_dir / "metrics.json").write_text(json.dumps(metrics, indent=2) + "\n")
     print(json.dumps(metrics, indent=2))
     if metrics["test_accuracy"] is None:
-        print("\nNOTE: the trainer did not emit test_accuracy. Score the sealed test split "
-              "before publishing any number; scripts/check-adapter-metrics.mjs will reject "
-              "a metrics file without it.", file=sys.stderr)
+        print(
+            "\nERROR: no sealed-test accuracy was produced, so metrics.json is incomplete "
+            "and scripts/check-adapter-metrics.mjs will reject it.\n"
+            f"  gate split the trainer used: {gate_split}\n"
+            "Score the sealed test split with the trained adapter:\n"
+            f"  python scripts/score-evaluator-lora.py --intent {args.intent} "
+            f"--adapter '{adapter_dir}' --baseline '{baseline}' "
+            f"--data-dir '{data_dir}' --out '{score_out}'\n"
+            "then copy val_accuracy, test_accuracy and per_label_accuracy from "
+            f"'{score_out}' into '{out_dir / 'metrics.json'}' and run:\n"
+            f"  node scripts/check-adapter-metrics.mjs '{out_dir / 'metrics.json'}'",
+            file=sys.stderr)
+        sys.exit(2)
 
 
 if __name__ == "__main__":
