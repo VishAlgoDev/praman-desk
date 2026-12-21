@@ -16,6 +16,11 @@ from fastapi import Request
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.routing import APIRoute
 
+try:
+    from lib.hf_batch_tokenize import load_tokenizer as _load_tok, tokenize_batch_body as _tok_batch
+except Exception:  # keep the Space bootable if the helper is not shipped
+    _load_tok = _tok_batch = None
+
 os.environ["TORCH_COMPILE_DISABLE"] = "1"
 os.environ["TORCHDYNAMO_DISABLE"] = "1"
 os.environ["TOKENIZERS_PARALLELISM"] = "false"
@@ -57,6 +62,16 @@ STATE = {
 }
 _PROCS = {}
 _LOCK = threading.Lock()
+_TOKENIZER = {"obj": None, "tried": False}
+
+
+def get_tokenizer():
+    """Tokenizer for turning caller text into the tokens the executor scores."""
+    if _TOKENIZER["tried"] or _load_tok is None:
+        return _TOKENIZER["obj"]
+    _TOKENIZER["tried"] = True
+    _TOKENIZER["obj"] = _load_tok(str(FOUNDATION_DIR / "tokenizer.json"))
+    return _TOKENIZER["obj"]
 
 
 def log(msg: str):
@@ -311,6 +326,14 @@ async def ep_runnable(request: Request) -> Response:
     if raw_intent not in INTENT_SPECS:
         return JSONResponse({"error": f"Unknown intent {raw_intent}"}, status_code=404)
     body = await request.body()
+    # The executor scores token ids, not text: a batch item carrying only "prompt" or
+    # "text" would reach it with no tokens and come back as a scoring failure.
+    tokenizer = get_tokenizer()
+    if tokenizer is not None and _tok_batch is not None:
+        try:
+            body = _tok_batch(body, tokenizer)
+        except Exception as exc:
+            log(f"tokenize passthrough for {raw_intent}: {exc}")
     try:
         port = STATE["ports"].get(raw_intent) or await asyncio.to_thread(ensure_runner, raw_intent)
     except Exception as exc:

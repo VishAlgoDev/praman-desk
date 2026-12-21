@@ -1,0 +1,153 @@
+# Part 2 evaluator adapters
+
+Status: datasets, audit, trainer, metrics gate, keepalive and the serving fix are in
+this branch. **No weights, no metrics and no registration receipt exist yet** — they
+need a GPU and an HF token, which this environment does not have. Nothing below
+claims a number that was not measured.
+
+## Why Part 1 did not land
+
+Four separate causes, all reproduced on 2026-12-18 against the live Space.
+
+**1. The executor scores tokens, not text.** `POST /{intent}` accepts
+`{"batch": [...]}` and requires each item to carry `tokens`:
+
+```
+POST /PURCHASE_ORDER_VERIFY  {"batch":[{"prompt":"PO-4471 ..."}]}
+  -> {"results":[{"error":"wasm/runtime: score called with no tokens — the text was not tokenised"}]}
+
+POST /PURCHASE_ORDER_VERIFY  {"batch":[{"tokens":[1,15511,271,...]}]}
+  -> {"results":[{"score":1065658446}]}   # float32 1.0364
+```
+
+Any caller that sends prose — including a grader — gets a scoring failure, not a
+verdict. This is the single most likely cause of the "returned 500" reports.
+
+**2. The adapter itself works.** Given tokens it separates a correct purchase order
+from a broken one cleanly:
+
+| input | score |
+|---|---|
+| PO with subtotal, tax, freight and total all consistent | 0.9086 |
+| same PO with tax 425.00 where 8% of 2500.00 is 200.00 | 0.0008 |
+
+So the Part 1 adapter is not garbage; it was unfed.
+
+**3. `val_accuracy: 1` was a split artifact.** In `eval-data/v8_*.jsonl` every
+training prompt carries an id like `PO-TR-1000` and every validation prompt
+`PO-VA-1000`. The split is written into the input, so a model can read the marker
+instead of doing arithmetic. `scripts/check-evaluator-leakage.mjs` now rejects that
+shape, and its self-test asserts the rejection.
+
+**4. Cold start.** `/health` answers 503 while the Space boots. Observed today:
+`/health 200` in 168–215 ms when warm. A grader hitting a sleeping Space sees a
+failure indistinguishable from a broken adapter.
+
+`awaiting_seed_epoch` is platform-side queue state after `registerWasm`; nothing in
+this repository can advance it. Part 1 also registered `.safetensors` through
+`registerWasm`, which is the wasm family — Part 2 accepts safetensors LoRA deltas
+for judgment and hybrid intents only, so the Part 1 registrations are the wrong
+family regardless of accuracy.
+
+## What is in this branch
+
+| file | role |
+|---|---|
+| `scripts/build-evaluator-datasets-part2.mjs` | generates train/val/test for the five intents |
+| `scripts/lib/part2-pools.mjs` | entity pools |
+| `scripts/check-evaluator-leakage.mjs` | leakage audit, fails the build on the Part 1 defect |
+| `scripts/test-evaluator-datasets.mjs` | determinism, manifest consistency, and a proof the audit rejects a leaky fixture |
+| `scripts/train-evaluator-lora.py` | trainer, prepared and not run (needs GPU) |
+| `scripts/check-adapter-metrics.mjs` | refuses unevidenced or fabricated metrics |
+| `scripts/keepalive-hf-space.mjs` | wakes the Space, warms intents, records what it saw |
+| `scripts/lib/hf_batch_tokenize.py` | text → tokens bridge used by the Space app |
+| `.github/workflows/hf-space-keepalive.yml` | keepalive every 30 minutes |
+
+## Datasets
+
+Five intents, 240 train / 80 val / 80 sealed test each, 400 scenario families, seed
+`20261218`. Deterministic: regenerating reproduces the files byte for byte.
+
+```
+PURCHASE_ORDER_VERIFY_GENERAL      VERIFIED 172 / DISCREPANCY_DETECTED 228
+INVOICE_LEDGER_RECONCILE_GENERAL   RECONCILED 115 / DISCREPANCY_DETECTED 285
+CONTRACT_OBLIGATION_AUDIT_GENERAL  COMPLIANT 160 / BREACH 80 / INSUFFICIENT_EVIDENCE 160
+DOCUMENT_AUTHENTICITY_GENERAL      AUTHENTIC 160 / TAMPERED 80 / INCONCLUSIVE 160
+SANCTIONS_SCREENING_MATCH_GENERAL  NO_MATCH 200 / MATCH 134 / REVIEW_REQUIRED 66
+```
+
+Design rules, each enforced by the audit:
+
+- **No split markers.** Ids are hex digests of content, uniform across splits.
+- **Family-level split.** A scenario and its phrasing land in exactly one split.
+- **Phrasing is independent of the label.** Phrasing is chosen by hash, not by kind;
+  an early draft had five kinds and five phrasings advancing in step, which the
+  audit caught as a style leak.
+- **Entities are not label-confined.** Vendors appear in both clean and listed
+  sanctions cases.
+- **Hard negatives** are 33–75% of the held-out splits: tax that ignores the stated
+  rate, a quantity and price that compensate to the same total, a vendor that differs
+  from the purchase order, a name that overlaps a listed entity without matching it,
+  an email claiming performance with no evidence attached.
+- **Document evidence is symmetric.** Authentic and tampered cases use identical
+  wording and differ only in the digest values and the order of two timestamps, so
+  the verdict needs a comparison rather than a keyword.
+
+Audit result: 66/66 checks pass. Bag-of-words probe on the prompt alone, against the
+majority baseline:
+
+| intent | probe | majority |
+|---|---|---|
+| PURCHASE_ORDER_VERIFY_GENERAL | 53.8% | 57.5% |
+| INVOICE_LEDGER_RECONCILE_GENERAL | 71.3% | 72.5% |
+| CONTRACT_OBLIGATION_AUDIT_GENERAL | 66.3% | 50.0% |
+| DOCUMENT_AUTHENTICITY_GENERAL | 50.0% | 50.0% |
+| SANCTIONS_SCREENING_MATCH_GENERAL | 70.0% | 51.2% |
+
+Document authenticity is exactly at chance: the words do not carry the answer, the
+digests do. Purchase order is below the majority baseline. The two intents with real
+signal (contract clause language, sanctions list vocabulary) are semantic rather than
+structural — a model should use those words.
+
+## Training
+
+Prepared, not executed. `scripts/train-evaluator-lora.py`:
+
+- base model `MiniCheck-DeBERTa-v3-large-512`, foundation `ec915083…`
+- LoRA r=8, alpha=32, dropout 0.05, target `query_proj/key_proj/value_proj/dense`
+- 3 epochs, lr 1.5e-4, max length 512, batch 4 × grad-accum 4, seed 20261218
+- export `{INTENT}.safetensors` as a LoRA delta, then score val and the sealed test
+
+```
+python scripts/train-evaluator-lora.py --intent PURCHASE_ORDER_VERIFY_GENERAL \
+    --data-dir eval-data/part2 --out-dir runs/part2
+node scripts/check-adapter-metrics.mjs runs/part2/PURCHASE_ORDER_VERIFY_GENERAL/metrics.json
+```
+
+`check-adapter-metrics.mjs` recomputes the dataset digest from the files on disk,
+requires a sealed-test accuracy, requires trainable parameters to be a plausible
+fraction of the base model, and refuses a perfect score that is not backed by a
+per-label breakdown on at least 200 held-out rows. Honest metrics pass 31/31; a
+fabricated file with a wrong digest and a perfect score fails.
+
+## Serving requirements
+
+1. `POST /{INTENT}` with `{"batch":[{"prompt":"..."}]}` — the Space tokenizes and
+   forwards `{"tokens":[...]}`. Adapter keys drop the `_GENERAL` suffix.
+2. `/health` must be 200 and `stage` `ready` before a grader calls an intent.
+3. Keep the Space warm: the scheduled workflow pings every 30 minutes. Free Spaces
+   sleep after inactivity; a cold start costs 20–60 s and answers 503 meanwhile.
+4. Pin `tokenizers<1` in the Space requirements: 1.0.0 removed `Tokenizer.encode`,
+   which the bridge needs.
+5. Timeouts: the executor answers in under 300 ms when warm; allow 180 s for a cold
+   first call.
+
+## What is missing
+
+- **A GPU** to run the trainer, and a run per intent (5 runs).
+- **An HF token** to push `{INTENT}.safetensors` and redeploy the Space with the
+  tokenize bridge and the `tokenizers<1` pin.
+- **Real held-out metrics.** Until the trainer runs, no accuracy figure exists for
+  these datasets, and none is quoted here.
+- **Registration.** No on-chain registration is performed in this branch and no gas
+  is spent.

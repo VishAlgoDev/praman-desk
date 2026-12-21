@@ -1,0 +1,59 @@
+{
+  "seed": 20261218,
+  "generated_by": "scripts/build-evaluator-datasets-part2.mjs",
+  "intents": {
+    "PURCHASE_ORDER_VERIFY_GENERAL": {
+      "train": 240,
+      "val": 80,
+      "test": 80,
+      "labels": {
+        "VERIFIED": 172,
+        "DISCREPANCY_DETECTED": 228
+      },
+      "hard_negatives": 228
+    },
+    "INVOICE_LEDGER_RECONCILE_GENERAL": {
+      "train": 240,
+      "val": 80,
+      "test": 80,
+      "labels": {
+        "RECONCILED": 115,
+        "DISCREPANCY_DETECTED": 285
+      },
+      "hard_negatives": 300
+    },
+    "CONTRACT_OBLIGATION_AUDIT_GENERAL": {
+      "train": 240,
+      "val": 80,
+      "test": 80,
+      "labels": {
+        "COMPLIANT": 160,
+        "BREACH": 80,
+        "INSUFFICIENT_EVIDENCE": 160
+      },
+      "hard_negatives": 240
+    },
+    "DOCUMENT_AUTHENTICITY_GENERAL": {
+      "train": 240,
+      "val": 80,
+      "test": 80,
+      "labels": {
+        "AUTHENTIC": 160,
+        "TAMPERED": 80,
+        "INCONCLUSIVE": 160
+      },
+      "hard_negatives": 240
+    },
+    "SANCTIONS_SCREENING_MATCH_GENERAL": {
+      "train": 240,
+      "val": 80,
+      "test": 80,
+      "labels": {
+        "NO_MATCH": 200,
+        "MATCH": 134,
+        "REVIEW_REQUIRED": 66
+      },
+      "hard_negatives": 132
+    }
+  }
+}
