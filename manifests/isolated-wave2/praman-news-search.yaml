@@ -22,7 +22,7 @@ endpoints:
           - name: query
             type: string
             intents: [NEWS_SEARCH_GENERAL]
-            description: "Search query, for example "Australian cyber attack"."
+            description: "Search query, for example 'Australian cyber attack'."
 
 semantics:
   signal_mapping:

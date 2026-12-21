@@ -22,7 +22,7 @@ endpoints:
           - name: shipment
             type: string
             intents: [SHIPMENT_DELAY_RISK_GENERAL]
-            description: "Route or reference, for example "Shanghai to Los Angeles"."
+            description: "Route or reference, for example 'Shanghai to Los Angeles'."
 
 semantics:
   signal_mapping:
