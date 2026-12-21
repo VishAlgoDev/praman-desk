@@ -1,0 +1,37 @@
+version: "1"
+kind: miner
+slug: praman-dns-lookup
+protocol: generic
+name: Praman DNS Record Lookup
+description: "Returns live DNS records for a domain and record type, and reports nxdomain for a name that does not exist rather than an empty success."
+base_url: https://praman-desk-live.vercel.app
+
+auth:
+  type: none
+
+endpoints:
+  - path: /api/miner/dns-lookup
+    external_path: /api/miner/dns-lookup
+    method: GET
+    intents:
+      - DNS_RECORD_LOOKUP_GENERAL
+    description: "Returns live DNS records for a domain and record type, and reports nxdomain for a name that does not exist rather than an empty success."
+    params:
+      query:
+        optional:
+          - name: domain
+            type: string
+            intents: [DNS_RECORD_LOOKUP_GENERAL]
+            description: "Domain to query, for example nab.com.au."
+          - name: record_type
+            type: string
+            intents: [DNS_RECORD_LOOKUP_GENERAL]
+            description: "Record type: A, AAAA, MX, TXT, NS or CNAME. Defaults to A."
+
+semantics:
+  signal_mapping:
+    confidence_field: confidence
+    label_field: verdict
+    reason_field: summary
+  supported_intents:
+    - DNS_RECORD_LOOKUP_GENERAL

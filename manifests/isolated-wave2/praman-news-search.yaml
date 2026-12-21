@@ -1,0 +1,33 @@
+version: "1"
+kind: miner
+slug: praman-news-search
+protocol: generic
+name: Praman News Search
+description: "Returns dated news items with publisher and link for a query. A query with no supporting coverage returns insufficient_evidence."
+base_url: https://praman-desk-live.vercel.app
+
+auth:
+  type: none
+
+endpoints:
+  - path: /api/miner/research
+    external_path: /api/miner/research
+    method: GET
+    intents:
+      - NEWS_SEARCH_GENERAL
+    description: "Returns dated news items with publisher and link for a query. A query with no supporting coverage returns insufficient_evidence."
+    params:
+      query:
+        optional:
+          - name: query
+            type: string
+            intents: [NEWS_SEARCH_GENERAL]
+            description: "Search query, for example "Australian cyber attack"."
+
+semantics:
+  signal_mapping:
+    confidence_field: confidence
+    label_field: verdict
+    reason_field: summary
+  supported_intents:
+    - NEWS_SEARCH_GENERAL

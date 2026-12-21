@@ -1157,17 +1157,21 @@ export async function assessShipmentDelayRisk(params = {}) {
 
   let prob = 0.08;
   const factors = [];
+  let signalMatched = false;
 
   if (/\b(?:customs\s+hold|inspection\s+hold|damaged|wet\s+damage|missing\s+manifest|shortfall|strike|lockout|port\s+congestion)\b/i.test(raw)) {
     prob += 0.38;
+    signalMatched = true;
     factors.push('Customs inspection hold, labor disruption, or cargo exception reported');
   }
   if (/\b(?:storm|typhoon|hurricane|cyclone|gale|fog|monsoon|delayed|late|diverted)\b/i.test(raw)) {
     prob += 0.30;
+    signalMatched = true;
     factors.push('Severe weather or vessel diversion marker on route');
   }
   if (/\b(?:red\s*sea|suez|houthi|cape\s+of\s+good\s+hope)\b/i.test(raw)) {
     prob += 0.35;
+    signalMatched = true;
     factors.push('Red Sea / Suez security diversion (+10-14 days Cape of Good Hope transit)');
   }
 
@@ -1195,6 +1199,18 @@ export async function assessShipmentDelayRisk(params = {}) {
     } catch {
       factors.push(`${port.name}: corridor baseline delay risk ${(port.baseDelay * 100).toFixed(0)}%`);
     }
+  }
+
+  // Without a port, a corridor marker or a disruption signal there is nothing to assess.
+  // Returning a number here would invent a risk score for arbitrary text.
+  if (!signalMatched && matchedPorts.length === 0) {
+    const reason = `No port, corridor or disruption marker could be identified in "${raw}", so no delay probability is reported.`;
+    return {
+      ok: false, intent: 'SHIPMENT_DELAY_RISK_GENERAL', shipment: raw,
+      risk_level: 'unknown', delay_probability: null, factors: [], verdict: 'insufficient_route',
+      confidence: 0.0, summary: reason, explanation: reason, reason, answer: reason,
+      as_of: new Date().toISOString()
+    };
   }
 
   if (factors.length === 0) {

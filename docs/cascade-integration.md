@@ -1,4 +1,4 @@
-# Telegraph Cascade v1 — integration
+# Telegraph Cascade — integration
 
 Five reusable miners and seven product routes over one engine,
 `src/intelligence/cascade-engine.mjs`. Every response states what it knows and what it
@@ -149,6 +149,35 @@ Registration requires an `https` URL that is not private, loopback, link-local o
 `x-praman-signature: sha256=<hmac>` over the exact JSON body, HMAC-SHA256. The SSRF guard
 rejects `127.0.0.1`, `10.x`, `192.168.x`, `172.16-31.x`, `169.254.x`, `localhost` and
 `http://`.
+
+## v2 additions (Dec 2026)
+
+**Advisory signal.** Every brief now carries an `advisories` block sourced from the CISA
+Known Exploited Vulnerabilities catalogue (about 1,860 entries, republished daily) plus an
+NVD lookup for any `CVE-YYYY-NNNN` in the question. `verdict` is one of `ADVISORY_MATCH`,
+`NO_ADVISORY_MATCH` or `CATALOG_UNAVAILABLE`; the last is used when the catalogue cannot be
+fetched, so an unreachable source never reads as "clean". Matching is on vendor and product
+tokens with generic corporate words removed, and every match states that it does not
+establish that the organisation uses the affected product.
+
+**ASX quotes.** `follow_the_money` resolves ASX codes (`WOW.AX`, `NAB.AX`, `WES.AX`) through
+the public Yahoo chart feed and reports exchange, currency, previous close and market time.
+Bunnings is labelled as a Wesfarmers subsidiary rather than a separately listed company. An
+unlisted entity (Yotpo, Home Affairs, Australia Post) returns `UNKNOWN` with the reason
+instead of a number.
+
+**Shared infrastructure matrix.** `GET /api/cascade/shared-infra` resolves NS, MX, TXT and
+TLS for the six reference domains and reports where two organisations are observed to share
+a provider, a nameserver or a mail host. Each observation is an arc with
+`epistemic_class: CONFIRMED_FACT`; `shared_infra_is_causal` is always `false`.
+
+**Caching.** Live reads (news RSS, KEV, quotes, DNS) go through a stale-while-revalidate
+cache: fresh for 180 s, served stale for up to 300 s while one background refresh runs. A
+demo reload therefore costs no upstream request. Tests pass `cache: null` to bypass it.
+
+**Desk.** `cascade.html` numbers map markers and explains them in a legend, draws one arc per
+observed sharing edge, renders the advisory table, and includes a Statseeker-compatible
+assurance panel whose figures are labelled `SIMULATED` in the response and in the UI.
 
 ## Known limits
 

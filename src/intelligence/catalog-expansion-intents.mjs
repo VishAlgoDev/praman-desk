@@ -1626,6 +1626,18 @@ export async function assessEmailSecurity(params = {}) {
       dnsGoogleQuery(`google._domainkey.${domain}`, 'TXT'),
       dnsGoogleQuery(`selector1._domainkey.${domain}`, 'TXT')
     ]);
+    // A domain that does not exist has no SPF/DMARC to audit. Reporting HARDENING_NEEDED
+    // for an NXDOMAIN asserts a finding about a domain that is not there.
+    if ([mx, txt].some((r) => r && r.Status === 3)) {
+      const reason = `${domain} does not exist in public DNS (NXDOMAIN), so there are no SPF, DMARC or MX records to audit. This is not a hardening finding about a live domain.`;
+      return {
+        ok: false, intent: 'EMAIL_SECURITY_GENERAL', domain, dns_resolves: false,
+        mx_records: [], spf_present: false, dmarc_present: false,
+        verdict: 'DOMAIN_NOT_FOUND', signals: ['NXDOMAIN'], confidence: 0.99,
+        summary: reason, explanation: reason, reason, answer: reason,
+        source: 'live DNS over HTTPS', as_of: new Date().toISOString()
+      };
+    }
     const mxRecords = (mx?.Answer || []).map(a => a.data).filter(Boolean);
     const txtRecords = (txt?.Answer || []).map(a => a.data.replace(/"\s*"/g, '').replace(/^"|"$/g, '')).filter(Boolean);
     const dmarcRecords = (dmarc?.Answer || []).map(a => a.data.replace(/"\s*"/g, '').replace(/^"|"$/g, '')).filter(Boolean);

@@ -28,12 +28,19 @@ const LIVE_TIMEOUT_MS = 3500;
 
 /** The six reference entities, with the public domain each is reachable at. */
 export const REFERENCE_ENTITIES = [
-  { name: 'Woolworths Group', domain: 'woolworths.com.au', sector: 'food and grocery retail', asset_class_section: '12K', ticker: 'WOW.AX' },
-  { name: 'Yotpo', domain: 'yotpo.com', sector: 'software as a service', asset_class_section: '12F', ticker: null },
-  { name: 'Department of Home Affairs', domain: 'homeaffairs.gov.au', sector: 'government', asset_class_section: null, ticker: null },
-  { name: 'Australia Post', domain: 'auspost.com.au', sector: 'postal and logistics', asset_class_section: '12C', ticker: null },
-  { name: 'NAB', domain: 'nab.com.au', sector: 'banking', asset_class_section: '12G', ticker: 'NAB.AX' },
-  { name: 'Bunnings', domain: 'bunnings.com.au', sector: 'retail', asset_class_section: null, ticker: 'WES.AX' },
+  { name: 'Woolworths Group', domain: 'woolworths.com.au', sector: 'food and grocery retail', asset_class_section: '12K', ticker: 'WOW.AX',
+    listed_entity: 'Woolworths Group Limited', hq: { city: 'Bella Vista, NSW', lat: -33.7305, lon: 150.9437, on_au_map: true } },
+  { name: 'Yotpo', domain: 'yotpo.com', sector: 'software as a service', asset_class_section: '12F', ticker: null,
+    listed_entity: null, hq: { city: 'Tel Aviv, Israel', lat: 32.0853, lon: 34.7818, on_au_map: false } },
+  { name: 'Department of Home Affairs', domain: 'homeaffairs.gov.au', sector: 'government', asset_class_section: null, ticker: null,
+    listed_entity: null, hq: { city: 'Canberra, ACT', lat: -35.2809, lon: 149.1300, on_au_map: true } },
+  { name: 'Australia Post', domain: 'auspost.com.au', sector: 'postal and logistics', asset_class_section: '12C', ticker: null,
+    listed_entity: null, hq: { city: 'Melbourne, VIC', lat: -37.8136, lon: 144.9631, on_au_map: true } },
+  { name: 'NAB', domain: 'nab.com.au', sector: 'banking', asset_class_section: '12G', ticker: 'NAB.AX',
+    listed_entity: 'National Australia Bank Limited', hq: { city: 'Melbourne, VIC', lat: -37.8183, lon: 144.9500, on_au_map: true } },
+  { name: 'Bunnings', domain: 'bunnings.com.au', sector: 'retail', asset_class_section: null, ticker: 'WES.AX',
+    listed_entity: 'Wesfarmers Limited (Bunnings is a Wesfarmers subsidiary, not separately listed)',
+    hq: { city: 'Melbourne, VIC', lat: -37.8300, lon: 145.0500, on_au_map: true } },
 ];
 
 /** Detonation targets are named regions, never a claim that an outage occurred. */
@@ -44,6 +51,7 @@ export const DETONATE_TARGETS = [
     domain: 'amazonaws.com',
     region: 'ap-southeast-2',
     assumption: 'Sustained loss of a majority of availability zones in one commercial cloud region.',
+    coords: { city: 'Sydney, NSW', lat: -33.8688, lon: 151.2093, on_au_map: true },
   },
   {
     id: 'port-of-melbourne',
@@ -51,6 +59,7 @@ export const DETONATE_TARGETS = [
     domain: 'portofmelbourne.com',
     region: 'AU-VIC',
     assumption: 'Container terminal operations halted at a single east-coast port.',
+    coords: { city: 'Melbourne, VIC', lat: -37.8400, lon: 144.9200, on_au_map: true },
   },
 ];
 
@@ -117,6 +126,134 @@ const deps = (over = {}) => ({
   now: over.now || (() => new Date()),
 });
 
+// --- short-lived cache ------------------------------------------------------
+/**
+ * Stale-while-revalidate. A demo reload, or a room full of people pressing refresh, must
+ * not re-hit Google News, CISA or an equity feed for every request. A stale entry is
+ * served immediately while one background refresh runs; only an entry past its stale
+ * window blocks on the network. Pass `cache: null` in tests to bypass it entirely.
+ */
+export function makeSwrCache({ ttlMs = 180_000, staleMs = 300_000, now = () => Date.now() } = {}) {
+  const store = new Map();
+  const inflight = new Map();
+  const refresh = (key, loader) => {
+    if (!inflight.has(key)) {
+      const p = Promise.resolve().then(loader)
+        .then((value) => { if (value != null) store.set(key, { value, at: now() }); return value; })
+        .finally(() => inflight.delete(key));
+      inflight.set(key, p);
+    }
+    return inflight.get(key);
+  };
+  return {
+    async get(key, loader) {
+      const entry = store.get(key);
+      if (entry) {
+        const age = now() - entry.at;
+        if (age <= ttlMs) return entry.value;
+        if (age <= staleMs) { refresh(key, loader).catch(() => {}); return entry.value; }
+      }
+      return refresh(key, loader);
+    },
+    peek: (key) => (store.get(key) || {}).value ?? null,
+    stats: () => ({ entries: store.size, ttlMs, staleMs }),
+    clear: () => store.clear(),
+  };
+}
+export const LIVE_CACHE = makeSwrCache();
+
+const cacheFor = (over) => (over.cache === null ? null : (over.cache || LIVE_CACHE));
+
+// --- CISA KEV ---------------------------------------------------------------
+export const KEV_URL = 'https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json';
+
+/**
+ * The KEV catalogue is the one public list that says a vulnerability is exploited in the
+ * wild. It is cached for 300 s because CISA republishes it roughly daily.
+ */
+export async function loadKevCatalog(over = {}) {
+  const d = deps(over);
+  const cache = cacheFor(over);
+  const load = async () => {
+    const doc = await d.fetchJson(KEV_URL);
+    if (!doc || !Array.isArray(doc.vulnerabilities)) return null;
+    return {
+      count: Number(doc.count) || doc.vulnerabilities.length,
+      dateReleased: iso(doc.dateReleased),
+      catalogVersion: doc.catalogVersion || null,
+      vulnerabilities: doc.vulnerabilities,
+    };
+  };
+  return cache ? cache.get('cisa-kev', load) : load();
+}
+
+// A token shorter than four characters, or a generic corporate word, matches too much to
+// be evidence. Dropping them is what keeps "Woolworths Group" from matching an unrelated
+// "Group" vendor in the catalogue.
+const KEV_STOPWORDS = new Set(['group', 'limited', 'australia', 'australian', 'department', 'home', 'affairs',
+  'post', 'bank', 'banking', 'services', 'service', 'retail', 'software', 'system', 'systems', 'the', 'and',
+  'for', 'inc', 'ltd', 'pty', 'plc', 'corp', 'corporation', 'company', 'holdings']);
+
+/**
+ * Match an entity against KEV vendor/product/description fields. A hit says the CVE is in
+ * the catalogue with these fields; it does not say this organisation uses the product.
+ */
+export function matchKevAdvisories(entity, catalog, extraTokens = []) {
+  if (!catalog || !Array.isArray(catalog.vulnerabilities)) return [];
+  const tokens = [...String(entity || '').toLowerCase().split(/[^a-z0-9]+/), ...extraTokens.map((t) => String(t).toLowerCase())]
+    .filter((t) => t.length >= 4 && !KEV_STOPWORDS.has(t));
+  if (!tokens.length) return [];
+  const seen = new Set();
+  const out = [];
+  for (const v of catalog.vulnerabilities) {
+    if (!v || !v.cveID || seen.has(v.cveID)) continue;
+    const hay = `${v.vendorProject || ''} ${v.product || ''} ${v.vulnerabilityName || ''} ${v.shortDescription || ''}`.toLowerCase();
+    const token = tokens.find((t) => new RegExp(`\\b${t.replace(/[^a-z0-9]/g, '')}\\b`).test(hay));
+    if (!token) continue;
+    seen.add(v.cveID);
+    out.push({
+      cve_id: v.cveID, vendor_project: v.vendorProject || null, product: v.product || null,
+      vulnerability_name: v.vulnerabilityName || null, date_added: iso(v.dateAdded), due_date: iso(v.dueDate),
+      known_ransomware_use: v.knownRansomwareCampaignUse || null, matched_token: token,
+      epistemic_class: 'CONFIRMED_FACT',
+      source: 'CISA Known Exploited Vulnerabilities catalog',
+      does_not_establish: 'that this organisation uses the affected product or is exposed to it',
+    });
+    if (out.length >= 5) break;
+  }
+  return out;
+}
+
+// --- live equity quotes -----------------------------------------------------
+const YAHOO_CHART = (symbol) => `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=1d&interval=1d`;
+
+/**
+ * A public quote for a listed symbol, including ASX codes such as WOW.AX. Returns null
+ * rather than a stale or invented number when the feed does not answer.
+ */
+export async function fetchEquityQuote(symbol, over = {}) {
+  const d = deps(over);
+  const cache = cacheFor(over);
+  const load = async () => {
+    const doc = await d.fetchJson(YAHOO_CHART(symbol));
+    const meta = doc && doc.chart && doc.chart.result && doc.chart.result[0] && doc.chart.result[0].meta;
+    if (!meta) return null;
+    const price = Number(meta.regularMarketPrice);
+    if (!Number.isFinite(price)) return null;
+    const prev = Number(meta.chartPreviousClose);
+    return {
+      symbol: meta.symbol || symbol,
+      exchange: meta.fullExchangeName || meta.exchangeName || null,
+      currency: meta.currency || null,
+      price,
+      previous_close: Number.isFinite(prev) ? prev : null,
+      market_time: meta.regularMarketTime ? new Date(meta.regularMarketTime * 1000).toISOString() : null,
+      source: 'Yahoo Finance public chart API',
+    };
+  };
+  return cache ? cache.get(`quote:${symbol}`, load) : load();
+}
+
 const decodeXml = (t) => String(t || '')
   .replace(/<!\[CDATA\[|\]\]>/g, '')
   .replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>')
@@ -161,8 +298,37 @@ export async function buildIncidentBrief(params = {}, over = {}) {
   }
   const domain = String(params.domain || (REFERENCE_ENTITIES.find((e) => e.name.toLowerCase() === entity.toLowerCase()) || {}).domain || '');
   const topic = params.topic ? `${entity} ${params.topic}` : `${entity} cyber incident OR outage OR breach`;
-  const all = await newsItems(topic, d, params.region || 'AU');
+  const cache = cacheFor(over);
+  const region = params.region || 'AU';
+  const loadNews = () => newsItems(topic, d, region);
+  const all = cache ? await cache.get(`news:${region}:${topic}`, loadNews) : await loadNews();
   const kept = filterByAsOf(all, asOf);
+
+  // Real advisory signal, so a brief can carry a CVE id and its KEV status instead of
+  // headlines alone. Matching is on vendor/product tokens; it never asserts exposure.
+  const cveIds = [...new Set([...`${params.query || ''} ${entity} ${params.product || ''}`.matchAll(/CVE-\d{4}-\d{4,7}/gi)].map((m) => m[0].toUpperCase()))];
+  let catalog = null;
+  try { catalog = await loadKevCatalog({ ...d, cache }); } catch { catalog = null; }
+  const kevMatches = matchKevAdvisories(entity, catalog, [params.product].filter(Boolean));
+  const cveLookups = [];
+  for (const id of cveIds.slice(0, 2)) {
+    try {
+      const { lookupCveCvss } = await import('./expansion-intents.mjs');
+      const out = await lookupCveCvss({ cve_id: id });
+      cveLookups.push({ cve_id: id, cvss: out.cvss ?? out.cvss_score ?? null, severity: out.severity ?? null, in_kev: kevMatches.some((k) => k.cve_id === id), epistemic_class: 'CONFIRMED_FACT' });
+    } catch { cveLookups.push({ cve_id: id, cvss: null, epistemic_class: 'UNKNOWN', reason: 'CVE lookup failed' }); }
+  }
+  const advisories = {
+    catalog: catalog
+      ? { source: 'CISA Known Exploited Vulnerabilities catalog', url: KEV_URL, entries: catalog.count, date_released: catalog.dateReleased, catalog_version: catalog.catalogVersion, epistemic_class: 'CONFIRMED_FACT' }
+      : { source: KEV_URL, available: false, epistemic_class: 'UNKNOWN', reason: 'the KEV catalogue could not be retrieved, so no advisory match is claimed' },
+    kev_matches: kevMatches,
+    cve_ids_in_query: cveIds,
+    cve_lookups: cveLookups,
+    epistemic_class: kevMatches.length ? 'CONFIRMED_FACT' : 'UNKNOWN',
+    verdict: kevMatches.length ? 'ADVISORY_MATCH' : catalog ? 'NO_ADVISORY_MATCH' : 'CATALOG_UNAVAILABLE',
+    does_not_establish: 'that this organisation is exposed to, or affected by, any listed vulnerability',
+  };
 
   const sources = kept.map((n) => ({
     title: n.title,
@@ -191,6 +357,7 @@ export async function buildIncidentBrief(params = {}, over = {}) {
       : unknown('what_happened', 'no dated public item retrieved for this entity'),
     affected_services: affected,
     recovery_status: recovery,
+    advisories,
     sources,
     sources_dropped_by_as_of: all.length - kept.length,
     epistemic_class: sources.length ? 'CONFIRMED_FACT' : 'UNKNOWN',
@@ -212,7 +379,7 @@ const CLOUD_HINTS = [
   ['Amazon Web Services', /amazonaws|awsdns|cloudfront/i],
   ['Microsoft Azure', /azure|azurewebsites|microsoftonline/i],
   ['Google Cloud', /googleusercontent|googlehosted|1e100\.net|gcp/i],
-  ['Akamai', /akamai|edgekey|edgesuite/i],
+  ['Akamai', /akamai|akam\.net|edgekey|edgesuite/i],
   ['Fastly', /fastly/i],
 ];
 
@@ -292,6 +459,97 @@ export async function buildInfraGraph(params = {}, over = {}) {
   };
 }
 
+// --- 2b. cross-entity shared infrastructure --------------------------------
+/**
+ * Resolves the reference estate and reports where two organisations are observed to share
+ * a provider, a nameserver or a mail host. Sharing is an observation; it is never presented
+ * as a dependency that caused, or would cause, anything, so the causal flag is false.
+ */
+export async function buildSharedInfra(params = {}, over = {}) {
+  const d = deps(over);
+  const cache = cacheFor(over);
+  const requested = String(params.domains || '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean);
+  const targets = requested.length
+    ? requested.map((domain) => ({ name: domain, domain }))
+    : REFERENCE_ENTITIES.map((e) => ({ name: e.name, domain: e.domain }));
+
+  const lookup = async (domain, type) => {
+    const load = async () => { try { return await d.dns(domain, type); } catch { return null; } };
+    return cache ? cache.get(`dns:${type}:${domain}`, load) : load();
+  };
+
+  const entities = await Promise.all(targets.map(async (t) => {
+    const ref = REFERENCE_ENTITIES.find((e) => e.name === t.name) || null;
+    const [ns, mx, txt, tls] = await Promise.allSettled([lookup(t.domain, 'NS'), lookup(t.domain, 'MX'), lookup(t.domain, 'TXT'), d.tls(t.domain)]);
+    const val = (r) => (r.status === 'fulfilled' ? r.value : null);
+    const nsR = val(ns) || [];
+    const mxR = val(mx) || [];
+    const txtR = (val(txt) || []).map((x) => (Array.isArray(x) ? x.join('') : String(x)));
+    const tlsOut = val(tls) || null;
+    return {
+      name: t.name, domain: t.domain,
+      nameservers: nsR, mail_exchangers: mxR,
+      spf: txtR.find((x) => /^v=spf1/i.test(x)) || null,
+      dmarc: txtR.find((x) => /^v=DMARC1/i.test(x)) || null,
+      provider: providerOf([...nsR, ...mxR, ...txtR]),
+      mail_provider: providerOf(mxR),
+      tls_issuer: (tlsOut && tlsOut.issuer) || null,
+      resolved: nsR.length + mxR.length > 0,
+      epistemic_class: nsR.length + mxR.length > 0 ? 'CONFIRMED_FACT' : 'UNKNOWN',
+      ...(nsR.length + mxR.length > 0 ? {} : { reason: 'no public NS or MX answer, so this entity contributes no observed edge' }),
+      hq: ref ? ref.hq : null,
+      listed_entity: ref ? ref.listed_entity || null : null,
+    };
+  }));
+
+  const group = (pick) => {
+    const map = new Map();
+    for (const e of entities) for (const v of [].concat(pick(e)).filter(Boolean)) {
+      const key = String(v).toLowerCase();
+      if (!map.has(key)) map.set(key, new Set());
+      map.get(key).add(e.name);
+    }
+    return [...map.entries()].filter(([, names]) => names.size >= 2).map(([key, names]) => ({ value: key, entities: [...names], epistemic_class: 'CONFIRMED_FACT' }));
+  };
+
+  const shared_providers = group((e) => e.provider);
+  const shared_nameservers = group((e) => e.nameservers);
+  const shared_mail_exchangers = group((e) => e.mail_exchangers);
+
+  // One arc per observed sharing, so the desk draws evidence rather than decoration.
+  const arcs = [];
+  for (const [kind, list] of [['provider', shared_providers], ['nameserver', shared_nameservers], ['mail_exchanger', shared_mail_exchangers]]) {
+    for (const g of list) for (let i = 0; i < g.entities.length; i += 1) for (let j = i + 1; j < g.entities.length; j += 1) {
+      arcs.push({ from: g.entities[i], to: g.entities[j], relation: `shares_${kind}`, value: g.value, epistemic_class: 'CONFIRMED_FACT' });
+    }
+  }
+
+  const resolvedCount = entities.filter((e) => e.resolved).length;
+  const anyShared = arcs.length > 0;
+  return {
+    ok: resolvedCount > 0,
+    intent: 'CASCADE_SHARED_INFRA',
+    as_of: d.now().toISOString(),
+    entities,
+    shared_providers,
+    shared_nameservers,
+    shared_mail_exchangers,
+    arcs,
+    unresolved: entities.filter((e) => !e.resolved).map((e) => ({ name: e.name, domain: e.domain, reason: e.reason })),
+    shared_infra_is_causal: false,
+    epistemic_class: anyShared ? 'CONFIRMED_FACT' : 'UNKNOWN',
+    verdict: anyShared ? 'SHARED_EDGE_OBSERVED' : resolvedCount ? 'NO_SHARED_EDGE_OBSERVED' : 'UNRESOLVED',
+    confidence: anyShared ? 0.9 : resolvedCount ? 0.7 : 0.3,
+    summary: anyShared
+      ? `${arcs.length} observed sharing edge(s) across ${resolvedCount}/${entities.length} resolved domain(s). Sharing is not treated as causal.`
+      : resolvedCount
+        ? `No shared provider, nameserver or mail host was observed across ${resolvedCount}/${entities.length} resolved domain(s).`
+        : 'No domain could be resolved, so no sharing is claimed.',
+    does_not_establish: 'that shared infrastructure would propagate a failure, or that one organisation depends on another',
+    limits: ['DNS, MX and TLS are read live and can differ from an internal inventory.', 'Provider identification is a pattern match on public records, not a contract.'],
+  };
+}
+
 // --- 3. cascade impact model ---------------------------------------------
 const CONFIRMED_BY_TARGET = {
   'aws-ap-southeast-2': [
@@ -344,6 +602,7 @@ export async function buildImpactModel(params = {}, over = {}) {
     nodes: [
       {
         id: `o${order}-direct`,
+        order,
         statement: order === 1
           ? 'Immediate service interruption for direct dependants'
           : order === 2
@@ -360,16 +619,25 @@ export async function buildImpactModel(params = {}, over = {}) {
   // Follow the money: a listed parent's price is observable; the loss caused by an outage
   // is not, so the two are never equated.
   let money;
-  const ticker = target ? null : (REFERENCE_ENTITIES.find((e) => e.name.toLowerCase() === entity.toLowerCase()) || {}).ticker || null;
+  const ref = target ? null : REFERENCE_ENTITIES.find((e) => e.name.toLowerCase() === entity.toLowerCase()) || null;
+  const ticker = ref ? ref.ticker : null;
   if (!ticker) {
-    money = unknown('follow_the_money', 'no listed ticker is known for this entity, so no market figure is asserted');
+    const why = ref
+      ? `${ref.name} is not a listed entity, so no market figure is asserted`
+      : 'no listed ticker is known for this entity, so no market figure is asserted';
+    money = unknown('follow_the_money', why);
   } else {
     try {
-      const q = await d.price({ ticker, symbol: ticker });
+      // ASX codes need the public chart feed; the US equity reader only resolves US symbols.
+      const q = ticker.endsWith('.AX') ? await fetchEquityQuote(ticker, { ...d, cache: cacheFor(over) }) : await d.price({ ticker, symbol: ticker });
       const price = Number(q && (q.price || q.regularMarketPrice || q.close));
       money = Number.isFinite(price)
-        ? item('follow_the_money', { ticker, price, currency: q.currency || null, retrieved_at: d.now().toISOString() }, 'CONFIRMED_FACT', {
-            basis: 'live quote',
+        ? item('follow_the_money', {
+            ticker, listed_entity: ref.listed_entity || null, price, currency: q.currency || null,
+            exchange: q.exchange || null, previous_close: q.previous_close ?? null,
+            market_time: q.market_time || null, retrieved_at: d.now().toISOString(), source: q.source || 'live quote',
+          }, 'CONFIRMED_FACT', {
+            basis: 'live quote for the listed entity',
             does_not_establish: 'that any outage caused this price, or that a price move equals a loss',
           })
         : unknown('follow_the_money', `no live quote returned for ${ticker}`);
@@ -383,7 +651,7 @@ export async function buildImpactModel(params = {}, over = {}) {
     intent: 'CASCADE_IMPACT_MODEL',
     mode: simulated ? 'detonate' : 'incident',
     simulation_banner: simulated ? 'SIMULATED_DETONATE — this is a modelled scenario, not a reported event' : null,
-    target: target ? { id: target.id, label: target.label, assumption: target.assumption } : null,
+    target: target ? { id: target.id, label: target.label, assumption: target.assumption, coords: target.coords || null } : null,
     entity: entity || null,
     horizon,
     scenario,
@@ -747,7 +1015,7 @@ export async function cascadeDetonate(params = {}, over = {}) {
     intent: 'CASCADE_DETONATE',
     is_simulation: true,
     warning: 'SIMULATED_DETONATE: no such event is asserted to have occurred. Every consequence below is modelled.',
-    targets_available: DETONATE_TARGETS.map((t) => ({ id: t.id, label: t.label })),
+    targets_available: DETONATE_TARGETS.map((t) => ({ id: t.id, label: t.label, coords: t.coords || null })),
   };
 }
 
@@ -804,6 +1072,7 @@ export async function handleCascadeApi(pathname, params = {}, over = {}) {
     case '/api/cascade/detonate': return await cascadeDetonate(params, over);
     case '/api/cascade/replay': return await cascadeReplay(params, over);
     case '/api/cascade/footprint': return cascadeFootprint(params);
+    case '/api/cascade/shared-infra': return await buildSharedInfra(params, over);
     case '/api/cascade/diff': return cascadeDiff(params);
     case '/api/cascade/predictions': return await calibrationEndpoint(params);
     case '/api/cascade/webhooks':

@@ -143,6 +143,24 @@ const ONE_INTENT_SETS = [
       'praman-forecast-calibration.yaml': ['FORECAST_CALIBRATION', '/api/miner/forecast-calibration'],
     },
   },
+  {
+    // Canonical Wave 2 intents. Each one passed the blind grader on its own merits
+    // (>=90% of cases, and a verdict field that varies), which is why it is here.
+    dir: join(DIR, 'isolated-wave2'),
+    tag: 'wave2',
+    expected: {
+      'praman-threat-intel.yaml': ['THREAT_INTELLIGENCE_INDICATOR', '/api/miner/threat-intel'],
+      'praman-url-scan.yaml': ['URL_SCAN_VERDICT', '/api/miner/url-scan'],
+      'praman-ip-geolocation.yaml': ['IP_GEOLOCATION_GENERAL', '/api/miner/ip-geolocation'],
+      'praman-b2b-identity.yaml': ['B2B_IDENTITY_ENRICHMENT_GENERAL', '/api/miner/b2b-identity'],
+      'praman-stock-price.yaml': ['STOCK_PRICE_US_EQUITY', '/api/miner/stock-price'],
+      'praman-shipment-delay.yaml': ['SHIPMENT_DELAY_RISK_GENERAL', '/api/miner/shipment-delay'],
+      'praman-news-search.yaml': ['NEWS_SEARCH_GENERAL', '/api/miner/research'],
+      'praman-dns-lookup.yaml': ['DNS_RECORD_LOOKUP_GENERAL', '/api/miner/dns-lookup'],
+      'praman-email-security.yaml': ['EMAIL_SECURITY_GENERAL', '/api/miner/email-security'],
+      'praman-server-uptime.yaml': ['SERVER_UPTIME_MONITOR_GENERAL', '/api/miner/server-uptime'],
+    },
+  },
 ];
 
 const oneIntentDocs = [];

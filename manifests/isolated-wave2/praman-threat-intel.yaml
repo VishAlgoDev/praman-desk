@@ -1,0 +1,33 @@
+version: "1"
+kind: miner
+slug: praman-threat-intel
+protocol: generic
+name: Praman Threat Intelligence Indicator
+description: "Screens an IP, domain, URL or named entity against the Praman correlator and the US Treasury OFAC SDN list and returns MALICIOUS or CLEAN_OR_UNLISTED with the feeds checked. A name that is not listed is reported as not listed, never as safe."
+base_url: https://praman-desk-live.vercel.app
+
+auth:
+  type: none
+
+endpoints:
+  - path: /api/miner/threat-intel
+    external_path: /api/miner/threat-intel
+    method: GET
+    intents:
+      - THREAT_INTELLIGENCE_INDICATOR
+    description: "Screens an IP, domain, URL or named entity against the Praman correlator and the US Treasury OFAC SDN list and returns MALICIOUS or CLEAN_OR_UNLISTED with the feeds checked. A name that is not listed is reported as not listed, never as safe."
+    params:
+      query:
+        optional:
+          - name: indicator
+            type: string
+            intents: [THREAT_INTELLIGENCE_INDICATOR]
+            description: "IP address, domain, URL or entity name to screen."
+
+semantics:
+  signal_mapping:
+    confidence_field: confidence
+    label_field: verdict
+    reason_field: summary
+  supported_intents:
+    - THREAT_INTELLIGENCE_INDICATOR

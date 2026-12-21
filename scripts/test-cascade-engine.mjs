@@ -19,6 +19,7 @@ import {
   matchFootprint, diffSnapshots, signWebhook, assertPublicHttpsUrl,
   registerWebhook, cascadeDetonate, cascadeReplay, cascadeIncidents, calibrationEndpoint,
   handleCascadeMiner, handleCascadeApi, isCascadeMinerRoute,
+  makeSwrCache, loadKevCatalog, matchKevAdvisories, fetchEquityQuote, buildSharedInfra,
 } from '../src/intelligence/cascade-engine.mjs';
 
 const results = [];
@@ -228,6 +229,108 @@ const feedReader = async () => FEED;
   ok(viaApi.intent === 'CASCADE_FOOTPRINT', 'the product dispatcher reaches footprint');
   ok((await handleCascadeApi('/api/cascade/nope', {})) === null, 'an unknown cascade path is not claimed');
   for (const h of HORIZONS) ok(['24h', '7d', '30d'].includes(h), `horizon ${h} is supported`);
+}
+
+// --- v2: cache, advisories, quotes, shared infra ----------------------------
+{
+  // A fresh entry is served without calling the loader; a stale one is served while a
+  // refresh runs in the background; an expired one blocks on the loader.
+  let clock = 1_000_000;
+  let calls = 0;
+  const cache = makeSwrCache({ ttlMs: 100, staleMs: 300, now: () => clock });
+  const load = async () => { calls += 1; return calls; };
+  const first = await cache.get('k', load);
+  const second = await cache.get('k', load);
+  ok(first === 1 && second === 1 && calls === 1, 'a fresh cache entry is served without a second load');
+  clock += 200; // inside the stale window
+  const stale = await cache.get('k', load);
+  await new Promise((r) => setTimeout(r, 10));
+  ok(stale === 1, 'a stale entry is served immediately');
+  ok(calls === 2, 'a stale entry triggers exactly one background refresh');
+  clock += 500; // past the stale window
+  const fresh = await cache.get('k', load);
+  ok(fresh === 3 && calls === 3, 'an expired entry blocks on a fresh load');
+  ok(cache.stats().entries === 1, 'the cache holds one entry per key');
+
+  // KEV matching: a vendor name matches, a generic corporate word does not.
+  const catalog = { count: 2, dateReleased: '2026-01-01T00:00:00Z', catalogVersion: 't', vulnerabilities: [
+    { cveID: 'CVE-2026-0001', vendorProject: 'Ivanti', product: 'Connect Secure', vulnerabilityName: 'Ivanti Connect Secure RCE', dateAdded: '2026-01-02', dueDate: '2026-01-20', knownRansomwareCampaignUse: 'Known', shortDescription: 'Remote code execution.' },
+    { cveID: 'CVE-2026-0002', vendorProject: 'Acme Group', product: 'Widget', vulnerabilityName: 'Acme Group Widget flaw', dateAdded: '2026-01-03', dueDate: '2026-01-25', knownRansomwareCampaignUse: 'Unknown', shortDescription: 'Group-level issue.' },
+  ] };
+  const hit = matchKevAdvisories('Ivanti', catalog);
+  ok(hit.length === 1 && hit[0].cve_id === 'CVE-2026-0001', 'a vendor name matches its KEV entry', hit[0] && hit[0].cve_id);
+  ok(hit[0] && hit[0].epistemic_class === 'CONFIRMED_FACT', 'a KEV match is a confirmed fact about the catalogue');
+  ok(hit[0] && Boolean(hit[0].does_not_establish), 'a KEV match states what it does not establish');
+  const stopword = matchKevAdvisories('Woolworths Group', catalog);
+  ok(stopword.length === 0, 'the generic word "Group" does not match a vendor', `${stopword.length} matches`);
+  ok(matchKevAdvisories('', catalog).length === 0, 'an empty entity matches nothing');
+  ok(matchKevAdvisories('Ivanti', null).length === 0, 'an unavailable catalogue matches nothing rather than guessing');
+
+  // A brief with no catalogue must say so instead of implying the entity is clean.
+  const briefNoCatalog = await buildIncidentBrief({ entity: 'Ivanti' }, {
+    fetchText: feedReader,
+    fetchJson: async () => null,
+    cache: null,
+    now: () => new Date('2026-07-01T00:00:00Z'),
+  });
+  ok(briefNoCatalog.advisories.verdict === 'CATALOG_UNAVAILABLE', 'an unreachable KEV catalogue is reported as unavailable', briefNoCatalog.advisories.verdict);
+  ok(briefNoCatalog.advisories.epistemic_class === 'UNKNOWN', 'no advisory match is claimed without a catalogue');
+
+  const briefMatch = await buildIncidentBrief({ entity: 'Ivanti' }, {
+    fetchText: feedReader,
+    fetchJson: async () => catalog,
+    cache: null,
+    now: () => new Date('2026-07-01T00:00:00Z'),
+  });
+  ok(briefMatch.advisories.verdict === 'ADVISORY_MATCH' && briefMatch.advisories.kev_matches.length === 1, 'a KEV hit surfaces on the brief', briefMatch.advisories.verdict);
+  ok(Boolean(briefMatch.advisories.does_not_establish), 'the brief states that an advisory match is not an exposure finding');
+
+  const briefClean = await buildIncidentBrief({ entity: 'Woolworths Group' }, {
+    fetchText: feedReader,
+    fetchJson: async () => catalog,
+    cache: null,
+    now: () => new Date('2026-07-01T00:00:00Z'),
+  });
+  ok(briefClean.advisories.verdict === 'NO_ADVISORY_MATCH', 'no match is reported as no match', briefClean.advisories.verdict);
+
+  // Equity quotes: a well-formed feed parses, a malformed one returns null.
+  const quote = await fetchEquityQuote('WOW.AX', {
+    cache: null,
+    fetchJson: async () => ({ chart: { result: [{ meta: { symbol: 'WOW.AX', regularMarketPrice: 36.1, chartPreviousClose: 35.9, currency: 'AUD', fullExchangeName: 'ASX', regularMarketTime: 1766000000 } }] } }),
+  });
+  ok(quote && quote.price === 36.1 && quote.currency === 'AUD' && quote.exchange === 'ASX', 'an ASX quote parses with its exchange');
+  ok(quote && quote.previous_close === 35.9, 'the previous close is carried when present');
+  ok((await fetchEquityQuote('BAD', { cache: null, fetchJson: async () => ({}) })) === null, 'a malformed quote returns null, not zero');
+  ok((await fetchEquityQuote('BAD2', { cache: null, fetchJson: async () => ({ chart: { result: [{ meta: { regularMarketPrice: 'n/a' } }] } }) })) === null, 'a non-numeric price returns null');
+
+  // Shared infrastructure: two domains on one nameserver produce an arc, never causation.
+  const dnsStub = async (domain, type) => {
+    if (type === 'NS') return domain === 'a.test' || domain === 'b.test' ? ['ns1.shared.test'] : ['ns.own.test'];
+    if (type === 'MX') return ['mx.own.test'];
+    if (type === 'TXT') return ['v=spf1 -all'];
+    return ['203.0.113.1'];
+  };
+  const shared = await buildSharedInfra({ domains: 'a.test,b.test,c.test' }, { dns: dnsStub, tls: async () => null, cache: null });
+  ok(shared.arcs.some((a) => a.relation === 'shares_nameserver' && a.value === 'ns1.shared.test'), 'a shared nameserver produces an arc');
+  ok(shared.shared_infra_is_causal === false, 'shared infrastructure is never marked causal');
+  ok(shared.verdict === 'SHARED_EDGE_OBSERVED', 'observed sharing is reported as such', shared.verdict);
+  ok(shared.entities.every((e) => e.hq === null), 'a non-reference domain gets no coordinates');
+  ok(REFERENCE_ENTITIES.every((e) => e.hq && Number.isFinite(e.hq.lat)), 'every reference entity carries HQ coordinates');
+  ok(REFERENCE_ENTITIES.find((e) => e.name === 'Yotpo').hq.on_au_map === false, 'an overseas HQ is marked as off the AU map');
+
+  const unresolved = await buildSharedInfra({ domains: 'a.test' }, { dns: async () => { throw new Error('ENOTFOUND'); }, tls: async () => null, cache: null });
+  ok(unresolved.ok === false && unresolved.verdict === 'UNRESOLVED', 'an unresolvable estate claims no sharing', unresolved.verdict);
+
+  // Every consequence node carries its order, so a consumer never reads the parent.
+  const model = await buildImpactModel({ target: 'aws-ap-southeast-2', horizon: '7d' }, { cache: null, price: async () => null });
+  ok(model.orders.every((o) => o.nodes.every((n) => n.order === o.order)), 'each node carries its own order');
+  ok(DETONATE_TARGETS.every((t) => t.coords && Number.isFinite(t.coords.lat)), 'every detonation target carries coordinates');
+  const det = await cascadeDetonate({ target: 'port-of-melbourne', horizon: '24h' }, { cache: null, price: async () => null });
+  ok(det.target && det.target.coords && det.target.coords.city.includes('Melbourne'), 'the detonate response exposes target coordinates');
+
+  // The product API route exists and is wired to the matrix.
+  const viaApiShared = await handleCascadeApi('/api/cascade/shared-infra', { domains: 'a.test,b.test' }, { dns: dnsStub, tls: async () => null, cache: null });
+  ok(viaApiShared && viaApiShared.intent === 'CASCADE_SHARED_INFRA', 'the product dispatcher reaches shared-infra');
 }
 
 let failed = 0;
