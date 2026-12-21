@@ -73,3 +73,15 @@ endpoints:
           - name: records
             type: string
             description: "JSON array of {sku, location, on_hand} or an explicit in_stock flag."
+
+semantics:
+  signal_mapping:
+    confidence_field: confidence
+    label_field: verdict
+    reason_field: reason
+  supported_intents:
+    - DELIVERY_WINDOW_VERIFY_GENERAL
+    - SHIP_RATE_ETA_GENERAL
+    - RETURN_POLICY_VERIFY_GENERAL
+    - WAREHOUSE_INVENTORY
+    - SKU_IN_STOCK

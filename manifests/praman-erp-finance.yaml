@@ -70,3 +70,15 @@ endpoints:
           - name: question
             type: string
             description: "Verbatim question carrying the promise and the actual performance."
+
+semantics:
+  signal_mapping:
+    confidence_field: confidence
+    label_field: verdict
+    reason_field: reason
+  supported_intents:
+    - PURCHASE_ORDER_VERIFY_GENERAL
+    - INVOICE_LEDGER_RECONCILE_GENERAL
+    - CONTRACT_OBLIGATION_AUDIT_GENERAL
+    - DOCUMENT_AUTHENTICITY_GENERAL
+    - SLA_COMPLIANCE_GENERAL

@@ -48,6 +48,8 @@ for (const file of files) {
 
   const endpoints = Array.isArray(doc?.endpoints) ? doc.endpoints : [];
   record(endpoints.length > 0, `${file} declares at least one endpoint`, `${endpoints.length} endpoints`);
+  const semIntents = new Set(Array.isArray(doc?.semantics?.supported_intents) ? doc.semantics.supported_intents : []);
+  record(semIntents.size > 0, `${file} declares semantics.supported_intents`, `${semIntents.size} intents`);
 
   for (const ep of endpoints) {
     const p = String(ep.path || '');
@@ -59,6 +61,7 @@ for (const file of files) {
     const intents = Array.isArray(ep.intents) ? ep.intents : [];
     record(intents.length > 0, `${file} ${p} declares intents`);
     for (const intent of intents) {
+      record(semIntents.has(intent), `${file} ${intent} is listed in semantics.supported_intents`);
       if (claimed.has(intent)) record(false, `${intent} is claimed once`, `also in ${claimed.get(intent)}`);
       else claimed.set(intent, file);
     }

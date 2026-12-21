@@ -70,3 +70,15 @@ endpoints:
           - name: question
             type: string
             description: "Verbatim question naming the issuer and the lookback period."
+
+semantics:
+  signal_mapping:
+    confidence_field: confidence
+    label_field: verdict
+    reason_field: reason
+  supported_intents:
+    - SANCTIONS_SCREENING_MATCH_GENERAL
+    - VENDOR_VERIFY_GENERAL
+    - CORPORATE_REGISTRY_LOOKUP_GENERAL
+    - B2B_IDENTITY_ENRICHMENT_GENERAL
+    - REGULATORY_FILING_MONITOR_GENERAL

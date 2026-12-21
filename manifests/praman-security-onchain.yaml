@@ -106,3 +106,18 @@ endpoints:
           - name: question
             type: string
             description: "Verbatim question containing the card or IBAN."
+
+semantics:
+  signal_mapping:
+    confidence_field: confidence
+    label_field: verdict
+    reason_field: reason
+  supported_intents:
+    - CVE_LOOKUP_CVSS
+    - URL_SCAN_VERDICT
+    - SSL_VERIFICATION_CERT
+    - THREAT_INTELLIGENCE_INDICATOR
+    - WASH_TRADING_DETECTION_GENERAL
+    - LIQUIDITY_DEPTH_VERIFY_GENERAL
+    - TRANSACTION_RISK_GENERAL
+    - PAYMENT_METHOD_VERIFY_GENERAL
