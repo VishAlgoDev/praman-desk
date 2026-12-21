@@ -18,14 +18,13 @@ endpoints:
     description: "Returns SANCTIONED with the matching entries and confidence, or CLEAR when no listed party matches."
     params:
       query:
-        required:
+        optional:
           - name: name
             type: string
             description: "Person or entity name to screen."
-        optional:
           - name: question
             type: string
-            description: "Screening question; the name is taken from it when name is absent."
+            description: "Screening question naming the entity; the name is taken from it when name is absent."
 
 semantics:
   signal_mapping:

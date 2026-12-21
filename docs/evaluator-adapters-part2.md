@@ -245,15 +245,47 @@ base_url) and none registered on-chain.
 
 ## Additional intents measured
 
-`scripts/blind-grade-extras.mjs` grades four more live intents the same way.
+`scripts/blind-grade-extras.mjs` grades four more live intents the same way. Two of them
+were failing for verdict defects that are now fixed:
 
-| intent | result | note |
-| --- | --- | --- |
-| `CVE_LOOKUP_CVSS` | 6/6 | CVSS and severity exact against published values |
-| `CORPORATE_REGISTRY_LOOKUP_GENERAL` | 4/4 | GLEIF active status correct |
-| `SSL_VERIFICATION_CERT` | 4/4 | correct on the text, but `verdict` is "ok" for both a valid and an expired certificate, so it must not be mapped as a label field |
-| `SLA_COMPLIANCE_GENERAL` | 4/8 | needs the literal word "actual" to bind the observed value; other phrasings return insufficient_evidence |
+| intent | before | after | what was wrong |
+| --- | --- | --- | --- |
+| `SLA_COMPLIANCE_GENERAL` | 4/8 | 8/8 | only bound an observed duration after the literal word "actual" |
+| `SSL_VERIFICATION_CERT` | 4/4 on text | 6/6 | `verdict` was the constant "ok" for a valid and an expired certificate alike |
+| `CVE_LOOKUP_CVSS` | 6/6 | 6/6 | — |
+| `CORPORATE_REGISTRY_LOOKUP_GENERAL` | 4/4 | 4/4 | — |
 
-The last two rows are why these are reported rather than registered: a manifest that maps
-`label_field: verdict` for ssl-verify would publish a field that never changes, and an
-SLA manifest would fail any grader that does not write "actual".
+`sendJson` derives `verdict` from `status`, and the ssl-verify route set `status: "ok"`
+whenever the inspection completed — which is also true of an expired certificate. The
+certificate's own condition now has its own field: `VALID`, `EXPIRED`, `SELF_SIGNED`,
+`INVALID` (untrusted chain, wrong host, not yet valid) or `ERROR` (no connection).
+`certificate_valid` and `status` are unchanged, so existing callers keep working.
+
+Two classifications were wrong on the first attempt and are covered by tests now:
+`SELF_SIGNED_CERT_IN_CHAIN` is an untrusted root, not a self-signed leaf, so it is
+`INVALID`; and a not-yet-valid certificate is `INVALID`, not `EXPIRED`.
+
+`SLA_COMPLIANCE_GENERAL` required "actual" before it would read an observed duration, so
+"the first reply came after 5 hours" abstained. The observed-duration pattern now accepts
+narrative forms — came/met/landed/arrived/answered/handled/addressed/finished/completed/
+closed/fixed/delivered — while still abstaining when one side of the comparison is missing.
+
+`manifests/isolated/` now carries nine one-intent manifests, one per graded intent.
+`praman-sanctions-screen.yaml` marks both `name` and `question` optional, matching the
+others: a prose-only caller passing just `question` is answered, so requiring `name`
+rejected a shape the route handles.
+
+## Cold boot on the tokenize bridge
+
+`scripts/hf_space_v10_app.py` had two cold-start paths that could surface as a 500 with an
+`httpx` traceback on the first request after a deploy:
+
+- the proxy reused a cached port without checking the process was alive, so a restarted
+  runner left a stale port that refused connections;
+- a transport error escaped the handler instead of becoming a retryable answer.
+
+It also treated any answer from the readiness probe as "warm", including a 5xx from a
+runner that had bound its port but was still loading. The proxy now always runs the
+liveness check, the readiness probe requires a non-5xx answer, and a transport error is
+re-pointed at a fresh runner once and then reported as 503 with `Retry-After`, which is
+what the keepalive probe already knows how to retry.

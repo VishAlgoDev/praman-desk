@@ -1,0 +1,39 @@
+version: "1"
+kind: miner
+slug: praman-sla-compliance
+protocol: generic
+name: Praman SLA Compliance Checker
+description: "Compares a promised SLA against the observed result and returns COMPLIANT or BREACH, covering uptime percentages and response/resolution durations stated in prose or in explicit fields. Deterministic and keyless; it returns insufficient_evidence when either side is missing rather than assuming one."
+base_url: https://praman-desk-live.vercel.app
+
+auth:
+  type: none
+
+endpoints:
+  - path: /api/miner/sla-compliance
+    external_path: /api/miner/sla-compliance
+    method: GET
+    intents:
+      - SLA_COMPLIANCE_GENERAL
+    description: "Returns COMPLIANT or BREACH with the target and observed minutes or percentages, plus the variance; insufficient_evidence when a side is absent."
+    params:
+      query:
+        optional:
+          - name: question
+            type: string
+            description: "Promise and observed result, e.g. 'promised a 2 hour response; the first reply came after 5 hours'."
+          - name: targetPct
+            type: number
+            description: "Uptime target percentage, when supplied separately from the text."
+          - name: periodDays
+            type: number
+            description: "Measurement window in days, defaulting to 30."
+
+semantics:
+  signal_mapping:
+    confidence_field: confidence
+    label_field: verdict
+    reason_field: summary
+    compliant_field: sla_compliant
+  supported_intents:
+    - SLA_COMPLIANCE_GENERAL

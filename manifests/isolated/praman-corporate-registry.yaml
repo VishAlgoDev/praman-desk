@@ -1,0 +1,36 @@
+version: "1"
+kind: miner
+slug: praman-corporate-registry
+protocol: generic
+name: Praman Corporate Registry Resolver
+description: "Resolves a company name to its GLEIF legal entity record and reports the registered legal name, LEI, jurisdiction and active status. Deterministic and keyless; a name that does not resolve is reported as not found."
+base_url: https://praman-desk-live.vercel.app
+
+auth:
+  type: none
+
+endpoints:
+  - path: /api/miner/corporate-registry
+    external_path: /api/miner/corporate-registry
+    method: GET
+    intents:
+      - CORPORATE_REGISTRY_LOOKUP_GENERAL
+    description: "Returns legal_name, lei, jurisdiction, active and the registration authority from the GLEIF record, or found false when no entity matches."
+    params:
+      query:
+        optional:
+          - name: company
+            type: string
+            description: "Company name to resolve."
+          - name: question
+            type: string
+            description: "Question naming the company; the name is taken from it when company is absent."
+
+semantics:
+  signal_mapping:
+    confidence_field: confidence
+    label_field: verdict
+    reason_field: answer
+    status_field: active
+  supported_intents:
+    - CORPORATE_REGISTRY_LOOKUP_GENERAL

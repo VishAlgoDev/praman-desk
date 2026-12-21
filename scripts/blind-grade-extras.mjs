@@ -60,16 +60,18 @@ const CORP_CASES = [
   corp('R4', 'Nokia Oyj', true),
 ];
 
-/** ssl-verify reports transport success in verdict, so the outcome is graded from the text. */
-const ssl = (id, host, valid) => ({
-  id, params: { host }, expect: { text: valid ? /SSL\/TLS VALID/i : /SSL\/TLS INVALID/i }, network: true,
+/** ssl-verify states the certificate condition in verdict; badssl.com provides each case. */
+const ssl = (id, host, verdict) => ({
+  id, params: { host }, expect: { field: 'verdict', value: verdict }, network: true,
 });
 
 const SSL_CASES = [
-  ssl('T1', 'google.com', true),
-  ssl('T2', 'cloudflare.com', true),
-  ssl('T3', 'expired.badssl.com', false),
-  ssl('T4', 'self-signed.badssl.com', false),
+  ssl('T1', 'google.com', 'VALID'),
+  ssl('T2', 'cloudflare.com', 'VALID'),
+  ssl('T3', 'expired.badssl.com', 'EXPIRED'),
+  ssl('T4', 'self-signed.badssl.com', 'SELF_SIGNED'),
+  ssl('T5', 'wrong.host.badssl.com', 'INVALID'),
+  ssl('T6', 'no-such-host.invalid', 'ERROR'),
 ];
 
 const INTENTS = [
@@ -98,10 +100,6 @@ async function call(endpoint, params) {
 
 function grade(c, body) {
   const e = c.expect;
-  if (e.text) {
-    const text = `${body.answer || ''} ${body.summary || ''}`;
-    return { ok: e.text.test(text), got: String(body.verdict) };
-  }
   const got = body[e.field];
   let ok = typeof got === 'number'
     ? Math.abs(got - e.value) < 0.11
@@ -126,7 +124,7 @@ for (const { intent, endpoint, cases } of INTENTS) {
     graded += 1;
     const g = grade(c, body);
     if (g.ok) hits += 1;
-    detail.push({ intent, id: c.id, ok: g.ok, got: g.got, want: c.expect.value ?? String(c.expect.text) });
+    detail.push({ intent, id: c.id, ok: g.ok, got: g.got, want: c.expect.value });
   }
   const score = graded ? hits / graded : 0;
   rows.push({

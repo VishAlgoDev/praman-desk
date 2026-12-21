@@ -181,15 +181,19 @@ def ensure_runner(intent_key: str) -> int:
     STATE["ports"][intent_key] = port
     for _ in range(40):
         try:
-            httpx.post(
+            probe = httpx.post(
                 f"http://127.0.0.1:{port}/runnable",
                 json={"batch": [{"tokens": [1, 4118, 17526, 2]}]},
                 timeout=3.0,
             )
-            STATE["warm_intents"][intent_key] = True
-            return port
+            # A bound-but-loading runner answers 5xx. Treating that as warm is how a
+            # first request after cold boot reached the caller as a 500.
+            if probe.status_code < 500:
+                STATE["warm_intents"][intent_key] = True
+                return port
         except Exception:
-            time.sleep(0.5)
+            pass
+        time.sleep(0.5)
     raise TimeoutError(f"adapterexec failed to bind {port} for {intent_key}")
 
 
@@ -342,11 +346,25 @@ async def ep_runnable(request: Request) -> Response:
         except Exception as exc:
             log(f"tokenize passthrough for {raw_intent}: {exc}")
     try:
-        port = STATE["ports"].get(raw_intent) or await asyncio.to_thread(ensure_runner, raw_intent)
+        # ensure_runner returns the cached port when that process is still alive, so
+        # this is a liveness check rather than a respawn.
+        port = await asyncio.to_thread(ensure_runner, raw_intent)
     except Exception as exc:
         return JSONResponse({"error": f"Runner unavailable for {raw_intent}: {exc}"}, status_code=503, headers={"Retry-After": "5"})
     async with httpx.AsyncClient(timeout=180.0) as client:
-        upstream = await client.post(f"http://127.0.0.1:{port}/runnable", content=body, headers={"Content-Type": "application/json"})
+        try:
+            upstream = await client.post(f"http://127.0.0.1:{port}/runnable", content=body, headers={"Content-Type": "application/json"})
+        except httpx.TransportError as exc:
+            # The runner died or restarted between the check and the call. Drop the stale
+            # port, respawn once, and answer 503 rather than letting httpx surface as 500.
+            log(f"upstream transport error for {raw_intent}: {exc!r}")
+            STATE["ports"].pop(raw_intent, None)
+            STATE["warm_intents"].pop(raw_intent, None)
+            try:
+                port = await asyncio.to_thread(ensure_runner, raw_intent)
+                upstream = await client.post(f"http://127.0.0.1:{port}/runnable", content=body, headers={"Content-Type": "application/json"})
+            except Exception as retry_exc:
+                return JSONResponse({"error": f"Runner unavailable for {raw_intent}: {retry_exc}"}, status_code=503, headers={"Retry-After": "5"})
     return Response(content=upstream.content, status_code=upstream.status_code, media_type="application/json")
 
 

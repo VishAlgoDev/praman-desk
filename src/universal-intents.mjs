@@ -774,9 +774,26 @@ export async function lookupFactualRelation(rawQuery) {
   if (!parsed) return null;
   const key = `${parsed.prop}:${parsed.subject.toLowerCase()}`;
   if (wdCache.has(key)) return wdCache.get(key);
-  const getJson = async (url) => {
-    const r = await fetch(url, { headers: { 'User-Agent': WIKIDATA_UA, Accept: 'application/json' }, signal: AbortSignal.timeout(4000) });
-    return r.ok ? r.json() : null;
+  // Wikidata occasionally answers slowly or drops a request; a single retry keeps a
+  // transient failure from turning into "no such fact" for a caller.
+  const getJson = async (url, attempt = 0) => {
+    try {
+      const r = await fetch(url, { headers: { 'User-Agent': WIKIDATA_UA, Accept: 'application/json' }, signal: AbortSignal.timeout(4000) });
+      if (!r.ok) {
+        if (attempt < 1 && r.status >= 500) {
+          await new Promise((resolve) => setTimeout(resolve, 250));
+          return getJson(url, attempt + 1);
+        }
+        return null;
+      }
+      return await r.json();
+    } catch {
+      if (attempt < 1) {
+        await new Promise((resolve) => setTimeout(resolve, 250));
+        return getJson(url, attempt + 1);
+      }
+      return null;
+    }
   };
   try {
     const search = await getJson(`https://www.wikidata.org/w/api.php?action=wbsearchentities&search=${encodeURIComponent(parsed.subject)}&language=en&uselang=en&format=json&limit=1`);

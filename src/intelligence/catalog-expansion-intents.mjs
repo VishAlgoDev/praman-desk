@@ -3481,7 +3481,10 @@ export async function checkSlaCompliance(params = {}) {
   const slaResTargetM = text.match(/(\d+(?:\.\d+)?)\s*(?:business\s+)?-?\s*(h|hr|hrs|hour|hours|m|min|mins|minute|minutes|ms|days?|d)\s+(?:p1\s+)?(?:resolution|response|respond|reply|ack(?:nowledgement)?|mttr|recovery|latency|turnaround)\s*(?:sla|target|threshold)?/i)
     || text.match(/(?:resolution|response|mttr|latency|turnaround)\s*(?:sla|target|threshold|promise[sd]?|commit(?:ted|ment)?|guarantee[sd]?)[^0-9]{0,20}(\d+(?:\.\d+)?)\s*(?:business\s+)?(h|hr|hrs|hour|hours|m|min|mins|minute|minutes|ms|days?|d)/i)
     || text.match(/(?:sla|slo|promise[sd]?|guarantee[sd]?|commit(?:ted|ment)?|agreed|contract(?:ed)?)\D{0,24}(\d+(?:\.\d+)?)\s*(?:business\s+)?(h|hr|hrs|hour|hours|m|min|mins|minute|minutes|ms|days?|d)\b/i);
-  const obsResM = text.match(/(?:resolved|resolution\s+time|response\s+time|responded|replied|acknowledged|mttr|took|p1\s+avg|p1\s+max|p95|p99|actual(?:ly)?|in\s+practice)[^0-9]{0,24}(\d+(?:\.\d+)?)\s*(?:business\s+)?(h|hr|hrs|hour|hours|m|min|mins|minute|minutes|ms|days?|d)\b/i);
+  // Observed duration. Callers write this as often in narrative form ("the first reply
+  // came after 5 hours", "met in 25 minutes", "landed in 18 hours") as with the word
+  // "actual", so the verb list covers both without requiring any particular one.
+  const obsResM = text.match(/(?:resolved|resolution\s+time|response\s+time|responded|repl(?:y|ied)|acknowledged|mttr|took|lasted|p1\s+avg|p1\s+max|p95|p99|actual(?:ly)?|in\s+practice|came\s+(?:after|in|at)|met\s+(?:with|in|at)|landed\s+(?:in|after)|arrived\s+(?:in|after)|answered\s+(?:in|after)|handled\s+(?:in|after)|addressed\s+(?:in|after)|finished\s+in|completed\s+in|closed\s+in|fixed\s+in|delivered\s+(?:in|after))[^0-9]{0,24}(\d+(?:\.\d+)?)\s*(?:business\s+)?(h|hr|hrs|hour|hours|m|min|mins|minute|minutes|ms|days?|d)\b/i);
   const resTargetMin = slaResTargetM ? parseDurationMin(slaResTargetM[1], slaResTargetM[2]) : NaN;
   const resObsMin = obsResM ? parseDurationMin(obsResM[1], obsResM[2]) : NaN;
 

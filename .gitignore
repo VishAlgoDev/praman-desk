@@ -37,6 +37,7 @@ scripts/test*
 !scripts/test-evaluator-datasets.mjs
 !scripts/test-keepalive-probe.mjs
 !scripts/test-invoice-doc-regressions.mjs
+!scripts/test-ssl-sla-verdicts.mjs
 !scripts/test-scoring-and-deploy.py
 !scripts/score-evaluator-lora.py
 !scripts/deploy-hf-space-bridge.py
