@@ -1,0 +1,41 @@
+version: "1"
+kind: miner
+slug: praman-doc-authenticity
+protocol: generic
+name: Praman Document Authenticity Desk
+description: "Judges whether a document is authentic from the integrity evidence supplied: digest comparison, signature and certificate status, revocation, timestamp, and post-signing edits. Returns Authentic only on at least two corroborating checks, Forged when any check fails, Inconclusive when evidence is insufficient. Deterministic and keyless."
+base_url: https://praman-desk-live.vercel.app
+
+auth:
+  type: none
+
+endpoints:
+  - path: /api/miner/doc-authenticity
+    external_path: /api/miner/doc-authenticity
+    method: GET
+    intents:
+      - DOCUMENT_AUTHENTICITY_GENERAL
+    description: "Returns Authentic, Forged or Inconclusive. A stated digest mismatch or a failed signature returns Forged even when other checks pass."
+    params:
+      query:
+        optional:
+          - name: question
+            type: string
+            description: "Verbatim description of the integrity evidence: digest outcome, signature status, revocation, timestamp, post-signing edits."
+          - name: document
+            type: string
+            description: "Document text or identifier."
+          - name: hash
+            type: string
+            description: "Expected SHA-256 digest. A single digest with no bytes to compare is not evidence and yields Inconclusive."
+          - name: expected_sha256
+            type: string
+            description: "Digest recorded at signing, for comparison with a computed digest."
+
+semantics:
+  signal_mapping:
+    confidence_field: confidence
+    label_field: verdict
+    reason_field: summary
+  supported_intents:
+    - DOCUMENT_AUTHENTICITY_GENERAL

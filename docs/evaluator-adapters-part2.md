@@ -209,16 +209,51 @@ instead of quoting a number against an untrained head.
 
 `scripts/blind-grade-specialists.mjs` sends 16 cases per deterministic intent whose
 correct answer is fixed by arithmetic or by a public sanctions entry, and grades the
-verdict and the key number. It prints which intents clear 85% and are worth an isolated
-manifest. Measured against the live deployment on 2026-12-21:
+verdict and the key number. `scripts/serve-local-api.mjs` runs the same handleApiRequest
+the deployment runs, so a fix can be measured on a branch instead of waiting for a
+deploy. Local and live scores agreed exactly before the fixes, which is what makes the
+local after-numbers trustworthy.
 
-| intent | verdict accuracy | note |
+| intent | before | after | what was wrong |
+| --- | --- | --- | --- |
+| `PURCHASE_ORDER_VERIFY_GENERAL` | 16/16 | 16/16 | — |
+| `SANCTIONS_SCREENING_MATCH_GENERAL` | 16/16 | 16/16 | — |
+| `CONTRACT_OBLIGATION_AUDIT_GENERAL` | 15/16 | 15/16 | MSMED pay-when-paid at 90 days returns Unclear |
+| `INVOICE_LEDGER_RECONCILE_GENERAL` | 12/16 | 16/16 | ledger total took the last entry instead of summing |
+| `DOCUMENT_AUTHENTICITY_GENERAL` | 11/16 | 16/16 | a stated digest mismatch was not classified |
+
+Two defects, both fixed in this branch:
+
+- **Invoice**: `resolvedLedTotal` used `ledAmounts[ledAmounts.length - 1]`, so
+  `"600.00 and 400.00"` was read as 400.00 and a reconciling invoice reported a
+  discrepancy. `sumLedgerAmounts` now sums entries, subtracts credit-note wording
+  per entry, and lets an explicitly labelled total win so itemisation is not
+  double-counted. Single-entry reconciliation is unchanged.
+- **Document**: `src/intelligence/document-evidence.mjs` scored sentences, but had no
+  digest rule. A prompt saying "digest does not match ... signature verifies" scored
+  Authentic from the single signature pass. Digest and checksum outcomes are now
+  classified in both directions, the signature-failure pattern accepts "signature
+  verification fails", and Authentic requires two corroborating signals instead of one —
+  the bar the endpoint already documented. The one intact false negative was a pattern
+  gap ("digest match", "chains to the authority", "no revocation" were unrecognised),
+  not a reason to weaken the bar: those three phrases now count, and a lone passing
+  check still returns Inconclusive.
+
+`manifests/isolated/` carries the five one-intent manifests, validated structurally by
+`scripts/validate-manifests.mjs` (size, single intent, single route, auth none, live
+base_url) and none registered on-chain.
+
+## Additional intents measured
+
+`scripts/blind-grade-extras.mjs` grades four more live intents the same way.
+
+| intent | result | note |
 | --- | --- | --- |
-| `PURCHASE_ORDER_VERIFY_GENERAL` | 16/16 | discrepancy amounts exact |
-| `SANCTIONS_SCREENING_MATCH_GENERAL` | 16/16 | listed names and invented names both correct |
-| `CONTRACT_OBLIGATION_AUDIT_GENERAL` | 15/16 | MSMED pay-when-paid at 90 days returns Unclear |
-| `INVOICE_LEDGER_RECONCILE_GENERAL` | 12/16 | multi-entry ledgers are not summed (4/4 fail) |
-| `DOCUMENT_AUTHENTICITY_GENERAL` | 11/16 | "digest does not match" is read as Authentic |
+| `CVE_LOOKUP_CVSS` | 6/6 | CVSS and severity exact against published values |
+| `CORPORATE_REGISTRY_LOOKUP_GENERAL` | 4/4 | GLEIF active status correct |
+| `SSL_VERIFICATION_CERT` | 4/4 | correct on the text, but `verdict` is "ok" for both a valid and an expired certificate, so it must not be mapped as a label field |
+| `SLA_COMPLIANCE_GENERAL` | 4/8 | needs the literal word "actual" to bind the observed value; other phrasings return insufficient_evidence |
 
-The script registers nothing. It only measures, so the decision to ship a manifest is
-made on a number rather than on an endpoint returning 200.
+The last two rows are why these are reported rather than registered: a manifest that maps
+`label_field: verdict` for ssl-verify would publish a field that never changes, and an
+SLA manifest would fail any grader that does not write "actual".

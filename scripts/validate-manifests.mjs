@@ -70,8 +70,79 @@ for (const file of files) {
 
 record(claimed.size >= 20, 'the manifests cover the verified intent set', `${claimed.size} distinct intents`);
 
+// ---------------------------------------------------------------------------
+// Isolated one-intent manifests. Each ships one intent on its own route so a single
+// bad answer cannot drag a multi-intent bundle down, which is what the blind grade
+// showed happens when invoice or document scoring is wrong.
+// ---------------------------------------------------------------------------
+const ISOLATED_DIR = join(DIR, 'isolated');
+const ISOLATED_MAX_BYTES = 4 * 1024;
+const LIVE_BASE = 'https://praman-desk-live.vercel.app';
+const ISOLATED_EXPECTED = {
+  'praman-po-verify.yaml': ['PURCHASE_ORDER_VERIFY_GENERAL', '/api/miner/po-verify'],
+  'praman-sanctions-screen.yaml': ['SANCTIONS_SCREENING_MATCH_GENERAL', '/api/miner/sanctions-screen'],
+  'praman-contract-audit.yaml': ['CONTRACT_OBLIGATION_AUDIT_GENERAL', '/api/miner/contract-obligation'],
+  'praman-invoice-reconcile.yaml': ['INVOICE_LEDGER_RECONCILE_GENERAL', '/api/miner/invoice-reconcile'],
+  'praman-doc-authenticity.yaml': ['DOCUMENT_AUTHENTICITY_GENERAL', '/api/miner/doc-authenticity'],
+};
+
+const isolatedFiles = readdirSync(ISOLATED_DIR).filter((f) => f.endsWith('.yaml')).sort();
+record(isolatedFiles.length === 5, 'five isolated manifests are present', isolatedFiles.join(', '));
+
+const isolatedIntents = new Set();
+for (const file of isolatedFiles) {
+  const path = join(ISOLATED_DIR, file);
+  const bytes = statSync(path).size;
+  record(bytes <= ISOLATED_MAX_BYTES, `isolated ${file} is within the 4 KB limit`, `${bytes} bytes`);
+
+  let doc;
+  try {
+    doc = parseYaml(readFileSync(path, 'utf8'));
+  } catch (e) {
+    record(false, `isolated ${file} parses as YAML`, e.message);
+    continue;
+  }
+
+  const expected = ISOLATED_EXPECTED[file];
+  record(Boolean(expected), `isolated ${file} is one of the five expected files`);
+
+  record(doc?.version === '1' && doc?.kind === 'miner', `isolated ${file} declares version 1 and kind miner`);
+  record(doc?.auth?.type === 'none', `isolated ${file} declares auth.type none`, String(doc?.auth?.type));
+  record(doc?.base_url === LIVE_BASE, `isolated ${file} points at the live deployment`, String(doc?.base_url));
+
+  const eps = Array.isArray(doc?.endpoints) ? doc.endpoints : [];
+  record(eps.length === 1, `isolated ${file} declares exactly one endpoint`, `${eps.length}`);
+
+  const semIntents = Array.isArray(doc?.semantics?.supported_intents) ? doc.semantics.supported_intents : [];
+  record(semIntents.length === 1, `isolated ${file} supports exactly one intent`, JSON.stringify(semIntents));
+
+  const ep = eps[0] || {};
+  const epIntents = Array.isArray(ep.intents) ? ep.intents : [];
+  record(epIntents.length === 1, `isolated ${file} endpoint declares exactly one intent`, JSON.stringify(epIntents));
+  record(epIntents[0] === semIntents[0], `isolated ${file} endpoint intent matches supported_intents`);
+  if (expected) {
+    record(epIntents[0] === expected[0], `isolated ${file} carries ${expected[0]}`, String(epIntents[0]));
+    record(String(ep.path || '') === expected[1], `isolated ${file} uses its dedicated route`, String(ep.path));
+  }
+  record(String(ep.method || 'GET').toUpperCase() === 'GET', `isolated ${file} uses GET`);
+  record(routeSource.includes(`'${String(ep.path || '')}'`), `isolated ${file} route exists in the source`, String(ep.path));
+  record(Boolean(doc?.semantics?.signal_mapping?.label_field), `isolated ${file} maps the label field`);
+
+  if (epIntents[0]) {
+    record(!isolatedIntents.has(epIntents[0]), `${epIntents[0]} is claimed by one isolated manifest only`);
+    isolatedIntents.add(epIntents[0]);
+    record(claimed.has(epIntents[0]), `${epIntents[0]} also appears in a bundle manifest`);
+  }
+}
+record(isolatedIntents.size === 5, 'the isolated set covers five distinct intents', `${isolatedIntents.size}`);
+
+
 if (LIVE) {
-  for (const { file, doc } of manifests) {
+  const liveTargets = [
+    ...manifests,
+    ...isolatedFiles.map((file) => ({ file: `isolated/${file}`, doc: parseYaml(readFileSync(join(ISOLATED_DIR, file), 'utf8')) }))
+  ];
+  for (const { file, doc } of liveTargets) {
     for (const ep of doc.endpoints || []) {
       const url = `${doc.base_url}${ep.path}?question=${encodeURIComponent(SAMPLE)}`;
       try {

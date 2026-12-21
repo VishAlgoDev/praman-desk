@@ -1,0 +1,36 @@
+version: "1"
+kind: miner
+slug: praman-po-verify
+protocol: generic
+name: Praman Purchase Order Arithmetic Verifier
+description: "Checks a purchase order's line arithmetic and totals and reports the exact discrepancy amount. Deterministic and keyless; the discrepancy field is the figure a caller should act on."
+base_url: https://praman-desk-live.vercel.app
+
+auth:
+  type: none
+
+endpoints:
+  - path: /api/miner/po-verify
+    external_path: /api/miner/po-verify
+    method: GET
+    intents:
+      - PURCHASE_ORDER_VERIFY_GENERAL
+    description: "Recomputes subtotal, tax and grand total from the stated line items and returns Verified or Discrepancy found together with the discrepancy amount."
+    params:
+      query:
+        optional:
+          - name: question
+            type: string
+            description: "Verbatim purchase order text with line items and totals."
+          - name: po_number
+            type: string
+            description: "Purchase order identifier, when the text does not carry one."
+
+semantics:
+  signal_mapping:
+    confidence_field: confidence
+    label_field: verdict
+    reason_field: reason
+    amount_field: discrepancy
+  supported_intents:
+    - PURCHASE_ORDER_VERIFY_GENERAL

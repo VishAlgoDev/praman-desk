@@ -1,0 +1,35 @@
+version: "1"
+kind: miner
+slug: praman-contract-audit
+protocol: generic
+name: Praman Contract Obligation Auditor
+description: "Audits stated contractual obligations against statutory and standard-form regimes (MahaRERA, FIDIC, MSMED, CAM caps) and reports Non-compliant, Compliant or Unclear. Deterministic and keyless."
+base_url: https://praman-desk-live.vercel.app
+
+auth:
+  type: none
+
+endpoints:
+  - path: /api/miner/contract-obligation
+    external_path: /api/miner/contract-obligation
+    method: GET
+    intents:
+      - CONTRACT_OBLIGATION_AUDIT_GENERAL
+    description: "Returns Non-compliant with the triggered statutory consequence, or Unclear when the stated facts do not resolve to a regime."
+    params:
+      query:
+        optional:
+          - name: question
+            type: string
+            description: "Verbatim clause and dates, naming the regime where one applies."
+          - name: clause
+            type: string
+            description: "Clause reference, when supplied separately."
+
+semantics:
+  signal_mapping:
+    confidence_field: confidence
+    label_field: verdict
+    reason_field: summary
+  supported_intents:
+    - CONTRACT_OBLIGATION_AUDIT_GENERAL

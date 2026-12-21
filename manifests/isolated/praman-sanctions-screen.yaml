@@ -1,0 +1,37 @@
+version: "1"
+kind: miner
+slug: praman-sanctions-screen
+protocol: generic
+name: Praman Sanctions Screening Desk
+description: "Screens one name against the bundled OFAC SDN and Consolidated, EU Consolidated and UN Security Council snapshots and reports SANCTIONED or CLEAR. Deterministic and keyless."
+base_url: https://praman-desk-live.vercel.app
+
+auth:
+  type: none
+
+endpoints:
+  - path: /api/miner/sanctions-screen
+    external_path: /api/miner/sanctions-screen
+    method: GET
+    intents:
+      - SANCTIONS_SCREENING_MATCH_GENERAL
+    description: "Returns SANCTIONED with the matching entries and confidence, or CLEAR when no listed party matches."
+    params:
+      query:
+        required:
+          - name: name
+            type: string
+            description: "Person or entity name to screen."
+        optional:
+          - name: question
+            type: string
+            description: "Screening question; the name is taken from it when name is absent."
+
+semantics:
+  signal_mapping:
+    confidence_field: confidence
+    label_field: verdict
+    reason_field: summary
+    matches_field: matches
+  supported_intents:
+    - SANCTIONS_SCREENING_MATCH_GENERAL
