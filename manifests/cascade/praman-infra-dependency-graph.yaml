@@ -1,0 +1,37 @@
+version: "1"
+kind: miner
+slug: praman-infra-dependency-graph
+protocol: generic
+name: Praman Infrastructure Dependency Graph
+description: "Resolves a domain's public dependency edges from live DNS, MX, NS, TXT, SPF, DMARC and TLS records, with provider hints marked as estimates. Shared infrastructure is reported but never treated as causal."
+base_url: https://praman-desk-live.vercel.app
+
+auth:
+  type: none
+
+endpoints:
+  - path: /api/miner/infra-dependency-graph
+    external_path: /api/miner/infra-dependency-graph
+    method: GET
+    intents:
+      - INFRA_DEPENDENCY_GRAPH
+    description: "Returns nodes, edges and provider hints, each with an epistemic class, plus shared_infra_is_causal set to false."
+    params:
+      query:
+        optional:
+          - name: domain
+            type: string
+            intents: [INFRA_DEPENDENCY_GRAPH]
+            description: "Domain to resolve, such as woolworths.com.au."
+          - name: question
+            type: string
+            intents: [INFRA_DEPENDENCY_GRAPH]
+            description: "Question naming the domain, when domain is absent."
+
+semantics:
+  signal_mapping:
+    confidence_field: confidence
+    label_field: verdict
+    reason_field: summary
+  supported_intents:
+    - INFRA_DEPENDENCY_GRAPH

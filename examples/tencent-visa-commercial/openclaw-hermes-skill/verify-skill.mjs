@@ -1,6 +1,6 @@
 /**
  * Verification harness for OpenClaw & Hermes Skill manifest (#19 / #20)
- * Verifies exact 29-tool MCP schema alignment and exercises live composite clearance.
+ * Verifies exact MCP schema alignment and exercises live composite clearance.
  */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -39,7 +39,7 @@ export async function verifyOpenClawHermesSkill() {
   assert.deepEqual(manifest.tools, TOOLS.map(t => t.name), 'Skill manifest tools must match mcp/server.mjs exactly');
   assert(skillMd.includes('https://praman-desk-live.vercel.app/api/mcp'));
 
-  // Verify live MCP HTTP handler registers all 29 tools
+  // Verify live MCP HTTP handler registers every declared tool
   const toolsListRes = await invokeMcpMethod('tools/list');
   assert.equal(toolsListRes.statusCode, 200);
   const liveTools = toolsListRes.data?.result?.tools || [];

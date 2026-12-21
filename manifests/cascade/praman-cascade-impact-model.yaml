@@ -1,0 +1,49 @@
+version: "1"
+kind: miner
+slug: praman-cascade-impact-model
+protocol: generic
+name: Praman Cascade Impact Model
+description: "Builds an order 1 to 3 consequence tree for a real incident or a simulated detonation over 24h, 7d or 30d in best, baseline or worst scenario. Confirmed facts stay locked when the scenario changes, and a share price is never equated with a loss."
+base_url: https://praman-desk-live.vercel.app
+
+auth:
+  type: none
+
+endpoints:
+  - path: /api/miner/cascade-impact-model
+    external_path: /api/miner/cascade-impact-model
+    method: GET
+    intents:
+      - CASCADE_IMPACT_MODEL
+    description: "Returns confirmed_facts, orders, follow_the_money, assumptions and invalidation_triggers. Modelled consequences carry SIMULATED_DETONATE or PROJECTION, never CONFIRMED_FACT."
+    params:
+      query:
+        optional:
+          - name: target
+            type: string
+            intents: [CASCADE_IMPACT_MODEL]
+            description: "Detonation target id: aws-ap-southeast-2 or port-of-melbourne."
+          - name: entity
+            type: string
+            intents: [CASCADE_IMPACT_MODEL]
+            description: "Organisation at the origin of a real incident, when no target is given."
+          - name: horizon
+            type: string
+            intents: [CASCADE_IMPACT_MODEL]
+            description: "One of 24h, 7d or 30d. Defaults to 24h."
+          - name: scenario
+            type: string
+            intents: [CASCADE_IMPACT_MODEL]
+            description: "One of best, baseline or worst. Defaults to baseline."
+          - name: question
+            type: string
+            intents: [CASCADE_IMPACT_MODEL]
+            description: "Question naming the entity or scenario, when entity is absent."
+
+semantics:
+  signal_mapping:
+    confidence_field: confidence
+    label_field: verdict
+    reason_field: summary
+  supported_intents:
+    - CASCADE_IMPACT_MODEL

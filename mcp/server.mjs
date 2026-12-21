@@ -8,6 +8,18 @@
  */
 
 import { resolveCaps, verifySupervisorAuthorization, SERVER_POLICY } from '../src/lib/policy-engine.mjs';
+import {
+  buildIncidentBrief,
+  buildInfraGraph,
+  buildImpactModel,
+  sociContext,
+  calibrationEndpoint,
+  cascadeIncidents,
+  cascadeDetonate,
+  cascadeReplay,
+  cascadeFootprint,
+  cascadeDiff,
+} from '../src/intelligence/cascade-engine.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -983,6 +995,141 @@ export const TOOLS = [
     },
   },
   {
+    name: 'cascade_incident_brief',
+    description:
+      'CYBER_INCIDENT_BRIEF: what dated public sources say about an organisation, with every headline attributed to its publisher and URL. Unstated fields return UNKNOWN. Pass as_of for a replay-safe cut-off that excludes later material.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        entity: { type: 'string', description: 'Organisation to brief on (e.g. "Woolworths Group", "NAB").' },
+        domain: { type: 'string', description: 'Domain to associate with the entity.' },
+        as_of: { type: 'string', description: 'ISO 8601 cut-off; nothing dated after it is returned.' },
+      },
+      required: ['entity'],
+    },
+  },
+  {
+    name: 'cascade_infra_graph',
+    description:
+      'INFRA_DEPENDENCY_GRAPH: live DNS, MX, NS, TXT, SPF, DMARC and TLS dependency edges for a domain. Shared infrastructure is reported but shared_infra_is_causal is always false.',
+    inputSchema: {
+      type: 'object',
+      properties: { domain: { type: 'string', description: 'Domain such as woolworths.com.au.' } },
+      required: ['domain'],
+    },
+  },
+  {
+    name: 'cascade_impact_model',
+    description:
+      'CASCADE_IMPACT_MODEL: order 1-3 consequence tree for an incident or a SIMULATED_DETONATE target over 24h/7d/30d in best/baseline/worst. Confirmed facts stay locked across scenarios; a share price is never equated with a loss.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        target: { type: 'string', description: 'Detonation target: aws-ap-southeast-2 or port-of-melbourne.' },
+        entity: { type: 'string', description: 'Organisation at the origin of a real incident.' },
+        horizon: { type: 'string', enum: ['24h', '7d', '30d'] },
+        scenario: { type: 'string', enum: ['best', 'baseline', 'worst'] },
+      },
+      required: [],
+    },
+  },
+  {
+    name: 'cascade_soci_context',
+    description:
+      'AUSTRALIAN_SOCI_CONTEXT: maps an organisation to Security of Critical Infrastructure Act 2018 (Cth) asset classes with the section each title was read from, separating verified statutory text from what requires further investigation.',
+    inputSchema: {
+      type: 'object',
+      properties: { entity: { type: 'string', description: 'Organisation such as "NAB".' } },
+      required: ['entity'],
+    },
+  },
+  {
+    name: 'cascade_predictions',
+    description:
+      'FORECAST_CALIBRATION: append-only prediction ledger with exact Brier mean((p-o)^2) over resolved rows only. Unresolved rows are excluded, never overwritten. Reports whether persistence is durable or ephemeral.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        action: { type: 'string', enum: ['list', 'record', 'resolve'], default: 'list' },
+        claim: { type: 'string', description: 'Falsifiable claim, for action=record.' },
+        p: { type: 'number', description: 'Probability 0-1, for action=record.' },
+        id: { type: 'string', description: 'Prediction id, for action=resolve.' },
+        outcome: { type: 'number', description: '0 or 1, for action=resolve.' },
+      },
+      required: [],
+    },
+  },
+  {
+    name: 'cascade_incidents',
+    description:
+      'CASCADE_INCIDENTS: briefs for the six reference entities (Woolworths Group, Yotpo, Department of Home Affairs, Australia Post, NAB, Bunnings), or any organisation passed in entity.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        entity: { type: 'string', description: 'Any organisation; omit for all six reference entities.' },
+        as_of: { type: 'string', description: 'ISO 8601 replay cut-off.' },
+      },
+      required: [],
+    },
+  },
+  {
+    name: 'cascade_detonate',
+    description:
+      'CASCADE_DETONATE: unmistakably simulated detonation of AWS Sydney or the Port of Melbourne, marked SIMULATED_DETONATE. No such event is asserted to have occurred.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        target: { type: 'string', description: 'aws-ap-southeast-2 or port-of-melbourne.' },
+        horizon: { type: 'string', enum: ['24h', '7d', '30d'] },
+        scenario: { type: 'string', enum: ['best', 'baseline', 'worst'] },
+      },
+      required: [],
+    },
+  },
+  {
+    name: 'cascade_replay',
+    description:
+      'CASCADE_REPLAY: the same brief with a strict as_of cut-off. No item dated after as_of is returned and undated items are excluded.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        entity: { type: 'string' },
+        domain: { type: 'string' },
+        as_of: { type: 'string', description: 'Required ISO 8601 cut-off.' },
+      },
+      required: ['as_of'],
+    },
+  },
+  {
+    name: 'cascade_footprint',
+    description:
+      'CASCADE_FOOTPRINT: matches an enterprise or government profile (sector, AU states, cloud, vendors, ports) to direct and indirect exposure, and lists the questions it cannot answer.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        sector: { type: 'string' },
+        states: { type: 'string', description: 'Comma-separated AU state codes.' },
+        cloud: { type: 'string', description: 'Comma-separated cloud or CDN providers.' },
+        vendors: { type: 'string', description: 'Comma-separated vendor names.' },
+        ports: { type: 'string', description: 'Comma-separated ports.' },
+      },
+      required: [],
+    },
+  },
+  {
+    name: 'cascade_diff',
+    description:
+      'CASCADE_DIFF: compares two snapshots and reports what materially changed, what stayed valid, and the follow-up questions to investigate.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        from: { type: 'object', description: 'Earlier snapshot with as_of and items[].' },
+        to: { type: 'object', description: 'Later snapshot with as_of and items[].' },
+      },
+      required: ['from', 'to'],
+    },
+  },
+  {
     name: 'answer_telegraph_knowledge',
     description: 'TELEGRAPH_KNOWLEDGE_GENERAL: Answer Telegraph Protocol architecture/contract questions and general queries with grounded sources and <=80 char brief.',
     inputSchema: {
@@ -1253,6 +1400,46 @@ export async function executeMcpTool(name, inputArgs = {}) {
 
         case 'detect_wash_trading':
           result = await detectWashTrading(args);
+          break;
+
+        case 'cascade_incident_brief':
+          result = await buildIncidentBrief({ entity: args.entity, domain: args.domain, as_of: args.as_of });
+          break;
+
+        case 'cascade_infra_graph':
+          result = await buildInfraGraph({ domain: args.domain });
+          break;
+
+        case 'cascade_impact_model':
+          result = await buildImpactModel({ target: args.target, entity: args.entity, horizon: args.horizon, scenario: args.scenario });
+          break;
+
+        case 'cascade_soci_context':
+          result = sociContext({ entity: args.entity });
+          break;
+
+        case 'cascade_predictions':
+          result = await calibrationEndpoint({ action: args.action, claim: args.claim, p: args.p, id: args.id, outcome: args.outcome });
+          break;
+
+        case 'cascade_incidents':
+          result = await cascadeIncidents({ entity: args.entity, as_of: args.as_of });
+          break;
+
+        case 'cascade_detonate':
+          result = await cascadeDetonate({ target: args.target, horizon: args.horizon, scenario: args.scenario });
+          break;
+
+        case 'cascade_replay':
+          result = await cascadeReplay({ entity: args.entity, domain: args.domain, as_of: args.as_of });
+          break;
+
+        case 'cascade_footprint':
+          result = cascadeFootprint(args);
+          break;
+
+        case 'cascade_diff':
+          result = cascadeDiff({ from: args.from, to: args.to });
           break;
 
         case 'answer_telegraph_knowledge':

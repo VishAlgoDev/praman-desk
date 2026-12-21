@@ -1,0 +1,45 @@
+version: "1"
+kind: miner
+slug: praman-cyber-incident-brief
+protocol: generic
+name: Praman Cyber Incident Brief
+description: "Reports what dated public sources say about an organisation, with each headline attributed to its publisher and URL, and marks anything unstated as UNKNOWN. Replay-safe: an as_of cut-off excludes every item dated later."
+base_url: https://praman-desk-live.vercel.app
+
+auth:
+  type: none
+
+endpoints:
+  - path: /api/miner/cyber-incident-brief
+    external_path: /api/miner/cyber-incident-brief
+    method: GET
+    intents:
+      - CYBER_INCIDENT_BRIEF
+    description: "Returns what_happened, affected_services, recovery_status, sources and as_of, each carrying an epistemic class. Headlines are attributed, never adjudicated."
+    params:
+      query:
+        optional:
+          - name: entity
+            type: string
+            intents: [CYBER_INCIDENT_BRIEF]
+            description: "Organisation to brief on, such as Woolworths Group or NAB."
+          - name: domain
+            type: string
+            intents: [CYBER_INCIDENT_BRIEF]
+            description: "Domain to associate with the entity, when known."
+          - name: as_of
+            type: string
+            intents: [CYBER_INCIDENT_BRIEF]
+            description: "ISO 8601 cut-off. No item dated after it is returned, and undated items are excluded."
+          - name: question
+            type: string
+            intents: [CYBER_INCIDENT_BRIEF]
+            description: "Question naming the entity, when entity is absent."
+
+semantics:
+  signal_mapping:
+    confidence_field: confidence
+    label_field: verdict
+    reason_field: summary
+  supported_intents:
+    - CYBER_INCIDENT_BRIEF

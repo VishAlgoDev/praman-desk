@@ -36,10 +36,28 @@ async function runTests() {
   for (const t of toolsResult.tools) {
     console.log(`   - ${t.name}: ${t.description.slice(0, 65)}...`);
   }
-  if (toolsResult.tools.length !== 29) {
-    throw new Error(`Expected 29 tools, found ${toolsResult.tools.length}`);
+  if (toolsResult.tools.length !== 39) {
+    throw new Error(`Expected 39 tools, found ${toolsResult.tools.length}`);
   }
-  console.log('   PASS: All 29 tools registered.\n');
+  console.log('   PASS: All 39 tools registered.\n');
+
+  // The Cascade tools must reach the same engine the HTTP routes use, and must keep the
+  // epistemic class on every item rather than flattening it into prose.
+  const resFootprint = await client.callTool({
+    name: 'cascade_footprint',
+    arguments: { sector: 'banking', cloud: 'AWS' },
+  });
+  const footprint = JSON.parse(resFootprint.content[0].text);
+  if (footprint.intent !== 'CASCADE_FOOTPRINT') throw new Error('cascade_footprint did not reach the engine');
+  if (!Array.isArray(footprint.direct_exposure)) throw new Error('cascade_footprint returned no exposure list');
+  if (!footprint.direct_exposure.every((d) => d.epistemic_class)) throw new Error('cascade_footprint dropped epistemic classes');
+  if (footprint.indirect_exposure.some((d) => d.shared_infra_is_causal === true)) throw new Error('cascade_footprint asserted causation');
+  console.log('   PASS: cascade_footprint returns classified, non-causal exposure.\n');
+
+  const resDet = await client.callTool({ name: 'cascade_detonate', arguments: { target: 'aws-ap-southeast-2', horizon: '24h' } });
+  const det = JSON.parse(resDet.content[0].text);
+  if (det.epistemic_class !== 'SIMULATED_DETONATE') throw new Error('cascade_detonate is not marked as a simulation');
+  console.log('   PASS: cascade_detonate is labelled SIMULATED_DETONATE.\n');
 
   // Test 2: verify_counterparty (STRIPE, LLC)
   console.log('3. Testing tool: verify_counterparty (STRIPE, LLC)...');
