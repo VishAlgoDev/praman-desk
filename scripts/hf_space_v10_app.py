@@ -16,10 +16,15 @@ from fastapi import Request
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.routing import APIRoute
 
+# The helper ships beside this file; make that explicit so the import does not
+# depend on the working directory the Space happens to start in.
+_APP_DIR = Path(__file__).resolve().parent
+if str(_APP_DIR) not in sys.path:
+    sys.path.insert(0, str(_APP_DIR))
 try:
-    from lib.hf_batch_tokenize import load_tokenizer as _load_tok, tokenize_batch_body as _tok_batch
+    from lib.hf_batch_tokenize import LazyTokenizer, tokenize_batch_body as _tok_batch
 except Exception:  # keep the Space bootable if the helper is not shipped
-    _load_tok = _tok_batch = None
+    LazyTokenizer = _tok_batch = None
 
 os.environ["TORCH_COMPILE_DISABLE"] = "1"
 os.environ["TORCHDYNAMO_DISABLE"] = "1"
@@ -62,16 +67,18 @@ STATE = {
 }
 _PROCS = {}
 _LOCK = threading.Lock()
-_TOKENIZER = {"obj": None, "tried": False}
+_TOKENIZER = {"lazy": LazyTokenizer(FOUNDATION_DIR / "tokenizer.json") if LazyTokenizer else None}
 
 
 def get_tokenizer():
-    """Tokenizer for turning caller text into the tokens the executor scores."""
-    if _TOKENIZER["tried"] or _load_tok is None:
-        return _TOKENIZER["obj"]
-    _TOKENIZER["tried"] = True
-    _TOKENIZER["obj"] = _load_tok(str(FOUNDATION_DIR / "tokenizer.json"))
-    return _TOKENIZER["obj"]
+    """Tokenizer for turning caller text into the tokens the executor scores.
+
+    A miss before the foundation finishes downloading is not remembered: the lazy
+    loader retries while the file is absent and only caches a successful load.
+    """
+    if _TOKENIZER["lazy"] is None:
+        return None
+    return _TOKENIZER["lazy"].get()
 
 
 def log(msg: str):

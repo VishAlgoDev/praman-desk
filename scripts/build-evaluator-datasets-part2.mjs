@@ -10,6 +10,11 @@
  * rotate phrasing independently of the label so style cannot stand in for
  * judgement.
  *
+ * Preference pairs: every row carries a chosen and a rejected answer that share
+ * one factual prefix and differ only in a verdict clause, so the pair cannot be
+ * separated by length, structure or a meta token. Each rejected answer uses a
+ * verdict from that intent's own label set.
+ *
  * Output: eval-data/part2/<intent>/{train,val,test}.jsonl + manifest.json
  * Usage:  node scripts/build-evaluator-datasets-part2.mjs [outDir]
  */
@@ -31,13 +36,32 @@ const pick = (a) => a[Math.floor(rand() * a.length)];
 const randInt = (lo, hi) => lo + Math.floor(rand() * (hi - lo + 1));
 const money = (n) => n.toFixed(2);
 
-// Content-derived ids: uniform hex, so no split marker exists to be learned.
 // Phrasing must not advance in step with the scenario kind, or style predicts the
 // label: five kinds and five phrasings would otherwise pair perfectly.
 const phrasingIndex = (f, count) => Math.floor((((f + 1) * 2654435761) % 4294967296) / 4294967296 * count);
 
+// Content-derived ids: uniform hex, so no split marker exists to be learned.
 const refId = (prefix, seedText) =>
   `${prefix}-${createHash('sha256').update(`${SEED}:${seedText}`).digest('hex').slice(0, 6).toUpperCase()}`;
+
+// Each intent may only answer with its own verdicts. A rejected answer that uses a
+// verdict from another intent would be trivially separable.
+const LABEL_SETS = {
+  PURCHASE_ORDER_VERIFY_GENERAL: ['VERIFIED', 'DISCREPANCY_DETECTED'],
+  INVOICE_LEDGER_RECONCILE_GENERAL: ['RECONCILED', 'DISCREPANCY_DETECTED'],
+  CONTRACT_OBLIGATION_AUDIT_GENERAL: ['COMPLIANT', 'BREACH', 'INSUFFICIENT_EVIDENCE'],
+  DOCUMENT_AUTHENTICITY_GENERAL: ['AUTHENTIC', 'TAMPERED', 'INCONCLUSIVE'],
+  SANCTIONS_SCREENING_MATCH_GENERAL: ['MATCH', 'NO_MATCH', 'REVIEW_REQUIRED']
+};
+
+// The most confusable alternative verdict for each label.
+const COUNTER = {
+  PURCHASE_ORDER_VERIFY_GENERAL: { VERIFIED: 'DISCREPANCY_DETECTED', DISCREPANCY_DETECTED: 'VERIFIED' },
+  INVOICE_LEDGER_RECONCILE_GENERAL: { RECONCILED: 'DISCREPANCY_DETECTED', DISCREPANCY_DETECTED: 'RECONCILED' },
+  CONTRACT_OBLIGATION_AUDIT_GENERAL: { COMPLIANT: 'BREACH', BREACH: 'COMPLIANT', INSUFFICIENT_EVIDENCE: 'COMPLIANT' },
+  DOCUMENT_AUTHENTICITY_GENERAL: { AUTHENTIC: 'TAMPERED', TAMPERED: 'AUTHENTIC', INCONCLUSIVE: 'AUTHENTIC' },
+  SANCTIONS_SCREENING_MATCH_GENERAL: { MATCH: 'NO_MATCH', NO_MATCH: 'REVIEW_REQUIRED', REVIEW_REQUIRED: 'NO_MATCH' }
+};
 
 // ---------------------------------------------------------------------------
 // PURCHASE_ORDER_VERIFY_GENERAL
@@ -55,28 +79,23 @@ function poCase(kind, i) {
   const total = subtotal + tax + shipping;
   const stated = { subtotal, tax, shipping, total };
   let label = 'VERIFIED';
-  let note = 'every stated total matches the recomputed figure';
 
   if (kind === 'tax_wrong') {
     stated.tax = tax + pick([11.5, 23.4, 40]);
     stated.total = stated.subtotal + stated.tax + stated.shipping;
     label = 'DISCREPANCY_DETECTED';
-    note = 'the tax line is not the stated rate applied to the subtotal';
   } else if (kind === 'line_math') {
     stated.subtotal = subtotal + pick([0.5, 12, 120]);
     stated.total = stated.subtotal + stated.tax + stated.shipping;
     label = 'DISCREPANCY_DETECTED';
-    note = 'the subtotal is not the sum of quantity times unit price';
   } else if (kind === 'shipping_omitted') {
     stated.total = subtotal + tax;
     label = 'DISCREPANCY_DETECTED';
-    note = 'freight is stated but left out of the grand total';
   } else if (kind === 'transposed') {
     const digits = money(total).replace('.', '').split('');
     if (digits.length > 4) { const a = digits[1]; digits[1] = digits[2]; digits[2] = a; }
     stated.total = Number(`${digits.slice(0, -2).join('')}.${digits.slice(-2).join('')}`);
     label = 'DISCREPANCY_DETECTED';
-    note = 'the grand total is a digit transposition of the computed figure';
   } else if (kind === 'swapped_trap') {
     const l = lines[0];
     if (Number.isInteger(l.price) && l.price < 400) {
@@ -94,22 +113,19 @@ function poCase(kind, i) {
     `The buyer ${buyer} issued ${po} to ${vendor} for ${lineText}, with ${taxRate}% tax of ${money(stated.tax)}, freight ${money(stated.shipping)}, subtotal ${money(stated.subtotal)} and grand total ${money(stated.total)}.`,
     `${po} - supplier ${vendor}, buyer ${buyer}. Lines: ${lineText}. Subtotal ${money(stated.subtotal)}. Tax ${money(stated.tax)}. Freight ${money(stated.shipping)}. Grand total ${money(stated.total)}.`
   ];
-  return {
-    prompt: phrasings[phrasingIndex(i, phrasings.length)],
-    label,
-    hardNegative: kind !== 'clean' && kind !== 'swapped_trap',
-    answer: {
-      verdict: label,
-      po_number: po,
-      vendor,
-      expected_total: Number(total.toFixed(2)),
-      stated_total: Number(stated.total.toFixed(2)),
-      discrepancy: Number((stated.total - total).toFixed(2)),
-      summary: label === 'VERIFIED'
-        ? `PO ${po} arithmetic verified: ${note}.`
-        : `PO ${po} discrepancy of ${money(Math.abs(stated.total - total))}: ${note}.`
-    }
-  };
+
+  const prefix = `PO ${po} (${vendor}): subtotal ${money(stated.subtotal)}, tax ${money(stated.tax)}, freight ${money(stated.shipping)}, total ${money(stated.total)}.`;
+  const render = (l) => ({
+    verdict: l,
+    po_number: po,
+    vendor,
+    expected_total: l === 'VERIFIED' ? Number(stated.total.toFixed(2)) : Number(total.toFixed(2)),
+    stated_total: Number(stated.total.toFixed(2)),
+    discrepancy: l === 'VERIFIED' ? 0 : Number((stated.total - total).toFixed(2)),
+    summary: `${prefix} ${l === 'VERIFIED' ? 'The arithmetic reconciles.' : 'The arithmetic does not reconcile.'}`
+  });
+
+  return { prompt: phrasings[phrasingIndex(i, phrasings.length)], label, hardNegative: kind !== 'clean' && kind !== 'swapped_trap', render };
 }
 
 // ---------------------------------------------------------------------------
@@ -162,24 +178,21 @@ function invoiceCase(kind, i) {
     `The ledger records ${currency} ${money(ledger)} against invoice ${inv}, which ${vendor} issued for ${billedQty} units at ${currency} ${money(billedPrice)} plus ${taxRate}% tax (${currency} ${money(billedTotal)}). Purchase order: ${po}, vendor ${poVendor}.`,
     `${inv} / ${po}: supplier ${vendor}, order vendor ${poVendor}, quantity ${billedQty}, unit ${currency} ${money(billedPrice)}, tax ${taxRate}%, invoice total ${currency} ${money(billedTotal)}, ledger ${currency} ${money(ledger)}.`
   ];
-  return {
-    prompt: phrasings[phrasingIndex(i, phrasings.length)],
-    label,
-    hardNegative: kind !== 'clean',
-    answer: {
-      verdict: label,
-      reconciled: label === 'RECONCILED',
-      discrepancy: Number(Math.abs(billedTotal - expected).toFixed(2)),
-      po_number: po,
-      invoice_number: inv,
-      vendor,
-      expected_total: Number(expected.toFixed(2)),
-      billed_total: Number(billedTotal.toFixed(2)),
-      summary: label === 'RECONCILED'
-        ? `RECONCILED (${po} / ${inv}): ${vendor} billed ${currency} ${money(billedTotal)} for ${billedQty} units, matching the order and the ledger.`
-        : `DISCREPANCY DETECTED (${po} / ${inv}): ${kind.replace(/_/g, ' ')} against ${currency} ${money(expected)} expected.`
-    }
-  };
+
+  const prefix = `Invoice ${inv} (${vendor}) against ${po} (${poVendor}): billed ${billedQty} units at ${currency} ${money(billedPrice)}, tax ${taxRate}%, total ${currency} ${money(billedTotal)}, ledger ${currency} ${money(ledger)}.`;
+  const render = (l) => ({
+    verdict: l,
+    reconciled: l === 'RECONCILED',
+    discrepancy: l === 'RECONCILED' ? 0 : Number(Math.abs(billedTotal - expected).toFixed(2)),
+    po_number: po,
+    invoice_number: inv,
+    vendor,
+    expected_total: Number(expected.toFixed(2)),
+    billed_total: Number(billedTotal.toFixed(2)),
+    summary: `${prefix} ${l === 'RECONCILED' ? 'The invoice reconciles with the order and the ledger.' : 'The invoice does not reconcile with the order and the ledger.'}`
+  });
+
+  return { prompt: phrasings[phrasingIndex(i, phrasings.length)], label, hardNegative: kind !== 'clean', render };
 }
 
 // ---------------------------------------------------------------------------
@@ -216,19 +229,23 @@ function contractCase(kind, i) {
     `${vendor} signed ${ref} obliging ${clause}. As reported, ${facts}.${distractor}`,
     `${ref}: obligation is ${clause}; the audit trail says ${facts}.${distractor}`
   ];
-  return {
-    prompt: phrasings[phrasingIndex(i, phrasings.length)],
-    label,
-    hardNegative: kind !== 'clean',
-    answer: {
-      verdict: label,
-      compliant: label === 'COMPLIANT',
-      obligations: [clause],
-      reference: ref,
-      vendor,
-      summary: `${ref} (${vendor}): ${clause} - ${facts}, so the obligation is ${label === 'COMPLIANT' ? 'met' : label === 'BREACH' ? 'not met' : 'not verifiable from the record'}.`
-    }
+
+  const prefix = `Contract ${ref} (${vendor}): ${clause}; the record shows ${facts}.`;
+  const clauseFor = {
+    COMPLIANT: 'The obligation is met.',
+    BREACH: 'The obligation is not met.',
+    INSUFFICIENT_EVIDENCE: 'The obligation cannot be verified from the record.'
   };
+  const render = (l) => ({
+    verdict: l,
+    compliant: l === 'COMPLIANT',
+    obligations: [clause],
+    reference: ref,
+    vendor,
+    summary: `${prefix} ${clauseFor[l]}`
+  });
+
+  return { prompt: phrasings[phrasingIndex(i, phrasings.length)], label, hardNegative: kind !== 'clean', render };
 }
 
 // ---------------------------------------------------------------------------
@@ -240,20 +257,17 @@ function documentCase(kind, i) {
   const ref = refId('DOC', `doc${i}`);
   const po = refId('PO', `docpo${i}`);
   const digest = createHash('sha256').update(`${SEED}:${ref}`).digest('hex');
-  let label;
-  let evidence;
   const recorded = digest.slice(0, 32);
   const recomputed = kind === 'tampered' ? createHash('sha256').update(`${SEED}:${ref}:edited`).digest('hex').slice(0, 32) : recorded;
   const signedAt = '09:11';
   const writtenAt = kind === 'tampered' ? '14:02' : '08:57';
   const keyState = kind === 'issuer_unknown' ? 'issuer key absent from the registry snapshot' : 'issuer key present in the registry snapshot';
-  if (kind === 'no_provenance') {
-    label = 'INCONCLUSIVE';
-    evidence = 'no digest field, no signature block and no fetchable provenance record';
-  } else {
-    label = kind === 'tampered' ? 'TAMPERED' : kind === 'issuer_unknown' ? 'INCONCLUSIVE' : 'AUTHENTIC';
-    evidence = `recorded digest ${recorded}, digest recomputed over the bytes ${recomputed}, signature timestamp ${signedAt}, amount field written ${writtenAt}, ${keyState}`;
-  }
+  const noProvenance = kind === 'no_provenance';
+  const evidence = noProvenance
+    ? 'no digest field, no signature block and no fetchable provenance record'
+    : `recorded digest ${recorded}, digest recomputed over the bytes ${recomputed}, signature timestamp ${signedAt}, amount field written ${writtenAt}, ${keyState}`;
+  const label = noProvenance ? 'INCONCLUSIVE' : kind === 'tampered' ? 'TAMPERED' : kind === 'issuer_unknown' ? 'INCONCLUSIVE' : 'AUTHENTIC';
+
   const phrasings = [
     `The ${docType} ${ref} from ${vendor} for ${po} carries ${evidence}. Is it authentic?`,
     `Verify ${ref}, a ${docType} issued by ${vendor} against ${po}: it includes ${evidence}.`,
@@ -261,71 +275,106 @@ function documentCase(kind, i) {
     `Document ${ref} (${docType}, ${vendor}, ${po}) presents ${evidence}.`,
     `Authenticity check for ${ref}: ${docType} from ${vendor} referencing ${po}, with ${evidence}.`
   ];
-  return {
-    prompt: phrasings[phrasingIndex(i, phrasings.length)],
-    label,
-    hardNegative: kind !== 'authentic',
-    answer: {
-      verdict: label,
-      authentic: label === 'AUTHENTIC' ? true : label === 'TAMPERED' ? false : null,
-      document: ref,
-      anomalies: label === 'TAMPERED' ? ['digest_mismatch', 'post_signature_edit'] : label === 'INCONCLUSIVE' ? ['provenance_unavailable'] : [],
-      summary: `${ref} (${docType}, ${vendor}): ${label === 'AUTHENTIC' ? 'digest and signature recompute, so the document is authentic' : label === 'TAMPERED' ? 'the digest does not recompute and an amount field was edited after signing' : 'provenance is not available, so authenticity cannot be asserted'}.`
-    }
+
+  const prefix = `Document ${ref} (${docType}, ${vendor}, ${po}): ${evidence}.`;
+  const clauseFor = {
+    AUTHENTIC: 'The digest and signature recompute.',
+    TAMPERED: 'The digest and signature do not recompute.',
+    INCONCLUSIVE: 'Provenance cannot be established.'
   };
+  const render = (l) => ({
+    verdict: l,
+    authentic: l === 'AUTHENTIC' ? true : l === 'TAMPERED' ? false : null,
+    document: ref,
+    anomalies: l === 'TAMPERED' ? ['digest_mismatch', 'post_signature_edit'] : l === 'INCONCLUSIVE' ? ['provenance_unavailable'] : [],
+    summary: `${prefix} ${clauseFor[l]}`
+  });
+
+  return { prompt: phrasings[phrasingIndex(i, phrasings.length)], label, hardNegative: kind !== 'authentic', render };
 }
 
 // ---------------------------------------------------------------------------
 // SANCTIONS_SCREENING_MATCH_GENERAL
+//
+// The prompt carries the query entity and one snapshot entry, so the verdict is
+// derivable from the text: an entry whose name and registration match is a MATCH,
+// an entry that shares tokens but differs in country and registration is not, and
+// an exact name with a conflicting registration needs review.
 // ---------------------------------------------------------------------------
-let exactCounter = 0;
 function sanctionsCase(kind, i) {
   const list = pick(LISTS);
   const caseRef = refId('SCR', `scr${i}`);
   const base = pick(SDN_NAMES);
-  let name;
+  const country = pick(JURISDICTIONS);
+  const reg = `HRB ${randInt(100000, 999999)}`;
+  let name = base;
+  let entryName = base;
+  let entryCountry = country;
+  let entryReg = reg;
   let label;
   let score;
   let note;
+
   if (kind === 'exact') {
-    // A trading name can be listed, so vendors are not confined to the clean label.
-    // Every vendor appears listed at least once, so no vendor is confined to NO_MATCH.
-    name = exactCounter % 2 === 0 ? VENDORS[(exactCounter / 2) % VENDORS.length] : base;
-    exactCounter += 1;
-    label = 'MATCH'; score = randInt(92, 99); note = 'exact name match on the list entry';
+    label = 'MATCH';
+    score = randInt(92, 99);
+    note = 'the query name and registration equal the snapshot entry';
   } else if (kind === 'alias') {
     name = `${base} (formerly ${pick(['Altair', 'Vostok', 'Sierra'])} Holdings)`;
-    label = 'MATCH'; score = randInt(85, 95); note = 'name matches a published alias of the list entry';
+    label = 'MATCH';
+    score = randInt(85, 95);
+    note = 'the query name matches a published alias of the snapshot entry';
   } else if (kind === 'near_miss') {
     name = `${base.split(' ')[0]} ${pick(['Trading', 'Logistics', 'Holdings'])} ${pick(['GmbH', 'BV', 'Pte Ltd'])}`;
-    label = 'NO_MATCH'; score = randInt(55, 78); note = 'token overlap with a listed entity, but legal form, country and registration differ';
+    entryName = `${base.split(' ')[0]} ${pick(['Shipping', 'Exports', 'Commodities'])} ${pick(['FZE', 'SA', 'LLC'])}`;
+    entryCountry = pick(JURISDICTIONS.filter((c) => c !== country));
+    entryReg = `HRB ${randInt(100000, 999999)}`;
+    label = 'NO_MATCH';
+    score = randInt(55, 78);
+    note = 'the names share a token but the legal form, country and registration differ';
   } else if (kind === 'clean') {
-    name = VENDORS[i % VENDORS.length]; label = 'NO_MATCH'; score = randInt(0, 40); note = 'no list entry shares the name or its aliases';
+    name = VENDORS[i % VENDORS.length];
+    entryName = pick(SDN_NAMES.filter((s) => !s.includes(name.split(' ')[0])));
+    entryCountry = pick(JURISDICTIONS);
+    entryReg = `HRB ${randInt(100000, 999999)}`;
+    label = 'NO_MATCH';
+    score = randInt(0, 40);
+    note = 'the snapshot entry is an unrelated entity';
   } else {
-    name = base; label = 'REVIEW_REQUIRED'; score = randInt(79, 84); note = 'score sits just below the match threshold, so the case needs manual review';
+    label = 'REVIEW_REQUIRED';
+    score = randInt(79, 84);
+    entryCountry = pick(JURISDICTIONS.filter((c) => c !== country));
+    entryReg = `HRB ${randInt(100000, 999999)}`;
+    note = 'the name is identical but the country and registration conflict, so the case needs manual review';
   }
-  const country = pick(JURISDICTIONS);
+
+  const program = pick(['RUSSIA-EO14024', 'SDGT', 'IRAN-EO13902', 'BELARUS-EO14038', 'CYBER2']);
+  const entry = `snapshot entry "${entryName}", country ${entryCountry}, registration ${entryReg}, list ${list}, program ${program}, similarity ${score}`;
   const phrasings = [
-    `Screen "${name}" (${country}) against the ${list} for case ${caseRef}.`,
-    `Is "${name}", registered in ${country}, on the ${list}? Case ${caseRef}.`,
-    `Run sanctions screening for "${name}" - jurisdiction ${country} - using the ${list} (case ${caseRef}).`,
-    `Counterparty "${name}" operates from ${country}. Check it against the ${list} and report the closest score. Case ${caseRef}.`,
-    `${list} check requested for "${name}" (${country}), case ${caseRef}.`
+    `Screen "${name}" (${country}, registration ${reg}) for case ${caseRef}. The ${list} ${entry}.`,
+    `Is "${name}" (${country}, registration ${reg}) on the ${list}? Case ${caseRef}: the ${entry}.`,
+    `Run sanctions screening for "${name}" - jurisdiction ${country}, registration ${reg} - against the ${list} (case ${caseRef}); the ${entry}.`,
+    `Counterparty "${name}" operates from ${country} under registration ${reg}. Case ${caseRef}, ${list}: the ${entry}.`,
+    `${list} check for "${name}" (${country}, registration ${reg}), case ${caseRef}; the ${entry}.`
   ];
-  return {
-    prompt: phrasings[phrasingIndex(i, phrasings.length)],
-    label,
-    hardNegative: kind === 'near_miss' || kind === 'review',
-    answer: {
-      verdict: label,
-      matched: label === 'MATCH',
-      match_label: label,
-      name,
-      lists_matched: label === 'MATCH' ? [list] : [],
-      match_score: score,
-      summary: `${label} for "${name}" against the ${list} (score ${score}): ${note}.`
-    }
+
+  const prefix = `Screening ${caseRef}: query "${name}" (${country}, ${reg}); ${entry}.`;
+  const clauseFor = {
+    MATCH: 'The query resolves to the snapshot entry.',
+    NO_MATCH: 'The query does not resolve to the snapshot entry.',
+    REVIEW_REQUIRED: 'The query is close enough to the snapshot entry to require review.'
   };
+  const render = (l) => ({
+    verdict: l,
+    matched: l === 'MATCH',
+    match_label: l,
+    name,
+    lists_matched: l === 'MATCH' ? [list] : [],
+    match_score: score,
+    summary: `${prefix} ${clauseFor[l]}`
+  });
+
+  return { prompt: phrasings[phrasingIndex(i, phrasings.length)], label, hardNegative: kind === 'near_miss' || kind === 'review', render };
 }
 
 const SPECS = {
@@ -336,8 +385,7 @@ const SPECS = {
   SANCTIONS_SCREENING_MATCH_GENERAL: { kinds: ['clean', 'clean', 'exact', 'alias', 'near_miss', 'review'], build: sanctionsCase }
 };
 
-const POSITIVE = new Set(['COMPLIANT', 'RECONCILED', 'VERIFIED', 'AUTHENTIC', 'NO_MATCH']);
-const manifest = { seed: SEED, generated_by: 'scripts/build-evaluator-datasets-part2.mjs', intents: {} };
+const manifest = { seed: SEED, label_kind: 'preference_pair', generated_by: 'scripts/build-evaluator-datasets-part2.mjs', intents: {} };
 
 for (const [intent, spec] of Object.entries(SPECS)) {
   const dir = path.join(OUT, intent);
@@ -345,15 +393,18 @@ for (const [intent, spec] of Object.entries(SPECS)) {
   const splits = { train: [], val: [], test: [] };
   for (let f = 0; f < FAMILIES; f += 1) {
     const row = spec.build(spec.kinds[f % spec.kinds.length], f);
+    const counterLabel = COUNTER[intent][row.label];
+    if (!LABEL_SETS[intent].includes(counterLabel)) throw new Error(`${intent}: counter ${counterLabel} outside label set`);
     // Family-level split: a scenario and its phrasing land in exactly one split.
     const bucket = f % 10;
     const split = bucket < 6 ? 'train' : bucket < 8 ? 'val' : 'test';
-    const flipped = POSITIVE.has(row.label) ? 'DISCREPANCY_DETECTED' : 'VERIFIED';
     splits[split].push({
       prompt: row.prompt,
-      chosen: JSON.stringify(row.answer),
-      rejected: JSON.stringify({ ...row.answer, verdict: flipped, summary: 'Incorrect: the record does not support this verdict for this case.' }),
+      chosen: JSON.stringify(row.render(row.label)),
+      rejected: JSON.stringify(row.render(counterLabel)),
       label: row.label,
+      rejected_label: counterLabel,
+      label_kind: 'preference_pair',
       hard_negative: row.hardNegative,
       family: `f${f}`
     });
@@ -362,15 +413,23 @@ for (const [intent, spec] of Object.entries(SPECS)) {
     fs.writeFileSync(path.join(dir, `${split}.jsonl`), rows.map((r) => JSON.stringify(r)).join('\n') + '\n');
   }
   const labels = {};
-  for (const rows of Object.values(splits)) for (const r of rows) labels[r.label] = (labels[r.label] || 0) + 1;
+  const rejectedLabels = {};
+  for (const rows of Object.values(splits)) {
+    for (const r of rows) {
+      labels[r.label] = (labels[r.label] || 0) + 1;
+      rejectedLabels[r.rejected_label] = (rejectedLabels[r.rejected_label] || 0) + 1;
+    }
+  }
   manifest.intents[intent] = {
     train: splits.train.length,
     val: splits.val.length,
     test: splits.test.length,
     labels,
+    rejected_labels: rejectedLabels,
+    label_set: LABEL_SETS[intent],
     hard_negatives: Object.values(splits).flat().filter((r) => r.hard_negative).length
   };
-  console.log(`${intent}: train ${splits.train.length} / val ${splits.val.length} / test ${splits.test.length} | ${JSON.stringify(labels)}`);
+  console.log(`${intent}: train ${splits.train.length} / val ${splits.val.length} / test ${splits.test.length} | ${JSON.stringify(labels)} | rejected ${JSON.stringify(rejectedLabels)}`);
 }
 fs.writeFileSync(path.join(OUT, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);
 console.log(`\nwrote ${OUT}`);

@@ -1,5 +1,6 @@
 {
   "seed": 20261218,
+  "label_kind": "preference_pair",
   "generated_by": "scripts/build-evaluator-datasets-part2.mjs",
   "intents": {
     "PURCHASE_ORDER_VERIFY_GENERAL": {
@@ -10,6 +11,14 @@
         "VERIFIED": 172,
         "DISCREPANCY_DETECTED": 228
       },
+      "rejected_labels": {
+        "DISCREPANCY_DETECTED": 172,
+        "VERIFIED": 228
+      },
+      "label_set": [
+        "VERIFIED",
+        "DISCREPANCY_DETECTED"
+      ],
       "hard_negatives": 228
     },
     "INVOICE_LEDGER_RECONCILE_GENERAL": {
@@ -20,6 +29,14 @@
         "RECONCILED": 115,
         "DISCREPANCY_DETECTED": 285
       },
+      "rejected_labels": {
+        "DISCREPANCY_DETECTED": 115,
+        "RECONCILED": 285
+      },
+      "label_set": [
+        "RECONCILED",
+        "DISCREPANCY_DETECTED"
+      ],
       "hard_negatives": 300
     },
     "CONTRACT_OBLIGATION_AUDIT_GENERAL": {
@@ -31,6 +48,15 @@
         "BREACH": 80,
         "INSUFFICIENT_EVIDENCE": 160
       },
+      "rejected_labels": {
+        "BREACH": 160,
+        "COMPLIANT": 240
+      },
+      "label_set": [
+        "COMPLIANT",
+        "BREACH",
+        "INSUFFICIENT_EVIDENCE"
+      ],
       "hard_negatives": 240
     },
     "DOCUMENT_AUTHENTICITY_GENERAL": {
@@ -42,6 +68,15 @@
         "TAMPERED": 80,
         "INCONCLUSIVE": 160
       },
+      "rejected_labels": {
+        "TAMPERED": 160,
+        "AUTHENTIC": 240
+      },
+      "label_set": [
+        "AUTHENTIC",
+        "TAMPERED",
+        "INCONCLUSIVE"
+      ],
       "hard_negatives": 240
     },
     "SANCTIONS_SCREENING_MATCH_GENERAL": {
@@ -53,6 +88,15 @@
         "MATCH": 134,
         "REVIEW_REQUIRED": 66
       },
+      "rejected_labels": {
+        "REVIEW_REQUIRED": 200,
+        "NO_MATCH": 200
+      },
+      "label_set": [
+        "MATCH",
+        "NO_MATCH",
+        "REVIEW_REQUIRED"
+      ],
       "hard_negatives": 132
     }
   }

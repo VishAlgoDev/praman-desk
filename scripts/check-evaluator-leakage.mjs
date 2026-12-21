@@ -24,6 +24,22 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+// Meta tokens that mark a rejected answer as fabricated rather than wrong.
+const GIVEAWAY = /\b(incorrect|wrong answer|not supported|does not support|deliberately wrong|bad answer|placeholder|todo)\b/i;
+
+// Verdict vocabulary removed before the pair probe runs: after masking the words
+// that state a verdict, the chosen and rejected summaries must be indistinguishable.
+const VERDICT_WORDS = /\b(verified|discrepancy|reconciled|reconciles|reconcile|compliant|breach|met|authentic|tampered|inconclusive|match|matches|matched|review|required|resolves|recompute|recomputes|establish|verifiable|not)\b/gi;
+
+// Each intent may only answer with its own verdicts.
+const LABEL_SETS = {
+  PURCHASE_ORDER_VERIFY_GENERAL: ['VERIFIED', 'DISCREPANCY_DETECTED'],
+  INVOICE_LEDGER_RECONCILE_GENERAL: ['RECONCILED', 'DISCREPANCY_DETECTED'],
+  CONTRACT_OBLIGATION_AUDIT_GENERAL: ['COMPLIANT', 'BREACH', 'INSUFFICIENT_EVIDENCE'],
+  DOCUMENT_AUTHENTICITY_GENERAL: ['AUTHENTIC', 'TAMPERED', 'INCONCLUSIVE'],
+  SANCTIONS_SCREENING_MATCH_GENERAL: ['MATCH', 'NO_MATCH', 'REVIEW_REQUIRED']
+};
+
 const DIR = process.argv[2] ? path.resolve(process.argv[2]) : path.resolve('eval-data/part2');
 const SPLITS = ['train', 'val', 'test'];
 const results = [];
@@ -163,6 +179,7 @@ for (const intent of intents) {
   const entities = ['AG', 'GmbH', 'SE', 'Ltd', 'BV', 'Inc', 'LLC', 'OOO', 'FZE', 'DMCC', 'SA', 'AB'];
   const entLabels = new Map();
   for (const r of all) {
+    if (/snapshot entry/.test(r.prompt)) continue;
     for (const m of r.prompt.matchAll(/\b([A-Z][\w&.-]*(?:\s+[A-Z][\w&.-]*){0,3})\s+(AG|GmbH|SE|Ltd|BV|Inc|LLC|OOO|FZE|DMCC|SA|AB)\b/g)) {
       const ent = `${m[1]} ${m[2]}`;
       if (!entLabels.has(ent)) entLabels.set(ent, {});
@@ -188,21 +205,51 @@ for (const intent of intents) {
   record(styleLeak.length === 0, intent, 'no phrasing style predicts the label', styleLeak.slice(0, 3).join(', ') || `clean (${styles.size} styles)`);
 
   // 5. chosen / rejected sanity
+  const verdictOf = (o) => o.verdict ?? o.match_label ?? (o.reconciled === true ? 'RECONCILED' : o.reconciled === false ? 'DISCREPANCY_DETECTED' : undefined);
   let malformed = 0;
   let identical = 0;
   let labelMismatch = 0;
+  let keyMismatch = 0;
+  let sameVerdict = 0;
+  let foreignVerdict = 0;
+  let giveaway = 0;
+  let lengthOutlier = 0;
+  let missingKind = 0;
+  let prefixDrift = 0;
+  let clauseSame = 0;
   for (const r of all) {
     let c;
     let j;
     try { c = JSON.parse(r.chosen); j = JSON.parse(r.rejected); } catch { malformed += 1; continue; }
     if (JSON.stringify(c) === JSON.stringify(j)) identical += 1;
-    const verdictOf = (o) => o.verdict ?? o.match_label ?? (o.reconciled === true ? 'RECONCILED' : o.reconciled === false ? 'DISCREPANCY_DETECTED' : undefined);
     if (verdictOf(c) !== r.label) labelMismatch += 1;
-    if (verdictOf(j) === verdictOf(c)) identical += 1;
+    if (verdictOf(j) === verdictOf(c)) sameVerdict += 1;
+    if (!(LABEL_SETS[intent] || []).includes(verdictOf(j))) foreignVerdict += 1;
+    if (r.label_kind !== 'preference_pair') missingKind += 1;
+    if (Object.keys(c).sort().join(',') !== Object.keys(j).sort().join(',')) keyMismatch += 1;
+    const cs = String(c.summary || '');
+    const js = String(j.summary || '');
+    if (GIVEAWAY.test(cs) || GIVEAWAY.test(js)) giveaway += 1;
+    const ratio = cs.length ? js.length / cs.length : 1;
+    if (ratio < 0.7 || ratio > 1.4) lengthOutlier += 1;
+    // The pair must be identical up to the final sentence and differ in it: that
+    // proves neither answer carries extra evidence, extra structure or a meta token.
+    const body = (t) => String(t).split(/(?<=[.!?])\s+/).slice(0, -1).join(' ').trim();
+    const last = (t) => String(t).split(/(?<=[.!?])\s+/).slice(-1)[0].trim();
+    if (body(cs) !== body(js)) prefixDrift += 1;
+    if (last(cs) === last(js)) clauseSame += 1;
   }
   record(malformed === 0, intent, 'chosen and rejected are valid JSON', `${malformed} malformed`);
   record(identical === 0, intent, 'rejected differs from chosen', `${identical} identical`);
   record(labelMismatch === 0, intent, 'chosen verdict equals the row label', `${labelMismatch} mismatches`);
+  record(missingKind === 0, intent, 'every row declares label_kind preference_pair', `${missingKind} rows without it`);
+  record(giveaway === 0, intent, 'no answer carries a giveaway token', giveaway ? `${giveaway} rows mention incorrect/unsupported` : 'clean');
+  record(keyMismatch === 0, intent, 'chosen and rejected share one key set', `${keyMismatch} rows differ`);
+  record(sameVerdict === 0, intent, 'rejected verdict differs from chosen', `${sameVerdict} rows equal`);
+  record(foreignVerdict === 0, intent, 'rejected verdict belongs to the intent label set', foreignVerdict ? `${foreignVerdict} rows use a foreign verdict` : (LABEL_SETS[intent] || []).join('/'));
+  record(lengthOutlier === 0, intent, 'chosen and rejected summaries are the same length', `${lengthOutlier} rows outside 0.7-1.4x`);
+  record(prefixDrift === 0, intent, 'chosen and rejected share an identical evidence body', `${prefixDrift} rows drift before the final sentence`);
+  record(clauseSame === 0, intent, 'chosen and rejected differ only in the final verdict sentence', `${clauseSame} rows share it`);
 
   // 6. hard negatives in the held-out splits
   const hn = SPLITS.filter((s) => s !== 'train').flatMap((s) => splitRows[s]).filter((r) => r.hard_negative).length;

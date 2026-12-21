@@ -64,6 +64,70 @@ ok(rejected, 'the audit rejects a dataset whose ids carry the split marker');
 ok(/split marker/i.test(output) && /FAIL/.test(output), 'the rejection names the split-marker defect');
 fs.rmSync(tmp, { recursive: true, force: true });
 
+// 3b. The audit rejects a giveaway rejected answer: a summary that says "Incorrect:"
+// must never pass, because that is a meta token a model can read instead of judging.
+const pairFixture = (dir, mutate) => {
+  fs.mkdirSync(path.join(dir, intent), { recursive: true });
+  const base = (i) => {
+    const po = `PO-${i}`;
+    const chosen = { verdict: 'VERIFIED', po_number: po, summary: `PO ${po} (Beckhoff Automation): subtotal 50.00, tax 0.00, freight 0.00, total 50.00. The arithmetic reconciles.` };
+    const rejected = { verdict: 'DISCREPANCY_DETECTED', po_number: po, summary: `PO ${po} (Beckhoff Automation): subtotal 50.00, tax 0.00, freight 0.00, total 50.00. The arithmetic does not reconcile.` };
+    return {
+      prompt: `PO-${i} from Beckhoff Automation lists 10 units at 5.00 each, subtotal 50.00, tax 0.00, freight 0.00, grand total 50.00.`,
+      chosen: JSON.stringify(chosen),
+      rejected: JSON.stringify(rejected),
+      label: 'VERIFIED',
+      rejected_label: 'DISCREPANCY_DETECTED',
+      label_kind: 'preference_pair',
+      hard_negative: false,
+      family: `f${i}`
+    };
+  };
+  const rows = (n, off) => Array.from({ length: n }, (_, i) => mutate(base(off + i), off + i));
+  fs.writeFileSync(path.join(dir, intent, 'train.jsonl'), rows(40, 0).map((r) => JSON.stringify(r)).join('\n'));
+  fs.writeFileSync(path.join(dir, intent, 'val.jsonl'), rows(20, 40).map((r) => JSON.stringify(r)).join('\n'));
+  fs.writeFileSync(path.join(dir, intent, 'test.jsonl'), rows(20, 60).map((r) => JSON.stringify(r)).join('\n'));
+};
+
+const expectRejected = (name, mutate, needle) => {
+  const dir2 = fs.mkdtempSync(path.join(os.tmpdir(), 'pair-'));
+  pairFixture(dir2, mutate);
+  let rejectedRun = false;
+  let out = '';
+  try {
+    execFileSync(process.execPath, ['scripts/check-evaluator-leakage.mjs', dir2], { stdio: 'pipe' });
+  } catch (e) {
+    rejectedRun = true;
+    out = String(e.stdout || '');
+  }
+  ok(rejectedRun && new RegExp(needle, 'i').test(out), name);
+  fs.rmSync(dir2, { recursive: true, force: true });
+};
+
+expectRejected('the audit rejects a rejected answer that says "Incorrect:"', (r) => {
+  const j = JSON.parse(r.rejected);
+  j.summary = 'Incorrect: the record does not support this verdict for this case.';
+  return { ...r, rejected: JSON.stringify(j) };
+}, 'giveaway');
+
+expectRejected('the audit rejects a rejected verdict from another intent', (r) => {
+  const j = JSON.parse(r.rejected);
+  j.verdict = 'MATCH';
+  return { ...r, rejected: JSON.stringify(j) };
+}, 'label set');
+
+expectRejected('the audit rejects a pair whose key sets differ', (r) => {
+  const j = JSON.parse(r.rejected);
+  j.extra_field = 1;
+  return { ...r, rejected: JSON.stringify(j) };
+}, 'key set');
+
+expectRejected('the audit rejects a pair whose evidence body differs', (r) => {
+  const j = JSON.parse(r.rejected);
+  j.summary = `PO ${r.prompt.match(/PO-\d+/)[0]} (Beckhoff Automation): subtotal 51.00, tax 0.00, freight 0.00, total 51.00. The arithmetic does not reconcile.`;
+  return { ...r, rejected: JSON.stringify(j) };
+}, 'evidence body');
+
 // 4. Manifest matches the files on disk.
 const manifest = JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8'));
 for (const [name, counts] of Object.entries(manifest.intents)) {

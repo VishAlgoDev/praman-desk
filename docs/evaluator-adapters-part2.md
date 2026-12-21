@@ -60,6 +60,7 @@ family regardless of accuracy.
 | `scripts/train-evaluator-lora.py` | trainer, prepared and not run (needs GPU) |
 | `scripts/check-adapter-metrics.mjs` | refuses unevidenced or fabricated metrics |
 | `scripts/keepalive-hf-space.mjs` | wakes the Space, warms intents, records what it saw |
+| `scripts/test-keepalive-probe.mjs` | unit checks that a 200 with a runtime error is not readiness |
 | `scripts/lib/hf_batch_tokenize.py` | text → tokens bridge used by the Space app |
 | `.github/workflows/hf-space-keepalive.yml` | keepalive every 30 minutes |
 
@@ -92,8 +93,20 @@ Design rules, each enforced by the audit:
 - **Document evidence is symmetric.** Authentic and tampered cases use identical
   wording and differ only in the digest values and the order of two timestamps, so
   the verdict needs a comparison rather than a keyword.
+- **Sanctions prompts carry the evidence.** Each prompt names the query entity and
+  one snapshot entry with list, program, country and registration, so the verdict is
+  derivable from the text: matching name and registration is a match, a shared token
+  with a different legal form and registration is not, and an identical name with a
+  conflicting registration needs review.
+- **Preference pairs are symmetric.** `chosen` and `rejected` share one evidence
+  sentence and differ only in a final verdict clause; both use verdicts from that
+  intent's own label set, and no answer carries a meta token such as "Incorrect".
+  Every row declares `label_kind: "preference_pair"`.
 
-Audit result: 66/66 checks pass. Bag-of-words probe on the prompt alone, against the
+Audit result: 106/106 checks pass, including four negative controls that the audit
+must reject: a rejected answer that says "Incorrect:", a rejected verdict borrowed
+from another intent, a pair whose key sets differ, and a pair whose evidence body
+differs. Bag-of-words probe on the prompt alone, against the
 majority baseline:
 
 | intent | probe | majority |
@@ -133,13 +146,18 @@ fabricated file with a wrong digest and a perfect score fails.
 ## Serving requirements
 
 1. `POST /{INTENT}` with `{"batch":[{"prompt":"..."}]}` — the Space tokenizes and
-   forwards `{"tokens":[...]}`. Adapter keys drop the `_GENERAL` suffix.
-2. `/health` must be 200 and `stage` `ready` before a grader calls an intent.
-3. Keep the Space warm: the scheduled workflow pings every 30 minutes. Free Spaces
+   forwards `{"tokens":[...]}`. Adapter keys drop the `_GENERAL` suffix. The
+   tokenizer loads lazily: a request that arrives before `tokenizer.json` is on disk
+   does not cache the miss, so the Space recovers once the download finishes.
+2. A 200 is not readiness. The executor answers 200 with a per-item error inside
+   `results[0].error`; the keepalive counts an intent ready only when `results` is
+   non-empty and `results[0].score` is numeric.
+3. `/health` must be 200 and `stage` `ready` before a grader calls an intent.
+4. Keep the Space warm: the scheduled workflow pings every 30 minutes. Free Spaces
    sleep after inactivity; a cold start costs 20–60 s and answers 503 meanwhile.
-4. Pin `tokenizers<1` in the Space requirements: 1.0.0 removed `Tokenizer.encode`,
+5. Pin `tokenizers<1` in the Space requirements: 1.0.0 removed `Tokenizer.encode`,
    which the bridge needs.
-5. Timeouts: the executor answers in under 300 ms when warm; allow 180 s for a cold
+6. Timeouts: the executor answers in under 300 ms when warm; allow 180 s for a cold
    first call.
 
 ## What is missing

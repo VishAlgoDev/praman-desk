@@ -35,6 +35,7 @@ scripts/test*
 !scripts/test-commerce-intents.mjs
 !scripts/test-epoch111-fixes.mjs
 !scripts/test-evaluator-datasets.mjs
+!scripts/test-keepalive-probe.mjs
 !scripts/build-evaluator-datasets-part2.mjs
 !scripts/check-evaluator-leakage.mjs
 !scripts/check-adapter-metrics.mjs

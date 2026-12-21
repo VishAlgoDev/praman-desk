@@ -21,6 +21,34 @@ MAX_TOKENS = 512
 TEXT_KEYS = ("prompt", "text", "question", "input", "content")
 
 
+class LazyTokenizer:
+    """Load a tokenizer once the file appears, without caching an early miss.
+
+    The foundation files are downloaded in the background, so a lookup during boot
+    can find no tokenizer.json. Remembering that miss would leave the Space
+    permanently unable to tokenise, which is the failure this class prevents.
+    """
+
+    def __init__(self, path, loader=None, max_attempts=3):
+        self.path = str(path)
+        self._loader = loader or load_tokenizer
+        self._max_attempts = max_attempts
+        self._obj = None
+        self._attempts = 0
+
+    def get(self):
+        if self._obj is not None:
+            return self._obj
+        import os
+        if not os.path.exists(self.path):
+            return None  # not downloaded yet: retry on the next request
+        if self._attempts >= self._max_attempts:
+            return None
+        self._attempts += 1
+        self._obj = self._loader(self.path)
+        return self._obj
+
+
 def load_tokenizer(path):
     """Load a tokenizer.json, or return None when the dependency is unavailable."""
     try:
