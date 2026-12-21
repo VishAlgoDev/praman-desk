@@ -5819,6 +5819,58 @@ function extractAmountList(text) {
     .filter(n => Number.isFinite(n) && n > 0);
 }
 
+/**
+ * Total a ledger that may carry several entries.
+ *
+ * Taking the last amount (the previous behaviour) reads "600.00 and 400.00" as 400.00,
+ * so a reconciling invoice is reported as a discrepancy. An explicitly labelled total
+ * wins outright, because itemising alongside a total would otherwise be double-counted;
+ * otherwise entries are summed, with credit-note wording subtracting.
+ */
+function sumLedgerAmounts(ledgerStr, fallbackAmounts) {
+  const text = String(ledgerStr || '').trim();
+  const lastFallback = () => (Array.isArray(fallbackAmounts) && fallbackAmounts.length
+    ? fallbackAmounts[fallbackAmounts.length - 1]
+    : NaN);
+  if (!text) return lastFallback();
+
+  // An explicitly labelled total wins outright; itemising beside it would double-count.
+  const totalLabel = text.match(/\b(?:grand\s+total|total|balance\s+due|amount\s+due|net\s+payable)\b[^0-9]{0,15}([0-9][0-9,]*(?:\.[0-9]{1,2})?)/i);
+  if (totalLabel) {
+    const labelled = Number(totalLabel[1].replace(/,/g, ''));
+    if (Number.isFinite(labelled)) return labelled;
+  }
+
+  // Split on separators and on credit wording, so "1000.00 less 50.00" subtracts only
+  // the 50.00 rather than negating the whole line.
+  const CREDIT = /^(?:less|minus|credit(?:\s+note)?|refund|returned|deduct\w*|discount|write-?off|reversal)$/i;
+  const SEPARATOR = /^(?:[,;\n]|and|plus|\+)$/i;
+  const chunks = text.split(/([,;\n]|\band\b|\bplus\b|\+|\bless\b|\bminus\b|\bcredit(?:\s+note)?\b|\brefund\b|\breturned\b|\bdeduct\w*\b|\bdiscount\b|\bwrite-?off\b|\breversal\b)/i);
+  const restatesInvoice = /\binvoice\s*(?:total|amount|value|of)?\s*[:=]?\s*(?:INR|USD|EUR|GBP|\$|\u20ac|\u00a3|\u20b9)?\s*[0-9]/i;
+  const isPayment = /\b(?:paid|payment|received|settled|cleared|transfer|remittance)\b/i;
+
+  let sign = 1;
+  let total = 0;
+  let counted = 0;
+  for (const chunk of chunks) {
+    const piece = chunk.trim();
+    if (!piece) continue;
+    if (CREDIT.test(piece)) { sign = -1; continue; }
+    if (SEPARATOR.test(piece)) continue;
+    // A ledger line restating the invoice total is not a payment towards it.
+    if (restatesInvoice.test(piece) && !isPayment.test(piece)) continue;
+    const values = extractAmountList(piece);
+    for (const value of values) {
+      total += sign * value;
+      counted += 1;
+    }
+    // A credit marker applies to the entry that follows it, not to the whole line.
+    if (values.length) sign = 1;
+  }
+  if (!counted) return lastFallback();
+  return Math.round(total * 100) / 100;
+}
+
 function isPrivateOrReservedIp(ip) {
   if (!ip) return true;
   const clean = String(ip).toLowerCase().trim().split('%')[0];
@@ -10397,7 +10449,7 @@ export async function handleApiRequest(req, res) {
         const structuredInv = parseStrictNumber(merged.invoice_amount ?? merged.invoiceAmount ?? merged.invoice_total ?? merged.invoiceTotal ?? merged.billed_amount ?? merged.billedAmount);
         const structuredLed = parseStrictNumber(merged.po_amount ?? merged.poAmount ?? merged.po_total ?? merged.poTotal ?? merged.ledger_amount ?? merged.ledgerAmount ?? merged.ledger_total ?? merged.ledgerTotal ?? merged.receipt_amount ?? merged.receiptAmount);
         const resolvedInvTotal = invAmounts.length ? invAmounts[invAmounts.length - 1] : (Number.isFinite(structuredInv) ? structuredInv : NaN);
-        const resolvedLedTotal = ledAmounts.length ? ledAmounts[ledAmounts.length - 1] : (Number.isFinite(structuredLed) ? structuredLed : NaN);
+        const resolvedLedTotal = ledAmounts.length ? sumLedgerAmounts(ledgerStr, ledAmounts) : (Number.isFinite(structuredLed) ? structuredLed : NaN);
 
         if (Number.isFinite(resolvedInvTotal) && Number.isFinite(resolvedLedTotal)) {
           const invTotal = resolvedInvTotal;

@@ -1,0 +1,51 @@
+version: "1"
+kind: miner
+slug: praman-invoice-reconcile
+protocol: generic
+name: Praman Invoice Ledger Reconciler
+description: "Reconciles an invoice against its ledger entries, summing multi-entry ledgers and subtracting credit notes, and returns RECONCILED, DISCREPANCY_DETECTED with the amount, or INSUFFICIENT_EVIDENCE. Deterministic and keyless."
+base_url: https://praman-desk-live.vercel.app
+
+auth:
+  type: none
+
+endpoints:
+  - path: /api/miner/invoice-reconcile
+    external_path: /api/miner/invoice-reconcile
+    method: GET
+    intents:
+      - INVOICE_LEDGER_RECONCILE_GENERAL
+    description: "Compares the invoice total with the ledger total; several ledger entries are summed and credit-note wording subtracts. Returns the discrepancy amount in the invoice currency."
+    params:
+      query:
+        optional:
+          - name: invoice
+            type: string
+            description: "Invoice identifier, amount, or payload."
+          - name: ledger
+            type: string
+            description: "Ledger entries; several amounts may be listed and are summed."
+          - name: question
+            type: string
+            description: "Verbatim reconciliation problem text."
+          - name: billedQty
+            type: number
+            description: "Billed quantity, when reconciling on quantity and unit price."
+          - name: acceptedQty
+            type: number
+            description: "Accepted quantity from the receipt."
+          - name: unitPrice
+            type: number
+            description: "Contracted unit price."
+          - name: taxRatePct
+            type: number
+            description: "Tax rate percentage applied to both sides."
+
+semantics:
+  signal_mapping:
+    confidence_field: confidence
+    label_field: verdict
+    reason_field: summary
+    amount_field: discrepancy
+  supported_intents:
+    - INVOICE_LEDGER_RECONCILE_GENERAL

@@ -104,13 +104,23 @@ export function evaluateDocumentEvidence(rawText) {
       const sd = signedOn ? toDate(signedOn[1]) : null;
       if (rd && sd && sd < rd) notes.push(`Signing certificate was revoked on ${revoked[1]}, after the signature date ${signedOn[1]}; the signature is valid only if a trusted timestamp proves signing before revocation.`);
       else fail.push(`Signing certificate is revoked${revoked ? ` (since ${revoked[1]})` : ''}${sd && rd && sd >= rd ? ` and the document was signed afterwards (${signedOn[1]})` : ''}; the signature cannot be trusted.`);
-    } else if (/\bnot\s+revoked\b|ocsp[^.;]*\bgood\b|crl[^.;]*\b(?:clear|not\s+listed)\b/.test(lower)) {
+    } else if (/\bnot\s+revoked\b|\bno\s+revocation\b|\bnot\s+on\s+(?:the\s+)?crl\b|\babsent\s+from\s+(?:the\s+)?(?:current\s+)?crl\b|ocsp[^.;]*\bgood\b|crl[^.;]*\b(?:clear|not\s+listed)\b/.test(lower)) {
       pass.push('Certificate revocation check is clean (OCSP good / not on CRL).');
     }
     if (/\bexpired\b/.test(lower) && /\bcertificate|cert\b/.test(lower) && !/\bnot\s+expired\b/.test(lower)) fail.push(`Signing certificate expired: ${s}`);
     if (/\bself[\s-]?signed\b|\buntrusted\s+(?:root|issuer|ca)\b|\bunknown\s+(?:ca|issuer)\b|chain\s+(?:is\s+)?broken|does\s+not\s+chain/.test(lower)) fail.push(`Certificate chain not trusted: ${s}`);
-    else if (/chains?\s+to\s+[^.;]*\b(?:root|ca)\b|trusted\s+(?:root|ca|issuer)|aatl|eutl|qualified\s+(?:certificate|signature)/.test(lower)) pass.push(`Signature chains to a trusted root: ${s.replace(/^.*?(chains?\s+to|trusted)/i, '$1')}`);
-    if (/\bsignature\s+(?:is\s+)?(?:invalid|broken|fails?|failed)\b|\bsignature\s+verification\s+failed\b/.test(lower)) fail.push(`Signature validation failed: ${s}`);
+    else if (/chains?\s+to\s+[^.;]*\b(?:root|ca|authority|issuer)\b|trusted\s+(?:root|ca|issuer)|aatl|eutl|qualified\s+(?:certificate|signature)/.test(lower)) pass.push(`Signature chains to a trusted root: ${s.replace(/^.*?(chains?\s+to|trusted)/i, '$1')}`);
+    // Digest outcome in prose. Without this a sentence saying "digest does not match"
+    // contributes nothing, so a document whose only other sentence says the signature
+    // verifies was scored Authentic.
+    if (/\b(?:sha-?256|checksum|digest|hash)\b/.test(lower)) {
+      const digestFailed = /\b(?:does\s+not|doesn't|did\s+not|no\s+longer|never)\s+match(?:es)?\b|\bmismatch(?:es|ed)?\b|\b(?:checksum|digest|hash)\s+(?:verification\s+)?(?:failed|failure|invalid|incorrect|wrong|broken)\b|\b(?:failed|fails?|invalid|incorrect|broken)\s+(?:checksum|digest|hash)\b/.test(lower);
+      const digestPassed = /\b(?:sha-?256|checksum|digest|hash)\b[^.;]*?\b(?:matches|match|agrees|consistent|verified|valid|intact|identical)\b/.test(lower);
+      if (digestFailed) fail.push(`Digest/checksum verification failed: ${s}`);
+      else if (digestPassed) pass.push(`Digest/checksum matches: ${s}`);
+    }
+
+    if (/\bsignature\s+(?:verification\s+)?(?:is\s+)?(?:invalid|broken|fails?|failed|failure)\b|\b(?:invalid|forged|failed)\s+signature\b/.test(lower)) fail.push(`Signature validation failed: ${s}`);
     else if (/\bsignature\s+(?:is\s+)?(?:valid|verified|intact)\b|\bsignature\s+verifies\b/.test(lower)) pass.push('Digital signature verifies.');
 
     // 4. Notary.
@@ -136,7 +146,10 @@ export function evaluateDocumentEvidence(rawText) {
   let authentic;
   if (F.length && chainBroken) { verdict = 'Tampered'; authentic = false; }
   else if (F.length) { verdict = 'Forged'; authentic = false; }
-  else if (P.length >= 1 && !notes.some(n => /altered|empty file/.test(n))) { verdict = 'Authentic'; authentic = true; }
+  // Two independent signals, matching the corroboration bar the endpoint documents.
+  // One passing check is not corroboration: it is what let "signature verifies" outweigh
+  // an unclassified "digest does not match".
+  else if (P.length >= 2 && !notes.some(n => /altered|empty file/.test(n))) { verdict = 'Authentic'; authentic = true; }
   else { verdict = 'Inconclusive'; authentic = false; }
   const headline = verdict === 'Tampered'
     ? 'NOT AUTHENTIC: the hash chain is broken, so the record has been tampered with'
