@@ -83,6 +83,38 @@ ok("load_adapter" in scorer_src, "the adapter is loaded in place, not wrapped a 
 trainer_src = (ROOT / "scripts/train-evaluator-lora.py").read_text()
 ok("--adapter '{adapter_dir}'" in trainer_src, "the wrapper passes <run>/adapter to the scorer")
 
+# Margin maths for the base-versus-tuned A/B. The margin is what separates an
+# "it got the answer right" claim from "it separates the pair", and the expansion is
+# the number a Track 2 submission would quote.
+ms = scorer.margin_stats([1.0, 1.0, -1.0])
+ok(ms["n"] == 3 and ms["accuracy"] == 0.6667, "margin stats count wins")
+ok(abs(ms["mean_margin"] - 0.333333) < 1e-5, "margin stats average the differences")
+ok(scorer.margin_stats([])["mean_margin"] is None, "no pairs yields no margin")
+
+ok(scorer.margin_expansion(2.0, 3.0) == 50.0, "expansion is relative to the base margin")
+ok(scorer.margin_expansion(-2.0, 2.0) == 200.0, "a negative base margin still gives a readable sign")
+ok(scorer.margin_expansion(0.0, 5.0) is None, "expansion is undefined when the base margin is zero")
+ok(scorer.margin_expansion(None, 5.0) is None, "expansion is undefined without a base margin")
+ok(scorer.margin_expansion(1.0, 1.0) == 0.0, "no change is zero expansion")
+
+# The A/B must not quote an expansion against a randomly initialised head.
+scorer_src_ab = (ROOT / "scripts/score-evaluator-lora.py").read_text()
+ok("classifier_head_shipped" in scorer_src_ab, "the A/B checks whether the base head is real")
+ok("randomly-initialised" in scorer_src_ab, "the A/B records an untrained base head")
+ok("--ab-base" in scorer_src_ab and "--ood-dir" in scorer_src_ab, "the A/B is a documented flag pair")
+
+# The OOD set exists for all five intents with 60 rows each.
+ood = ROOT / "eval-data/part2-ood"
+for intent in ("PURCHASE_ORDER_VERIFY_GENERAL", "INVOICE_LEDGER_RECONCILE_GENERAL",
+               "CONTRACT_OBLIGATION_AUDIT_GENERAL", "DOCUMENT_AUTHENTICITY_GENERAL",
+               "SANCTIONS_SCREENING_MATCH_GENERAL"):
+    rows = [json.loads(l) for l in (ood / f"{intent}.jsonl").read_text().splitlines() if l.strip()]
+    ok(len(rows) == 60, f"{intent} has 60 OOD rows")
+    ok(all(r["label_kind"] == "preference_pair" for r in rows), f"{intent} OOD rows are preference pairs")
+    ok(all(json.loads(r["chosen"])["verdict"] == r["label"] for r in rows), f"{intent} chosen verdict matches the label")
+    ok(all(json.loads(r["rejected"])["verdict"] != r["label"] for r in rows), f"{intent} rejected verdict differs")
+    ok(b"\r" not in (ood / f"{intent}.jsonl").read_bytes(), f"{intent} OOD file has no carriage return")
+
 # The pin check decides whether the Space can tokenise at all after a redeploy.
 ok(deploy.requirements_has_pin("tokenizers<1\n"), "exact pin is accepted")
 ok(deploy.requirements_has_pin("tokenizers < 1  # bridge needs encode()\n"), "spaced pin with comment is accepted")

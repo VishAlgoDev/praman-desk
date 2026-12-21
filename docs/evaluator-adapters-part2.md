@@ -185,3 +185,40 @@ rewrite them to CRLF and every digest would stop matching.
   these datasets, and none is quoted here.
 - **Registration.** No on-chain registration is performed in this branch and no gas
   is spent.
+
+## Out-of-distribution set and the base-versus-tuned A/B
+
+The in-distribution sets are templated, so a held-out score on them measures template
+recall as much as judgment. `eval-data/part2-ood/` holds 60 hand-written pairs per
+intent whose prompts share no five-word run with the 1,200 templated prompts per intent;
+`scripts/check-ood-datasets.mjs` measures that overlap and flags a copied prompt as a
+control, so the check can fail.
+
+`scripts/score-evaluator-lora.py --ab-base` scores the same OOD pairs twice — the
+foundation as shipped, and the foundation with the delta — and reports accuracy, mean
+margin (`reward(chosen) - reward(rejected)`), the margin delta and the percent expansion.
+Expansion is relative to the absolute base margin, so a negative base margin still gives
+a readable sign.
+
+One caveat is enforced rather than documented: if the foundation checkpoint ships no
+two-class head, transformers initialises one at random and a base margin would be noise.
+`classifier_head_shipped()` detects that and the A/B reports `margin_expansion_pct: null`
+instead of quoting a number against an untrained head.
+
+## Blind grading before registering a one-intent manifest
+
+`scripts/blind-grade-specialists.mjs` sends 16 cases per deterministic intent whose
+correct answer is fixed by arithmetic or by a public sanctions entry, and grades the
+verdict and the key number. It prints which intents clear 85% and are worth an isolated
+manifest. Measured against the live deployment on 2026-12-21:
+
+| intent | verdict accuracy | note |
+| --- | --- | --- |
+| `PURCHASE_ORDER_VERIFY_GENERAL` | 16/16 | discrepancy amounts exact |
+| `SANCTIONS_SCREENING_MATCH_GENERAL` | 16/16 | listed names and invented names both correct |
+| `CONTRACT_OBLIGATION_AUDIT_GENERAL` | 15/16 | MSMED pay-when-paid at 90 days returns Unclear |
+| `INVOICE_LEDGER_RECONCILE_GENERAL` | 12/16 | multi-entry ledgers are not summed (4/4 fail) |
+| `DOCUMENT_AUTHENTICITY_GENERAL` | 11/16 | "digest does not match" is read as Authentic |
+
+The script registers nothing. It only measures, so the decision to ship a manifest is
+made on a number rather than on an endpoint returning 200.

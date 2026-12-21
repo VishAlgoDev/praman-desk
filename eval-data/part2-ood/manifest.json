@@ -1,0 +1,52 @@
+{
+  "dataset": "part2-ood",
+  "intents": {
+    "CONTRACT_OBLIGATION_AUDIT_GENERAL": {
+      "labels": [
+        "BREACH",
+        "COMPLIANT",
+        "INSUFFICIENT_EVIDENCE"
+      ],
+      "rows": 60,
+      "sha256": "3952b69ed0ff87656387d4048fb37d509b5067c289cc10e6a96dd0a0854bd939"
+    },
+    "DOCUMENT_AUTHENTICITY_GENERAL": {
+      "labels": [
+        "AUTHENTIC",
+        "INCONCLUSIVE",
+        "TAMPERED"
+      ],
+      "rows": 60,
+      "sha256": "a6591c62b29e4ab2cbfa1ac21e78b57854a3891bc184c7feaa0be227ee73824b"
+    },
+    "INVOICE_LEDGER_RECONCILE_GENERAL": {
+      "labels": [
+        "DISCREPANCY_DETECTED",
+        "RECONCILED"
+      ],
+      "rows": 60,
+      "sha256": "3b1feb7b44b7142c5d56027432e277c72d3383c3fa6cd2dd9c9a75d63d72847e"
+    },
+    "PURCHASE_ORDER_VERIFY_GENERAL": {
+      "labels": [
+        "DISCREPANCY_DETECTED",
+        "VERIFIED"
+      ],
+      "rows": 60,
+      "sha256": "9538fbd700f27261a5c052e482e180d3301389c45b2d06000dfa4320d6ae3316"
+    },
+    "SANCTIONS_SCREENING_MATCH_GENERAL": {
+      "labels": [
+        "MATCH",
+        "NO_MATCH",
+        "REVIEW_REQUIRED"
+      ],
+      "rows": 60,
+      "sha256": "96cc123b17fe48e94b2d0d35784af3159e0016d76d4d452e4ca352e7f28cbc9a"
+    }
+  },
+  "label_kind": "preference_pair",
+  "provenance": "prompts authored by hand; no template reuse from eval-data/part2",
+  "seed": "ood-20261221",
+  "total_rows": 300
+}
