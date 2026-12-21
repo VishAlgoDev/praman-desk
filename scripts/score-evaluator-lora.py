@@ -70,6 +70,24 @@ def summarize(labels, diffs):
     }
 
 
+def is_lora_param(name):
+    """LoRA matrices are the only parameters the delta trains besides the reward head."""
+    return "lora_" in name.lower()
+
+
+def count_params(named_numels, head_numels):
+    """(trainable, total) for the metrics gate.
+
+    The adapter is loaded frozen, so every parameter has requires_grad False and
+    counting by that flag reports zero — which the gate rejects. Trainable is therefore
+    counted by name: the LoRA matrices plus the reward head that the trainer saves
+    beside them.
+    """
+    total = sum(n for _, n in named_numels)
+    lora = sum(n for name, n in named_numels if is_lora_param(name))
+    return lora + sum(head_numels), total
+
+
 def score_split(model, tok, runtime, rows, path, hp):
     """Evaluate one split and return accuracy, per-label accuracy and the diffs."""
     import torch
@@ -110,10 +128,16 @@ def load_model(runtime, base_model, adapter_dir, hp):
 
     model, tok = runtime.build_model(str(base_model), hp)
     adapter_dir = Path(adapter_dir)
+    # build_model already wrapped the base in a PeftModel, so load the trained weights
+    # into that adapter in place. PeftModel.from_pretrained would wrap it a second time
+    # and count the base model twice.
     try:
-        from peft import PeftModel
+        if hasattr(model, "load_adapter"):
+            model.load_adapter(str(adapter_dir), adapter_name="default", is_trainable=False)
+        else:
+            from peft import PeftModel
 
-        model = PeftModel.from_pretrained(model, str(adapter_dir), is_trainable=False)
+            model = PeftModel.from_pretrained(model, str(adapter_dir), is_trainable=False)
     except Exception as exc:
         raise SystemExit(
             f"could not load the LoRA adapter from {adapter_dir}: {exc}\n"
@@ -139,7 +163,8 @@ def load_model(runtime, base_model, adapter_dir, hp):
         if "bias" in state and head.bias is not None:
             head.bias.copy_(state["bias"].to(head.bias.dtype))
     model.eval()
-    return model, tok
+    head_numels = [v.numel() for v in state.values()]
+    return model, tok, head_numels
 
 
 def main():
@@ -177,7 +202,7 @@ def main():
     hp.lora_alpha = args.lora_alpha
 
     base_model = Path(getattr(runtime, "TRAINING_BASE_DIR", baseline / "foundation"))
-    model, tok = load_model(runtime, base_model, args.adapter, hp)
+    model, tok, head_numels = load_model(runtime, base_model, args.adapter, hp)
 
     data = Path(args.data_dir) / args.intent
     out = {"intent": args.intent, "adapter": str(Path(args.adapter).resolve())}
@@ -194,8 +219,15 @@ def main():
               f"({', '.join(f'{k} {v}' for k, v in result['per_label_accuracy'].items())})", file=sys.stderr)
 
     out["per_label_accuracy"] = out["test_per_label_accuracy"]
-    out["trainable_params"] = sum(p.numel() for p in model.parameters() if p.requires_grad)
-    out["total_params"] = sum(p.numel() for p in model.parameters())
+    named = [(name, p.numel()) for name, p in model.named_parameters()]
+    out["trainable_params"], out["total_params"] = count_params(named, head_numels)
+    if not out["trainable_params"]:
+        raise SystemExit(
+            "computed 0 trainable parameters, so the metrics gate would reject this run.\n"
+            f"  adapter: {args.adapter}\n"
+            "  expected lora_* tensors plus the reward head; check that the adapter directory "
+            "is the one the trainer wrote (run/adapter), not an empty or partial export."
+        )
     if out["test_accuracy"] is None:
         raise SystemExit("the sealed test split scored nothing; check that test.jsonl is not empty")
 

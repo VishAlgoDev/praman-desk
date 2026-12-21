@@ -46,6 +46,43 @@ ok(tie["accuracy"] == 0.0, "a zero difference is not a win")
 empty = scorer.summarize([], [])
 ok(empty["accuracy"] is None and empty["per_label_accuracy"] == {}, "no pairs yields no accuracy, not zero")
 
+# Trainable parameters are counted by name, not by requires_grad: the adapter is
+# loaded frozen, so requires_grad is False everywhere and counting it reported zero,
+# which made the metrics gate fail after a real training run.
+named = [
+    ("base_model.model.deberta.encoder.layer.0.attention.self.query_proj.lora_A.default.weight", 8 * 1024),
+    ("base_model.model.deberta.encoder.layer.0.attention.self.query_proj.lora_B.default.weight", 8 * 1024),
+    ("base_model.model.deberta.encoder.layer.0.attention.self.value_proj.lora_A.default.weight", 8 * 1024),
+    ("base_model.model.deberta.encoder.layer.0.attention.self.value_proj.lora_B.default.weight", 8 * 1024),
+    ("base_model.model.deberta.embeddings.word_embeddings.weight", 50_000_000),
+]
+trainable, total = scorer.count_params(named, [2048, 2])
+ok(trainable == 32_768 + 2050, "trainable counts LoRA matrices plus the reward head")
+ok(total == sum(n for _, n in named), "total counts every parameter")
+ok(trainable > 0, "trainable is non-zero even though the adapter is frozen")
+ok(trainable / total < 0.05, "a frozen-loaded LoRA still passes the gate's 5% ratio")
+ok(scorer.count_params([("base.weight", 100)], [])[0] == 0, "a model with no LoRA counts zero trainable")
+
+# Deberta-v3-large, r=8 on query_proj and value_proj across 24 layers: the share the
+# gate will see after a real run.
+real_lora = 24 * 2 * 2 * 8 * 1024
+real_total = 435_000_000 + real_lora + 2050
+ok(0 < real_lora / real_total < 0.05, f"real LoRA share is {100 * real_lora / real_total:.3f}%, inside the gate")
+ok(scorer.is_lora_param("base_model.model.classifier.modules_to_save.default.weight") is False, "the head is not counted as LoRA")
+
+# The bug was a counting method, so guard the method itself.
+scorer_src = (ROOT / "scripts/score-evaluator-lora.py").read_text()
+ok("if p.requires_grad)" not in scorer_src, "the scorer does not count trainable parameters by requires_grad")
+ok("computed 0 trainable parameters" in scorer_src, "the scorer refuses to emit a zero trainable count")
+ok("reward_head.pt" in scorer_src, "the scorer loads the reward head the trainer saves")
+ok("run/adapter" in scorer_src, "the error message names the adapter directory the trainer writes")
+ok("load_adapter" in scorer_src, "the adapter is loaded in place, not wrapped a second time")
+
+# The trainer writes reward_head.pt inside <run>/adapter, which is where the scorer
+# looks; assert the wrapper points the scorer at that directory.
+trainer_src = (ROOT / "scripts/train-evaluator-lora.py").read_text()
+ok("--adapter '{adapter_dir}'" in trainer_src, "the wrapper passes <run>/adapter to the scorer")
+
 # The pin check decides whether the Space can tokenise at all after a redeploy.
 ok(deploy.requirements_has_pin("tokenizers<1\n"), "exact pin is accepted")
 ok(deploy.requirements_has_pin("tokenizers < 1  # bridge needs encode()\n"), "spaced pin with comment is accepted")
