@@ -133,7 +133,11 @@ export async function enrichB2BIdentity(params = {}, { lookupCorporateRegistry }
 
   const domain = (explicitDomain || emailMatch?.[1] || domainMatch?.[1] || '').toLowerCase() || null;
   const domainRoot = domain ? domain.split('.')[0] : null;
-  const companyQuery = explicitCompany || domainRoot || promptText.replace(/^(?:enrich|lookup|find|verify)\s+/i, '').split(/[:,]/)[0].trim();
+  // "Enrich the B2B identity of Schaeffler AG" — the company follows "of/for", not
+  // the whole sentence, which the registry would reject.
+  const proseCompany = promptText.match(/\b(?:identity|profile|record|details|registration)\s+(?:of|for)\s+([\p{L}][\p{L}0-9&.'-]*(?:\s+[\p{L}][\p{L}0-9&.'-]*){0,4})/iu)?.[1]
+    || promptText.match(/\b(?:enrich|lookup|look\s+up|verify|find)\s+(?:the\s+)?(?:b2b\s+)?(?:identity\s+)?(?:of\s+|for\s+)?([\p{L}][\p{L}0-9&.'-]*(?:\s+[\p{L}][\p{L}0-9&.'-]*){0,4})/iu)?.[1];
+  const companyQuery = explicitCompany || proseCompany || domainRoot || promptText.replace(/^(?:enrich|lookup|find|verify)\s+/i, '').split(/[:,]/)[0].trim();
 
   if (!domain && !companyQuery) {
     const summary = 'Insufficient parameters: provide a business domain, work email, brand, or company name for B2B enrichment.';

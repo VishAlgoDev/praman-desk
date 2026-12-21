@@ -61,6 +61,10 @@ function sha256Seal(obj) {
 function extractHostname(raw) {
   const s = cleanStr(raw);
   if (!s) return '';
+  // Prose ("verify the TLS certificate for github.com") carries the host inside a
+  // sentence; take the first host-shaped token instead of treating the sentence as one.
+  const hostToken = s.match(/\b(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}\b/i);
+  if (hostToken && !/^https?:\/\//i.test(s)) return hostToken[0].toLowerCase();
   try {
     const withProto = /^https?:\/\//i.test(s) ? s : `https://${s}`;
     const u = new URL(withProto);
@@ -351,7 +355,11 @@ export async function scanUrlVerdict(params = {}, { checkFakeWatchDomain } = {})
 // 2. THREAT_INTELLIGENCE_INDICATOR
 // ----------------------------------------------------------------------------
 export async function checkThreatIndicator(params = {}, { screenSanctions, checkFakeWatchDomain, maliciousDrainers } = {}) {
-  const raw = cleanStr(params.indicator || params.target || params.query || params.prompt || params.subject);
+  const supplied = cleanStr(params.indicator || params.target || params.query || params.prompt || params.question || params.subject);
+  // "Check whether 185.220.101.45 is a known malicious indicator" — the indicator is
+  // a token inside the sentence, not the sentence itself.
+  const tokenMatch = supplied.match(/\bCVE-\d{4}-\d{4,}\b|\b(?:\d{1,3}\.){3}\d{1,3}\b|\b0x[a-fA-F0-9]{40,64}\b|\b[a-f0-9]{32,64}\b|\b(?:[a-z0-9-]+\.)+[a-z]{2,24}\b/i);
+  const raw = cleanStr(tokenMatch ? tokenMatch[0] : supplied);
   if (!raw) {
     return {
       ok: false,
@@ -461,7 +469,7 @@ export async function checkThreatIndicator(params = {}, { screenSanctions, check
 // 3. TRANSACTION_RISK_GENERAL
 // ----------------------------------------------------------------------------
 export async function assessTransactionRisk(params = {}, { lookupOnchainTx, screenSanctions, scoreFraudRisk, checkFakeWatchDomain } = {}) {
-  const rawTx = cleanStr(params.transaction || params.tx || params.tx_hash || params.query || params.prompt || params.subject);
+  const rawTx = cleanStr(params.transaction || params.tx || params.tx_hash || params.query || params.prompt || params.question || params.subject);
   if (!rawTx) {
     return {
       ok: false,

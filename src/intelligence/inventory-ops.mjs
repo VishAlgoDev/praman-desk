@@ -195,7 +195,10 @@ export function runSkuInStock(params = {}) {
     intent: 'SKU_IN_STOCK',
     as_of: new Date(now).toISOString(),
     results,
-    summary: {
+    // summary is the human-facing string the response contract promises; the counts
+    // live beside it, so callers never receive "[object Object]" as an answer.
+    summary: `${known.filter((r) => r.in_stock).length} in stock, ${known.filter((r) => !r.in_stock).length} out of stock and ${results.length - known.length} unknown across ${results.length} supplied record(s).`,
+    counts: {
       in_stock: known.filter((r) => r.in_stock).length,
       out_of_stock: known.filter((r) => !r.in_stock).length,
       unknown: results.length - known.length,

@@ -1,0 +1,75 @@
+version: "1"
+kind: miner
+slug: praman-logistics-edi
+protocol: generic
+name: Praman Logistics & EDI Desk
+description: "Carrier delivery-window adherence, freight rate and ETA estimation, and return-policy eligibility over verbatim shipment prose. Deterministic, keyless, and explicit when a window or a date is missing."
+base_url: https://praman-desk-live.vercel.app
+
+auth:
+  type: none
+
+endpoints:
+  - path: /api/miner/delivery-window
+    external_path: /api/miner/delivery-window
+    method: GET
+    intents:
+      - DELIVERY_WINDOW_VERIFY_GENERAL
+    description: "Parses the appointment window and the delivery timestamp, then reports whether the delivery landed inside the window and by how many minutes it missed."
+    params:
+      query:
+        optional:
+          - name: question
+            type: string
+            description: "Verbatim shipment sentence with the window, carrier and delivery time."
+  - path: /api/miner/ship-rate
+    external_path: /api/miner/ship-rate
+    method: GET
+    intents:
+      - SHIP_RATE_ETA_GENERAL
+    description: "Estimates freight rate and transit time from weight, origin, destination and mode, naming the carrier tier the figure comes from."
+    params:
+      query:
+        optional:
+          - name: question
+            type: string
+            description: "Verbatim shipment request with weight, origin, destination and mode."
+  - path: /api/miner/return-policy
+    external_path: /api/miner/return-policy
+    method: GET
+    intents:
+      - RETURN_POLICY_VERIFY_GENERAL
+    description: "Counts the days between purchase and return against the stated policy window and reports eligibility, or names the missing date."
+    params:
+      query:
+        optional:
+          - name: question
+            type: string
+            description: "Verbatim question with purchase date, return date and policy window."
+  - path: /api/miner/warehouse-inventory
+    external_path: /api/miner/warehouse-inventory
+    method: GET
+    intents:
+      - WAREHOUSE_INVENTORY
+    description: "Computes days of cover and stockout risk per SKU and location from supplied stock records, and names the missing inputs when a record cannot support a verdict."
+    params:
+      query:
+        optional:
+          - name: records
+            type: string
+            description: "JSON array of {sku, location, on_hand, weekly_demand}."
+          - name: horizon_weeks
+            type: number
+            description: "Cover horizon in weeks, default 4."
+  - path: /api/miner/sku-in-stock
+    external_path: /api/miner/sku-in-stock
+    method: GET
+    intents:
+      - SKU_IN_STOCK
+    description: "Reports in stock, out of stock or unknown per SKU from supplied records, and treats a stale record as unknown rather than asserting a status."
+    params:
+      query:
+        optional:
+          - name: records
+            type: string
+            description: "JSON array of {sku, location, on_hand} or an explicit in_stock flag."
