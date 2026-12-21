@@ -1,0 +1,36 @@
+version: "1"
+kind: miner
+slug: praman-ssl-verify
+protocol: generic
+name: Praman TLS Certificate Inspector
+description: "Inspects the certificate a host presents on port 443 and states its condition: VALID, EXPIRED, SELF_SIGNED, INVALID (untrusted chain, wrong host, revoked) or ERROR (no connection). certificate_valid and status are kept for callers that read them."
+base_url: https://praman-desk-live.vercel.app
+
+auth:
+  type: none
+
+endpoints:
+  - path: /api/miner/ssl-verify
+    external_path: /api/miner/ssl-verify
+    method: GET
+    intents:
+      - SSL_VERIFICATION_CERT
+    description: "Returns verdict with the certificate condition, plus issuer, subject, valid_from, valid_to, days_remaining and authorization_error."
+    params:
+      query:
+        optional:
+          - name: host
+            type: string
+            description: "Hostname to inspect on port 443."
+          - name: question
+            type: string
+            description: "Question naming the host; the hostname is taken from it when host is absent."
+
+semantics:
+  signal_mapping:
+    confidence_field: confidence
+    label_field: verdict
+    reason_field: summary
+    valid_field: certificate_valid
+  supported_intents:
+    - SSL_VERIFICATION_CERT

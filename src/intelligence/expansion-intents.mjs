@@ -563,12 +563,27 @@ export async function assessTransactionRisk(params = {}, { lookupOnchainTx, scre
 // ----------------------------------------------------------------------------
 // 4. SSL_VERIFICATION_CERT (Deterministic Node TLS handshake)
 // ----------------------------------------------------------------------------
+/**
+ * Name the certificate's own condition. `ok` on the response means the inspection ran,
+ * which is true for an expired certificate too, so it cannot stand in for validity.
+ */
+export function classifySslCertificate({ certificateValid, authError, validTo, now = Date.now() } = {}) {
+  if (certificateValid) return 'VALID';
+  if (validTo && now > new Date(validTo).getTime()) return 'EXPIRED';
+  if (/CERT_HAS_EXPIRED/i.test(authError || '')) return 'EXPIRED';
+  // SELF_SIGNED_CERT_IN_CHAIN means an untrusted root signed it, not that the leaf
+  // signed itself, so only the depth-zero error is genuinely self-signed.
+  if (/^(?:DEPTH_ZERO_SELF_SIGNED_CERT|SELF_SIGNED_CERT)$/.test(authError || '')) return 'SELF_SIGNED';
+  return 'INVALID';
+}
+
 export async function verifySslCertificate(params = {}) {
   const host = extractHostname(params.host || params.domain || params.url || params.query || params.question || params.prompt);
   if (!host) {
     return {
       ok: false,
       intent: 'SSL_VERIFICATION_CERT',
+      verdict: 'ERROR',
       certificate_valid: false,
       host: '',
       summary: 'No hostname provided for TLS/SSL inspection.',
@@ -605,6 +620,10 @@ export async function verifySslCertificate(params = {}) {
           const certificateValid = Boolean(cert && cert.subject && authorized && inWindow);
           const issuerCn = cert?.issuer?.CN || cert?.issuer?.O || 'Unknown CA';
           const proto = socket.getProtocol() || 'TLS';
+          // ok means "the inspection ran", which is true for an expired certificate too.
+          // verdict states the certificate's own condition so a caller or manifest does
+          // not read a successful handshake as a valid certificate.
+          const sslVerdict = classifySslCertificate({ certificateValid, authError, validTo, now });
           const summary = certificateValid
             ? `SSL/TLS VALID: ${host} presents a trusted ${proto} certificate issued by ${issuerCn} (${daysRemaining} days remaining, expires ${validTo?.toISOString().slice(0, 10)}).`
             : `SSL/TLS INVALID: ${host} failed certificate trust verification (${authError || 'expired or missing peer cert'}).`;
@@ -612,6 +631,7 @@ export async function verifySslCertificate(params = {}) {
           done({
             ok: true,
             intent: 'SSL_VERIFICATION_CERT',
+            verdict: sslVerdict,
             host,
             certificate_valid: certificateValid,
             authorized,
@@ -633,6 +653,7 @@ export async function verifySslCertificate(params = {}) {
           done({
             ok: false,
             intent: 'SSL_VERIFICATION_CERT',
+            verdict: 'ERROR',
             host,
             certificate_valid: false,
             error: err.message,
@@ -647,6 +668,7 @@ export async function verifySslCertificate(params = {}) {
         done({
           ok: false,
           intent: 'SSL_VERIFICATION_CERT',
+          verdict: 'ERROR',
           host,
           certificate_valid: false,
           error: 'TLS handshake timeout',
@@ -659,6 +681,7 @@ export async function verifySslCertificate(params = {}) {
         done({
           ok: false,
           intent: 'SSL_VERIFICATION_CERT',
+          verdict: 'ERROR',
           host,
           certificate_valid: false,
           error: err.message,
@@ -671,6 +694,7 @@ export async function verifySslCertificate(params = {}) {
       done({
         ok: false,
         intent: 'SSL_VERIFICATION_CERT',
+        verdict: 'ERROR',
         host,
         certificate_valid: false,
         error: err.message,

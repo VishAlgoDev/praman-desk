@@ -84,10 +84,14 @@ const ISOLATED_EXPECTED = {
   'praman-contract-audit.yaml': ['CONTRACT_OBLIGATION_AUDIT_GENERAL', '/api/miner/contract-obligation'],
   'praman-invoice-reconcile.yaml': ['INVOICE_LEDGER_RECONCILE_GENERAL', '/api/miner/invoice-reconcile'],
   'praman-doc-authenticity.yaml': ['DOCUMENT_AUTHENTICITY_GENERAL', '/api/miner/doc-authenticity'],
+  'praman-cve-lookup.yaml': ['CVE_LOOKUP_CVSS', '/api/miner/cve-lookup'],
+  'praman-corporate-registry.yaml': ['CORPORATE_REGISTRY_LOOKUP_GENERAL', '/api/miner/corporate-registry'],
+  'praman-ssl-verify.yaml': ['SSL_VERIFICATION_CERT', '/api/miner/ssl-verify'],
+  'praman-sla-compliance.yaml': ['SLA_COMPLIANCE_GENERAL', '/api/miner/sla-compliance'],
 };
 
 const isolatedFiles = readdirSync(ISOLATED_DIR).filter((f) => f.endsWith('.yaml')).sort();
-record(isolatedFiles.length === 5, 'five isolated manifests are present', isolatedFiles.join(', '));
+record(isolatedFiles.length === 9, 'nine isolated manifests are present', isolatedFiles.join(', '));
 
 const isolatedIntents = new Set();
 for (const file of isolatedFiles) {
@@ -104,7 +108,7 @@ for (const file of isolatedFiles) {
   }
 
   const expected = ISOLATED_EXPECTED[file];
-  record(Boolean(expected), `isolated ${file} is one of the five expected files`);
+  record(Boolean(expected), `isolated ${file} is one of the nine expected files`);
 
   record(doc?.version === '1' && doc?.kind === 'miner', `isolated ${file} declares version 1 and kind miner`);
   record(doc?.auth?.type === 'none', `isolated ${file} declares auth.type none`, String(doc?.auth?.type));
@@ -134,7 +138,7 @@ for (const file of isolatedFiles) {
     record(claimed.has(epIntents[0]), `${epIntents[0]} also appears in a bundle manifest`);
   }
 }
-record(isolatedIntents.size === 5, 'the isolated set covers five distinct intents', `${isolatedIntents.size}`);
+record(isolatedIntents.size === 9, 'the isolated set covers nine distinct intents', `${isolatedIntents.size}`);
 
 
 if (LIVE) {
