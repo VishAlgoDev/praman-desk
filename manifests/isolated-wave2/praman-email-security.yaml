@@ -1,0 +1,37 @@
+version: "1"
+kind: miner
+slug: praman-email-security
+protocol: generic
+name: Praman Email Authentication Audit
+description: "Audits SPF, DMARC, DKIM and MX for a domain and returns BASELINE_OK, PARTIAL_HARDENING_NEEDED or HARDENING_NEEDED. A domain that does not exist returns DOMAIN_NOT_FOUND, because there is nothing to harden."
+base_url: https://praman-desk-live.vercel.app
+
+auth:
+  type: none
+
+endpoints:
+  - path: /api/miner/email-security
+    external_path: /api/miner/email-security
+    method: GET
+    intents:
+      - EMAIL_SECURITY_GENERAL
+    description: "Audits SPF, DMARC, DKIM and MX for a domain and returns BASELINE_OK, PARTIAL_HARDENING_NEEDED or HARDENING_NEEDED. A domain that does not exist returns DOMAIN_NOT_FOUND, because there is nothing to harden."
+    params:
+      query:
+        optional:
+          - name: domain
+            type: string
+            intents: [EMAIL_SECURITY_GENERAL]
+            description: "Domain to audit, for example gmail.com."
+          - name: email
+            type: string
+            intents: [EMAIL_SECURITY_GENERAL]
+            description: "Optional address; its domain is used when domain is omitted."
+
+semantics:
+  signal_mapping:
+    confidence_field: confidence
+    label_field: verdict
+    reason_field: summary
+  supported_intents:
+    - EMAIL_SECURITY_GENERAL

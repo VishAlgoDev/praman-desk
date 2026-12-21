@@ -95,6 +95,12 @@
   th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--line-soft); vertical-align: top; }
   th { font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-faint); font-weight: 600; }
   td.n { text-align: right; font-variant-numeric: tabular-nums; }
+  #sharedOut table { table-layout: fixed; width: 100%; }
+  #sharedOut td, #sharedOut th { overflow-wrap: anywhere; }
+  #sharedOut td:nth-child(1) { width: 20%; }
+  #sharedOut td:nth-child(2) { width: 20%; }
+  #sharedOut td:nth-child(3) { width: 15%; }
+  #sharedOut td:nth-child(4) { width: 22%; }
   .badge {
     display: inline-block; font-size: 9.5px; letter-spacing: .1em; text-transform: uppercase;
     padding: 2px 6px; border: 1px solid var(--line); border-radius: 2px; color: var(--ink-dim);
@@ -210,12 +216,32 @@
           <div class="maplabel">Schematic outline, not to scale. Markers appear only where a returned item states a location.</div>
         </div>
         <div id="mapNote" class="empty">No location is asserted for this result.</div>
+        <div id="mapLegend" class="small muted"></div>
       </div>
       <div class="card">
         <h2>Follow the money</h2>
         <div id="moneyOut" class="empty">No market figure until a listed ticker is returned live.</div>
         <h2 style="margin-top:16px">SOCI context</h2>
         <div id="sociOut" class="empty">Run a brief with a reference entity to read its statutory mapping.</div>
+      </div>
+    </div>
+
+    <div class="grid g2" style="margin-top:14px">
+      <div class="card">
+        <h2>Shared infrastructure matrix</h2>
+        <div class="row">
+          <button class="act" id="runShared">Resolve reference estate</button>
+          <span class="lat">live DNS, MX, NS and TLS across six domains</span>
+        </div>
+        <div id="sharedOut" class="empty">No sharing is claimed until live DNS returns. Sharing is never treated as causation.</div>
+      </div>
+      <div class="card">
+        <h2>Assurance adjudication <span class="badge b-SIMULATED_DETONATE">simulated</span></h2>
+        <div class="row">
+          <button class="act" id="runAssure">Adjudicate SLA claims</button>
+          <span class="lat">telemetry is simulated, not measured</span>
+        </div>
+        <div id="assureOut" class="empty">Runs the Statseeker-compatible adjudicator over simulated telemetry. Every figure it returns is modelled.</div>
       </div>
     </div>
   </section>
@@ -344,6 +370,64 @@
     });
   }
   function badge(c) { return '<span class="badge b-' + esc(c || 'UNKNOWN') + '">' + esc(c || 'UNKNOWN') + '</span>'; }
+
+  // The outline is schematic, so this is a linear fit to it, not a geographic projection.
+  // It is used only to place markers whose coordinates the API returned.
+  function project(lat, lon) {
+    return [92 + (Number(lon) - 112) * 6.0, 62 + (-10 - Number(lat)) * 5.47];
+  }
+  function plotEstate(entities, arcs, highlight) {
+    var dots = el('mapDots');
+    var pts = [];
+    var svg = '';
+    (entities || []).forEach(function (e) {
+      if (!e.hq || !e.hq.on_au_map) return;
+      var xy = project(e.hq.lat, e.hq.lon);
+      pts.push({ name: e.name, x: xy[0], y: xy[1], city: e.hq.city || '' });
+    });
+    // Entities in the same city would stack labels on one pixel, so co-located markers
+    // are drawn once with the names grouped.
+    var cities = {};
+    pts.forEach(function (p) {
+      var key = p.x.toFixed(0) + ':' + p.y.toFixed(0);
+      if (!cities[key]) cities[key] = { x: p.x, y: p.y, names: [], city: p.city };
+      cities[key].names.push(p.name);
+    });
+    var byName = {};
+    Object.keys(cities).forEach(function (k) { cities[k].names.forEach(function (n) { byName[n] = cities[k]; }); });
+    (arcs || []).forEach(function (a) {
+      var f = byName[a.from], t = byName[a.to];
+      if (!f || !t) return;
+      if (f.x === t.x && f.y === t.y) return;
+      svg += '<path d="M' + f.x.toFixed(1) + ' ' + f.y.toFixed(1) + ' Q ' + ((f.x + t.x) / 2).toFixed(1) + ' ' + (Math.min(f.y, t.y) - 26).toFixed(1) + ' ' + t.x.toFixed(1) + ' ' + t.y.toFixed(1) +
+        '" fill="none" stroke="#4a6b57" stroke-width="1" stroke-dasharray="3 3" opacity="0.75"/>';
+    });
+    // Dots are numbered and explained in a legend: labels placed on a schematic outline
+    // collide as soon as two organisations sit in the same corner of the country.
+    var legend = [];
+    Object.keys(cities).forEach(function (k, i) {
+      var c = cities[k];
+      var on = !highlight || c.names.indexOf(highlight) >= 0;
+      legend.push({ n: i + 1, names: c.names, city: (byName[c.names[0]] || {}).city || '' });
+      svg += '<circle cx="' + c.x.toFixed(1) + '" cy="' + c.y.toFixed(1) + '" r="' + (on ? 4.6 : 3.2) + '" fill="' + (on ? '#d98324' : '#6f7688') + '" opacity="' + (on ? 0.95 : 0.6) + '"/>';
+      svg += '<text x="' + c.x.toFixed(1) + '" y="' + (c.y - 7).toFixed(1) + '" fill="#c9cbd4" font-size="8" text-anchor="middle">' + (i + 1) + '</text>';
+    });
+    dots.innerHTML = svg;
+    el('mapLegend').innerHTML = legend.map(function (l) {
+      return '<div>' + l.n + '. ' + esc(l.names.join(', ')) + (l.city ? ' &middot; ' + esc(l.city) : '') + '</div>';
+    }).join('');
+    var off = (entities || []).filter(function (e) { return e.hq && !e.hq.on_au_map; });
+    el('mapNote').className = 'small muted';
+    el('mapNote').innerHTML = pts.length
+      ? pts.length + ' marker(s) placed at public HQ city coordinates (approximate, city-level; not a claim about affected sites).' +
+        (off.length ? ' Not on this map: ' + off.map(function (e) { return esc(e.name) + ' (' + esc(e.hq.city) + ')'; }).join(', ') + '.' : '')
+      : 'No location is asserted for this result.';
+  }
+  var estateCache = null;
+  async function ensureEstate() {
+    if (!estateCache) estateCache = await call('/api/cascade/shared-infra', {});
+    return estateCache.body;
+  }
   function ms(t) { return t.toFixed(0) + ' ms'; }
 
   async function call(path, params, method) {
@@ -442,9 +526,16 @@
         ' <span class="lat">' + esc(b.verdict) + ' &middot; confidence ' + esc(b.confidence) + ' &middot; ' + ms(r.elapsed) + '</span></div>' +
         '<button class="act" data-prov="/api/miner/cyber-incident-brief">Provenance</button></div>';
       html += '<p class="small dim">' + esc(b.summary) + '</p>';
-      html += '<dl class="kv"><dt>what happened</dt><dd>' + esc(b.what_happened.value == null ? 'UNKNOWN &mdash; ' + (b.what_happened.reason || '') : b.what_happened.value) + '</dd>' +
-        '<dt>affected services</dt><dd>' + esc(b.affected_services.value == null ? 'UNKNOWN &mdash; ' + b.affected_services.reason : b.affected_services.value) + '</dd>' +
-        '<dt>recovery status</dt><dd>' + esc(b.recovery_status.value == null ? 'UNKNOWN &mdash; ' + b.recovery_status.reason : b.recovery_status.value) + '</dd>' +
+      // A hundred headlines in one cell is unreadable, so the cell states the count and
+      // shows the newest few; the full attributed list is the Sources block below.
+      var wh = b.what_happened.value;
+      if (wh != null && b.sources && b.sources.length > 3) {
+        wh = b.sources.slice(0, 3).map(function (x) { return x.title; }).join(' | ') + ' (+' + (b.sources.length - 3) + ' more in Sources)';
+      }
+      var EM = '\u2014 ';
+      html += '<dl class="kv"><dt>what happened</dt><dd>' + esc(wh == null ? 'UNKNOWN ' + EM + (b.what_happened.reason || '') : wh) + '</dd>' +
+        '<dt>affected services</dt><dd>' + esc(b.affected_services.value == null ? 'UNKNOWN ' + EM + b.affected_services.reason : b.affected_services.value) + '</dd>' +
+        '<dt>recovery status</dt><dd>' + esc(b.recovery_status.value == null ? 'UNKNOWN ' + EM + b.recovery_status.reason : b.recovery_status.value) + '</dd>' +
         '<dt>as_of</dt><dd class="mono">' + esc(b.as_of) + '</dd></dl>';
       if (b.sources && b.sources.length) {
         html += '<h3>Sources (' + b.sources.length + ')</h3>';
@@ -455,6 +546,31 @@
         }).join('');
       } else {
         html += '<div class="empty">No dated public item was returned, so nothing is asserted about this entity.</div>';
+      }
+      if (b.advisories) {
+        var ad = b.advisories;
+        html += '<h3>Advisory signal ' + badge(ad.verdict === 'ADVISORY_MATCH' ? 'CONFIRMED_FACT' : 'UNKNOWN') + '</h3>';
+        html += '<p class="small dim">' + esc(ad.verdict) + ' &middot; ' +
+          (ad.catalog && ad.catalog.entries
+            ? 'CISA KEV catalogue: ' + esc(String(ad.catalog.entries)) + ' entries, released ' + esc((ad.catalog.date_released || '').slice(0, 10))
+            : 'KEV catalogue unavailable: ' + esc((ad.catalog && ad.catalog.reason) || 'no response')) + '</p>';
+        if (ad.kev_matches && ad.kev_matches.length) {
+          html += '<table><thead><tr><th>CVE</th><th>Vendor / product</th><th class="n">Added</th><th class="n">Due</th><th>Ransomware</th></tr></thead><tbody>';
+          html += ad.kev_matches.map(function (k) {
+            return '<tr><td class="mono">' + esc(k.cve_id) + '</td><td>' + esc((k.vendor_project || '') + ' / ' + (k.product || '')) +
+              '</td><td class="n">' + esc((k.date_added || '').slice(0, 10)) + '</td><td class="n">' + esc((k.due_date || '').slice(0, 10)) +
+              '</td><td>' + esc(k.known_ransomware_use || '-') + '</td></tr>';
+          }).join('');
+          html += '</tbody></table>';
+          html += '<p class="small muted">Matched on vendor and product tokens. ' + esc(ad.does_not_establish) + '.</p>';
+        } else {
+          html += '<p class="small muted">No KEV entry matched this organisation\'s name or products. ' + esc(ad.does_not_establish) + '.</p>';
+        }
+        if (ad.cve_lookups && ad.cve_lookups.length) {
+          html += '<p class="small mono">' + ad.cve_lookups.map(function (c) {
+            return esc(c.cve_id) + ' CVSS ' + esc(String(c.cvss == null ? 'UNKNOWN' : c.cvss)) + (c.in_kev ? ' (in KEV)' : '');
+          }).join(' &middot; ') + '</p>';
+        }
       }
       out.innerHTML = html;
       el('moneyOut').className = '';
@@ -473,6 +589,11 @@
       Array.prototype.forEach.call(out.querySelectorAll('[data-prov]'), function (btn) {
         btn.addEventListener('click', function () { openProvenance(btn.getAttribute('data-prov')); });
       });
+      // Place the entity only when the estate endpoint returned coordinates for it.
+      try {
+        var est = await ensureEstate();
+        plotEstate(est.entities, est.arcs, b.entity);
+      } catch (e2) { /* the map stays empty rather than inventing a position */ }
     } catch (e) {
       out.innerHTML = '<div class="err">' + esc(e.message) + '</div>';
     }
@@ -508,6 +629,93 @@
     }
   });
 
+  // shared infrastructure matrix
+  el('runShared').addEventListener('click', async function () {
+    var out = el('sharedOut');
+    out.className = '';
+    out.innerHTML = '<div class="empty">Resolving DNS, MX, NS and TLS for six domains&hellip;</div>';
+    try {
+      var r = await call('/api/cascade/shared-infra', {});
+      var d = r.body;
+      if (!d.ok) throw new Error(d.error || 'estate unresolved');
+      estateCache = r;
+      var html = '<div class="row" style="justify-content:space-between"><div><strong>' + esc(d.verdict) + '</strong> ' + badge(d.epistemic_class) +
+        ' <span class="lat">' + ms(r.elapsed) + '</span></div><button class="act" data-prov="/api/cascade/shared-infra">Provenance</button></div>';
+      html += '<p class="small dim">' + esc(d.summary) + '</p>';
+      html += '<table><thead><tr><th>Entity</th><th>Domain</th><th>Provider</th><th>Nameservers</th><th>Mail</th></tr></thead><tbody>';
+      html += d.entities.map(function (e) {
+        return '<tr><td>' + esc(e.name) + '</td><td class="mono">' + esc(e.domain) + '</td><td>' + esc(e.provider || 'UNKNOWN') +
+          '</td><td class="mono small" title="' + esc((e.nameservers || []).join(', ')) + '">' +
+          esc((e.nameservers || []).length > 1 ? (e.nameservers[0] + ' +' + (e.nameservers.length - 1)) : ((e.nameservers || [])[0] || '-')) + '</td><td class="mono small">' +
+          esc(e.mail_provider || (e.mail_exchangers && e.mail_exchangers[0]) || '-') + '</td></tr>';
+      }).join('');
+      html += '</tbody></table>';
+      if (d.arcs && d.arcs.length) {
+        html += '<h3>Observed sharing (' + d.arcs.length + ')</h3><table><tbody>' + d.arcs.map(function (a) {
+          return '<tr><td>' + esc(a.from) + ' &harr; ' + esc(a.to) + '</td><td class="mono small">' + esc(a.value) + '</td><td>' + badge(a.epistemic_class) + '</td></tr>';
+        }).join('') + '</tbody></table>';
+      } else {
+        html += '<p class="small muted">No shared provider, nameserver or mail host was observed. None is claimed.</p>';
+      }
+      html += '<p class="small muted mono">shared_infra_is_causal = ' + esc(String(d.shared_infra_is_causal)) + '</p>' +
+        '<p class="small muted">' + esc(d.does_not_establish) + '.</p>';
+      out.innerHTML = html;
+      plotEstate(d.entities, d.arcs, null);
+      Array.prototype.forEach.call(out.querySelectorAll('[data-prov]'), function (btn) {
+        btn.addEventListener('click', function () { openProvenance(btn.getAttribute('data-prov')); });
+      });
+    } catch (e) {
+      out.innerHTML = '<div class="err">' + esc(e.message) + '</div>';
+    }
+  });
+
+  // assurance adjudication over simulated telemetry
+  el('runAssure').addEventListener('click', async function () {
+    var out = el('assureOut');
+    out.className = '';
+    out.innerHTML = '<div class="empty">Adjudicating claims&hellip;</div>';
+    try {
+      var r = await call('/api/mission/statseeker-assurance', { mode: 'full', external: 'false' });
+      var d = r.body;
+      if (!d.ok) throw new Error(d.error || 'assurance run failed');
+      var res = d.results || {};
+      var t = (res.sla && res.sla.totals) || {};
+      var p = res.predict || {};
+      var pr = res.prioritise || {};
+      var html = '<div class="row" style="justify-content:space-between"><div><span class="badge b-SIMULATED_DETONATE">SIMULATED</span> ' +
+        '<span class="lat">' + esc(d.dataLabel) + ' &middot; ' + ms(r.elapsed) + '</span></div>' +
+        '<button class="act" data-prov="/api/mission/statseeker-assurance">Provenance</button></div>';
+      html += '<p class="small dim">' + esc(d.summary) + '</p>';
+      html += '<table><thead><tr><th>SLA adjudication</th><th class="n">Value</th></tr></thead><tbody>' +
+        '<tr><td>Circuits assessed</td><td class="n">' + esc(String(t.circuitsAssessed == null ? '-' : t.circuitsAssessed)) + '</td></tr>' +
+        '<tr><td>Claims submitted</td><td class="n">' + esc(String(t.claims == null ? '-' : t.claims)) + '</td></tr>' +
+        '<tr><td>Valid / partial / invalid</td><td class="n">' + esc([t.valid, t.partiallyValid, t.invalid].join(' / ')) + '</td></tr>' +
+        '<tr><td>Claimed (USD)</td><td class="n">' + esc(String(t.claimedUsd == null ? '-' : t.claimedUsd)) + '</td></tr>' +
+        '<tr><td>Approved (USD)</td><td class="n">' + esc(String(t.approvedUsd == null ? '-' : t.approvedUsd)) + '</td></tr>' +
+        '<tr><td>Rejected (USD)</td><td class="n">' + esc(String(t.rejectedUsd == null ? '-' : t.rejectedUsd)) + '</td></tr>' +
+        '<tr><td>Recoverable now (USD)</td><td class="n">' + esc(String(t.recoverableNowUsd == null ? '-' : t.recoverableNowUsd)) + '</td></tr>' +
+        '</tbody></table>';
+      if (p.trend) {
+        html += '<p class="small muted">Predictive reliability: recall ' + esc(String(p.trend.recall)) + ', precision ' + esc(String(p.trend.precision)) +
+          ', mean warning ' + esc(String(p.trend.meanWarningHours)) + ' h (modelled).</p>';
+      }
+      if (pr.ranked && pr.ranked.length) {
+        html += '<h3>Recovery priority (modelled)</h3><table><thead><tr><th>Site</th><th>State</th><th class="n">USD/hour at risk</th></tr></thead><tbody>' +
+          pr.ranked.slice(0, 3).map(function (x) {
+            return '<tr><td>' + esc(x.siteName || x.siteId) + '</td><td>' + esc(x.state || '-') + '</td><td class="n">' +
+              esc(String(x.revenueAtRiskPerHourUsd == null ? '-' : x.revenueAtRiskPerHourUsd)) + '</td></tr>';
+          }).join('') + '</tbody></table>';
+      }
+      html += '<p class="small muted">Every number above comes from simulated telemetry generated for this demo. None of it is measured from a live network.</p>';
+      out.innerHTML = html;
+      Array.prototype.forEach.call(out.querySelectorAll('[data-prov]'), function (btn) {
+        btn.addEventListener('click', function () { openProvenance(btn.getAttribute('data-prov')); });
+      });
+    } catch (e) {
+      out.innerHTML = '<div class="err">' + esc(e.message) + '</div>';
+    }
+  });
+
   // detonate
   el('runDet').addEventListener('click', async function () {
     var out = el('detOut');
@@ -532,14 +740,24 @@
       html += '<h3>Consequence tree</h3><table><thead><tr><th>Order</th><th>Statement</th><th class="n">Window (h)</th><th class="n">Confidence</th><th>Class</th></tr></thead><tbody>';
       d.orders.forEach(function (o) {
         o.nodes.forEach(function (n) {
-          html += '<tr><td class="n">' + esc(n.order) + '</td><td>' + esc(n.statement) + '</td><td class="n">' + esc(n.window_hours) + '</td><td class="n">' + esc(n.confidence) + '</td><td>' + badge(n.epistemic_class) + '</td></tr>';
+          html += '<tr><td class="n">' + esc(n.order == null ? o.order : n.order) + '</td><td>' + esc(n.statement) + '</td><td class="n">' + esc(n.window_hours) + '</td><td class="n">' + esc(n.confidence) + '</td><td>' + badge(n.epistemic_class) + '</td></tr>';
         });
       });
       html += '</tbody></table>';
-      html += '<h3>Follow the money</h3><p class="small dim">' +
-        (d.follow_the_money.value == null
-          ? 'UNKNOWN &mdash; ' + esc(d.follow_the_money.reason)
-          : esc(JSON.stringify(d.follow_the_money.value)) + ' &mdash; ' + esc(d.follow_the_money.does_not_establish)) + '</p>';
+      html += '<h3>Follow the money</h3>';
+      var fm = d.follow_the_money;
+      if (fm.value == null) {
+        html += '<p class="small dim">UNKNOWN &mdash; ' + esc(fm.reason) + '</p>';
+      } else {
+        html += '<table><tbody>' +
+          '<tr><td>Ticker</td><td class="mono">' + esc(fm.value.ticker) + '</td><td>' + badge(fm.epistemic_class) + '</td></tr>' +
+          '<tr><td>Listed entity</td><td>' + esc(fm.value.listed_entity || '-') + '</td><td></td></tr>' +
+          '<tr><td>Price</td><td class="mono">' + esc(String(fm.value.price)) + ' ' + esc(fm.value.currency || '') + '</td><td class="small muted">' + esc(fm.value.exchange || '') + '</td></tr>' +
+          '<tr><td>Previous close</td><td class="mono">' + esc(fm.value.previous_close == null ? '-' : String(fm.value.previous_close)) + '</td><td></td></tr>' +
+          '<tr><td>Market time</td><td class="mono small">' + esc(fm.value.market_time || '-') + '</td><td></td></tr>' +
+          '</tbody></table>' +
+          '<p class="small muted">' + esc(fm.does_not_establish) + '.</p>';
+      }
       html += '<h3>Assumptions</h3><ul class="small muted">' + d.assumptions.map(function (a) { return '<li>' + esc(a) + '</li>'; }).join('') + '</ul>';
       html += '<h3>Invalidation triggers</h3><ul class="small muted">' + d.invalidation_triggers.map(function (a) { return '<li>' + esc(a) + '</li>'; }).join('') + '</ul>';
       out.innerHTML = html;
@@ -554,15 +772,17 @@
       });
       // Map: only the modelled target has a stated location.
       var dots = el('mapDots');
-      var coords = { 'aws-ap-southeast-2': [344, 196, 'Sydney region (modelled)'], 'port-of-melbourne': [300, 232, 'Melbourne (modelled)'] };
-      var c = coords[el('tgt').value];
-      dots.innerHTML = c
-        ? '<circle cx="' + c[0] + '" cy="' + c[1] + '" r="4.5" fill="#d98324" opacity="0.9"/>' +
-          '<circle cx="' + c[0] + '" cy="' + c[1] + '" r="10" fill="none" stroke="#d98324" stroke-width="1" opacity="0.45"/>' +
-          '<text x="' + (c[0] + 14) + '" y="' + (c[1] + 4) + '" class="dot-label">' + esc(c[2]) + '</text>'
+      var tc = d.target && d.target.coords;
+      var xy = tc && tc.on_au_map ? project(tc.lat, tc.lon) : null;
+      dots.innerHTML = xy
+        ? '<circle cx="' + xy[0].toFixed(1) + '" cy="' + xy[1].toFixed(1) + '" r="4.5" fill="#d98324" opacity="0.9"/>' +
+          '<circle cx="' + xy[0].toFixed(1) + '" cy="' + xy[1].toFixed(1) + '" r="10" fill="none" stroke="#d98324" stroke-width="1" opacity="0.45"/>' +
+          '<text x="' + (xy[0] + 14).toFixed(1) + '" y="' + (xy[1] + 4).toFixed(1) + '" class="dot-label">' + esc(d.target.label) + ' (modelled)</text>'
         : '';
-      el('mapNote').className = 'empty';
-      el('mapNote').textContent = c ? 'One marker: the modelled target. No other location is asserted.' : 'No location is asserted for this result.';
+      el('mapNote').className = xy ? 'small muted' : 'empty';
+      el('mapNote').textContent = xy
+        ? 'One marker: the modelled target at its public region city. No other location is asserted, and no event is claimed to have occurred.'
+        : 'No location is asserted for this result.';
     } catch (e) {
       out.innerHTML = '<div class="err">' + esc(e.message) + '</div>';
     }

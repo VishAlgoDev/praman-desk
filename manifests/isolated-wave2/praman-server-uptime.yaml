@@ -1,0 +1,33 @@
+version: "1"
+kind: miner
+slug: praman-server-uptime
+protocol: generic
+name: Praman Server Uptime Probe
+description: "Probes a host over HTTP and reports Up with latency, or unavailable when the host cannot be reached. An unreachable host is never reported as up."
+base_url: https://praman-desk-live.vercel.app
+
+auth:
+  type: none
+
+endpoints:
+  - path: /api/miner/server-uptime
+    external_path: /api/miner/server-uptime
+    method: GET
+    intents:
+      - SERVER_UPTIME_MONITOR_GENERAL
+    description: "Probes a host over HTTP and reports Up with latency, or unavailable when the host cannot be reached. An unreachable host is never reported as up."
+    params:
+      query:
+        optional:
+          - name: host
+            type: string
+            intents: [SERVER_UPTIME_MONITOR_GENERAL]
+            description: "Hostname or URL to probe, for example github.com."
+
+semantics:
+  signal_mapping:
+    confidence_field: confidence
+    label_field: verdict
+    reason_field: summary
+  supported_intents:
+    - SERVER_UPTIME_MONITOR_GENERAL

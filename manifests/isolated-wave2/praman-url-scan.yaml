@@ -1,0 +1,33 @@
+version: "1"
+kind: miner
+slug: praman-url-scan
+protocol: generic
+name: Praman URL Reputation Scan
+description: "Resolves a URL and returns its DNS, TLS and reachability state with a safe, unsafe or INSUFFICIENT_CONTEXT verdict. Text that is not a URL abstains instead of scoring."
+base_url: https://praman-desk-live.vercel.app
+
+auth:
+  type: none
+
+endpoints:
+  - path: /api/miner/url-scan
+    external_path: /api/miner/url-scan
+    method: GET
+    intents:
+      - URL_SCAN_VERDICT
+    description: "Resolves a URL and returns its DNS, TLS and reachability state with a safe, unsafe or INSUFFICIENT_CONTEXT verdict. Text that is not a URL abstains instead of scoring."
+    params:
+      query:
+        optional:
+          - name: url
+            type: string
+            intents: [URL_SCAN_VERDICT]
+            description: "Absolute URL to scan, for example https://example.com."
+
+semantics:
+  signal_mapping:
+    confidence_field: confidence
+    label_field: verdict
+    reason_field: summary
+  supported_intents:
+    - URL_SCAN_VERDICT

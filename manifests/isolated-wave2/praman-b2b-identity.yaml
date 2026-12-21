@@ -1,0 +1,33 @@
+version: "1"
+kind: miner
+slug: praman-b2b-identity
+protocol: generic
+name: Praman B2B Identity Enrichment
+description: "Resolves a company domain to an entity profile and marks it Verified only when a public source supports the match. Unknown domains return Unverified."
+base_url: https://praman-desk-live.vercel.app
+
+auth:
+  type: none
+
+endpoints:
+  - path: /api/miner/b2b-identity
+    external_path: /api/miner/b2b-identity
+    method: GET
+    intents:
+      - B2B_IDENTITY_ENRICHMENT_GENERAL
+    description: "Resolves a company domain to an entity profile and marks it Verified only when a public source supports the match. Unknown domains return Unverified."
+    params:
+      query:
+        optional:
+          - name: domain
+            type: string
+            intents: [B2B_IDENTITY_ENRICHMENT_GENERAL]
+            description: "Company domain, for example stripe.com."
+
+semantics:
+  signal_mapping:
+    confidence_field: confidence
+    label_field: verdict
+    reason_field: summary
+  supported_intents:
+    - B2B_IDENTITY_ENRICHMENT_GENERAL

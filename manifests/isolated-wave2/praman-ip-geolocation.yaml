@@ -1,0 +1,33 @@
+version: "1"
+kind: miner
+slug: praman-ip-geolocation
+protocol: generic
+name: Praman IP Geolocation
+description: "Maps a public IPv4 or IPv6 address to country, region and coordinates from a live geolocation source. An unparseable address returns unavailable rather than a guessed location."
+base_url: https://praman-desk-live.vercel.app
+
+auth:
+  type: none
+
+endpoints:
+  - path: /api/miner/ip-geolocation
+    external_path: /api/miner/ip-geolocation
+    method: GET
+    intents:
+      - IP_GEOLOCATION_GENERAL
+    description: "Maps a public IPv4 or IPv6 address to country, region and coordinates from a live geolocation source. An unparseable address returns unavailable rather than a guessed location."
+    params:
+      query:
+        optional:
+          - name: ip
+            type: string
+            intents: [IP_GEOLOCATION_GENERAL]
+            description: "Public IPv4 or IPv6 address, for example 1.1.1.1."
+
+semantics:
+  signal_mapping:
+    confidence_field: confidence
+    label_field: verdict
+    reason_field: summary
+  supported_intents:
+    - IP_GEOLOCATION_GENERAL

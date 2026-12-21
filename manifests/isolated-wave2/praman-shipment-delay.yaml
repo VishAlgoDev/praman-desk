@@ -1,0 +1,33 @@
+version: "1"
+kind: miner
+slug: praman-shipment-delay
+protocol: generic
+name: Praman Shipment Delay Risk
+description: "Scores delay risk for a named sea or intermodal route from corridor baselines and live port weather. Text with no identifiable port or corridor abstains instead of returning a probability."
+base_url: https://praman-desk-live.vercel.app
+
+auth:
+  type: none
+
+endpoints:
+  - path: /api/miner/shipment-delay
+    external_path: /api/miner/shipment-delay
+    method: GET
+    intents:
+      - SHIPMENT_DELAY_RISK_GENERAL
+    description: "Scores delay risk for a named sea or intermodal route from corridor baselines and live port weather. Text with no identifiable port or corridor abstains instead of returning a probability."
+    params:
+      query:
+        optional:
+          - name: shipment
+            type: string
+            intents: [SHIPMENT_DELAY_RISK_GENERAL]
+            description: "Route or reference, for example "Shanghai to Los Angeles"."
+
+semantics:
+  signal_mapping:
+    confidence_field: confidence
+    label_field: verdict
+    reason_field: summary
+  supported_intents:
+    - SHIPMENT_DELAY_RISK_GENERAL
