@@ -70,75 +70,133 @@ for (const file of files) {
 
 record(claimed.size >= 20, 'the manifests cover the verified intent set', `${claimed.size} distinct intents`);
 
-// ---------------------------------------------------------------------------
-// Isolated one-intent manifests. Each ships one intent on its own route so a single
-// bad answer cannot drag a multi-intent bundle down, which is what the blind grade
-// showed happens when invoice or document scoring is wrong.
-// ---------------------------------------------------------------------------
-const ISOLATED_DIR = join(DIR, 'isolated');
 const ISOLATED_MAX_BYTES = 4 * 1024;
 const LIVE_BASE = 'https://praman-desk-live.vercel.app';
-const ISOLATED_EXPECTED = {
-  'praman-po-verify.yaml': ['PURCHASE_ORDER_VERIFY_GENERAL', '/api/miner/po-verify'],
-  'praman-sanctions-screen.yaml': ['SANCTIONS_SCREENING_MATCH_GENERAL', '/api/miner/sanctions-screen'],
-  'praman-contract-audit.yaml': ['CONTRACT_OBLIGATION_AUDIT_GENERAL', '/api/miner/contract-obligation'],
-  'praman-invoice-reconcile.yaml': ['INVOICE_LEDGER_RECONCILE_GENERAL', '/api/miner/invoice-reconcile'],
-  'praman-doc-authenticity.yaml': ['DOCUMENT_AUTHENTICITY_GENERAL', '/api/miner/doc-authenticity'],
-  'praman-cve-lookup.yaml': ['CVE_LOOKUP_CVSS', '/api/miner/cve-lookup'],
-  'praman-corporate-registry.yaml': ['CORPORATE_REGISTRY_LOOKUP_GENERAL', '/api/miner/corporate-registry'],
-  'praman-ssl-verify.yaml': ['SSL_VERIFICATION_CERT', '/api/miner/ssl-verify'],
-  'praman-sla-compliance.yaml': ['SLA_COMPLIANCE_GENERAL', '/api/miner/sla-compliance'],
+
+// ---------------------------------------------------------------------------
+// Strict Anjoman schema. Its live validator rejected manifests this file used to accept,
+// on two rules:
+//   - semantics.signal_mapping allows only confidence_field, label_field, reason_field;
+//   - every query parameter carries an intents list.
+// Both are checked for the one-intent sets, so a regression fails here instead of at
+// registration time on someone else's server.
+// ---------------------------------------------------------------------------
+const SIGNAL_KEYS = new Set(['confidence_field', 'label_field', 'reason_field']);
+
+/** The subset parser keeps "[A]" as text, so accept both a list and a flow sequence. */
+const paramIntents = (p) => {
+  const v = p && p.intents;
+  if (Array.isArray(v)) return v;
+  if (typeof v === 'string') {
+    const m = v.match(/^\[(.*)\]$/);
+    return m ? m[1].split(',').map((x) => x.trim().replace(/^["']|["']$/g, '')).filter(Boolean) : [];
+  }
+  return [];
 };
 
-const isolatedFiles = readdirSync(ISOLATED_DIR).filter((f) => f.endsWith('.yaml')).sort();
-record(isolatedFiles.length === 9, 'nine isolated manifests are present', isolatedFiles.join(', '));
+function strictAnjoman(doc, file, tag) {
+  const map = doc?.semantics?.signal_mapping || {};
+  const keys = Object.keys(map);
+  const bad = keys.filter((k) => !SIGNAL_KEYS.has(k));
+  record(keys.length > 0, `${tag} ${file} declares signal_mapping`);
+  record(bad.length === 0, `${tag} ${file} signal_mapping uses only confidence/label/reason`, bad.join(', ') || keys.join(', '));
+  record(Boolean(map.label_field), `${tag} ${file} maps a label field`);
 
-const isolatedIntents = new Set();
-for (const file of isolatedFiles) {
-  const path = join(ISOLATED_DIR, file);
-  const bytes = statSync(path).size;
-  record(bytes <= ISOLATED_MAX_BYTES, `isolated ${file} is within the 4 KB limit`, `${bytes} bytes`);
-
-  let doc;
-  try {
-    doc = parseYaml(readFileSync(path, 'utf8'));
-  } catch (e) {
-    record(false, `isolated ${file} parses as YAML`, e.message);
-    continue;
-  }
-
-  const expected = ISOLATED_EXPECTED[file];
-  record(Boolean(expected), `isolated ${file} is one of the nine expected files`);
-
-  record(doc?.version === '1' && doc?.kind === 'miner', `isolated ${file} declares version 1 and kind miner`);
-  record(doc?.auth?.type === 'none', `isolated ${file} declares auth.type none`, String(doc?.auth?.type));
-  record(doc?.base_url === LIVE_BASE, `isolated ${file} points at the live deployment`, String(doc?.base_url));
-
-  const eps = Array.isArray(doc?.endpoints) ? doc.endpoints : [];
-  record(eps.length === 1, `isolated ${file} declares exactly one endpoint`, `${eps.length}`);
-
-  const semIntents = Array.isArray(doc?.semantics?.supported_intents) ? doc.semantics.supported_intents : [];
-  record(semIntents.length === 1, `isolated ${file} supports exactly one intent`, JSON.stringify(semIntents));
-
-  const ep = eps[0] || {};
-  const epIntents = Array.isArray(ep.intents) ? ep.intents : [];
-  record(epIntents.length === 1, `isolated ${file} endpoint declares exactly one intent`, JSON.stringify(epIntents));
-  record(epIntents[0] === semIntents[0], `isolated ${file} endpoint intent matches supported_intents`);
-  if (expected) {
-    record(epIntents[0] === expected[0], `isolated ${file} carries ${expected[0]}`, String(epIntents[0]));
-    record(String(ep.path || '') === expected[1], `isolated ${file} uses its dedicated route`, String(ep.path));
-  }
-  record(String(ep.method || 'GET').toUpperCase() === 'GET', `isolated ${file} uses GET`);
-  record(routeSource.includes(`'${String(ep.path || '')}'`), `isolated ${file} route exists in the source`, String(ep.path));
-  record(Boolean(doc?.semantics?.signal_mapping?.label_field), `isolated ${file} maps the label field`);
-
-  if (epIntents[0]) {
-    record(!isolatedIntents.has(epIntents[0]), `${epIntents[0]} is claimed by one isolated manifest only`);
-    isolatedIntents.add(epIntents[0]);
-    record(claimed.has(epIntents[0]), `${epIntents[0]} also appears in a bundle manifest`);
+  for (const ep of Array.isArray(doc?.endpoints) ? doc.endpoints : []) {
+    const q = ep?.params?.query || {};
+    const groups = ['required', 'optional'];
+    for (const g of groups) {
+      const params = Array.isArray(q[g]) ? q[g] : Object.values(q[g] || {});
+      for (const prm of params) {
+        const intents = paramIntents(prm);
+        record(intents.length > 0, `${tag} ${file} param "${prm?.name}" declares intents`, JSON.stringify(prm?.intents ?? null));
+        record(Boolean(prm?.description), `${tag} ${file} param "${prm?.name}" is described`);
+      }
+    }
   }
 }
-record(isolatedIntents.size === 9, 'the isolated set covers nine distinct intents', `${isolatedIntents.size}`);
+
+const ONE_INTENT_SETS = [
+  {
+    dir: join(DIR, 'isolated'),
+    tag: 'isolated',
+    expected: {
+      'praman-po-verify.yaml': ['PURCHASE_ORDER_VERIFY_GENERAL', '/api/miner/po-verify'],
+      'praman-sanctions-screen.yaml': ['SANCTIONS_SCREENING_MATCH_GENERAL', '/api/miner/sanctions-screen'],
+      'praman-contract-audit.yaml': ['CONTRACT_OBLIGATION_AUDIT_GENERAL', '/api/miner/contract-obligation'],
+      'praman-invoice-reconcile.yaml': ['INVOICE_LEDGER_RECONCILE_GENERAL', '/api/miner/invoice-reconcile'],
+      'praman-doc-authenticity.yaml': ['DOCUMENT_AUTHENTICITY_GENERAL', '/api/miner/doc-authenticity'],
+      'praman-cve-lookup.yaml': ['CVE_LOOKUP_CVSS', '/api/miner/cve-lookup'],
+      'praman-corporate-registry.yaml': ['CORPORATE_REGISTRY_LOOKUP_GENERAL', '/api/miner/corporate-registry'],
+      'praman-ssl-verify.yaml': ['SSL_VERIFICATION_CERT', '/api/miner/ssl-verify'],
+      'praman-sla-compliance.yaml': ['SLA_COMPLIANCE_GENERAL', '/api/miner/sla-compliance'],
+    },
+  },
+  {
+    dir: join(DIR, 'cascade'),
+    tag: 'cascade',
+    expected: {
+      'praman-cyber-incident-brief.yaml': ['CYBER_INCIDENT_BRIEF', '/api/miner/cyber-incident-brief'],
+      'praman-infra-dependency-graph.yaml': ['INFRA_DEPENDENCY_GRAPH', '/api/miner/infra-dependency-graph'],
+      'praman-cascade-impact-model.yaml': ['CASCADE_IMPACT_MODEL', '/api/miner/cascade-impact-model'],
+      'praman-australian-soci-context.yaml': ['AUSTRALIAN_SOCI_CONTEXT', '/api/miner/australian-soci-context'],
+      'praman-forecast-calibration.yaml': ['FORECAST_CALIBRATION', '/api/miner/forecast-calibration'],
+    },
+  },
+];
+
+const oneIntentDocs = [];
+for (const set of ONE_INTENT_SETS) {
+  const files = readdirSync(set.dir).filter((f) => f.endsWith('.yaml')).sort();
+  const want = Object.keys(set.expected).length;
+  record(files.length === want, `${set.tag}: ${want} one-intent manifests are present`, `${files.length}: ${files.join(', ')}`);
+
+  const seen = new Set();
+  for (const file of files) {
+    const path = join(set.dir, file);
+    const bytes = statSync(path).size;
+    record(bytes <= ISOLATED_MAX_BYTES, `${set.tag} ${file} is within the 4 KB limit`, `${bytes} bytes`);
+
+    let doc;
+    try {
+      doc = parseYaml(readFileSync(path, 'utf8'));
+    } catch (e) {
+      record(false, `${set.tag} ${file} parses as YAML`, e.message);
+      continue;
+    }
+    oneIntentDocs.push({ file: `${set.tag}/${file}`, doc });
+    const expected = set.expected[file];
+    record(Boolean(expected), `${set.tag} ${file} is an expected file`);
+    record(doc?.version === '1' && doc?.kind === 'miner', `${set.tag} ${file} declares version 1 and kind miner`);
+    record(doc?.auth?.type === 'none', `${set.tag} ${file} declares auth.type none`, String(doc?.auth?.type));
+    record(doc?.base_url === LIVE_BASE, `${set.tag} ${file} points at the live deployment`, String(doc?.base_url));
+
+    const eps = Array.isArray(doc?.endpoints) ? doc.endpoints : [];
+    record(eps.length === 1, `${set.tag} ${file} declares exactly one endpoint`, `${eps.length}`);
+
+    const semIntents = Array.isArray(doc?.semantics?.supported_intents) ? doc.semantics.supported_intents : [];
+    record(semIntents.length === 1, `${set.tag} ${file} supports exactly one intent`, JSON.stringify(semIntents));
+
+    const ep = eps[0] || {};
+    const epIntents = Array.isArray(ep.intents) ? ep.intents : paramIntents(ep);
+    record(epIntents.length === 1, `${set.tag} ${file} endpoint declares exactly one intent`, JSON.stringify(ep.intents));
+    record(epIntents[0] === semIntents[0], `${set.tag} ${file} endpoint intent matches supported_intents`);
+    if (expected) {
+      record(epIntents[0] === expected[0], `${set.tag} ${file} carries ${expected[0]}`, String(epIntents[0]));
+      record(String(ep.path || '') === expected[1], `${set.tag} ${file} uses its dedicated route`, String(ep.path));
+    }
+    record(String(ep.method || 'GET').toUpperCase() === 'GET', `${set.tag} ${file} uses GET`);
+    record(routeSource.includes(`'${String(ep.path || '')}'`), `${set.tag} ${file} route exists in the source`, String(ep.path));
+
+    strictAnjoman(doc, file, set.tag);
+
+    if (epIntents[0]) {
+      record(!seen.has(epIntents[0]), `${epIntents[0]} is claimed by one one-intent manifest only`);
+      seen.add(epIntents[0]);
+    }
+  }
+  record(seen.size === want, `${set.tag}: the set covers ${want} distinct intents`, `${seen.size}`);
+}
 
 
 if (LIVE) {

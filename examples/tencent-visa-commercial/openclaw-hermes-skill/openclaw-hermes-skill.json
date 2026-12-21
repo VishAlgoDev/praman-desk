@@ -6,7 +6,7 @@
   "transport": "streamable-http",
   "mcpEndpoint": "https://praman-desk-live.vercel.app/api/mcp",
   "localMcpCommand": "node mcp/server.mjs",
-  "toolCount": 29,
+  "toolCount": 39,
   "tools": [
     "verify_counterparty",
     "reconcile_invoice",
@@ -36,6 +36,16 @@
     "geolocate_ip",
     "get_token_holder_count",
     "detect_wash_trading",
+    "cascade_incident_brief",
+    "cascade_infra_graph",
+    "cascade_impact_model",
+    "cascade_soci_context",
+    "cascade_predictions",
+    "cascade_incidents",
+    "cascade_detonate",
+    "cascade_replay",
+    "cascade_footprint",
+    "cascade_diff",
     "answer_telegraph_knowledge"
   ],
   "shareableCaseEndpoint": "https://praman-desk-live.vercel.app/api/audit/case"

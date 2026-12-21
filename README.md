@@ -6,7 +6,7 @@ Live app (no wallet, no API key): https://praman-desk-live.vercel.app. Judge run
 Mining verification for Queensland sites: https://praman-desk-live.vercel.app/gold-rush.
 Telegraph miner: Devnode **#6314** (`praman-compliance-miner`, 94 bonded intents) on the Sepolia Diamond `0x72a70e949362670Bf8bceAd24eFC5b8f950aa08b`. Status: https://devnode.telegraphprotocol.com/api/miners/6314.
 Latest pin: tx `0xaa48078ea4709058d69e1149a5eb5fae748323f1709030d6b543e909a12d7c9b`, block 12294906, `miner.yaml` at commit `83f1323b` (current values in `evidence/miner-registration-live.json`).
-MCP server (29 tools, no key): https://praman-desk-live.vercel.app/api/mcp. Setup: [CONNECT_YOUR_AGENT.md](CONNECT_YOUR_AGENT.md).
+MCP server (39 tools, no key): https://praman-desk-live.vercel.app/api/mcp. Setup: [CONNECT_YOUR_AGENT.md](CONNECT_YOUR_AGENT.md).
 Reproduce: `git clone https://github.com/VishAlgoDev/praman-desk.git && cd praman-desk && npm install && npm test`.
 Videos: [1m 52s](https://praman-desk-live.vercel.app/praman-s2.mp4) and [5m 14s](https://praman-desk-live.vercel.app/praman-desk-walkthrough.mp4).
 All on-chain activity is on Ethereum Sepolia and Solana Devnet with test tokens.

@@ -1,0 +1,53 @@
+version: "1"
+kind: miner
+slug: praman-forecast-calibration
+protocol: generic
+name: Praman Forecast Calibration Ledger
+description: "An append-only prediction ledger with exact Brier arithmetic, mean((p - o)^2) over resolved predictions only. Unresolved predictions stay UNRESOLVED and are excluded, and the response states whether persistence is durable or ephemeral."
+base_url: https://praman-desk-live.vercel.app
+
+auth:
+  type: none
+
+endpoints:
+  - path: /api/miner/forecast-calibration
+    external_path: /api/miner/forecast-calibration
+    method: GET
+    intents:
+      - FORECAST_CALIBRATION
+    description: "Returns predictions, brier, n, excluded_unresolved and persistence. Recording a prediction requires action=record with claim and p."
+    params:
+      query:
+        optional:
+          - name: action
+            type: string
+            intents: [FORECAST_CALIBRATION]
+            description: "list (default), record or resolve."
+          - name: claim
+            type: string
+            intents: [FORECAST_CALIBRATION]
+            description: "Falsifiable claim to record, required when action=record."
+          - name: p
+            type: number
+            intents: [FORECAST_CALIBRATION]
+            description: "Probability between 0 and 1, required when action=record."
+          - name: id
+            type: string
+            intents: [FORECAST_CALIBRATION]
+            description: "Prediction id to resolve, required when action=resolve."
+          - name: outcome
+            type: number
+            intents: [FORECAST_CALIBRATION]
+            description: "0 or 1 observed outcome, required when action=resolve."
+          - name: question
+            type: string
+            intents: [FORECAST_CALIBRATION]
+            description: "Question form, when no explicit action is given."
+
+semantics:
+  signal_mapping:
+    confidence_field: confidence
+    label_field: verdict
+    reason_field: summary
+  supported_intents:
+    - FORECAST_CALIBRATION

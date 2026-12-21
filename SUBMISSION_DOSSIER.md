@@ -9,7 +9,7 @@ Praman Desk checks a payment before it is released: purchase order against invoi
 | Live app | https://praman-desk-live.vercel.app (no wallet or API key) |
 | Repository | https://github.com/VishAlgoDev/praman-desk |
 | Walkthrough videos | [85 s](https://praman-desk-live.vercel.app/praman-s2.mp4), [3 min 59 s](https://praman-desk-live.vercel.app/praman-desk-walkthrough.mp4) |
-| MCP server | https://praman-desk-live.vercel.app/api/mcp (29 tools, no key) |
+| MCP server | https://praman-desk-live.vercel.app/api/mcp (39 tools, no key) |
 | Judge runbook | [JUDGE.md](JUDGE.md) |
 | X post | https://x.com/vishal_karad/status/2125698555092553987 |
 | Contact | Vishal Karad, GitHub `VishAlgoDev`, X `@vishal_karad`, `vishalkarad98@gmail.com` |

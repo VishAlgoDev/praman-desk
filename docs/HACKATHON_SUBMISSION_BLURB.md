@@ -14,13 +14,13 @@
 
 ## Form — one-paragraph pitch
 
-Praman Desk is a fail-closed pre-payment verification layer for autonomous agents, DAO treasuries, and cross-border procurement. Before funds move or escrows settle, it runs deterministic WASM invoice math (651-byte comparator, 1,043/1,043 vectors), OFAC/GLEIF/vendor checks, Solana pre-signature Token-2022 guards, and Telegraph miner intelligence. Live at **https://praman-desk-live.vercel.app** with **29 keyless MCP tools**, **Commercial Suites #01–#58**, Alibaba/Takar Sepolia escrow proofs, and **Devnode miner #6314** (`94` bonded on-chain intents, `99` HTTP routes, `0` miner.yaml schema warnings — poll grading live). Reproduce in ~90s: [JUDGE.md](../JUDGE.md). Shareable countersign demo: **`DEMO-PO-011W`**.
+Praman Desk is a fail-closed pre-payment verification layer for autonomous agents, DAO treasuries, and cross-border procurement. Before funds move or escrows settle, it runs deterministic WASM invoice math (651-byte comparator, 1,043/1,043 vectors), OFAC/GLEIF/vendor checks, Solana pre-signature Token-2022 guards, and Telegraph miner intelligence. Live at **https://praman-desk-live.vercel.app** with **39 keyless MCP tools**, **Commercial Suites #01–#58**, Alibaba/Takar Sepolia escrow proofs, and **Devnode miner #6314** (`94` bonded on-chain intents, `99` HTTP routes, `0` miner.yaml schema warnings — poll grading live). Reproduce in ~90s: [JUDGE.md](../JUDGE.md). Shareable countersign demo: **`DEMO-PO-011W`**.
 
 ---
 
 ## Track 01 — Apps & Agents (bullets for form)
 
-- **Live app + MCP:** https://praman-desk-live.vercel.app · Streamable HTTP MCP https://praman-desk-live.vercel.app/api/mcp (**29 tools**, no API key).
+- **Live app + MCP:** https://praman-desk-live.vercel.app · Streamable HTTP MCP https://praman-desk-live.vercel.app/api/mcp (**39 tools**, no API key).
 - **Alibaba & Cainiao Trade Assurance:** PO-ALI-9021 WASM halt vs $80k/$20k reconciled release on Sepolia PramanEscrow v1 (single-signer, superseded) / TakarSettle (see `/api/audit/case?case=po-ali-9021`).
 - **Solana Spend Guard:** pre-signature middleware blocks hijacked `@solana/web3.js` 1.95.6/1.95.7, drainers, Token-2022 TLV abuse; live Devnet settlement in [JUDGE.md](../JUDGE.md).
 - **Three-party escrow (PramanEscrowV2):** `0x40959d8aaa644ea385d4fd4ab0da0258acce3564` on Ethereum Sepolia. Live deals cover an arbiter-signed reject and redo, a 0.80/0.20 split, and a timeout refund ([receipts](../evidence/praman-escrow-v2-receipts.json)).

@@ -1,0 +1,712 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Telegraph Cascade Desk — Praman</title>
+<style>
+  :root {
+    --obsidian: #08090c;
+    --panel: #0e1015;
+    --panel-2: #12141a;
+    --line: #23262f;
+    --line-soft: #1a1d24;
+    --ink: #e8e6e1;
+    --ink-dim: #9a9dab;
+    --ink-faint: #6b6f7d;
+    --gold: #c9a227;
+    --amber: #d98324;
+    --amber-bg: #2a1c07;
+    --teal: #3f8f8a;
+    --red: #b4514a;
+    --green: #5f8f5a;
+    --radius: 3px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--obsidian); color: var(--ink); }
+  body {
+    font-family: ui-sans-serif, -apple-system, "Segoe UI", Inter, Helvetica, Arial, sans-serif;
+    font-size: 14px; line-height: 1.5;
+    font-variant-numeric: tabular-nums;
+    -webkit-font-smoothing: antialiased;
+  }
+  .num { font-variant-numeric: tabular-nums; }
+  header {
+    display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+    padding: 14px 22px; border-bottom: 1px solid var(--line);
+    background: linear-gradient(180deg, #0b0d11, var(--obsidian));
+    position: sticky; top: 0; z-index: 20;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .brand svg { width: 22px; height: 22px; }
+  .brand h1 { font-size: 14px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; margin: 0; }
+  .brand span { font-size: 11px; color: var(--ink-faint); letter-spacing: .08em; }
+  nav { display: flex; gap: 2px; margin-left: auto; flex-wrap: wrap; }
+  nav button {
+    background: transparent; color: var(--ink-dim); border: 1px solid transparent;
+    padding: 7px 12px; font-size: 12px; letter-spacing: .06em; text-transform: uppercase;
+    cursor: pointer; border-radius: var(--radius); font-family: inherit;
+  }
+  nav button:hover { color: var(--ink); background: var(--panel); }
+  nav button[aria-selected="true"] { color: var(--gold); border-color: var(--line); background: var(--panel); }
+  main { max-width: 1180px; margin: 0 auto; padding: 22px; }
+  .view { display: none; }
+  .view.active { display: block; }
+  .banner {
+    display: none; align-items: center; gap: 10px;
+    border: 1px solid var(--amber); background: var(--amber-bg); color: #f0c98a;
+    padding: 10px 14px; border-radius: var(--radius); margin-bottom: 16px;
+    font-size: 12px; letter-spacing: .1em; text-transform: uppercase;
+  }
+  .banner.on { display: flex; }
+  .grid { display: grid; gap: 14px; }
+  .g2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .g3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  @media (max-width: 860px) { .g2, .g3 { grid-template-columns: 1fr; } }
+  .card {
+    background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 14px 16px;
+  }
+  .card h2 {
+    font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--ink-faint);
+    margin: 0 0 10px; font-weight: 600;
+  }
+  .card h3 { font-size: 13px; margin: 14px 0 6px; color: var(--ink); }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  label { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-faint); }
+  input, select, button.act {
+    font-family: inherit; font-size: 13px; color: var(--ink);
+    background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 7px 9px;
+  }
+  input:focus, select:focus { outline: 1px solid var(--gold); }
+  button.act { cursor: pointer; }
+  button.act:hover { border-color: var(--gold); color: var(--gold); }
+  button.act:disabled { opacity: .45; cursor: default; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+  .seg button {
+    background: var(--panel-2); border: 0; border-right: 1px solid var(--line);
+    color: var(--ink-dim); padding: 7px 12px; font-size: 12px; cursor: pointer; font-family: inherit;
+    letter-spacing: .04em;
+  }
+  .seg button:last-child { border-right: 0; }
+  .seg button[aria-pressed="true"] { background: #1c1a10; color: var(--gold); }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--line-soft); vertical-align: top; }
+  th { font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-faint); font-weight: 600; }
+  td.n { text-align: right; font-variant-numeric: tabular-nums; }
+  .badge {
+    display: inline-block; font-size: 9.5px; letter-spacing: .1em; text-transform: uppercase;
+    padding: 2px 6px; border: 1px solid var(--line); border-radius: 2px; color: var(--ink-dim);
+    white-space: nowrap;
+  }
+  .b-CONFIRMED_FACT { color: #9ec49a; border-color: #2c3d2a; background: #101710; }
+  .b-ESTIMATE { color: #cbb26a; border-color: #3d3622; background: #17130a; }
+  .b-PROJECTION { color: #8fb2c9; border-color: #23323d; background: #0c1116; }
+  .b-SIMULATED_DETONATE { color: #e0a35c; border-color: #4a3213; background: #1d1408; }
+  .b-UNKNOWN { color: #8b8e9a; border-color: #2a2c35; background: #101116; }
+  .muted { color: var(--ink-faint); }
+  .dim { color: var(--ink-dim); }
+  .small { font-size: 12px; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+  .kv { display: grid; grid-template-columns: 150px 1fr; gap: 4px 12px; font-size: 13px; }
+  .kv dt { color: var(--ink-faint); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; padding-top: 2px; }
+  .kv dd { margin: 0; }
+  .src { border-top: 1px solid var(--line-soft); padding: 8px 0; }
+  .src:first-child { border-top: 0; }
+  .src a { color: #b9c7d4; text-decoration: none; }
+  .src a:hover { text-decoration: underline; }
+  .err { color: var(--red); }
+  .okline { color: var(--green); }
+  .lat { font-size: 10.5px; color: var(--ink-faint); letter-spacing: .04em; }
+  .drawer {
+    position: fixed; top: 0; right: 0; height: 100%; width: min(520px, 94vw);
+    background: var(--panel); border-left: 1px solid var(--line);
+    transform: translateX(102%); transition: transform .18s ease; z-index: 40;
+    display: flex; flex-direction: column;
+  }
+  .drawer.open { transform: translateX(0); }
+  .drawer header { position: static; padding: 14px 16px; }
+  .drawer .body { padding: 14px 16px; overflow: auto; }
+  .drawer pre {
+    background: var(--obsidian); border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 10px; overflow: auto; font-size: 11.5px; max-height: 44vh;
+  }
+  .scrim { position: fixed; inset: 0; background: rgba(0,0,0,.55); z-index: 30; display: none; }
+  .scrim.on { display: block; }
+  .mapwrap { position: relative; background: var(--obsidian); border: 1px solid var(--line-soft); border-radius: var(--radius); }
+  .mapwrap svg { display: block; width: 100%; height: auto; }
+  .maplabel { position: absolute; left: 10px; bottom: 8px; font-size: 10px; color: var(--ink-faint); letter-spacing: .06em; }
+  .dot-label { font-size: 9.5px; fill: #cfd3dc; letter-spacing: .04em; }
+  .empty { color: var(--ink-faint); font-size: 12.5px; padding: 10px 0; }
+  .timeline { display: flex; flex-direction: column; gap: 6px; }
+  .q { color: #b9c7d4; font-size: 12.5px; }
+  .pill { font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-faint); border: 1px solid var(--line); padding: 1px 5px; border-radius: 2px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <svg viewBox="0 0 24 24" fill="none" stroke="#c9a227" stroke-width="1.4" aria-hidden="true">
+      <path d="M3 17l5-9 4 6 3-4 6 7" />
+      <circle cx="8" cy="8" r="1.4" fill="#c9a227" stroke="none" />
+      <circle cx="12" cy="14" r="1.4" fill="#c9a227" stroke="none" />
+      <circle cx="15" cy="10" r="1.4" fill="#c9a227" stroke="none" />
+    </svg>
+    <div>
+      <h1>Telegraph Cascade Desk</h1>
+      <span>Praman &middot; incident, infrastructure and consequence</span>
+    </div>
+  </div>
+  <nav role="tablist" aria-label="Desk sections">
+    <button role="tab" data-view="live" aria-selected="true">Live</button>
+    <button role="tab" data-view="detonate" aria-selected="false">Detonate</button>
+    <button role="tab" data-view="replay" aria-selected="false">Replay</button>
+    <button role="tab" data-view="footprint" aria-selected="false">My Footprint</button>
+    <button role="tab" data-view="diff" aria-selected="false">Signal Diff</button>
+    <button role="tab" data-view="predictions" aria-selected="false">Predictions</button>
+  </nav>
+</header>
+
+<main>
+  <div class="banner" id="simBanner" role="status">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#d98324" stroke-width="1.6" aria-hidden="true"><path d="M12 3l9 16H3z"/><path d="M12 9v5M12 17v.5"/></svg>
+    <span>Simulated detonation &mdash; no such event is asserted to have occurred</span>
+  </div>
+
+  <!-- LIVE -->
+  <section class="view active" id="view-live">
+    <div class="card">
+      <h2>Incident brief</h2>
+      <div class="row">
+        <label for="ent">Entity</label>
+        <select id="ent">
+          <option>Woolworths Group</option>
+          <option>Yotpo</option>
+          <option>Department of Home Affairs</option>
+          <option>Australia Post</option>
+          <option>NAB</option>
+          <option>Bunnings</option>
+        </select>
+        <input id="entFree" placeholder="or any organisation" style="min-width:190px" />
+        <label for="dom">Domain</label>
+        <input id="dom" placeholder="woolworths.com.au" style="min-width:180px" />
+        <button class="act" id="runBrief">Brief</button>
+        <button class="act" id="runGraph">Infrastructure</button>
+      </div>
+      <div id="liveOut" class="empty">Run a brief to read what dated public sources say. Nothing is shown until a source returns.</div>
+    </div>
+
+    <div class="grid g2" style="margin-top:14px">
+      <div class="card">
+        <h2>Australia &mdash; evidence-backed locations</h2>
+        <div class="mapwrap">
+          <svg viewBox="0 0 420 300" role="img" aria-label="Schematic map of Australia">
+            <path d="M96 96 L120 74 L168 66 L214 74 L252 62 L292 74 L322 98 L338 132 L330 168 L306 196 L276 214 L246 238 L206 244 L170 232 L142 212 L120 184 L104 150 Z"
+                  fill="#0f1218" stroke="#2b2f3a" stroke-width="1.3" />
+            <path d="M330 214 L344 208 L350 220 L340 230 Z" fill="#0f1218" stroke="#2b2f3a" stroke-width="1.1" />
+            <g id="mapDots"></g>
+          </svg>
+          <div class="maplabel">Schematic outline, not to scale. Markers appear only where a returned item states a location.</div>
+        </div>
+        <div id="mapNote" class="empty">No location is asserted for this result.</div>
+      </div>
+      <div class="card">
+        <h2>Follow the money</h2>
+        <div id="moneyOut" class="empty">No market figure until a listed ticker is returned live.</div>
+        <h2 style="margin-top:16px">SOCI context</h2>
+        <div id="sociOut" class="empty">Run a brief with a reference entity to read its statutory mapping.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- DETONATE -->
+  <section class="view" id="view-detonate">
+    <div class="card">
+      <h2>Detonation model</h2>
+      <div class="row">
+        <label for="tgt">Target</label>
+        <select id="tgt">
+          <option value="aws-ap-southeast-2">AWS Sydney region (ap-southeast-2)</option>
+          <option value="port-of-melbourne">Port of Melbourne</option>
+        </select>
+        <div class="seg" id="horizonSeg" role="group" aria-label="Horizon">
+          <button data-h="24h" aria-pressed="true">24h</button>
+          <button data-h="7d" aria-pressed="false">7d</button>
+          <button data-h="30d" aria-pressed="false">30d</button>
+        </div>
+        <button class="act" id="runDet">Model</button>
+      </div>
+      <div id="detOut" class="empty">Choose a target and horizon. Every consequence is modelled, never reported.</div>
+    </div>
+  </section>
+
+  <!-- REPLAY -->
+  <section class="view" id="view-replay">
+    <div class="card">
+      <h2>Replay cut-off</h2>
+      <div class="row">
+        <label for="asof">As of</label>
+        <input id="asof" type="datetime-local" value="2026-06-01T00:00" />
+        <button class="act" id="runReplay">Replay</button>
+        <span class="pill">no item dated after the cut-off is returned</span>
+      </div>
+      <div id="replayOut" class="empty">Set a cut-off. Undated items are excluded rather than assumed to predate it.</div>
+    </div>
+  </section>
+
+  <!-- FOOTPRINT -->
+  <section class="view" id="view-footprint">
+    <div class="card">
+      <h2>Enterprise or government profile</h2>
+      <div class="row">
+        <label for="fpSector">Sector</label>
+        <input id="fpSector" placeholder="banking" />
+        <label for="fpStates">States</label>
+        <input id="fpStates" placeholder="NSW,VIC" />
+      </div>
+      <div class="row" style="margin-top:8px">
+        <label for="fpCloud">Cloud</label>
+        <input id="fpCloud" placeholder="AWS,Cloudflare" />
+        <label for="fpVend">Vendors</label>
+        <input id="fpVend" placeholder="Yotpo" />
+        <label for="fpPorts">Ports</label>
+        <input id="fpPorts" placeholder="Port of Melbourne" />
+        <button class="act" id="runFp">Match</button>
+      </div>
+      <div id="fpOut" class="empty">Matching is name-level. It does not establish a contractual dependency.</div>
+    </div>
+  </section>
+
+  <!-- DIFF -->
+  <section class="view" id="view-diff">
+    <div class="card">
+      <h2>Signal stream diff</h2>
+      <div class="row">
+        <label for="diffEnt">Entity</label>
+        <input id="diffEnt" value="Woolworths Group" />
+        <label for="diffFrom">From</label>
+        <input id="diffFrom" type="datetime-local" value="2026-06-01T00:00" />
+        <label for="diffTo">To</label>
+        <input id="diffTo" type="datetime-local" value="2026-12-01T00:00" />
+        <button class="act" id="runDiff">Diff</button>
+      </div>
+      <div id="diffOut" class="empty">Two snapshots are compared on identifying fields only; prose differences are not material.</div>
+    </div>
+  </section>
+
+  <!-- PREDICTIONS -->
+  <section class="view" id="view-predictions">
+    <div class="grid g2">
+      <div class="card">
+        <h2>Record a prediction</h2>
+        <div class="row"><label for="pClaim">Claim</label><input id="pClaim" placeholder="A named service will report an outage within 7 days" style="flex:1;min-width:200px" /></div>
+        <div class="row" style="margin-top:8px">
+          <label for="pProb">p</label><input id="pProb" type="number" min="0" max="1" step="0.01" value="0.6" style="width:90px" />
+          <button class="act" id="runRec">Record</button>
+          <button class="act" id="runCal">Refresh</button>
+        </div>
+        <div id="recOut" class="empty">A recorded claim stays UNRESOLVED until an outcome is observed.</div>
+      </div>
+      <div class="card">
+        <h2>Calibration</h2>
+        <div id="calOut" class="empty">No score until at least one prediction resolves.</div>
+      </div>
+    </div>
+    <div class="card" style="margin-top:14px">
+      <h2>Ledger</h2>
+      <div id="ledgerOut" class="empty">Empty ledger.</div>
+    </div>
+  </section>
+</main>
+
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="drawer" aria-label="Provenance inspector">
+  <header>
+    <div class="brand">
+      <div><h1>Provenance</h1><span id="provPath">endpoint</span></div>
+    </div>
+    <nav><button class="act" id="closeDrawer" style="margin-left:auto">Close</button></nav>
+  </header>
+  <div class="body" id="drawerBody"></div>
+</aside>
+
+<script>
+(function () {
+  'use strict';
+  var API = '';
+  var state = { horizon: '24h', scenario: 'baseline', last: {} };
+
+  function el(id) { return document.getElementById(id); }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function badge(c) { return '<span class="badge b-' + esc(c || 'UNKNOWN') + '">' + esc(c || 'UNKNOWN') + '</span>'; }
+  function ms(t) { return t.toFixed(0) + ' ms'; }
+
+  async function call(path, params, method) {
+    var qs = '';
+    if (params && method !== 'POST') {
+      var u = new URLSearchParams();
+      Object.keys(params).forEach(function (k) {
+        var v = params[k];
+        if (v !== '' && v != null) u.set(k, v);
+      });
+      qs = '?' + u.toString();
+    }
+    var t0 = performance.now();
+    var res = await fetch(API + path + qs, {
+      method: method || 'GET',
+      headers: method === 'POST' ? { 'content-type': 'application/json' } : {},
+      body: method === 'POST' ? JSON.stringify(params || {}) : undefined,
+    });
+    var body = await res.json().catch(function () { return { error: 'response was not JSON' }; });
+    var elapsed = performance.now() - t0;
+    state.last[path] = { at: new Date().toISOString(), status: res.status, elapsed: elapsed, body: body };
+    return { body: body, status: res.status, elapsed: elapsed };
+  }
+
+  function openProvenance(path) {
+    var rec = state.last[path];
+    el('provPath').textContent = path;
+    if (!rec) { el('drawerBody').innerHTML = '<div class="empty">No call recorded yet.</div>'; }
+    else {
+      var b = rec.body || {};
+      var rows = [
+        ['endpoint', path],
+        ['status', rec.status + ' (' + ms(rec.elapsed) + ')'],
+        ['retrieved', rec.at],
+        ['intent', b.intent || '-'],
+        ['verdict', b.verdict || '-'],
+        ['epistemic class', b.epistemic_class || '-'],
+        ['confidence', b.confidence == null ? '-' : b.confidence],
+        ['as_of', b.as_of || '-'],
+        ['persistence', b.persistence || '-']
+      ];
+      var html = '<dl class="kv">' + rows.map(function (r) {
+        return '<dt>' + esc(r[0]) + '</dt><dd>' + (r[0] === 'epistemic class' ? badge(b.epistemic_class) : esc(r[1])) + '</dd>';
+      }).join('') + '</dl>';
+      html += '<h3 class="small" style="margin:14px 0 6px;color:#9a9dab">Reliability is not probability</h3>' +
+        '<p class="small muted">The confidence field states how well this endpoint could establish its answer. It is not the probability that any claim is true, and the two are never combined into one number here.</p>';
+      if (b.limits) html += '<h3 class="small" style="margin:14px 0 6px;color:#9a9dab">Stated limits</h3><ul class="small muted">' +
+        b.limits.map(function (l) { return '<li>' + esc(l) + '</li>'; }).join('') + '</ul>';
+      html += '<h3 class="small" style="margin:14px 0 6px;color:#9a9dab">Raw response</h3><pre>' + esc(JSON.stringify(b, null, 2)) + '</pre>';
+      el('drawerBody').innerHTML = html;
+    }
+    el('drawer').classList.add('open');
+    el('scrim').classList.add('on');
+  }
+  function closeDrawer() { el('drawer').classList.remove('open'); el('scrim').classList.remove('on'); }
+  el('closeDrawer').addEventListener('click', closeDrawer);
+  el('scrim').addEventListener('click', closeDrawer);
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeDrawer(); });
+
+  // tabs
+  Array.prototype.forEach.call(document.querySelectorAll('nav button[data-view]'), function (btn) {
+    btn.addEventListener('click', function () {
+      var v = btn.getAttribute('data-view');
+      Array.prototype.forEach.call(document.querySelectorAll('nav button[data-view]'), function (b) {
+        b.setAttribute('aria-selected', String(b === btn));
+      });
+      Array.prototype.forEach.call(document.querySelectorAll('.view'), function (s) {
+        s.classList.toggle('active', s.id === 'view-' + v);
+      });
+      el('simBanner').classList.toggle('on', v === 'detonate');
+    });
+  });
+
+  Array.prototype.forEach.call(document.querySelectorAll('#horizonSeg button'), function (b) {
+    b.addEventListener('click', function () {
+      state.horizon = b.getAttribute('data-h');
+      Array.prototype.forEach.call(document.querySelectorAll('#horizonSeg button'), function (x) {
+        x.setAttribute('aria-pressed', String(x === b));
+      });
+    });
+  });
+
+  // live brief
+  el('runBrief').addEventListener('click', async function () {
+    var free = el('entFree').value.trim();
+    var entity = free || el('ent').value;
+    var out = el('liveOut');
+    out.className = '';
+    out.innerHTML = '<div class="empty">Reading dated public sources&hellip;</div>';
+    try {
+      var r = await call('/api/miner/cyber-incident-brief', { entity: entity, domain: el('dom').value.trim() });
+      var b = r.body;
+      if (!b.ok) throw new Error(b.error || 'brief failed');
+      var html = '<div class="row" style="justify-content:space-between">' +
+        '<div><strong>' + esc(b.entity) + '</strong> ' + badge(b.epistemic_class) +
+        ' <span class="lat">' + esc(b.verdict) + ' &middot; confidence ' + esc(b.confidence) + ' &middot; ' + ms(r.elapsed) + '</span></div>' +
+        '<button class="act" data-prov="/api/miner/cyber-incident-brief">Provenance</button></div>';
+      html += '<p class="small dim">' + esc(b.summary) + '</p>';
+      html += '<dl class="kv"><dt>what happened</dt><dd>' + esc(b.what_happened.value == null ? 'UNKNOWN &mdash; ' + (b.what_happened.reason || '') : b.what_happened.value) + '</dd>' +
+        '<dt>affected services</dt><dd>' + esc(b.affected_services.value == null ? 'UNKNOWN &mdash; ' + b.affected_services.reason : b.affected_services.value) + '</dd>' +
+        '<dt>recovery status</dt><dd>' + esc(b.recovery_status.value == null ? 'UNKNOWN &mdash; ' + b.recovery_status.reason : b.recovery_status.value) + '</dd>' +
+        '<dt>as_of</dt><dd class="mono">' + esc(b.as_of) + '</dd></dl>';
+      if (b.sources && b.sources.length) {
+        html += '<h3>Sources (' + b.sources.length + ')</h3>';
+        html += b.sources.slice(0, 12).map(function (s) {
+          return '<div class="src"><a href="' + esc(s.url || '#') + '" target="_blank" rel="noopener noreferrer">' + esc(s.title) + '</a>' +
+            '<div class="lat">' + esc(s.publisher || 'unknown publisher') + ' &middot; ' + esc((s.published || '').slice(0, 10)) + ' &middot; ' + badge(s.epistemic_class) + '</div>' +
+            '<div class="small muted">does not establish: ' + esc(s.does_not_establish) + '</div></div>';
+        }).join('');
+      } else {
+        html += '<div class="empty">No dated public item was returned, so nothing is asserted about this entity.</div>';
+      }
+      out.innerHTML = html;
+      el('moneyOut').className = '';
+      el('moneyOut').innerHTML = '<div class="small dim">Run the impact model for a market figure. A share price is never equated with a loss.</div>';
+
+      // SOCI mapping for reference entities
+      var soci = await call('/api/miner/australian-soci-context', { entity: b.entity });
+      var m = (soci.body.mappings || [])[0];
+      el('sociOut').className = '';
+      el('sociOut').innerHTML = m
+        ? '<div class="small"><strong>' + esc(m.asset_class || '') + '</strong> ' + badge('CONFIRMED_FACT') +
+          '<div class="mono small muted">' + esc(m.citation) + '</div>' +
+          '<div class="small muted">' + esc(m.requires_further_investigation) + '</div></div>'
+        : '<div class="empty">No statutory mapping for this entity. It is not a reference entity.</div>';
+
+      Array.prototype.forEach.call(out.querySelectorAll('[data-prov]'), function (btn) {
+        btn.addEventListener('click', function () { openProvenance(btn.getAttribute('data-prov')); });
+      });
+    } catch (e) {
+      out.innerHTML = '<div class="err">' + esc(e.message) + '</div>';
+    }
+  });
+
+  // infrastructure
+  el('runGraph').addEventListener('click', async function () {
+    var domain = el('dom').value.trim() || 'woolworths.com.au';
+    var out = el('liveOut');
+    out.className = '';
+    out.innerHTML = '<div class="empty">Resolving public DNS and TLS&hellip;</div>';
+    try {
+      var r = await call('/api/miner/infra-dependency-graph', { domain: domain });
+      var g = r.body;
+      if (!g.ok) throw new Error(g.error || 'graph failed');
+      var html = '<div class="row" style="justify-content:space-between"><div><strong>' + esc(g.domain) + '</strong> ' + badge(g.epistemic_class) +
+        ' <span class="lat">' + esc(g.verdict) + ' &middot; ' + ms(r.elapsed) + '</span></div>' +
+        '<button class="act" data-prov="/api/miner/infra-dependency-graph">Provenance</button></div>';
+      html += '<p class="small dim">' + esc(g.summary) + '</p>';
+      html += '<table><thead><tr><th>Node</th><th>Value</th><th>Class</th></tr></thead><tbody>';
+      html += g.nodes.map(function (n) {
+        var v = n.value == null ? (n.reason || 'not returned') : (Array.isArray(n.value) ? n.value.join(', ') : (typeof n.value === 'object' ? JSON.stringify(n.value) : n.value));
+        return '<tr><td>' + esc(n.label) + '</td><td class="mono">' + esc(v) + '</td><td>' + badge(n.epistemic_class) + '</td></tr>';
+      }).join('');
+      html += '</tbody></table>';
+      html += '<p class="small muted" style="margin-top:10px">Shared infrastructure is reported, never treated as causal: <span class="mono">shared_infra_is_causal = ' + esc(String(g.shared_infra_is_causal)) + '</span>.</p>';
+      out.innerHTML = html;
+      Array.prototype.forEach.call(out.querySelectorAll('[data-prov]'), function (btn) {
+        btn.addEventListener('click', function () { openProvenance(btn.getAttribute('data-prov')); });
+      });
+    } catch (e) {
+      out.innerHTML = '<div class="err">' + esc(e.message) + '</div>';
+    }
+  });
+
+  // detonate
+  el('runDet').addEventListener('click', async function () {
+    var out = el('detOut');
+    out.className = '';
+    out.innerHTML = '<div class="empty">Modelling&hellip;</div>';
+    try {
+      var r = await call('/api/cascade/detonate', { target: el('tgt').value, horizon: state.horizon, scenario: state.scenario });
+      var d = r.body;
+      if (!d.ok) throw new Error(d.error || 'model failed');
+      var html = '<div class="row" style="justify-content:space-between"><div><strong>' + esc(d.target.label) + '</strong> ' + badge(d.epistemic_class) +
+        ' <span class="lat">' + esc(d.horizon) + ' &middot; ' + esc(d.scenario) + ' &middot; ' + ms(r.elapsed) + '</span></div>' +
+        '<button class="act" data-prov="/api/cascade/detonate">Provenance</button></div>';
+      html += '<p class="small" style="color:#e0a35c">' + esc(d.warning) + '</p>';
+      html += '<div class="seg" id="scenSeg" role="group" aria-label="Scenario">' +
+        ['best', 'baseline', 'worst'].map(function (s) {
+          return '<button data-s="' + s + '" aria-pressed="' + String(s === d.scenario) + '">' + s.charAt(0).toUpperCase() + s.slice(1) + '</button>';
+        }).join('') + '</div>';
+      html += '<h3>Confirmed premises (locked)</h3><table><tbody>' +
+        d.confirmed_facts.map(function (f) {
+          return '<tr><td>' + esc(f.label) + '</td><td>' + badge(f.epistemic_class) + '</td><td class="small muted">locked</td></tr>';
+        }).join('') + '</tbody></table>';
+      html += '<h3>Consequence tree</h3><table><thead><tr><th>Order</th><th>Statement</th><th class="n">Window (h)</th><th class="n">Confidence</th><th>Class</th></tr></thead><tbody>';
+      d.orders.forEach(function (o) {
+        o.nodes.forEach(function (n) {
+          html += '<tr><td class="n">' + esc(n.order) + '</td><td>' + esc(n.statement) + '</td><td class="n">' + esc(n.window_hours) + '</td><td class="n">' + esc(n.confidence) + '</td><td>' + badge(n.epistemic_class) + '</td></tr>';
+        });
+      });
+      html += '</tbody></table>';
+      html += '<h3>Follow the money</h3><p class="small dim">' +
+        (d.follow_the_money.value == null
+          ? 'UNKNOWN &mdash; ' + esc(d.follow_the_money.reason)
+          : esc(JSON.stringify(d.follow_the_money.value)) + ' &mdash; ' + esc(d.follow_the_money.does_not_establish)) + '</p>';
+      html += '<h3>Assumptions</h3><ul class="small muted">' + d.assumptions.map(function (a) { return '<li>' + esc(a) + '</li>'; }).join('') + '</ul>';
+      html += '<h3>Invalidation triggers</h3><ul class="small muted">' + d.invalidation_triggers.map(function (a) { return '<li>' + esc(a) + '</li>'; }).join('') + '</ul>';
+      out.innerHTML = html;
+      Array.prototype.forEach.call(out.querySelectorAll('[data-s]'), function (b) {
+        b.addEventListener('click', function () {
+          state.scenario = b.getAttribute('data-s');
+          el('runDet').click();
+        });
+      });
+      Array.prototype.forEach.call(out.querySelectorAll('[data-prov]'), function (btn) {
+        btn.addEventListener('click', function () { openProvenance(btn.getAttribute('data-prov')); });
+      });
+      // Map: only the modelled target has a stated location.
+      var dots = el('mapDots');
+      var coords = { 'aws-ap-southeast-2': [344, 196, 'Sydney region (modelled)'], 'port-of-melbourne': [300, 232, 'Melbourne (modelled)'] };
+      var c = coords[el('tgt').value];
+      dots.innerHTML = c
+        ? '<circle cx="' + c[0] + '" cy="' + c[1] + '" r="4.5" fill="#d98324" opacity="0.9"/>' +
+          '<circle cx="' + c[0] + '" cy="' + c[1] + '" r="10" fill="none" stroke="#d98324" stroke-width="1" opacity="0.45"/>' +
+          '<text x="' + (c[0] + 14) + '" y="' + (c[1] + 4) + '" class="dot-label">' + esc(c[2]) + '</text>'
+        : '';
+      el('mapNote').className = 'empty';
+      el('mapNote').textContent = c ? 'One marker: the modelled target. No other location is asserted.' : 'No location is asserted for this result.';
+    } catch (e) {
+      out.innerHTML = '<div class="err">' + esc(e.message) + '</div>';
+    }
+  });
+
+  // replay
+  el('runReplay').addEventListener('click', async function () {
+    var out = el('replayOut');
+    out.className = '';
+    var asOf = new Date(el('asof').value).toISOString();
+    out.innerHTML = '<div class="empty">Replaying to ' + esc(asOf) + '&hellip;</div>';
+    try {
+      var r = await call('/api/cascade/replay', { entity: 'Woolworths Group', as_of: asOf });
+      var b = r.body;
+      if (!b.ok) throw new Error(b.error || 'replay failed');
+      var html = '<div class="row" style="justify-content:space-between"><div><strong>as_of ' + esc(b.as_of) + '</strong> ' +
+        '<span class="lat">strict cut-off &middot; ' + ms(r.elapsed) + '</span></div>' +
+        '<button class="act" data-prov="/api/cascade/replay">Provenance</button></div>';
+      html += '<p class="small dim">' + esc(b.invariant) + '. Items excluded because they are dated later or undated: <strong>' + esc(b.future_items_excluded) + '</strong>.</p>';
+      if (b.brief.sources.length) {
+        html += b.brief.sources.slice(0, 10).map(function (s) {
+          return '<div class="src"><a href="' + esc(s.url || '#') + '" target="_blank" rel="noopener noreferrer">' + esc(s.title) + '</a>' +
+            '<div class="lat">' + esc((s.published || '').slice(0, 10)) + ' &middot; ' + esc(s.publisher || '') + '</div></div>';
+        }).join('');
+      } else {
+        html += '<div class="empty">Nothing dated before this cut-off was returned. That is the correct answer for a cut-off in the past, not a failure.</div>';
+      }
+      out.innerHTML = html;
+      Array.prototype.forEach.call(out.querySelectorAll('[data-prov]'), function (btn) {
+        btn.addEventListener('click', function () { openProvenance(btn.getAttribute('data-prov')); });
+      });
+    } catch (e) {
+      out.innerHTML = '<div class="err">' + esc(e.message) + '</div>';
+    }
+  });
+
+  // footprint
+  el('runFp').addEventListener('click', async function () {
+    var out = el('fpOut');
+    out.className = '';
+    try {
+      var r = await call('/api/cascade/footprint', {
+        sector: el('fpSector').value.trim(), states: el('fpStates').value.trim(),
+        cloud: el('fpCloud').value.trim(), vendors: el('fpVend').value.trim(), ports: el('fpPorts').value.trim(),
+      });
+      var f = r.body;
+      var html = '<div class="row" style="justify-content:space-between"><div><strong>Exposure</strong> ' + badge(f.epistemic_class) +
+        ' <span class="lat">' + ms(r.elapsed) + '</span></div><button class="act" data-prov="/api/cascade/footprint">Provenance</button></div>';
+      html += '<h3>Direct</h3>';
+      html += f.direct_exposure.length
+        ? '<table><tbody>' + f.direct_exposure.map(function (d) {
+            return '<tr><td>' + esc(d.entity) + '</td><td class="small muted">' + esc(d.why) + '</td><td>' + badge(d.epistemic_class) + '</td></tr>';
+          }).join('') + '</tbody></table>'
+        : '<div class="empty">No direct match. The profile is not guessed at.</div>';
+      html += '<h3>Indirect</h3>';
+      html += f.indirect_exposure.length
+        ? '<table><tbody>' + f.indirect_exposure.map(function (d) {
+            return '<tr><td>' + esc(d.dependency) + '</td><td class="small muted">' + esc(d.why) + '</td><td>' + badge(d.epistemic_class) + '</td></tr>';
+          }).join('') + '</tbody></table>'
+        : '<div class="empty">No indirect dependency named.</div>';
+      html += '<h3>Unanswered questions</h3><ul class="small muted">' + f.unanswered_questions.map(function (q) { return '<li>' + esc(q) + '</li>'; }).join('') + '</ul>';
+      out.innerHTML = html;
+      Array.prototype.forEach.call(out.querySelectorAll('[data-prov]'), function (btn) {
+        btn.addEventListener('click', function () { openProvenance(btn.getAttribute('data-prov')); });
+      });
+    } catch (e) {
+      out.innerHTML = '<div class="err">' + esc(e.message) + '</div>';
+    }
+  });
+
+  // diff
+  el('runDiff').addEventListener('click', async function () {
+    var out = el('diffOut');
+    out.className = '';
+    out.innerHTML = '<div class="empty">Reading two snapshots&hellip;</div>';
+    try {
+      var entity = el('diffEnt').value.trim();
+      var from = new Date(el('diffFrom').value).toISOString();
+      var to = new Date(el('diffTo').value).toISOString();
+      var a = await call('/api/cascade/incidents', { entity: entity, as_of: from });
+      var b = await call('/api/cascade/incidents', { entity: entity, as_of: to });
+      var snap = function (r) {
+        var src = (r.body.entities && r.body.entities[0] && r.body.entities[0].sources) || [];
+        return { as_of: r.body.as_of, items: src.map(function (s) { return { label: s.title, value: s.url, epistemic_class: s.epistemic_class }; }) };
+      };
+      var d = await call('/api/cascade/diff', { from: snap(a), to: snap(b) }, 'POST');
+      var x = d.body;
+      var html = '<div class="row" style="justify-content:space-between"><div><strong>Material change</strong> ' +
+        (x.materially_changed ? '<span class="badge b-CONFIRMED_FACT">yes</span>' : '<span class="badge b-UNKNOWN">none</span>') +
+        ' <span class="lat">' + ms(d.elapsed) + '</span></div><button class="act" data-prov="/api/cascade/diff">Provenance</button></div>';
+      html += '<h3>Added (' + x.added.length + ')</h3>' + (x.added.length ? '<ul class="small">' + x.added.slice(0, 8).map(function (i) { return '<li>' + esc(i.label) + '</li>'; }).join('') + '</ul>' : '<div class="empty">None.</div>');
+      html += '<h3>Removed (' + x.removed.length + ')</h3>' + (x.removed.length ? '<ul class="small">' + x.removed.slice(0, 8).map(function (i) { return '<li>' + esc(i.label) + '</li>'; }).join('') + '</ul>' : '<div class="empty">None.</div>');
+      html += '<h3>Still valid (' + x.still_valid.length + ')</h3>' + (x.still_valid.length ? '<ul class="small">' + x.still_valid.slice(0, 6).map(function (i) { return '<li>' + esc(i.label) + '</li>'; }).join('') + '</ul>' : '<div class="empty">None.</div>');
+      html += '<h3>Follow-up questions</h3><ul class="small q">' + x.follow_up_questions.map(function (q) { return '<li>' + esc(q) + '</li>'; }).join('') + '</ul>';
+      out.innerHTML = html;
+      Array.prototype.forEach.call(out.querySelectorAll('[data-prov]'), function (btn) {
+        btn.addEventListener('click', function () { openProvenance(btn.getAttribute('data-prov')); });
+      });
+    } catch (e) {
+      out.innerHTML = '<div class="err">' + esc(e.message) + '</div>';
+    }
+  });
+
+  // predictions
+  async function refreshCalibration() {
+    var r = await call('/api/cascade/predictions', {});
+    var c = r.body;
+    el('calOut').className = '';
+    el('calOut').innerHTML =
+      '<dl class="kv"><dt>brier</dt><dd class="num">' + esc(c.brier == null ? 'not yet computable' : c.brier) + '</dd>' +
+      '<dt>resolved</dt><dd class="num">' + esc(c.n) + '</dd>' +
+      '<dt>excluded</dt><dd class="num">' + esc(c.excluded_unresolved) + ' unresolved</dd>' +
+      '<dt>formula</dt><dd class="mono small">' + esc(c.formula) + '</dd>' +
+      '<dt>persistence</dt><dd>' + badge(c.persistence === 'durable-configured' ? 'CONFIRMED_FACT' : 'UNKNOWN') + ' <span class="small">' + esc(c.persistence) + '</span></dd></dl>' +
+      '<p class="small muted">' + esc(c.persistence_note || '') + '</p>';
+    var rows = c.predictions || [];
+    el('ledgerOut').className = '';
+    el('ledgerOut').innerHTML = rows.length
+      ? '<table><thead><tr><th>ID</th><th>Claim</th><th class="n">p</th><th>Horizon</th><th>Status</th><th class="n">Outcome</th></tr></thead><tbody>' +
+        rows.map(function (r2) {
+          return '<tr><td class="mono">' + esc(r2.id) + '</td><td>' + esc(r2.claim) + '</td><td class="n">' + esc(r2.p) + '</td><td>' + esc(r2.horizon) + '</td>' +
+            '<td><span class="pill">' + esc(r2.status) + '</span></td><td class="n">' + esc(r2.outcome == null ? '-' : r2.outcome) + '</td></tr>';
+        }).join('') + '</tbody></table>'
+      : '<div class="empty">Empty ledger.</div>';
+  }
+  el('runCal').addEventListener('click', refreshCalibration);
+  el('runRec').addEventListener('click', async function () {
+    var claim = el('pClaim').value.trim();
+    var p = parseFloat(el('pProb').value);
+    var out = el('recOut');
+    out.className = '';
+    if (!claim) { out.innerHTML = '<div class="err">A claim is required.</div>'; return; }
+    var r = await call('/api/cascade/predictions', { action: 'record', claim: claim, p: p }, 'POST');
+    if (r.body.ok) {
+      out.innerHTML = '<div class="okline small">Recorded ' + esc(r.body.recorded.id) + ' as UNRESOLVED. It is excluded from Brier until an outcome is observed.</div>';
+      el('pClaim').value = '';
+      refreshCalibration();
+    } else {
+      out.innerHTML = '<div class="err">' + esc(r.body.error) + '</div>';
+    }
+  });
+
+  refreshCalibration().catch(function () {});
+})();
+</script>
+</body>
+</html>

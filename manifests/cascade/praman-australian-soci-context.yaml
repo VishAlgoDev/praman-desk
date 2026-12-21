@@ -1,0 +1,37 @@
+version: "1"
+kind: miner
+slug: praman-australian-soci-context
+protocol: generic
+name: Praman Australian SOCI Context
+description: "Maps an organisation or sector to Security of Critical Infrastructure Act 2018 (Cth) asset classes, citing the section each title was read from, and separates verified statutory text from what still requires investigation."
+base_url: https://praman-desk-live.vercel.app
+
+auth:
+  type: none
+
+endpoints:
+  - path: /api/miner/australian-soci-context
+    external_path: /api/miner/australian-soci-context
+    method: GET
+    intents:
+      - AUSTRALIAN_SOCI_CONTEXT
+    description: "Returns mappings with citation, citation_url, verified_public_source and requires_further_investigation. It does not assert that any named organisation is a designated asset."
+    params:
+      query:
+        optional:
+          - name: entity
+            type: string
+            intents: [AUSTRALIAN_SOCI_CONTEXT]
+            description: "Organisation to map, such as NAB or Woolworths Group."
+          - name: question
+            type: string
+            intents: [AUSTRALIAN_SOCI_CONTEXT]
+            description: "Question naming the organisation or sector, when entity is absent."
+
+semantics:
+  signal_mapping:
+    confidence_field: confidence
+    label_field: verdict
+    reason_field: summary
+  supported_intents:
+    - AUSTRALIAN_SOCI_CONTEXT

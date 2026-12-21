@@ -43,6 +43,7 @@ import { auditContractObligations, auditMinimumCommitment, auditSingleDeadline, 
 import { evaluateVendorPillars } from './intelligence/vendor-pillars.mjs';
 import { validateSpanishTaxId, checkSpanishVendor, assessVendorProfile, assessVendorRedFlags } from './intelligence/vendor-profile.mjs';
 import { evaluateDocumentEvidence } from './intelligence/document-evidence.mjs';
+import { isCascadeMinerRoute, handleCascadeMiner, handleCascadeApi } from './intelligence/cascade-engine.mjs';
 import { inspectPdfCmsAudit } from './intelligence/pdf-cms-audit.mjs';
 import { reconcileLedgerQuestion } from './intelligence/ledger-reconcile.mjs';
 import { verifyAgainstSuppliedRegister, answerErpExistenceQuestion } from './intelligence/po-register.mjs';
@@ -11731,6 +11732,14 @@ export async function handleApiRequest(req, res) {
         return sendJson(res, 200, out);
       }
 
+      // 35. Telegraph Cascade v1 — incident, infrastructure and consequence miners.
+      // POST is accepted so a caller can send a full profile body; GET keeps the
+      // one-question contract every other miner uses.
+      if (isCascadeMinerRoute(pathname)) {
+        const body = req.method === 'POST' ? await readJsonBody(req) : {};
+        return sendJson(res, 200, await handleCascadeMiner(pathname, { ...merged, ...body }));
+      }
+
       // 37. Final Dec 3 intents (game result, product authenticity, AI text, summary, media, fare rules)
       {
         const { handleFinalD } = await import('./intelligence/final-d-intents.mjs');
@@ -11804,6 +11813,15 @@ export async function handleApiRequest(req, res) {
         note: 'Pilot inquiry validated cleanly. You can also connect immediately without keys via POST /api/mcp or https://praman-desk-live.vercel.app/docs.',
         record: { inquiryId, organization, useCase, monthlyVolume, receivedAt: record.receivedAt }
       });
+    }
+
+    // Telegraph Cascade product API. Kept outside the /api/miner conditional above:
+    // these are product routes, and nesting them there made them 404.
+    if (pathname.startsWith('/api/cascade/')) {
+      const body = req.method === 'POST' ? await readJsonBody(req) : {};
+      const params = { ...Object.fromEntries(urlObj.searchParams.entries()), ...body };
+      const out = await handleCascadeApi(pathname, params);
+      if (out) return sendJson(res, 200, out);
     }
 
     return sendJson(res, 404, { error: `Unknown endpoint: ${req.method} ${pathname}` });

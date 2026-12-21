@@ -66,13 +66,13 @@ curl -s -X POST https://praman-desk-live.vercel.app/api/agent/verify-output \
 ```
 Expected: `"verdict": "NO_GO"` and `"financialExposurePreventedUsd": 5`.
 
-**MCP server (29 tools, no key)**
+**MCP server (39 tools, no key)**
 ```bash
 curl -s -X POST https://praman-desk-live.vercel.app/api/mcp \
   -H "Content-Type: application/json" -H "Accept: application/json, text/event-stream" \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | grep -o '"name":"[a-z_]*"' | head -5
 ```
-Expected: the first tool is `verify_counterparty`. The full list has 29 tools.
+Expected: the first tool is `verify_counterparty`. The full list has 39 tools.
 
 **Live data feed**
 ```bash
@@ -109,7 +109,7 @@ Claim sources are listed in [`docs/CLAIMS.md`](docs/CLAIMS.md), including the kn
 <!-- claims-ignore:start -->
 - Earlier drafts reported the raw Telegraph arm at 0/24. That figure came from an extractor bug: it read the answer at the top level of the Devnode response instead of inside `result`. The current run scores 20/24, and every per-task answer is in `benchmark/empirical-results.json`.
 - Bonded intent counts of 35 and HTTP route counts of 66 were stale. Devnode #6314 registers 94 bonded intents, and `/api/business` serves 99 HTTP routes.
-- Some docs said 18 MCP tools. The server exposes 29.
+- Some docs said 18 MCP tools. The server exposes 39.
 - The sanctions corpus was cited as 19,629 (SDN only). The bundled snapshot holds 20,022, including non-SDN and CMIC entries. The runtime also refreshes from treasury.gov at boot, so `/api/health` can report a slightly larger number than the snapshot; the snapshot is the pinned artifact, the endpoint is what is loaded.
 - Earlier drafts used `praman-desk.vercel.app` as the primary host. Vercel disabled that deployment; the working host is `praman-desk-live.vercel.app`.
 <!-- claims-ignore:end -->
