@@ -175,14 +175,14 @@ const CLAUSES = {
 function pairClauses(intent, chosenLabel, counterLabel, f, renderBoth) {
   const cs = CLAUSES[intent][chosenLabel];
   const rs = CLAUSES[intent][counterLabel];
-  // The audit wants the two summaries within 0.7-1.4 of each other. Both wordings are still drawn
-  // by hash and only an out-of-band pair is retried, in hash-rotated order, so the ordinary case
-  // keeps every wording on both sides of the pair. The band is wide enough that this rarely bites,
-  // and it never forces a length order: that is what made the bag-of-words probe jump to 0.68.
   // Two-label intents: both sides take the same wording slot, so the clauses are the same length
-  // and the only difference left is the verdict string, which is symmetric when the counter mapping
-  // is a swap. Three-label intents: the slots are drawn independently, because a cycle makes two of
-  // the three verdict strings the longer one and the slot noise is what dilutes that bias.
+  // and the only difference left is the verdict string, which is symmetric under a swap. Three-label
+  // intents: the slots are drawn independently, because a cycle makes two of the three verdict
+  // strings the longer one and the slot noise is what dilutes that bias.
+  //
+  // The audit also wants the two summaries within 0.7-1.4 of each other. An out-of-band pair is
+  // retried in hash-rotated order; the band never forces a length order, which is what made the
+  // bag-of-words probe jump to 0.68.
   const sameSlot = LABEL_SETS[intent].length === 2;
   const cStart = rotate(f, cs.length, 31);
   const rStart = sameSlot ? cStart % rs.length : rotate(f, rs.length, 32);
@@ -195,8 +195,8 @@ function pairClauses(intent, chosenLabel, counterLabel, f, renderBoth) {
       // The audit measures the summary, not the whole answer, and the verdict string moves the two
       // by different amounts, so the band has to be checked on the summary itself.
       const ratio = rendered.rejectedObj.summary.length / rendered.chosenObj.summary.length;
-      if (ratio >= 0.72 && ratio <= 1.38) return { ...rendered, clause, counterClause };
-      if (!fallback) fallback = { ...rendered, clause, counterClause };
+      if (ratio >= 0.72 && ratio <= 1.38) return rendered;
+      if (!fallback) fallback = rendered;
     }
   }
   return fallback;
@@ -829,7 +829,7 @@ for (const [intent, spec] of Object.entries(SPECS)) {
     const row = spec.build(schedule[f], f);
     verifyRow(intent, row);
     const counterLabel = COUNTER[intent][row.label];
-        const picked = pairClauses(intent, row.label, counterLabel, f, (c, r) => ({
+    const picked = pairClauses(intent, row.label, counterLabel, f, (c, r) => ({
       chosenObj: row.render(row.label, c),
       rejectedObj: row.render(counterLabel, r)
     }));
