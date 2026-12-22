@@ -39,7 +39,7 @@ import {
   detectWashTrading,
   answerTelegraphKnowledge
 } from './intelligence/expansion-intents.mjs';
-import { auditContractObligations, auditMinimumCommitment, auditSingleDeadline, answerObligationScenario } from './intelligence/contract-obligations.mjs';
+import { auditContractObligations, auditMinimumCommitment, auditSingleDeadline, answerObligationScenario, parsePenaltyTermsFromText } from './intelligence/contract-obligations.mjs';
 import { evaluateVendorPillars } from './intelligence/vendor-pillars.mjs';
 import { validateSpanishTaxId, checkSpanishVendor, assessVendorProfile, assessVendorRedFlags } from './intelligence/vendor-profile.mjs';
 import { evaluateDocumentEvidence } from './intelligence/document-evidence.mjs';
@@ -11481,10 +11481,22 @@ export async function handleApiRequest(req, res) {
         }
 
         // Deterministic structured interest / penalty calculation if numeric contract parameters supplied
-        const principalNum = parseStrictNumber(merged.principal ?? merged.principal_amount ?? merged.contract_value ?? merged.invoiceAmount ?? merged.invoice_amount ?? merged.amount);
-        const ratePctNum = parseStrictNumber(merged.rate_pct ?? merged.interest_rate ?? merged.interestRatePct ?? merged.penalty_rate_pct ?? merged.rate);
+        let principalNum = parseStrictNumber(merged.principal ?? merged.principal_amount ?? merged.contract_value ?? merged.invoiceAmount ?? merged.invoice_amount ?? merged.amount);
+        let ratePctNum = parseStrictNumber(merged.rate_pct ?? merged.interest_rate ?? merged.interestRatePct ?? merged.penalty_rate_pct ?? merged.rate);
         let daysOverdue = parseStrictNumber(merged.days_overdue ?? merged.daysOverdue ?? merged.delay_days ?? merged.days);
-        const monthsOverdue = parseStrictNumber(merged.months_overdue ?? merged.monthsOverdue ?? merged.delay_months ?? merged.months);
+        let monthsOverdue = parseStrictNumber(merged.months_overdue ?? merged.monthsOverdue ?? merged.delay_months ?? merged.months);
+        // The same terms are often only in the question text; read them rather than abstaining
+        // for want of parameters the caller already supplied in prose.
+        let penaltyTerms = null;
+        const parsedTerms = rawText ? parsePenaltyTermsFromText(rawText) : null;
+        if (parsedTerms) {
+          let used = false;
+          if (!Number.isFinite(principalNum)) { principalNum = parsedTerms.principal; used = true; }
+          if (!Number.isFinite(ratePctNum)) { ratePctNum = parsedTerms.rate_pct_pa; used = true; }
+          if (!Number.isFinite(daysOverdue) && parsedTerms.days != null) { daysOverdue = parsedTerms.days; used = true; }
+          if (!Number.isFinite(monthsOverdue) && parsedTerms.months != null) { monthsOverdue = parsedTerms.months; used = true; }
+          if (used) penaltyTerms = parsedTerms;
+        }
         if (!Number.isFinite(daysOverdue) && !Number.isFinite(monthsOverdue) && merged.paymentDueDate) {
           const dueMs = Date.parse(String(merged.paymentDueDate));
           const asOfMs = merged.asOfDate ? Date.parse(String(merged.asOfDate)) : Date.now();
@@ -11498,9 +11510,12 @@ export async function handleApiRequest(req, res) {
             : Math.round(principalNum * (ratePctNum / 100) * (Math.max(0, monthsOverdue) / 12) * 100) / 100;
           const periodLabel = Number.isFinite(daysOverdue) ? `${Math.max(0, daysOverdue)} days (/365)` : `${Math.max(0, monthsOverdue)} months (/12)`;
           const isDelinquent = penaltyAmt > 0;
+          const termsBasis = penaltyTerms
+            ? ` Terms read from the question text: principal ${penaltyTerms.principal}, rate ${penaltyTerms.rate_stated}.`
+            : '';
           const summary = isDelinquent
-            ? `CONTRACT OBLIGATION AUDIT: Delay penalty triggered. Principal ${principalNum.toFixed(2)} x ${ratePctNum}% p.a. over ${periodLabel} = accrued liability ${penaltyAmt.toFixed(2)}.`
-            : `CONTRACT OBLIGATION AUDIT: Zero delay liability accrued (${periodLabel} overdue at ${ratePctNum}% p.a.).`;
+            ? `CONTRACT OBLIGATION AUDIT: Delay penalty triggered. Principal ${principalNum.toFixed(2)} x ${ratePctNum}% p.a. over ${periodLabel} = accrued liability ${penaltyAmt.toFixed(2)}.${termsBasis}`
+            : `CONTRACT OBLIGATION AUDIT: Zero delay liability accrued (${periodLabel} overdue at ${ratePctNum}% p.a.).${termsBasis}`;
           return sendJson(res, 200, {
             verified: !isDelinquent,
             compliant: !isDelinquent,
@@ -11511,6 +11526,8 @@ export async function handleApiRequest(req, res) {
             status: isDelinquent ? 'delay_liability_triggered' : 'compliant',
             principal: principalNum,
             interest_rate_pct: ratePctNum,
+            rate_stated: penaltyTerms ? penaltyTerms.rate_stated : null,
+            terms_source: penaltyTerms ? 'question_text' : 'parameters',
             penalty_amount: penaltyAmt,
             total_payable: Math.round((principalNum + penaltyAmt) * 100) / 100,
             citations: ['Contractual Delay Interest Clause'],

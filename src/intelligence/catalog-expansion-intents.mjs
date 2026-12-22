@@ -183,19 +183,32 @@ function isPrivateOrReservedIp(ip) {
   return false;
 }
 
-async function isSafePublicHttpUrl(rawUrl) {
+// Distinguishes a host that does not resolve (an observation: it is down) from a host the
+// guard refuses to touch (a policy refusal). Reporting both as "blocked" answers a question
+// about reachability with a question about our own safety rules.
+async function classifyHttpTarget(rawUrl) {
   try {
     const u = new URL(rawUrl);
-    if (u.protocol !== 'https:' && u.protocol !== 'http:') return false;
+    if (u.protocol !== 'https:' && u.protocol !== 'http:') return { ok: false, reason: 'unsupported_scheme' };
     const h = u.hostname.toLowerCase().replace(/^\[|\]$/g, '');
-    if (!h || h === 'localhost' || h.endsWith('.local') || h.endsWith('.internal')) return false;
-    if (isIP(h)) return !isPrivateOrReservedIp(h);
-    const resolved = await dnsLookup(h, { all: true });
-    if (!resolved?.length) return false;
-    return resolved.every(r => r.address && !isPrivateOrReservedIp(r.address));
+    if (!h) return { ok: false, reason: 'unresolvable' };
+    if (h === 'localhost' || h.endsWith('.local') || h.endsWith('.internal')) return { ok: false, reason: 'blocked' };
+    if (isIP(h)) return isPrivateOrReservedIp(h) ? { ok: false, reason: 'blocked' } : { ok: true };
+    let resolved = null;
+    try {
+      resolved = await dnsLookup(h, { all: true });
+    } catch {
+      return { ok: false, reason: 'unresolvable' };
+    }
+    if (!resolved?.length) return { ok: false, reason: 'unresolvable' };
+    return resolved.every(r => r.address && !isPrivateOrReservedIp(r.address)) ? { ok: true } : { ok: false, reason: 'blocked' };
   } catch {
-    return false;
+    return { ok: false, reason: 'unresolvable' };
   }
+}
+
+async function isSafePublicHttpUrl(rawUrl) {
+  return (await classifyHttpTarget(rawUrl)).ok;
 }
 
 function parseDomainOnly(raw) {
@@ -535,6 +548,14 @@ async function lookupGasPriceBase(params = {}) {
 
 // --- 2. TVL_LOOKUP_GENERAL ---
 export async function lookupTvl(params = {}) {
+  const out = await lookupTvlInner(params);
+  if (out && out.protocol_or_chain === undefined) {
+    out.protocol_or_chain = out.protocol ?? out.chain ?? null;
+  }
+  return out;
+}
+
+async function lookupTvlInner(params = {}) {
   const q = extractQuery(params);
   const contractMatch = cleanStr(params.address || params.token || q).match(/\b(0x[a-fA-F0-9]{40})\b/);
   const explicitChain = cleanStr(params.chain);
@@ -550,6 +571,23 @@ export async function lookupTvl(params = {}) {
       .replace(/^(?:tvl|total\s+value\s+locked)\s+(?:of|for|in|on)\s+/i, '')
       .replace(/[?!.,]+$/g, '')
   );
+
+  if (!q && !protocolExplicit && !chainHint && !contractMatch) {
+    const summary = 'No protocol or chain was named, so there is no TVL figure to look up. Supply ?protocol=<name> (or a chain name) and the DefiLlama figure will be read live.';
+    return {
+      ok: false,
+      intent: 'TVL_LOOKUP_GENERAL',
+      verdict: 'insufficient_input',
+      protocol: null,
+      tvl_usd: null,
+      confidence: 0,
+      summary,
+      explanation: summary,
+      reason: summary,
+      answer: summary,
+      as_of: new Date().toISOString()
+    };
+  }
 
   try {
     if (contractMatch) {
@@ -612,7 +650,12 @@ export async function lookupTvl(params = {}) {
     }
     const searchTarget = (protocolExplicit || nlProtocolCandidate || q).trim();
     const targetLc = searchTarget.toLowerCase();
-    const looksLikeChainOnly = Boolean(chainHint) && (targetLc === chainHint.toLowerCase() || /^(?:on\s+)?(?:ethereum|base|arbitrum|optimism|polygon|bsc|avalanche|solana|sui|aptos|linea|scroll)(?:\s+chain|\s+network)?$/i.test(targetLc));
+    const CHAIN_WORD = /^(?:on\s+)?(?:ethereum|base|arbitrum|optimism|polygon|bsc|avalanche|solana|sui|aptos|linea|scroll)(?:\s+chain|\s+network)?$/i;
+    // "TVL of ethereum" asks about a chain, not a protocol, and the intent is named
+    // protocol_or_chain: route a bare chain name to the chains endpoint instead of looking
+    // for a protocol slug that happens to be called ethereum.
+    const targetIsChain = CHAIN_WORD.test(targetLc);
+    const looksLikeChainOnly = targetIsChain || (Boolean(chainHint) && targetLc === chainHint.toLowerCase());
 
     if (!looksLikeChainOnly && searchTarget) {
       const protocols = await getLlamaProtocols().catch(() => []);
@@ -638,7 +681,7 @@ export async function lookupTvl(params = {}) {
           }
         }
       }
-      if (matched && Number.isFinite(Number(matched.tvl))) {
+      if (matched && Number.isFinite(Number(matched.tvl)) && Number(matched.tvl) > 0) {
         const chainTvl = chainHint && matched.chainTvls ? Object.entries(matched.chainTvls).find(([k]) => k.toLowerCase() === chainHint.toLowerCase())?.[1] : null;
         const tvlVal = Number.isFinite(Number(chainTvl)) && Number(chainTvl) > 0 ? Number(chainTvl) : Number(matched.tvl);
         const scope = chainTvl ? `${matched.name} on ${chainHint}` : matched.name;
@@ -680,8 +723,8 @@ export async function lookupTvl(params = {}) {
       }
     }
 
-    if (chainHint || looksLikeChainOnly || !q) {
-      const targetChain = chainHint || 'Ethereum';
+    if (chainHint || looksLikeChainOnly) {
+      const targetChain = chainHint || (targetIsChain ? searchTarget : 'Ethereum');
       const res = await fetch('https://api.llama.fi/v2/chains', { headers: UA, signal: AbortSignal.timeout(FETCH_MS) });
       if (res.ok) {
         const chains = await res.json();
@@ -1196,7 +1239,8 @@ export async function verifyValidatorPerformance(params = {}) {
       if (eth) return eth;
     } catch {}
   }
-  const index = cleanStr(params.validator_index || params.validator || params.index || q).replace(/\D/g, '');
+  const rawIndex = cleanStr(params.validator_index || params.validator || params.index || q);
+  const index = rawIndex.replace(/\D/g, '');
   if (!index && (chainHint === 'solana' || /\bsolana\b/i.test(q))) {
     try {
       const [ep, votes] = await Promise.all([
@@ -1226,7 +1270,11 @@ export async function verifyValidatorPerformance(params = {}) {
       }
     } catch {}
   }
-  if (!index) return fail('VALIDATOR_PERFORMANCE_VERIFY_GENERAL', 'No validator index supplied.');
+  if (!index) {
+    return fail('VALIDATOR_PERFORMANCE_VERIFY_GENERAL', rawIndex
+      ? `"${rawIndex.slice(0, 60)}" contains no validator index number, so nothing was looked up. Supply ?validator_index=<number>.`
+      : 'No validator index supplied.');
+  }
   try {
     const res = await fetch(`https://beaconcha.in/api/v1/validator/${encodeURIComponent(index)}`, {
       headers: { ...UA, Accept: 'application/json' },
@@ -2077,11 +2125,37 @@ export async function checkApiHealth(params = {}) {
 export async function monitorServerUptime(params = {}) {
   const rawInput = cleanStr(params.host || params.url || extractQuery(params));
   const explicitUrl = (rawInput.match(/https?:\/\/[^\s"'<>)]+/i) || [])[0];
-  const dom = explicitUrl ? parseDomainOnly(explicitUrl) : parseDomainOnly(rawInput || 'praman-desk-live.vercel.app');
-  if (!explicitUrl && !dom) return fail('SERVER_UPTIME_MONITOR_GENERAL', 'No valid public server host or URL supplied.');
+  const dom = explicitUrl ? parseDomainOnly(explicitUrl) : parseDomainOnly(rawInput);
+  // Monitoring our own deployment when no target was named answers a question nobody asked.
+  if (!explicitUrl && !dom) {
+    return fail('SERVER_UPTIME_MONITOR_GENERAL', 'No server host or URL was supplied, so there is nothing to probe. Supply ?url=https://host/ or ?host=host.');
+  }
   const url = explicitUrl ? explicitUrl.replace(/[.,;?!)]+$/, '') : `https://${dom}/`;
   const host = dom || new URL(url).hostname;
-  if (!(await isSafePublicHttpUrl(url))) return fail('SERVER_UPTIME_MONITOR_GENERAL', 'Monitor target blocked (SSRF or unresolvable host).');
+  const target = await classifyHttpTarget(url);
+  if (!target.ok) {
+    if (target.reason === 'unresolvable') {
+      const summary = `${host} does not resolve in DNS, so it is not reachable and is not up. This is a point-in-time, single-vantage observation, not a historical uptime percentage.`;
+      return {
+        ok: false,
+        intent: 'SERVER_UPTIME_MONITOR_GENERAL',
+        verdict: 'unresolvable',
+        host,
+        url,
+        up: false,
+        confidence: 0.9,
+        summary,
+        explanation: summary,
+        reason: summary,
+        answer: summary,
+        as_of: new Date().toISOString()
+      };
+    }
+    if (target.reason === 'unsupported_scheme') {
+      return fail('SERVER_UPTIME_MONITOR_GENERAL', `Only http and https targets can be monitored; "${host}" was not probed.`);
+    }
+    return fail('SERVER_UPTIME_MONITOR_GENERAL', `Monitor target blocked: ${host} resolves to a private or reserved address, so this miner will not probe it.`);
+  }
   const t0 = Date.now();
   try {
     const res = await fetch(url, { method: 'GET', headers: UA, signal: AbortSignal.timeout(FETCH_MS), redirect: 'manual' });
@@ -2915,41 +2989,81 @@ export async function quoteLoanInterestRate(params = {}) {
 }
 
 // --- 24. ACADEMIC_SEARCH_GENERAL ---
+// "Find papers on X" is an instruction, not a search term: Crossref scores the whole string,
+// which pushes results towards whatever words happen to collide. Strip the request framing
+// before searching, and keep only real publication types so the top hit is a paper rather
+// than a dataset or a figure caption.
+export function academicSearchTerms(raw) {
+  let q = cleanStr(raw);
+  q = q.replace(/^\s*(?:please\s+)?(?:can\s+you\s+)?(?:find|search(?:\s+for)?|look\s+up|list|show|get|give|retrieve)\s+(?:me\s+)?(?:some\s+|any\s+|the\s+)?(?:academic\s+|scholarly\s+|scientific\s+)?(?:papers?|articles?|publications?|studies|research|works?|literature)\s+(?:on|about|for|regarding|into|related\s+to)\s+/i, '');
+  q = q.replace(/^\s*(?:what|which)\s+(?:papers?|articles?|studies)\s+(?:exist|are\s+there)\s+(?:on|about|for)\s+/i, '');
+  q = q.replace(/^\s*(?:academic|scholarly|literature)\s+(?:search|lookup)\s*(?:for|on|about)?\s*:?\s*/i, '');
+  q = q.replace(/[?!.]+$/, '').trim();
+  return q;
+}
+
 export async function searchAcademic(params = {}) {
-  const q = extractQuery(params);
+  const q = academicSearchTerms(extractQuery(params));
   if (!q) return fail('ACADEMIC_SEARCH_GENERAL', 'No academic search query.');
+  const url = `https://api.crossref.org/works?query.bibliographic=${encodeURIComponent(q)}`
+    + '&filter=type:journal-article,type:proceedings-article,type:book-chapter,type:posted-content'
+    + '&select=title,DOI,issued,container-title,type,score&rows=8';
+  // Crossref regularly needs more than the shared 4.5s budget for a long query.
+  let res = null;
+  for (let attempt = 0; attempt < 2 && !res; attempt += 1) {
+    res = await fetch(url, { headers: UA, signal: AbortSignal.timeout(12000) }).catch(() => null);
+    if (res && !res.ok) res = null;
+  }
+  if (!res) return fail('ACADEMIC_SEARCH_GENERAL', `Crossref did not answer for "${q.slice(0, 80)}" after two attempts, so no results can be reported.`);
+  let j = null;
   try {
-    const res = await fetch(`https://api.crossref.org/works?query=${encodeURIComponent(q)}&rows=5`, {
-      headers: UA,
-      signal: AbortSignal.timeout(FETCH_MS)
-    });
-    if (!res.ok) return fail('ACADEMIC_SEARCH_GENERAL', 'Crossref unreachable.');
-    const j = await res.json();
-    const items = (j?.message?.items || []).map(it => ({
+    j = await res.json();
+  } catch {
+    return fail('ACADEMIC_SEARCH_GENERAL', `Crossref returned a response that is not JSON for "${q.slice(0, 80)}".`);
+  }
+  // Crossref always answers with its best guess, so a gibberish query still returns rows.
+  // Keep a row only when a content word from the query appears in its title; otherwise the
+  // honest result is that nothing matched.
+  const contentWords = q.toLowerCase().split(/[^a-z0-9]+/)
+    .filter(w => w.length >= 4 && !/^(?:the|and|with|from|that|this|using|based|about|into|their|what|which|paper|papers|study|studies|review)$/.test(w));
+  const requiredHits = Math.min(2, contentWords.length);
+  const titleMatches = (title) => {
+    if (!contentWords.length) return true;
+    const t = String(title || '').toLowerCase();
+    return contentWords.filter(w => t.includes(w) || t.includes(w.slice(0, 5))).length >= requiredHits;
+  };
+  const items = (j?.message?.items || [])
+    .filter(it => (it.title || [])[0] && it.DOI)
+    .map(it => ({
       title: (it.title || [])[0],
       doi: it.DOI,
       year: it.issued?.['date-parts']?.[0]?.[0],
-      journal: it['container-title']?.[0]
-    }));
-    const summary = `ACADEMIC SEARCH "${q}": ${items.length} hits — top: ${items[0]?.title || 'none'}.`;
-    return {
-      ok: items.length > 0,
-      intent: 'ACADEMIC_SEARCH_GENERAL',
-      verdict: items.length > 0 ? 'found' : 'not_found',
-      query: q,
-      results: items,
-      result_count: items.length,
-      confidence: items.length ? 0.92 : 0.7,
-      summary,
-      explanation: summary,
-      reason: summary,
-      answer: summary,
-      source: 'Crossref',
-      as_of: new Date().toISOString()
-    };
-  } catch {
-    return fail('ACADEMIC_SEARCH_GENERAL', 'Academic search failed.');
-  }
+      journal: it['container-title']?.[0],
+      type: it.type,
+      score: Number(it.score || 0)
+    }))
+    .filter(it => titleMatches(it.title))
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 5)
+    .map(({ score, ...rest }) => rest);
+  const summary = items.length
+    ? `ACADEMIC SEARCH "${q}": ${items.length} paper(s) — top: ${items[0].title}${items[0].year ? ` (${items[0].year})` : ''}${items[0].journal ? `, ${items[0].journal}` : ''}${items[0].doi ? `, doi:${items[0].doi}` : ''}.`
+    : `ACADEMIC SEARCH "${q}": Crossref returned no journal or proceedings record whose title matches these terms, so no paper can be cited.`;
+  return {
+    ok: items.length > 0,
+    intent: 'ACADEMIC_SEARCH_GENERAL',
+    verdict: items.length > 0 ? 'found' : 'not_found',
+    query: q,
+    results: items,
+    result_count: items.length,
+    confidence: items.length ? 0.92 : 0.7,
+    summary,
+    explanation: summary,
+    reason: summary,
+    answer: summary,
+    source: 'Crossref',
+    as_of: new Date().toISOString()
+  };
 }
 
 // --- 25. FACT_CHECK_GENERAL ---

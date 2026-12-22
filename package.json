@@ -56,7 +56,8 @@
     "probe:manifests:local": "node scripts/probe-manifests.mjs --local",
     "eval:datasets": "node scripts/build-evaluator-datasets-part2.mjs",
     "eval:audit": "node scripts/check-evaluator-leakage.mjs",
-    "eval:keepalive": "node scripts/keepalive-hf-space.mjs"
+    "eval:keepalive": "node scripts/keepalive-hf-space.mjs",
+    "verify:all": "node scripts/verify-submission.mjs"
   },
   "dependencies": {
     "@lucasmarkes/hairline": "^0.5.1",

@@ -188,6 +188,26 @@ def score_split(model, tok, runtime, rows, path, hp):
     return summary
 
 
+REWARD_HEAD_NAMES = ("classifier", "score")
+
+
+def is_reward_head_name(name):
+    """True for the two-class head under its plain and its peft-wrapped name.
+
+    peft keeps a `modules_to_save` module at `<head>.modules_to_save.default`, so a test
+    that only knows `classifier` / `score` finds no head once the adapter is attached and
+    the run dies with "no two-class classifier head found in the loaded model".
+    """
+    plain = REWARD_HEAD_NAMES
+    wrapped = tuple(f"{n}.modules_to_save.default" for n in plain)
+    return name.endswith(plain + wrapped)
+
+
+def is_reward_head_key(key):
+    """True when a checkpoint tensor key belongs to the two-class head."""
+    return "." in key and is_reward_head_name(key.rsplit(".", 1)[0])
+
+
 def classifier_head_shipped(base_dir):
     """True when the foundation checkpoint ships a two-class head.
 
@@ -210,7 +230,7 @@ def classifier_head_shipped(base_dir):
                     keys += list(f.keys())
     except Exception:
         return None
-    return any(k.endswith("classifier.weight") or k.endswith("score.weight") for k in keys)
+    return any(is_reward_head_key(k) for k in keys)
 
 
 def load_model(runtime, base_model, adapter_dir, hp):
@@ -250,9 +270,7 @@ def load_model(runtime, base_model, adapter_dir, hp):
     state = torch.load(str(head_path), map_location="cpu")
     head = None
     for name, module in model.named_modules():
-        if isinstance(module, torch.nn.Linear) and module.out_features == 2 and (
-            name.endswith("classifier") or name.endswith("score")
-        ):
+        if isinstance(module, torch.nn.Linear) and module.out_features == 2 and is_reward_head_name(name):
             head = module
     if head is None:
         raise SystemExit("no two-class classifier head found in the loaded model")

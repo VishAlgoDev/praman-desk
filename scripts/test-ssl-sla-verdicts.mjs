@@ -78,16 +78,59 @@ const LIVE = [
   ['no-such-host.invalid', 'ERROR'],
 ];
 
+// A single TLS timeout on a public test host is weather, not a regression. Retry a transient
+// failure a bounded number of times before it can turn the build red; a wrong verdict is
+// returned immediately, because that is what these checks exist to catch.
+const TRANSIENT_ERROR = /ENOTFOUND|EAI_AGAIN|ETIMEDOUT|ECONNREFUSED|ECONNRESET|EPIPE|EHOSTUNREACH|ENETUNREACH|socket hang up|timed out|TLS connection|handshake/i;
+const RETRY_ATTEMPTS = 3;
+const RETRY_DELAY_MS = 750;
+const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
+
+async function probeWithRetry(host, probe = verifySslCertificate, attempts = RETRY_ATTEMPTS, delayMs = RETRY_DELAY_MS) {
+  let last = null;
+  for (let attempt = 1; attempt <= attempts; attempt += 1) {
+    last = await probe({ host });
+    const transient = last.verdict === 'ERROR' && TRANSIENT_ERROR.test(String(last.error || last.summary || ''));
+    if (!transient) return { result: last, attempts: attempt, transient: false };
+    if (attempt < attempts) await sleep(delayMs * attempt);
+  }
+  return { result: last, attempts, transient: true };
+}
+
+{
+  // The wrapper's own behaviour, exercised without a network: a probe that times out twice
+  // must be retried, and a decisive verdict must not be retried at all.
+  let calls = 0;
+  const flaky = async () => {
+    calls += 1;
+    return calls < 3
+      ? { verdict: 'ERROR', error: 'ETIMEDOUT' }
+      : { verdict: 'VALID', certificate_valid: true };
+  };
+  const retried = await probeWithRetry('flaky.example', flaky, 3, 1);
+  ok(retried.result.verdict === 'VALID' && calls === 3, 'a transient TLS timeout is retried until it answers', `${calls} attempts`);
+  let decisiveCalls = 0;
+  const decisive = async () => { decisiveCalls += 1; return { verdict: 'EXPIRED' }; };
+  const notRetried = await probeWithRetry('decisive.example', decisive, 3, 1);
+  ok(notRetried.result.verdict === 'EXPIRED' && decisiveCalls === 1, 'a wrong verdict is reported at once, not retried', `${decisiveCalls} attempts`);
+  let exhaustedCalls = 0;
+  const dead = async () => { exhaustedCalls += 1; return { verdict: 'ERROR', error: 'ECONNRESET' }; };
+  const exhausted = await probeWithRetry('dead.example', dead, 3, 1);
+  ok(exhausted.transient === true && exhaustedCalls === 3, 'retries are bounded when the host stays unreachable', `${exhaustedCalls} attempts`);
+}
+
 let networkBlocked = null;
 for (const [host, want] of LIVE) {
   if (networkBlocked) { skip(`live ${host} is ${want}`, networkBlocked); continue; }
-  const r = await verifySslCertificate({ host });
-  if (r.verdict === 'ERROR' && want !== 'ERROR' && /ENOTFOUND|EAI_AGAIN|ETIMEDOUT|ECONNREFUSED|socket hang up|timed out/i.test(String(r.error || r.summary || ''))) {
-    // Port 443 unreachable from here; say so once and stop calling out.
-    networkBlocked = `egress to ${host}:443 unavailable (${String(r.error || '').slice(0, 40)})`;
+  const probed = await probeWithRetry(host);
+  const r = probed.result;
+  if (probed.transient && want !== 'ERROR') {
+    // Port 443 unreachable from here after every retry; say so once and stop calling out.
+    networkBlocked = `egress to ${host}:443 unavailable after ${probed.attempts} attempts (${String(r.error || '').slice(0, 40)})`;
     skip(`live ${host} is ${want}`, networkBlocked);
     continue;
   }
+  if (probed.attempts > 1) console.log(`NOTE  live ${host} answered on attempt ${probed.attempts}`);
   ok(r.verdict === want, `live ${host} is ${want}`, r.verdict);
   ok(ALLOWED.has(r.verdict), `live ${host} verdict is an allowed state`, r.verdict);
   // Callers that read the older fields must keep working.
