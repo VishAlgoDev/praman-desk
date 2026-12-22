@@ -1,0 +1,113 @@
+{
+  "seed": 20261226,
+  "label_kind": "preference_pair",
+  "generated_by": "scripts/build-evaluator-datasets-part2-prose.mjs",
+  "style": "natural_prose",
+  "ood_reference": "eval-data/part2-ood (sealed; read only to prove no five-word overlap)",
+  "intents": {
+    "DOCUMENT_AUTHENTICITY_GENERAL": {
+      "train": 720,
+      "val": 240,
+      "test": 240,
+      "labels": {
+        "AUTHENTIC": 400,
+        "TAMPERED": 400,
+        "INCONCLUSIVE": 400
+      },
+      "rejected_labels": {
+        "TAMPERED": 400,
+        "INCONCLUSIVE": 400,
+        "AUTHENTIC": 400
+      },
+      "label_set": [
+        "AUTHENTIC",
+        "TAMPERED",
+        "INCONCLUSIVE"
+      ],
+      "hard_negatives": 800,
+      "ood_five_word_overlaps": 0
+    },
+    "CONTRACT_OBLIGATION_AUDIT_GENERAL": {
+      "train": 720,
+      "val": 240,
+      "test": 240,
+      "labels": {
+        "COMPLIANT": 400,
+        "BREACH": 400,
+        "INSUFFICIENT_EVIDENCE": 400
+      },
+      "rejected_labels": {
+        "BREACH": 400,
+        "INSUFFICIENT_EVIDENCE": 400,
+        "COMPLIANT": 400
+      },
+      "label_set": [
+        "COMPLIANT",
+        "BREACH",
+        "INSUFFICIENT_EVIDENCE"
+      ],
+      "hard_negatives": 800,
+      "ood_five_word_overlaps": 0
+    },
+    "SANCTIONS_SCREENING_MATCH_GENERAL": {
+      "train": 720,
+      "val": 240,
+      "test": 240,
+      "labels": {
+        "MATCH": 400,
+        "REVIEW_REQUIRED": 400,
+        "NO_MATCH": 400
+      },
+      "rejected_labels": {
+        "NO_MATCH": 400,
+        "MATCH": 400,
+        "REVIEW_REQUIRED": 400
+      },
+      "label_set": [
+        "MATCH",
+        "NO_MATCH",
+        "REVIEW_REQUIRED"
+      ],
+      "hard_negatives": 800,
+      "ood_five_word_overlaps": 0
+    },
+    "INVOICE_LEDGER_RECONCILE_GENERAL": {
+      "train": 720,
+      "val": 240,
+      "test": 240,
+      "labels": {
+        "RECONCILED": 600,
+        "DISCREPANCY_DETECTED": 600
+      },
+      "rejected_labels": {
+        "DISCREPANCY_DETECTED": 600,
+        "RECONCILED": 600
+      },
+      "label_set": [
+        "RECONCILED",
+        "DISCREPANCY_DETECTED"
+      ],
+      "hard_negatives": 900,
+      "ood_five_word_overlaps": 0
+    },
+    "PURCHASE_ORDER_VERIFY_GENERAL": {
+      "train": 720,
+      "val": 240,
+      "test": 240,
+      "labels": {
+        "DISCREPANCY_DETECTED": 600,
+        "VERIFIED": 600
+      },
+      "rejected_labels": {
+        "VERIFIED": 600,
+        "DISCREPANCY_DETECTED": 600
+      },
+      "label_set": [
+        "VERIFIED",
+        "DISCREPANCY_DETECTED"
+      ],
+      "hard_negatives": 600,
+      "ood_five_word_overlaps": 0
+    }
+  }
+}

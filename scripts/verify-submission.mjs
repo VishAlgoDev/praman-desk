@@ -184,12 +184,24 @@ function checkEvalPool() {
   else fail('EvalPool structural', r.last.slice(0, 120));
 }
 
+// Windows installs the launcher as `python`, and a Store alias can shadow it; POSIX has
+// `python3`. Probe in platform order instead of assuming one name.
+function findPython() {
+  const candidates = [process.env.PYTHON, ...(process.platform === 'win32' ? ['python', 'python3'] : ['python3', 'python'])].filter(Boolean);
+  const tried = [];
+  for (const candidate of [...new Set(candidates)]) {
+    const probe = spawnSync(candidate, ['-c', 'import sys; print(sys.version_info[0])'], { encoding: 'utf8' });
+    if (probe.status === 0 && String(probe.stdout).trim() === '3') return { python: candidate, tried };
+    tried.push(candidate);
+  }
+  return { python: null, tried };
+}
+
 function checkEvaluatorScripts() {
-  const python = process.env.PYTHON || 'python3';
-  const probe = spawnSync(python, ['-c', 'import sys; print(sys.version_info[0])'], { encoding: 'utf8' });
-  if (probe.status !== 0) return pending('evaluator script checks', `no ${python} interpreter on PATH`);
+  const { python, tried } = findPython();
+  if (!python) return pending('evaluator script checks', `no Python 3 interpreter on PATH (tried ${tried.join(', ') || 'none'})`);
   const r = runLocal('scripts/verify-evaluator-scripts.py', python);
-  if (r.status === 0) pass('evaluator script checks', r.last.slice(0, 90));
+  if (r.status === 0) pass('evaluator script checks', `${r.last.slice(0, 70)} [${python}]`);
   else fail('evaluator script checks', r.last.slice(0, 120));
 }
 
@@ -200,6 +212,9 @@ function checkPaidReceipts() {
   const files = fs.readdirSync(dir).filter(f => f.endsWith('.json'));
   if (!files.length) return pending('paid MCP receipts', 'evidence/mcp-paid holds no .json receipts yet');
   const broken = [];
+  let dryRunOnly = true;
+  let totalCalls = 0;
+  let settledCalls = 0;
   for (const file of files) {
     let doc = null;
     try {
@@ -208,14 +223,25 @@ function checkPaidReceipts() {
       broken.push(`${file}: not JSON`);
       continue;
     }
+    // run-paid-mcp-session.mjs writes { date, dry_run, spent_usd, calls: [{ miner_id, ... }] };
+    // `calls` is the array of purchases, not a count, and each entry names its miner.
     const problems = [];
     if (!doc.date) problems.push('no date');
-    if (!Array.isArray(doc.miners) || !doc.miners.length) problems.push('no miners');
-    if (!(Number(doc.calls) > 0)) problems.push(`calls=${doc.calls}`);
+    if (!Array.isArray(doc.calls) || !doc.calls.length) problems.push('no calls');
+    const calls = Array.isArray(doc.calls) ? doc.calls : [];
+    const unnamed = calls.filter(c => !c || c.miner_id == null);
+    if (unnamed.length) problems.push(`${unnamed.length} call(s) with no miner_id`);
+    const settled = calls.filter(c => c && c.settled === true);
+    const silentFailures = calls.filter(c => c && c.settled !== true && !c.dry_run && !c.skipped && !c.error);
+    if (silentFailures.length) problems.push(`${silentFailures.length} call(s) neither settled nor explained`);
+    if (doc.dry_run !== true) dryRunOnly = false;
+    totalCalls += calls.length;
+    settledCalls += settled.length;
     if (problems.length) broken.push(`${file}: ${problems.join(', ')}`);
   }
-  if (broken.length) fail('paid MCP receipts', broken.slice(0, 3).join('; '));
-  else pass('paid MCP receipts', `${files.length} receipt(s) parse and carry date, calls and miners`);
+  if (broken.length) return fail('paid MCP receipts', broken.slice(0, 3).join('; '));
+  if (dryRunOnly) return pending('paid MCP receipts', `${files.length} receipt(s) but all are dry runs, so no paid call is evidenced`);
+  return pass('paid MCP receipts', `${files.length} receipt(s), ${totalCalls} call(s), ${settledCalls} settled`);
 }
 
 // --- 8. HF Space keepalive ------------------------------------------------------------------

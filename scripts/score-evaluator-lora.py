@@ -233,18 +233,33 @@ def classifier_head_shipped(base_dir):
     return any(is_reward_head_key(k) for k in keys)
 
 
+def select_device(torch):
+    """Score on the GPU when there is one.
+
+    build_model leaves the model on CPU, and scoring a DeBERTa-v3-Large on CPU took over six
+    minutes per intent at 0% GPU utilisation. torch is passed in rather than imported so this
+    stays testable where torch is not installed.
+    """
+    try:
+        return "cuda" if torch.cuda.is_available() else "cpu"
+    except Exception:
+        return "cpu"
+
+
 def load_model(runtime, base_model, adapter_dir, hp):
     """Build the foundation model, attach the trained LoRA, restore the reward head.
 
     With adapter_dir None the foundation is returned untouched, which is the base side
-    of the A/B.
+    of the A/B. Both sides are moved to the scoring device, so the A/B compares the same
+    hardware and neither side silently runs on CPU.
     """
     import torch
 
+    device = select_device(torch)
     model, tok = runtime.build_model(str(base_model), hp)
     if adapter_dir is None:
         model.eval()
-        return model, tok, []
+        return model.to(device), tok, []
     adapter_dir = Path(adapter_dir)
     # build_model already wrapped the base in a PeftModel, so load the trained weights
     # into that adapter in place. PeftModel.from_pretrained would wrap it a second time
@@ -279,6 +294,9 @@ def load_model(runtime, base_model, adapter_dir, hp):
         if "bias" in state and head.bias is not None:
             head.bias.copy_(state["bias"].to(head.bias.dtype))
     model.eval()
+    # Moved after the head restore so the checkpoint tensors never have to be staged on the
+    # GPU; Module.to mutates in place, so the head reference stays valid.
+    model = model.to(device)
     head_numels = [v.numel() for v in state.values()]
     return model, tok, head_numels
 
