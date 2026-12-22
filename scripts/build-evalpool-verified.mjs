@@ -79,6 +79,7 @@ for (const hash of collectHashes()) {
   const receiptSha = createHash('sha256').update(JSON.stringify(rc)).digest('hex');
 
   rows.push({
+    intent: 'ONCHAIN_TX_LOOKUP_GENERAL',
     prompt: `Verify the execution status, block number, gas used, sender and recipient of Ethereum Sepolia transaction ${hash}.`,
     chosen: `ONCHAIN TX VERDICT: ${ok ? 'SUCCESS (CONFIRMED)' : 'FAILED (CONFIRMED)'}. `
       + `Network: Ethereum Sepolia (chainId ${CHAIN_ID}). Status: ${status}. Block: ${block}. `

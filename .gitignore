@@ -59,7 +59,6 @@ scripts/test*
 !scripts/lib/yaml-subset.mjs
 scratch/
 eval-data/*.jsonl
-eval-data/verified/
 
 # Regenerated each full `npm test` (benchmark stage)
 benchmark/benchmark-results.json
