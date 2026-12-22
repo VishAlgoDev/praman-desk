@@ -6,7 +6,7 @@ network access. It refuses to print metrics it did not compute, and it writes
 metrics.json only after the held-out test split has been scored.
 
 Pipeline (matches the Part 1 foundation so the delta loads the same way):
-  1. fetch the MiniCheck-DeBERTa-v3-large-512 foundation release and verify SHA256
+  1. fetch the foundation and its PyTorch training base, and verify both
   2. train a LoRA (r=8, alpha=32) over prompt -> chosen on train.jsonl
   3. score val.jsonl and the sealed test.jsonl
   4. export the adapter as a safetensors LoRA delta
@@ -24,12 +24,6 @@ import subprocess
 import sys
 from pathlib import Path
 
-FOUNDATION_BASE = (
-    "https://github.com/telegraphprotocol/telegraph-foundation/releases/download/"
-    "minicheck-deberta-v3-large-512-v1"
-)
-FOUNDATION_FILES = ["foundation.json", "foundation.onnx", "foundation.onnx.data",
-                    "foundation_engine.wasm", "tokenizer.json", "SHA256SUMS"]
 FOUNDATION_HASH = "ec915083f2861de46875bfafee1a9c93070d81d71a91cb22689a4adb4705b726"
 INTENTS = [
     "PURCHASE_ORDER_VERIFY_GENERAL",
@@ -90,13 +84,20 @@ def main():
     if not (baseline / "float_runtime" / "train_adapter.py").exists():
         sh(f"git clone --depth 1 https://github.com/telegraphprotocol/telegraph-wasm-baseline.git '{baseline}'")
 
+    # The baseline's downloader is the supported path: it pins the current release, verifies every
+    # file against SHA256SUMS and the foundation identity, and with --training-base fetches the
+    # PyTorch weights the trainer starts from. Fetching only the ONNX files by hand left
+    # foundation/training-base absent, which is the error the trainer raised.
     fdir = baseline / "foundation"
-    fdir.mkdir(parents=True, exist_ok=True)
-    for fn in FOUNDATION_FILES:
-        fp = fdir / fn
-        if not fp.exists():
-            sh(f"curl -fSL '{FOUNDATION_BASE}/{fn}' -o '{fp}'")
-    sh("grep -E 'foundation\\.|foundation_engine|tokenizer\\.json' SHA256SUMS | sha256sum -c -", cwd=str(fdir))
+    downloader = baseline / "scripts" / "download-foundation.sh"
+    if not downloader.exists():
+        sys.exit(f"{baseline} has no scripts/download-foundation.sh; delete that directory and rerun "
+                 "so the current baseline is cloned")
+    if not (fdir / "foundation.onnx").exists() or not (fdir / "training-base" / "model.safetensors").exists():
+        sh("bash scripts/download-foundation.sh foundation --training-base", cwd=str(baseline))
+    got = sha256_file(fdir / "foundation.json")
+    if got != FOUNDATION_HASH:
+        sys.exit(f"foundation.json is {got}, not the expected foundation {FOUNDATION_HASH}")
 
     out_dir.mkdir(parents=True, exist_ok=True)
     run = out_dir / "run"
@@ -105,7 +106,8 @@ def main():
         f"--data '{data_dir / args.intent / 'train.jsonl'}' "
         f"--val-data '{data_dir / args.intent / 'val.jsonl'}' "
         f"--test-data '{data_dir / args.intent / 'test.jsonl'}' "
-        f"--out '{run}' --no-grad-checkpointing --max-length {args.max_length} "
+        f"--out '{run}' --base-model foundation/training-base --no-grad-checkpointing "
+        f"--max-length {args.max_length} "
         f"--batch-size 4 --grad-accum 4 --lora-rank {args.lora_rank} "
         f"--lora-alpha {args.lora_alpha} --epochs {args.epochs} --lr {args.lr} --seed {args.seed} "
         # Our rows carry chosen/rejected but no separate reference answer, and the

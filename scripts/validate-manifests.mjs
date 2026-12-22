@@ -9,6 +9,7 @@ import { join } from 'node:path';
 const DIR = 'manifests';
 const MAX_BYTES = 32 * 1024;
 const LIVE = process.argv.includes('--live');
+const LIVE_SIGNALS = process.argv.includes('--live-signals');
 const SAMPLE = 'Is Siemens AG an active company in Germany?';
 
 import { parseYaml } from './lib/yaml-subset.mjs';
@@ -158,7 +159,7 @@ const ONE_INTENT_SETS = [
       'praman-b2b-identity.yaml': ['B2B_IDENTITY_ENRICHMENT_GENERAL', '/api/miner/b2b-identity'],
       'praman-stock-price.yaml': ['STOCK_PRICE_US_EQUITY', '/api/miner/stock-price'],
       'praman-shipment-delay.yaml': ['SHIPMENT_DELAY_RISK_GENERAL', '/api/miner/shipment-delay'],
-      'praman-news-search.yaml': ['NEWS_SEARCH_GENERAL', '/api/miner/research'],
+      'praman-news-search.yaml': ['NEWS_SEARCH_GENERAL', '/api/miner/news-search'],
       'praman-dns-lookup.yaml': ['DNS_RECORD_LOOKUP_GENERAL', '/api/miner/dns-lookup'],
       'praman-email-security.yaml': ['EMAIL_SECURITY_GENERAL', '/api/miner/email-security'],
       'praman-server-uptime.yaml': ['SERVER_UPTIME_MONITOR_GENERAL', '/api/miner/server-uptime'],
@@ -299,10 +300,78 @@ if (!pyyamlDocs) {
   record(same === parsedPaths.length, 'every manifest parses identically under PyYAML', `${same}/${parsedPaths.length}`);
 }
 
+// ---------------------------------------------------------------------------
+// Live signal check. The structural checks prove a manifest is well formed; none of them can
+// tell whether the miner still returns the fields its signal_mapping names. Anjoman reads those
+// fields, so a renamed field or a route that starts refusing is a rejection discovered late.
+// Drift fails the run; an unreachable endpoint or a refused sample does not, because neither
+// proves the manifest wrong and a live dependency must not turn a build red on its own.
+// ---------------------------------------------------------------------------
+if (LIVE_SIGNALS) {
+  const samples = JSON.parse(readFileSync('scripts/live-signal-samples.json', 'utf8'));
+  const tally = { ok: 0, drift: 0, refused: 0, unreachable: 0, no_sample: 0 };
+  for (const { file, doc } of oneIntentDocs) {
+    const ep = (doc.endpoints || [])[0] || {};
+    const route = String(ep.path || '');
+    const sample = samples[route];
+    if (!sample) {
+      tally.no_sample += 1;
+      console.log(`SKIP  ${file} has no live sample for ${route}`);
+      continue;
+    }
+    const map = doc.semantics?.signal_mapping || {};
+    let body = null;
+    let status = 0;
+    try {
+      const res = await fetch(`${doc.base_url}${route}?${sample}`, { signal: AbortSignal.timeout(20000) });
+      status = res.status;
+      body = await res.json().catch(() => null);
+    } catch (e) {
+      tally.unreachable += 1;
+      console.log(`WARN  ${file} ${route} unreachable -> ${e.message}`);
+      continue;
+    }
+    if (!body) {
+      tally.unreachable += 1;
+      console.log(`WARN  ${file} ${route} answered ${status} without JSON`);
+      continue;
+    }
+    if (body.ok === false) {
+      tally.refused += 1;
+      console.log(`WARN  ${file} ${route} refused the sample -> ${body.verdict || body.reason || 'no verdict'}`);
+      continue;
+    }
+    const problems = [];
+    for (const [kind, field] of Object.entries(map)) {
+      if (!field) continue;
+      const value = body[field];
+      const empty = value === undefined || value === null || (typeof value === 'string' && !value.trim());
+      if (empty) {
+        problems.push(`${kind.replace('_field', '')} field "${field}" is ${value === undefined ? 'absent' : 'empty'}`);
+      } else if (kind === 'confidence_field' && !(typeof value === 'number' && value >= 0 && value <= 1)) {
+        problems.push(`confidence "${field}" is ${JSON.stringify(value)}, not a number in 0..1`);
+      }
+    }
+    const declared = doc.semantics?.supported_intents || [];
+    if (body.intent && declared.length && !declared.includes(body.intent)) {
+      problems.push(`answered ${body.intent}, manifest declares ${declared.join('/')}`);
+    }
+    if (problems.length) {
+      tally.drift += 1;
+      record(false, `${file} ${route} returns its declared signals`, problems.join('; '));
+    } else {
+      tally.ok += 1;
+      record(true, `${file} ${route} returns its declared signals`, Object.values(map).filter(Boolean).join(', '));
+    }
+  }
+  console.log(`\nlive signals: ${tally.ok} answered with every declared field, ${tally.drift} drifted, `
+    + `${tally.refused} refused the sample, ${tally.unreachable} unreachable, ${tally.no_sample} without a sample`);
+}
+
 if (LIVE) {
   const liveTargets = [
     ...manifests,
-    ...isolatedFiles.map((file) => ({ file: `isolated/${file}`, doc: parseYaml(readFileSync(join(ISOLATED_DIR, file), 'utf8')) }))
+    ...oneIntentDocs
   ];
   for (const { file, doc } of liveTargets) {
     for (const ep of doc.endpoints || []) {
