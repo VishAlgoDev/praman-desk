@@ -1192,8 +1192,56 @@ function resolvePeriodRange(period = '') {
   return { startdt: start.toISOString().slice(0, 10), enddt, label: period.trim() || 'last 12 months' };
 }
 
-function parseRegulatoryFilingQuery(rawCompany = '', rawPeriod = '', rawForm = '') {
+// A Federal Register document class ("rules", "notices", "documents") is not a filer name.
+const FR_DOCUMENT_CLASS = /\b(?:federal\s+register|documents?|notices?|rules?|regulations?|filings?|regulatory\s+actions?|actions?|guidance|proposed\s+rules?|final\s+rules?|entries|publications?)\b/i;
+const FR_DOCUMENT_CLASS_G = new RegExp(FR_DOCUMENT_CLASS.source, 'gi');
+const FR_TOPIC_STOP = new Set(['that', 'this', 'with', 'from', 'were', 'what', 'which', 'their', 'there', 'have', 'been', 'about', 'into', 'over', 'under', 'published', 'filed', 'issued', 'made']);
+
+// "Recent Federal Register rules on stablecoins" -> "stablecoins". Everything that describes
+// the request or the document class is removed; what is left is what a term search can use.
+export function extractFederalRegisterTopic(text) {
+  let t = String(text || '');
+  // Question framing first ("how many", "what", "list"), then the document class, then the verb
+  // that links the class to its subject ("documents mention X"). Order matters: the class words
+  // have to go before the linking verb is at the start of the string.
+  t = t.replace(/^\s*(?:please\s+|can\s+you\s+|could\s+you\s+|show\s+me\s+|tell\s+me\s+)?(?:how\s+many|how\s+much|what|which|when|where|list|show|find|get|check|search|monitor|look\s*up|give|pull)\s+/i, '');
+  t = t.replace(/^(?:the\s+)?(?:most\s+|very\s+)?(?:recent|latest|newest|last|current|any|all)(?!\s+\d)\s+/i, '');
+  t = t.replace(FR_DOCUMENT_CLASS_G, ' ');
+  t = t.replace(/^\s*(?:that\s+)?(?:were\s+|are\s+|was\s+)?(?:published|filed|issued|made|released)\s+/i, '');
+  t = t.replace(/^\s*(?:mention|mentions|mentioning|reference|references|referencing|cite|cites|citing|involve|involves|involving|cover|covers|covering|name|names|naming|about|on|for|regarding|concerning)\s+/i, '');
+  // Periods go before the prepositions, so "in the last 12 months" is still one phrase.
+  t = t.replace(/\b(?:in|during|over|for)\s+(?:the\s+)?(?:last|past|previous)\s+\d+\s+(?:days?|weeks?|months?|years?)\b/gi, ' ');
+  t = t.replace(/\b(?:in|during|over|for)\s+(?:calendar\s+|fiscal\s+|fy\s*)?(?:19|20)\d{2}\b/gi, ' ');
+  t = t.replace(/\b(?:from|by|of|for|about|on|regarding|concerning|covering|related\s+to|involving|into|mentioning|referencing)\b/gi, ' ');
+  t = t.replace(/["'“”]/g, '').replace(/[?!.,;:]+$/g, '').replace(/\s+/g, ' ').trim();
+  if (!t || /^(?:it|them|this|that|these|those|there|anything|something|recent|latest)$/i.test(t)) return '';
+  return t;
+}
+
+// The Federal Register ranks by relevance when asked to. Keep the documents that actually
+// mention the topic, newest first, so a broad term does not surface an unrelated notice.
+function rankFederalRegisterNotices(notices, topic) {
+  const words = String(topic || '').toLowerCase().split(/[^a-z0-9]+/).filter(w => w.length >= 4 && !FR_TOPIC_STOP.has(w));
+  const countHits = (n) => {
+    if (!words.length) return 0;
+    const hay = `${n.title || ''} ${n.abstract || ''}`.toLowerCase();
+    return words.filter(w => hay.includes(w) || hay.includes(w.slice(0, 5))).length;
+  };
+  const scored = notices.map(n => ({ notice: n, hits: countHits(n) }));
+  const relevant = scored.filter(x => x.hits > 0);
+  const pool = relevant.length ? relevant : scored;
+  const ordered = pool
+    .sort((a, b) => String(b.notice.publication_date || '').localeCompare(String(a.notice.publication_date || '')))
+    .slice(0, 5)
+    .map(x => x.notice);
+  return { notices: ordered, matched: relevant.length, examined: scored.length };
+}
+
+export function parseRegulatoryFilingQuery(rawCompany = '', rawPeriod = '', rawForm = '') {
   let company = String(rawCompany || '').trim();
+  // "latest SEC filings from Tesla": the framing adjective is not part of the entity. A digit
+  // guard keeps "last 12 months" intact for the rolling-window extraction below.
+  company = company.replace(/^(?:the\s+)?(?:most\s+|very\s+)?(?:recent|latest|newest|last|current|any|all)(?!\s+\d)\s+/i, '');
   let period = String(rawPeriod || '').trim();
   const formStr = String(rawForm || '').trim();
   const rawLower = `${company} ${formStr}`.toLowerCase();
@@ -1251,7 +1299,9 @@ function parseRegulatoryFilingQuery(rawCompany = '', rawPeriod = '', rawForm = '
           /^(?:did|does|has|have)\s+(.+?)\s+(?:file|filed|made|make|submit|submitted|have|published|posted)\s+(?:any\s+|an?\s+|its\s+|their\s+|the\s+)?(?:(?:latest|most\s+recent|last|recent|new|quarterly|annual|current|q[1-4])\s+)*(?:form\s+)?(?:10-[kq]|8-k|20-f|6-k|s-1|sec|edgar|regulatory|federal\s+register|annual\s+report|quarterly\s+report|proxy)\b/i,
           /^(?:when\s+did)\s+(.+?)\s+(?:last\s+)?file\b/i,
           /^(?:show|list|get|check|monitor|find|count|search|look\s*up)\s+(.+?)(?:'s|’s)\s+(?:recent\s+|latest\s+)?(?:[a-z0-9-]+\s+)*(?:filings?|disclosures?|documents?|notices?)$/i,
-          /^(?:check|monitor|find|list|count|search|get|look\s*up|audit|verify)\s+(?:recent\s+)?(?:us\s+)?(?:federal\s+register\s+documents?|regulatory\s+filings?|sec\s+edgar\s+filings?|sec\s+filings?|filings?|documents?|notices?|rules?|disclosures?|currency)\s+(?:mentioning|for|about|on|involving|across)\s+(.+)$/i
+          /^(?:check|monitor|find|list|count|search|get|look\s*up|audit|verify)\s+(?:recent\s+)?(?:us\s+)?(?:federal\s+register\s+documents?|regulatory\s+filings?|sec\s+edgar\s+filings?|sec\s+filings?|filings?|documents?|notices?|rules?|disclosures?|currency)\s+(?:mentioning|for|about|on|involving|across)\s+(.+)$/i,
+          /^what\s+(?:[a-z0-9-]+\s+){0,3}?(?:sec\s+edgar\s+|sec\s+)?(?:filings?|documents?|forms?|disclosures?)\s+(?:did|does|has|have)\s+(.+?)\s+(?:make|made|file|filed|submit|submitted|publish|published|post|posted)\b/i,
+          /^(?:(?:us\s+)?(?:sec|edgar|federal\s+register)\s+)?(?:[a-z0-9-]+\s+){0,3}?(?:filings?|documents?|notices?|rules?|regulations?|forms?|actions?)\s+(?:from|by|of|for|about|on|regarding|concerning|related\s+to)\s+(?!(?:19|20)\d{2}\s*$)(.+)$/i
         ];
         for (const pat of questionPatterns) {
           const m = company.match(pat);
@@ -1269,14 +1319,31 @@ function parseRegulatoryFilingQuery(rawCompany = '', rawPeriod = '', rawForm = '
     .replace(/\s*\(\s*CIK\s*[:#]?\s*\d{4,10}[\s\S]*?\)/ig, '')
     .replace(/\s*\(\s*LEI\s*[:#]?\s*[A-Z0-9]{20}[\s\S]*?\)/ig, '')
     .replace(/\b(?:sec\s+)?(?:form\s+)?(10-[KQ](?:\/A)?|8-K(?:\/A)?|20-F(?:\/A)?|6-K(?:\/A)?|S-[134](?:\/A)?|F-1(?:\/A)?|DEF\s*14A|DEFA14A|13F-HR|144(?:\/A)?)\b(?:\s+filings?\s+(?:by|for|of)\s+)?/ig, ' ')
-    .replace(/^(?:show|list|get|check|monitor|find|did|does|has|will|is|audit|verify)\s+/i, '')
+    .replace(/^(?:show|list|get|check|monitor|find|did|does|has|will|is|audit|verify)\s+(?:me\s+)?/i, '')
+    .replace(/\b(?:for|in|during|of)\s+(?:calendar\s+|fiscal\s+|fy\s*)?(?:19|20)\d{2}\b/gi, ' ')
+    // The period is captured separately, so a year left at the end is never the entity.
+    .replace(/\s*\b(?:19|20)\d{2}\s*$/, ' ')
     .replace(/\b(?:filings?|sec\s+edgar|edgar)\s*$/i, '')
     .replace(/(?:'s|’s)\s*$/i, '')
     .replace(/[?!.]+$/g, '')
     .replace(/\s+/g, ' ')
     .trim();
 
-  return { company, period, formsFilter, explicitCik, explicitLei, wantsFederalRegisterOnly, wantsSecOnly };
+  // "Recent Federal Register rules on stablecoins" names a document class and a subject, not a
+  // filer. Searching the Federal Register for the sentence as a quoted phrase returns nothing,
+  // so the class and the framing are stripped and what is left becomes the search term.
+  const isTopic = wantsFederalRegisterOnly
+    && FR_DOCUMENT_CLASS.test(rawCompany)
+    && !/\b(?:inc|incorporated|corp|corporation|llc|ltd|limited|plc|ag|se|nv|sa)\b\.?$/i.test(company.trim());
+  let topic = '';
+  if (isTopic) {
+    // No fallback to the residual: "Recent Federal Register rules" names no subject, and
+    // searching the class words would return noise dressed as an answer.
+    topic = extractFederalRegisterTopic(rawCompany);
+    company = topic;
+  }
+
+  return { company, period, formsFilter, explicitCik, explicitLei, wantsFederalRegisterOnly, wantsSecOnly, isTopic, topic };
 }
 
 function validateIndianGstinChecksum(gstin) {
@@ -4798,13 +4865,19 @@ export async function monitorRegulatoryFiling({ company = '', period = '', form 
       by_type: {},
       recent: [],
       confidence: 0.3,
-      reason: 'Insufficient parameters: company or entity query required.',
+      reason: parsed.isTopic
+        ? 'Insufficient parameters: a Federal Register topic or a filer name is required, and the question named neither.'
+        : 'Insufficient parameters: company or entity query required.',
       error: 'company parameter required'
     };
   }
 
   const range = resolvePeriodRange(periodTrim);
-  const frTermParam = companyTrim.includes(' ') ? `"${companyTrim}"` : companyTrim;
+  // An entity is searched as a quoted phrase; a topic is not, because quoting a subject such
+  // as "stablecoin reserve requirements" matches nothing.
+  const frTermParam = parsed.isTopic
+    ? companyTrim
+    : (companyTrim.includes(' ') ? `"${companyTrim}"` : companyTrim);
   const frQueryBase = `conditions[term]=${encodeURIComponent(frTermParam)}&conditions[publication_date][gte]=${range.startdt}&conditions[publication_date][lte]=${range.enddt}`;
 
   const secPromise = parsed.wantsFederalRegisterOnly
@@ -4911,7 +4984,7 @@ export async function monitorRegulatoryFiling({ company = '', period = '', form 
         };
         for (let attempt = 1; attempt <= 2; attempt++) {
           try {
-            const frUrl = `https://www.federalregister.gov/api/v1/documents.json?${frQueryBase}&per_page=10&order=newest`;
+            const frUrl = `https://www.federalregister.gov/api/v1/documents.json?${frQueryBase}&per_page=${parsed.isTopic ? 20 : 10}&order=${parsed.isTopic ? 'relevance' : 'newest'}`;
             const frRes = await fetch(frUrl, { headers: frHeaders, signal: AbortSignal.timeout(12000) });
             if (!frRes.ok) {
               if (attempt === 1) continue;
@@ -4919,16 +4992,19 @@ export async function monitorRegulatoryFiling({ company = '', period = '', form 
             }
             const frData = await frRes.json();
             const total = typeof frData.count === 'number' ? frData.count : (frData.results || []).length;
-            const notices = (frData.results || []).map(r => ({
+            const rawNotices = (frData.results || []).map(r => ({
               title: r.title,
               type: r.type,
               publication_date: r.publication_date,
               document_number: r.document_number,
               agencies: (r.agencies || []).map(a => a.name).join(', '),
+              abstract: r.abstract || '',
               source: 'US Federal Register',
               url: r.html_url
             }));
-            return { notices, total, upstreamStatus: 200 };
+            if (!parsed.isTopic) return { notices: rawNotices, total, matched: null, upstreamStatus: 200 };
+            const ranked = rankFederalRegisterNotices(rawNotices, companyTrim);
+            return { notices: ranked.notices, total, matched: ranked.matched, examined: ranked.examined, upstreamStatus: 200 };
           } catch (err) {
             if (attempt === 1) {
               await new Promise(r => setTimeout(r, 800));
@@ -5089,6 +5165,18 @@ export async function monitorRegulatoryFiling({ company = '', period = '', form 
   let summary = '';
   if (upstreamDegraded) {
     summary = `Upstream regulatory source error (${upstreamErrors.join('; ')}); cannot verify filing count cleanly.`;
+  } else if (parsed.isTopic) {
+    // A topic search reports what the register itself says matches, and which of those
+    // documents actually name the subject, rather than dressing a broad term match as a filer.
+    if (isFound) {
+      const shown = effectiveFrNotices.slice(0, 3).map(n => `${n.title}${n.agencies ? ` (${n.agencies})` : ''}`);
+      const matchedNote = frDocsResult.matched != null
+        ? ` ${frDocsResult.matched} of the ${frDocsResult.examined ?? frDocsResult.notices.length} highest-ranked documents name the subject in the title or abstract.`
+        : '';
+      summary = `FILING MONITOR: TOPIC MATCHES (FEDERAL REGISTER). ${frCount} Federal Register document(s) match "${companyTrim}" published ${range.startdt} to ${range.enddt} (full-text term search).${matchedNote} Most recent: ${shown.join('; ')}. Counts come from the Federal Register API; document contents were not reviewed.`;
+    } else {
+      summary = `FILING MONITOR: NO MATCHING FILINGS. No Federal Register document published ${range.startdt} to ${range.enddt} matched "${companyTrim}".`;
+    }
   } else if (isFound) {
     const statusTag = fedRegNotices.length > 0 && secFilings.length > 0
       ? 'VERIFIED ACTIVE (SEC EDGAR + FEDERAL REGISTER)'
@@ -5123,7 +5211,9 @@ export async function monitorRegulatoryFiling({ company = '', period = '', form 
 
   return {
     verdict: upstreamDegraded ? 'upstream_error' : (isFound ? 'found' : 'not_found'),
-    status: isFound ? 'ACTIVE FILER (SEC EDGAR)' : 'NO RECENT FILINGS',
+    status: parsed.isTopic
+      ? (isFound ? 'TOPIC MATCHES (FEDERAL REGISTER)' : 'NO MATCHING FILINGS')
+      : (isFound ? 'ACTIVE FILER (SEC EDGAR)' : 'NO RECENT FILINGS'),
     found: isFound,
     upstream_status: upstreamDegraded ? 'degraded' : 'ok',
     upstream_errors: upstreamErrors,
@@ -5138,6 +5228,9 @@ export async function monitorRegulatoryFiling({ company = '', period = '', form 
     forms_filter: formsFilter,
     by_type: effectiveByType,
     period: range.label,
+    topic: parsed.isTopic ? companyTrim : null,
+    search_mode: parsed.isTopic ? 'federal_register_topic' : 'entity',
+    matched_in_title_or_abstract: frDocsResult.matched ?? null,
     from: range.startdt,
     to: range.enddt,
     filings,

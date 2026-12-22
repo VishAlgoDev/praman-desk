@@ -138,4 +138,72 @@ for (const [name, counts] of Object.entries(manifest.intents)) {
 }
 ok(Object.keys(manifest.intents).length === 5, 'the manifest covers the five target intents');
 
+// 5. The prose sets: audited, deterministic, and provably disjoint from the sealed OOD set.
+const proseDir = path.resolve('eval-data/part2-prose');
+execFileSync(process.execPath, ['scripts/check-evaluator-leakage.mjs', proseDir], { stdio: 'pipe' });
+ok(true, 'the prose datasets pass every leakage check');
+
+const hashProse = () => {
+  const h = createHash('sha256');
+  for (const intentName of fs.readdirSync(proseDir).sort()) {
+    const p = path.join(proseDir, intentName);
+    if (!fs.statSync(p).isDirectory()) continue;
+    for (const f of fs.readdirSync(p).sort()) h.update(fs.readFileSync(path.join(p, f)));
+  }
+  return h.digest('hex');
+};
+const proseBefore = hashProse();
+execFileSync(process.execPath, ['scripts/build-evaluator-datasets-part2-prose.mjs'], { stdio: 'pipe' });
+ok(hashProse() === proseBefore, 'regenerating the prose datasets reproduces them byte for byte');
+
+// The overlap has to be zero: the sealed OOD set is the only honest measure of whether the
+// adapter generalises to prose, so a training prompt that shares a five-word run with it would
+// turn that measurement into a memorisation check.
+const fiveGrams = (text) => {
+  const w = String(text).toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(Boolean);
+  const out = new Set();
+  for (let i = 0; i + 5 <= w.length; i += 1) out.add(w.slice(i, i + 5).join(' '));
+  return out;
+};
+const oodGrams = new Set();
+const oodDir = path.resolve('eval-data/part2-ood');
+for (const file of fs.readdirSync(oodDir).filter((f) => f.endsWith('.jsonl'))) {
+  for (const line of fs.readFileSync(path.join(oodDir, file), 'utf8').split('\n').filter(Boolean)) {
+    for (const g of fiveGrams(JSON.parse(line).prompt)) oodGrams.add(g);
+  }
+}
+let proseRows = 0;
+let overlaps = 0;
+for (const intentName of fs.readdirSync(proseDir)) {
+  const p = path.join(proseDir, intentName);
+  if (!fs.statSync(p).isDirectory()) continue;
+  for (const split of ['train', 'val', 'test']) {
+    for (const line of fs.readFileSync(path.join(p, `${split}.jsonl`), 'utf8').split('\n').filter(Boolean)) {
+      proseRows += 1;
+      for (const g of fiveGrams(JSON.parse(line).prompt)) if (oodGrams.has(g)) overlaps += 1;
+    }
+  }
+}
+ok(overlaps === 0, `no prose prompt shares a five-word run with the sealed OOD set (${proseRows} rows)`);
+
+// The trainer's gate rejects a set where one rejected answer is reused across rows, so the
+// answers have to be distinct: each one embeds its own case facts.
+for (const intentName of fs.readdirSync(proseDir)) {
+  const p = path.join(proseDir, intentName);
+  if (!fs.statSync(p).isDirectory()) continue;
+  const rows = ['train', 'val', 'test'].flatMap((split) => fs.readFileSync(path.join(p, `${split}.jsonl`), 'utf8')
+    .split('\n').filter(Boolean).map((l) => JSON.parse(l)));
+  ok(new Set(rows.map((r) => r.prompt)).size === rows.length, `${intentName} prose prompts are all distinct`);
+  ok(new Set(rows.map((r) => r.rejected)).size === rows.length, `${intentName} prose rejected answers are all distinct`);
+}
+
+const proseManifest = JSON.parse(fs.readFileSync(path.join(proseDir, 'manifest.json'), 'utf8'));
+for (const [name, counts] of Object.entries(proseManifest.intents)) {
+  ok(counts.test >= 200, `${name} sealed test split holds at least 200 rows (${counts.test})`);
+  for (const split of ['train', 'val', 'test']) {
+    const n = fs.readFileSync(path.join(proseDir, name, `${split}.jsonl`), 'utf8').split('\n').filter(Boolean).length;
+    ok(n === counts[split], `${name} prose ${split} row count matches the manifest (${n})`);
+  }
+}
+
 console.log(`\n${pass}/${pass} evaluator dataset assertions passed`);

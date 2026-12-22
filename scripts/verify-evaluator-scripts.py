@@ -157,6 +157,39 @@ ok("is_reward_head_name(name)" in score_src,
 ok('name.endswith("classifier") or name.endswith("score")' not in score_src,
    "the inline suffix test that missed the wrapped head is gone")
 
+# --- scoring runs on the GPU when one is present -------------------------------------------
+# build_model leaves the model on CPU. A DeBERTa-v3-Large scored on CPU took over six minutes
+# per intent with the GPU idle, which is indistinguishable from a hung run.
+class _FakeCuda:
+    def __init__(self, available):
+        self._available = available
+
+    def is_available(self):
+        if isinstance(self._available, Exception):
+            raise self._available
+        return self._available
+
+
+class _FakeTorch:
+    def __init__(self, available):
+        self.cuda = _FakeCuda(available)
+
+
+ok(score.select_device(_FakeTorch(True)) == "cuda",
+   "the scorer selects cuda when torch reports one")
+ok(score.select_device(_FakeTorch(False)) == "cpu",
+   "the scorer selects cpu when no GPU is present")
+ok(score.select_device(_FakeTorch(RuntimeError("no driver"))) == "cpu",
+   "a failing cuda probe falls back to cpu instead of raising")
+
+# Both sides of the A/B must move, or the comparison runs on two different devices.
+load_model_src = score_src.split("def load_model(", 1)[1].split("\ndef ", 1)[0]
+ok(load_model_src.count('.to(device)') >= 2,
+   "load_model moves both the base and the tuned model to the scoring device",
+   f"{load_model_src.count('.to(device)')} move(s)")
+ok(load_model_src.count("select_device(torch)") == 1,
+   "load_model picks the device once, before building either side")
+
 # --- the trainer passes the same base model it trained from --------------------------------
 src = (HERE / "train-evaluator-lora.py").read_text()
 ok("--base-model foundation/training-base" in src,
