@@ -28,6 +28,16 @@ function decodeB64Json(v) {
   }
 }
 
+/**
+ * What the payment response proves. A signal hash shows the miner answered, and an escrow receipt
+ * hash shows the node wrote a receipt, but neither shows the payer was charged: only a transaction
+ * hash puts the transfer on chain. `settled` therefore requires one.
+ */
+export function classifySettlement({ ok, txHash = null, receiptHash = null, signalHash = null } = {}) {
+  const proof = txHash ? 'onchain_tx' : receiptHash ? 'escrow_receipt_only' : signalHash ? 'signal_only' : 'none';
+  return { settled: Boolean(ok && txHash), payment_proof: proof };
+}
+
 export function isLiveTelegraphMode(explicitLive = false) {
   if (explicitLive) return true;
   if (String(process.env.TELEGRAPH_MODE || '').toLowerCase() === 'live') return true;
@@ -130,11 +140,25 @@ export async function purchaseTelegraphSignal({
 
   if (esc?.extra?.message) {
     const m = esc.extra.message.match(/Amount:\s*(\d+)\s*uUSDC/);
+    // The challenge states its price in `amount`; the message is only a fallback. Signing a guessed
+    // amount would make the recorded cost fiction.
+    const amountUusdc = /^\d+$/.test(String(esc.amount ?? '')) ? String(esc.amount) : (m ? m[1] : null);
+    if (!amountUusdc) {
+      return {
+        ok: false,
+        settled: false,
+        mode: 'LIVE_CHALLENGE_UNPRICED',
+        simulated_offline: false,
+        rail: 'escrow',
+        error: 'The 402 challenge carried no escrow amount; refusing to sign an unpriced payment.',
+        durationMs: Date.now() - startTs
+      };
+    }
     const now = Math.floor(Date.now() / 1000);
     const authorization = {
       from: address.toLowerCase(),
       to: esc.payTo,
-      value: m ? m[1] : '10000',
+      value: amountUusdc,
       validAfter: String(now - 5),
       validBefore: String(now + 100),
       nonce: crypto.randomUUID()
@@ -172,9 +196,13 @@ export async function purchaseTelegraphSignal({
       const signalHash = parsed?.signal_hash || recHdr?.signal_hash || null;
       const receiptHash = payHdr?.receipt_hash || payHdr?.transactionHash || recHdr?.receipt_hash || signalHash || null;
 
+      const txHash = payHdr?.transactionHash || recHdr?.tx_hash || null;
+      const authorizedUsdc = Number(authorization.value) / 1e6;
+      const reportedUsdc = Number(payHdr?.amountUsdc ?? payHdr?.amount_usdc ?? payHdr?.amount ?? NaN);
+      const chargedUsdc = Number.isFinite(reportedUsdc) ? reportedUsdc : null;
       return {
         ok: res2.ok,
-        settled: Boolean(res2.ok && (receiptHash || signalHash)),
+        ...classifySettlement({ ok: res2.ok, txHash, receiptHash, signalHash }),
         mode: 'LIVE_TELEGRAPH_PAID',
         simulated_offline: false,
         rail: 'escrow',
@@ -183,10 +211,13 @@ export async function purchaseTelegraphSignal({
         minerId: parsed?.miner_id || minerId || null,
         minerName: parsed?.miner_name || null,
         intent: parsed?.intent || intent || null,
-        costUsdc: Number(authorization.value) / 1e6,
+        costUsdc: chargedUsdc ?? authorizedUsdc,
+        authorizedUsdc,
+        chargedUsdc,
+        cost_basis: chargedUsdc === null ? 'signed_authorization' : 'payment_response',
         signalHash,
         receiptHash,
-        txHash: payHdr?.transactionHash || recHdr?.tx_hash || null,
+        txHash,
         durationMs: Date.now() - startTs,
         response: parsed
       };
@@ -220,10 +251,11 @@ export async function purchaseTelegraphSignal({
   const recExact = decodeB64Json(resExact.headers.get('x-telegraph-receipt'));
   const parsedExact = await resExact.json().catch(() => null);
   const txHash = payExact?.transactionHash || recExact?.tx_hash || recExact?.transactionHash || null;
+  const reportedExactUsdc = Number(payExact?.amountUsdc ?? payExact?.amount_usdc ?? payExact?.amount ?? NaN);
 
   return {
     ok: resExact.ok,
-    settled: Boolean(resExact.ok && txHash),
+    ...classifySettlement({ ok: resExact.ok, txHash, receiptHash: payExact?.receipt_hash || null, signalHash: parsedExact?.signal_hash || null }),
     mode: 'LIVE_TELEGRAPH_PAID',
     simulated_offline: false,
     rail: 'exact',
@@ -232,7 +264,11 @@ export async function purchaseTelegraphSignal({
     minerId: parsedExact?.miner_id || minerId || null,
     minerName: parsedExact?.miner_name || null,
     intent: parsedExact?.intent || intent || null,
-    costUsdc: 0.01,
+    // x402 exact-scheme challenges are priced per call; when the response does not state the amount
+    // the figure is the scheme's price, and cost_basis says so.
+    costUsdc: Number.isFinite(reportedExactUsdc) ? reportedExactUsdc : 0.01,
+    chargedUsdc: Number.isFinite(reportedExactUsdc) ? reportedExactUsdc : null,
+    cost_basis: Number.isFinite(reportedExactUsdc) ? 'payment_response' : 'scheme_default',
     signalHash: parsedExact?.signal_hash || null,
     receiptHash: payExact?.receipt_hash || txHash || null,
     txHash,

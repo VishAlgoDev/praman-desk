@@ -104,7 +104,12 @@ export function composeSanctionsAnswer({ name, real, scenario = null, listedReal
     : outcome.label === 'Possible match'
       ? ' Confirm with date of birth, nationality or registration number before treating it as a hit.'
       : outcome.label === 'No match' ? ' This does not rule out other national or private watch lists.' : '';
-  const summary = `${outcome.sentence}${action}${scen ? ' ' + scen : ''} Source: ${source}.`;
+  // A clear verdict is only as current as the list behind it, so a stale snapshot is stated in the
+  // answer rather than left for the caller to notice in sdn_age_hours.
+  const freshness = real?.sdn_stale
+    ? ` Screening used the list published ${real.sdn_last_loaded} (${real.sdn_age_hours}h old), so entries added since then are not covered.`
+    : '';
+  const summary = `${outcome.sentence}${action}${scen ? ' ' + scen : ''}${freshness} Source: ${source}.`;
   // Bare name lookups (no natural-language question) keep the legacy machine labels.
   const verdict = outcome.label === 'Match' ? 'SANCTIONED' : legacyLabels && real?.verdict ? real.verdict : outcome.label;
   const confidence = outcome.label === 'Match' ? 0.97 : outcome.label === 'Possible match' ? 0.75 : outcome.label === 'No match' ? 0.9 : 0.2;

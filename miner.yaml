@@ -1690,7 +1690,7 @@ endpoints:
     description: "Answers what a named airline fare family permits: checked and carry-on baggage, change fee, cancellation and refundability, from published carrier fare rules, plus the US DOT 24-hour rule. Params: query, airline, fare."
     params:
       query:
-        optional: [{ name: query, type: string, intents: ["*"], description: "Verbatim question" }, { name: airline, type: string, intents: ["*"], description: "Airline or carrier name" }]
+        optional: [{ name: query, type: string, intents: ["*"], description: "Verbatim question" }, { name: airline, type: string, intents: ["*"], description: "Airline or carrier name" }, { name: fare, type: string, intents: [FARE_RULE_VERIFY_GENERAL], description: "Fare, fare basis code or fare family (e.g. Basic Economy, Y, Economy Light)" }, { name: ticket, type: string, intents: [FARE_RULE_VERIFY_GENERAL], description: "Ticket or booking reference alias for the fare" }]
 input_schema:
   type: object
   description: >
