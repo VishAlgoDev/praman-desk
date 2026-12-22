@@ -39,6 +39,58 @@ def sh(cmd, cwd=None):
     subprocess.run(cmd, shell=True, cwd=cwd, check=True)
 
 
+def gate_failures(text):
+    """The reasons the runtime gave for rejecting a dataset, one per line.
+
+    float_runtime.train_adapter prints `format_gate(...)` and then raises; the reasons are the
+    lines it prefixes with `x `. Pulling them out keeps the user from having to read a traceback to
+    find out that one rejected answer is reused in every row.
+    """
+    return [line.strip()[2:].strip() for line in text.splitlines() if line.strip().startswith("x ")]
+
+
+def run_trainer(cmd, cwd=None):
+    """Stream the trainer's output and stop with the gate's own reasons when it rejects the set."""
+    print(f">>> {cmd}", flush=True)
+    proc = subprocess.Popen(cmd, shell=True, cwd=cwd, stdout=subprocess.PIPE,
+                            stderr=subprocess.STDOUT, text=True, bufsize=1)
+    lines = []
+    for line in proc.stdout:
+        sys.stdout.write(line)
+        sys.stdout.flush()
+        lines.append(line)
+    proc.wait()
+    if proc.returncode != 0:
+        failures = gate_failures("".join(lines))
+        if failures:
+            print("\nThe dataset gate rejected this set:", file=sys.stderr)
+            for f in failures:
+                print(f"  - {f}", file=sys.stderr)
+            print("Fix the data, then rebuild: node scripts/build-evaluator-datasets-part2.mjs", file=sys.stderr)
+        else:
+            print(f"\nThe trainer exited {proc.returncode}; its output is above.", file=sys.stderr)
+        sys.exit(1)
+
+
+def read_scores(path, stderr_text=""):
+    """Scores from the file the scorer wrote, not from its stdout.
+
+    The scorer is a separate process and may print progress; parsing its stdout as JSON broke as
+    soon as anything else wrote a line. It writes --out, so read that.
+    """
+    path = Path(path)
+    if path.exists():
+        try:
+            return json.loads(path.read_text())
+        except json.JSONDecodeError:
+            print(f"{path} is not valid JSON; no scores read", file=sys.stderr)
+    if stderr_text:
+        print(stderr_text[-2000:], file=sys.stderr)
+    print(f"warning: {path} was not written, so metrics.json will carry no measured scores",
+          file=sys.stderr)
+    return {}
+
+
 def sha256_file(p: Path) -> str:
     h = hashlib.sha256()
     with open(p, "rb") as f:
@@ -101,7 +153,7 @@ def main():
 
     out_dir.mkdir(parents=True, exist_ok=True)
     run = out_dir / "run"
-    sh(
+    run_trainer(
         f"TORCH_COMPILE_DISABLE=1 python -m float_runtime.train_adapter --intent {args.intent} "
         f"--data '{data_dir / args.intent / 'train.jsonl'}' "
         f"--val-data '{data_dir / args.intent / 'val.jsonl'}' "
@@ -137,16 +189,13 @@ def main():
     score_out = out_dir / "scores.json"
     scored = subprocess.run(
         f"python '{scorer}' --intent {args.intent} --adapter '{adapter_dir}' "
-        f"--baseline '{baseline}' --data-dir '{data_dir}' --out '{score_out}' "
+        f"--baseline '{baseline}' --base-model foundation/training-base --data-dir '{data_dir}' "
+        f"--out '{score_out}' "
         f"--max-length {args.max_length} --lora-rank {args.lora_rank} --lora-alpha {args.lora_alpha}",
         shell=True, capture_output=True, text=True)
-    if scored.returncode == 0:
-        try:
-            scores = json.loads(scored.stdout)
-        except json.JSONDecodeError:
-            scores = {}
-    else:
-        print(scored.stderr[-2000:], file=sys.stderr)
+    # The trainer's own weights are foundation/training-base; tell the scorer the same, relative to
+    # the baseline it is handed, so the adapter is scored on the model it was trained from.
+    scores = read_scores(score_out, scored.stderr)
 
     trainable = scores.get("trainable_params")
     total = scores.get("total_params")
