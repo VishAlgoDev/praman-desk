@@ -6,6 +6,18 @@ function scalar(raw) {
   const quoted = (v.startsWith('"') && v.endsWith('"')) || (v.startsWith("'") && v.endsWith("'"));
   if (quoted) v = v.slice(1, -1);
   if (quoted) return v; // a quoted scalar stays a string: version: "1" is not the number 1
+  // Flow sequences such as intents: [A, B] are a list to every real YAML parser, so they must
+  // not arrive as the literal text "[A, B]" here.
+  if (v.startsWith('[') && v.endsWith(']')) {
+    const inner = v.slice(1, -1).trim();
+    if (!inner) return [];
+    return inner.split(',').map((item) => {
+      const t = item.trim();
+      const q = (t.startsWith('"') && t.endsWith('"')) || (t.startsWith("'") && t.endsWith("'"));
+      return q ? t.slice(1, -1) : t;
+    }).filter((item) => item !== '');
+  }
+  if (v.startsWith('{')) throw new Error(`flow mappings are not supported: ${v}`);
   if (v === 'true') return true;
   if (v === 'false') return false;
   if (/^-?\d+$/.test(v)) return Number(v);

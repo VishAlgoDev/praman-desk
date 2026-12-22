@@ -1,0 +1,33 @@
+version: "1"
+kind: miner
+slug: praman-api-health
+protocol: generic
+name: "Praman API Health Check"
+description: "Probes an endpoint and reports reachability, status code and latency from a live request. A value that is not a URL returns not_found instead of a health verdict."
+base_url: https://praman-desk-live.vercel.app
+
+auth:
+  type: none
+
+endpoints:
+  - path: /api/miner/api-health
+    external_path: /api/miner/api-health
+    method: GET
+    intents:
+      - API_HEALTH_CHECK_GENERAL
+    description: "Probes an endpoint and reports reachability, status code and latency from a live request. A value that is not a URL returns not_found instead of a health verdict."
+    params:
+      query:
+        optional:
+          - name: url
+            type: string
+            intents: [API_HEALTH_CHECK_GENERAL]
+            description: "Absolute URL to probe."
+
+semantics:
+  signal_mapping:
+    confidence_field: confidence
+    label_field: verdict
+    reason_field: summary
+  supported_intents:
+    - API_HEALTH_CHECK_GENERAL

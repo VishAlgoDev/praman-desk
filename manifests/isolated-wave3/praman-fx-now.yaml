@@ -1,0 +1,33 @@
+version: "1"
+kind: miner
+slug: praman-fx-now
+protocol: generic
+name: "Praman FX Now EUR"
+description: "Returns the current USD/EUR mid-market rate with its rate date and the feed it came from. A currency outside the three declared FX intents is rejected instead of being answered with a different pair."
+base_url: https://praman-desk-live.vercel.app
+
+auth:
+  type: none
+
+endpoints:
+  - path: /api/miner/fx-now
+    external_path: /api/miner/fx-now
+    method: GET
+    intents:
+      - FX_NOW_EUR
+    description: "Returns the current USD/EUR mid-market rate with its rate date and the feed it came from. A currency outside the three declared FX intents is rejected instead of being answered with a different pair."
+    params:
+      query:
+        optional:
+          - name: currency
+            type: string
+            intents: [FX_NOW_EUR]
+            description: "Optional currency code; only EUR is claimed by this manifest, so omit it to get the declared pair."
+
+semantics:
+  signal_mapping:
+    confidence_field: confidence
+    label_field: verdict
+    reason_field: summary
+  supported_intents:
+    - FX_NOW_EUR

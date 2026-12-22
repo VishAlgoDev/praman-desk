@@ -1,0 +1,33 @@
+version: "1"
+kind: miner
+slug: praman-air-quality
+protocol: generic
+name: "Praman Air Quality Index"
+description: "Returns the current air quality index and category for a city from an open air quality feed. An unresolved place returns unavailable with zero confidence."
+base_url: https://praman-desk-live.vercel.app
+
+auth:
+  type: none
+
+endpoints:
+  - path: /api/miner/air-quality
+    external_path: /api/miner/air-quality
+    method: GET
+    intents:
+      - AIR_QUALITY_INDEX_GENERAL
+    description: "Returns the current air quality index and category for a city from an open air quality feed. An unresolved place returns unavailable with zero confidence."
+    params:
+      query:
+        optional:
+          - name: location
+            type: string
+            intents: [AIR_QUALITY_INDEX_GENERAL]
+            description: "City name, for example Sydney or Delhi."
+
+semantics:
+  signal_mapping:
+    confidence_field: confidence
+    label_field: verdict
+    reason_field: summary
+  supported_intents:
+    - AIR_QUALITY_INDEX_GENERAL

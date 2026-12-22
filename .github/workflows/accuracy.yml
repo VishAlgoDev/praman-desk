@@ -58,6 +58,25 @@ jobs:
       - name: Run Adversarial Endpoint & Chrysolite Regression Suite
         run: node scripts/test-endpoints-local.mjs
 
+      - name: Every script wired into npm test must exist on disk
+        run: |
+          node -e '
+            const { existsSync } = require("node:fs");
+            const { scripts } = require("./package.json");
+            const refs = [...scripts.test.matchAll(/(?:node|python3?)\s+(\S+\.(?:mjs|js|py))/g)].map(m => m[1]);
+            const missing = [...new Set(refs)].filter(f => !existsSync(f));
+            if (missing.length) { console.error("npm test references missing files:\n" + missing.join("\n")); process.exit(1); }
+            console.log(`All ${new Set(refs).size} scripts referenced by npm test exist`);
+          '
+
+      - name: Validate miner manifests (structural + PyYAML parity)
+        run: |
+          pip install --quiet pyyaml
+          node scripts/validate-manifests.mjs
+
+      - name: Wave 3 honesty guards
+        run: node scripts/test-wave3-honesty.mjs
+
       - name: Verify documented claims match artifacts
         run: npm run verify:claims
 

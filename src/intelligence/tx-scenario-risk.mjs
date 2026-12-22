@@ -191,6 +191,7 @@ export function assessTransactionScenario(text) {
   return {
     ok: true,
     intent: 'TRANSACTION_RISK_GENERAL',
+    verdict: riskLevel,
     risk_level: riskLevel,
     risk_score: riskScore,
     action: ACTION_FOR[riskLevel],

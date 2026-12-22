@@ -1,0 +1,33 @@
+version: "1"
+kind: miner
+slug: praman-tvl-lookup
+protocol: generic
+name: "Praman TVL Lookup"
+description: "Returns total value locked for a DeFi protocol from the DefiLlama catalogue. A protocol outside the catalogue is reported as not in the catalogue rather than estimated."
+base_url: https://praman-desk-live.vercel.app
+
+auth:
+  type: none
+
+endpoints:
+  - path: /api/miner/tvl-lookup
+    external_path: /api/miner/tvl-lookup
+    method: GET
+    intents:
+      - TVL_LOOKUP_GENERAL
+    description: "Returns total value locked for a DeFi protocol from the DefiLlama catalogue. A protocol outside the catalogue is reported as not in the catalogue rather than estimated."
+    params:
+      query:
+        optional:
+          - name: protocol
+            type: string
+            intents: [TVL_LOOKUP_GENERAL]
+            description: "Protocol slug or name, for example uniswap or aave."
+
+semantics:
+  signal_mapping:
+    confidence_field: confidence
+    label_field: verdict
+    reason_field: summary
+  supported_intents:
+    - TVL_LOOKUP_GENERAL

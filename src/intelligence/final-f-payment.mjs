@@ -80,6 +80,15 @@ export function reshapePaymentAnswer(base, params = {}) {
       else if (issuerMatches(claimedIssuer, bin.issuer)) s += ` The ${claimedIssuer} issuer claim matches.`;
       else { failed = true; s += ` That does not match ${claimedIssuer}, so the ${claimedIssuer} claim is not supported (public BIN tables can lag, so confirm with the card network).`; }
     }
+    // The underlying verifier already decided whether the BIN falls in a known scheme range.
+    // Answering "Confirmed" over that decision is what let BIN 000000 pass as a real card.
+    if (bin.valid === false) {
+      failed = true;
+      s += ` No card scheme owns the range ${bin.bin}, so this is not a confirmed card number.`;
+    } else if (bin.issuer_verified === false) {
+      undetermined = true;
+      s += ' The scheme range is recognised, but no BIN directory returned an issuer, so only the format is confirmed.';
+    }
     if (bin.luhn_valid === false) { failed = true; s += ' The full card number fails the Luhn check.'; }
     else if (bin.luhn_valid === true) s += ' The full card number passes the Luhn check.';
     if (wantsActive) { undetermined = true; s += ' Whether a card is active cannot be determined from a BIN; only the issuer can confirm that, through an authorization or account-status check.'; }
@@ -119,7 +128,7 @@ export function reshapePaymentAnswer(base, params = {}) {
   let verdict;
   if (iban && !bin && !aba) verdict = iban.valid ? 'Valid IBAN' : 'Invalid IBAN';
   else if (aba && !bin) verdict = aba.valid ? (undetermined ? 'Valid format, unconfirmed' : 'Valid routing number') : 'Invalid routing number';
-  else if (bin && !aba) verdict = failed ? 'Claim not supported' : undetermined ? 'Partly confirmed' : 'Confirmed';
+  else if (bin && !aba) verdict = failed ? (bin.valid === false ? 'BIN not recognised' : 'Claim not supported') : undetermined ? 'Partly confirmed' : 'Confirmed';
   else verdict = failed ? 'Not verified' : undetermined ? 'Partly confirmed' : 'Confirmed';
 
   return {

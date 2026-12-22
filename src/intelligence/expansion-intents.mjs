@@ -538,6 +538,28 @@ export async function assessTransactionRisk(params = {}, { lookupOnchainTx, scre
     signals.push('HIGH_RISK_TX_CALLDATA_OR_COUNTERPARTY');
   }
 
+  // With no hash, no amount, no currency and no risk signal there is nothing to assess, and
+  // a LOW score for arbitrary text would be an invented verdict.
+  const hasTxDetail = Boolean(hashMatch)
+    || /\d/.test(rawTx)
+    || /\b(?:usd|aud|eur|gbp|usdc|usdt|btc|eth|wallet|account|iban|swift|transfer|payment|invoice)\b/i.test(rawTx);
+  if (!hasTxDetail && signals.length === 0) {
+    const reason = 'No transaction hash, amount, currency or counterparty was supplied, so no risk level is asserted.';
+    return {
+      ok: false,
+      intent: 'TRANSACTION_RISK_GENERAL',
+      verdict: 'insufficient_transaction_detail',
+      risk_level: null,
+      risk_score: null,
+      signals: [],
+      summary: reason,
+      explanation: reason,
+      answer: reason,
+      confidence: 0,
+      as_of: new Date().toISOString()
+    };
+  }
+
   const riskScore = Math.min(0.99, Math.max(0.04, Number(score.toFixed(2))));
   const riskLevel = riskScore >= 0.80 ? 'CRITICAL' : riskScore >= 0.55 ? 'HIGH' : riskScore >= 0.25 ? 'MEDIUM' : 'LOW';
   const summary = `TRANSACTION RISK (${riskLevel}, score ${riskScore.toFixed(2)}): ${signals.length ? signals.join(', ') : 'No sanctioned counterparty or drainer approval signatures detected.'}`;
@@ -545,6 +567,7 @@ export async function assessTransactionRisk(params = {}, { lookupOnchainTx, scre
   const payload = {
     ok: true,
     intent: 'TRANSACTION_RISK_GENERAL',
+    verdict: riskLevel,
     transaction: hashMatch?.[0] || rawTx,
     risk_level: riskLevel,
     risk_score: riskScore,

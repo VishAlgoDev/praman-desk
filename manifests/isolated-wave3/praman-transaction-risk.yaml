@@ -1,0 +1,37 @@
+version: "1"
+kind: miner
+slug: praman-transaction-risk
+protocol: generic
+name: "Praman Transaction Risk"
+description: "Scores a transaction for risk from its on-chain calldata, sanctions exposure and fraud signals, and reports the risk level and the signals behind it. Input with no hash, amount, currency or counterparty is refused instead of scored LOW."
+base_url: https://praman-desk-live.vercel.app
+
+auth:
+  type: none
+
+endpoints:
+  - path: /api/miner/transaction-risk
+    external_path: /api/miner/transaction-risk
+    method: GET
+    intents:
+      - TRANSACTION_RISK_GENERAL
+    description: "Scores a transaction for risk from its on-chain calldata, sanctions exposure and fraud signals, and reports the risk level and the signals behind it. Input with no hash, amount, currency or counterparty is refused instead of scored LOW."
+    params:
+      query:
+        optional:
+          - name: transaction
+            type: string
+            intents: [TRANSACTION_RISK_GENERAL]
+            description: "Transaction hash or a description of the transfer, including amount and counterparties."
+          - name: chain
+            type: string
+            intents: [TRANSACTION_RISK_GENERAL]
+            description: "Chain for a hash lookup, for example ethereum or sepolia."
+
+semantics:
+  signal_mapping:
+    confidence_field: confidence
+    label_field: verdict
+    reason_field: summary
+  supported_intents:
+    - TRANSACTION_RISK_GENERAL

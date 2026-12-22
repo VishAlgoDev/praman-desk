@@ -1,0 +1,41 @@
+version: "1"
+kind: miner
+slug: praman-ship-rate
+protocol: generic
+name: "Praman Ship Rate ETA"
+description: "Returns a carrier rate and transit estimate for a lane and weight, and states which parts are live quotes and which are modelled. The rate is a carrier estimate, not a booked price."
+base_url: https://praman-desk-live.vercel.app
+
+auth:
+  type: none
+
+endpoints:
+  - path: /api/miner/ship-rate
+    external_path: /api/miner/ship-rate
+    method: GET
+    intents:
+      - SHIP_RATE_ETA_GENERAL
+    description: "Returns a carrier rate and transit estimate for a lane and weight, and states which parts are live quotes and which are modelled. The rate is a carrier estimate, not a booked price."
+    params:
+      query:
+        optional:
+          - name: origin
+            type: string
+            intents: [SHIP_RATE_ETA_GENERAL]
+            description: "Origin city or country."
+          - name: destination
+            type: string
+            intents: [SHIP_RATE_ETA_GENERAL]
+            description: "Destination city or country."
+          - name: weight_kg
+            type: string
+            intents: [SHIP_RATE_ETA_GENERAL]
+            description: "Shipment weight in kilograms. weight, mass_kg and kg are accepted as aliases, and a value such as 27 lb is converted; an unreadable weight is refused rather than defaulted to 5 kg."
+
+semantics:
+  signal_mapping:
+    confidence_field: confidence
+    label_field: verdict
+    reason_field: summary
+  supported_intents:
+    - SHIP_RATE_ETA_GENERAL

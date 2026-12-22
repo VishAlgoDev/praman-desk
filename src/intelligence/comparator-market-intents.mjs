@@ -545,7 +545,15 @@ function normalizeCurrencyCode(raw = '') {
   return '';
 }
 
+const FX_CURRENCY_PARAMS = ['from', 'from_currency', 'base', 'source_currency', 'to', 'to_currency', 'quote', 'target_currency', 'currency'];
+
 function parseFxQuery(params = {}) {
+  // A caller that names a currency we cannot resolve must not be answered with a
+  // different pair, so the unresolved names are reported back to the caller.
+  const unresolved = FX_CURRENCY_PARAMS
+    .filter(k => typeof params[k] === 'string' && params[k].trim())
+    .filter(k => !normalizeCurrencyCode(params[k]))
+    .map(k => ({ param: k, value: String(params[k]).trim() }));
   let from = normalizeCurrencyCode(params.from || params.from_currency || params.base || params.source_currency || '');
   let to = normalizeCurrencyCode(params.to || params.to_currency || params.quote || params.target_currency || params.currency || '');
   if (!from && to) from = 'USD';
@@ -581,7 +589,7 @@ function parseFxQuery(params = {}) {
       }
     }
   }
-  return { from: from || 'USD', to: to || 'EUR', amount, query: q };
+  return { from: from || 'USD', to: to || 'EUR', amount, query: q, unresolved };
 }
 
 export async function convertCurrencyExchange(params = {}) {
@@ -680,6 +688,22 @@ export async function convertCurrencyExchange(params = {}) {
 
 export async function lookupFxNow(params = {}, forcedQuote = '') {
   const parsed = parseFxQuery(params);
+  if (parsed.unresolved.length) {
+    const bad = parsed.unresolved[0];
+    const reason = `"${bad.value}" (${bad.param}) is not a recognised currency code, so no rate is quoted. Pass an ISO 4217 code, or use /api/miner/currency-exchange for a general conversion.`;
+    return {
+      ok: false,
+      status: 'error',
+      verdict: 'unsupported_currency',
+      confidence: 0,
+      requested_currency: bad.value,
+      supported_intents: ['FX_NOW_EUR', 'FX_NOW_CAD', 'FX_NOW_SEK'],
+      reason,
+      summary: reason,
+      answer: reason,
+      as_of: new Date().toISOString()
+    };
+  }
   const from = parsed.from;
   const to = forcedQuote || parsed.to;
   const amount = parsed.amount;

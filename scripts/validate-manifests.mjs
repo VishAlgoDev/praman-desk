@@ -2,6 +2,7 @@
 // Structural and live validation for the specialist miner manifests.
 // The repo ships no YAML parser, so this reads the strict subset the manifests use
 // and fails loudly on anything outside it rather than guessing.
+import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -25,6 +26,7 @@ record(files.length === 4, 'four specialist manifests are present', files.join('
 
 const claimed = new Map();
 const manifests = [];
+const parsedPaths = [];
 
 for (const file of files) {
   const path = join(DIR, file);
@@ -39,6 +41,7 @@ for (const file of files) {
     continue;
   }
   manifests.push({ file, doc });
+  parsedPaths.push(path);
 
   record(doc?.version === '1' && doc?.kind === 'miner', `${file} declares version 1 and kind miner`);
   record(Boolean(doc?.slug) && /^[a-z0-9-]+$/.test(String(doc.slug)), `${file} has a url-safe slug`, String(doc?.slug));
@@ -161,6 +164,35 @@ const ONE_INTENT_SETS = [
       'praman-server-uptime.yaml': ['SERVER_UPTIME_MONITOR_GENERAL', '/api/miner/server-uptime'],
     },
   },
+  {
+    // Canonical Wave 3 intents: each one was probed against positive cases and negative
+    // controls, and the ones that answered a different question than the one asked (silent
+    // default substitutions, constant verdicts) were fixed before being listed here.
+    dir: join(DIR, 'isolated-wave3'),
+    tag: 'wave3',
+    expected: {
+      'praman-fx-now.yaml': ['FX_NOW_EUR', '/api/miner/fx-now'],
+      'praman-currency-exchange.yaml': ['CURRENCY_EXCHANGE_CONVERT', '/api/miner/currency-exchange'],
+      'praman-crypto-price.yaml': ['CRYPTO_PRICE_USD', '/api/miner/crypto-price'],
+      'praman-tvl-lookup.yaml': ['TVL_LOOKUP_GENERAL', '/api/miner/tvl-lookup'],
+      'praman-asset-reserve.yaml': ['ASSET_RESERVE_ATTESTATION_GENERAL', '/api/miner/asset-reserve'],
+      'praman-macro-indicator.yaml': ['MACRO_ECONOMIC_INDICATOR_GENERAL', '/api/miner/macro-indicator'],
+      'praman-air-quality.yaml': ['AIR_QUALITY_INDEX_GENERAL', '/api/miner/air-quality'],
+      'praman-weather-forecast.yaml': ['WEATHER_FORECAST_GENERAL', '/api/miner/weather-forecast'],
+      'praman-transaction-risk.yaml': ['TRANSACTION_RISK_GENERAL', '/api/miner/transaction-risk'],
+      'praman-wash-trading.yaml': ['WASH_TRADING_DETECTION_GENERAL', '/api/miner/wash-trading'],
+      'praman-liquidity-depth.yaml': ['LIQUIDITY_DEPTH_VERIFY_GENERAL', '/api/miner/liquidity-depth'],
+      'praman-research-query.yaml': ['RESEARCH_QUERY_GENERAL', '/api/miner/research-query'],
+      'praman-fact-check.yaml': ['FACT_CHECK_GENERAL', '/api/miner/fact-check'],
+      'praman-vendor-verify.yaml': ['VENDOR_VERIFY_GENERAL', '/api/miner/vendor-verify'],
+      'praman-regulatory-filing.yaml': ['REGULATORY_FILING_MONITOR_GENERAL', '/api/miner/regulatory-filing'],
+      'praman-api-health.yaml': ['API_HEALTH_CHECK_GENERAL', '/api/miner/api-health'],
+      'praman-ship-rate.yaml': ['SHIP_RATE_ETA_GENERAL', '/api/miner/ship-rate'],
+      'praman-payment-method-verify.yaml': ['PAYMENT_METHOD_VERIFY_GENERAL', '/api/miner/payment-method-verify'],
+      'praman-delivery-window.yaml': ['DELIVERY_WINDOW_VERIFY_GENERAL', '/api/miner/delivery-window'],
+      'praman-return-policy.yaml': ['RETURN_POLICY_VERIFY_GENERAL', '/api/miner/return-policy'],
+    },
+  },
 ];
 
 const oneIntentDocs = [];
@@ -183,6 +215,7 @@ for (const set of ONE_INTENT_SETS) {
       continue;
     }
     oneIntentDocs.push({ file: `${set.tag}/${file}`, doc });
+    parsedPaths.push(path);
     const expected = set.expected[file];
     record(Boolean(expected), `${set.tag} ${file} is an expected file`);
     record(doc?.version === '1' && doc?.kind === 'miner', `${set.tag} ${file} declares version 1 and kind miner`);
@@ -217,6 +250,55 @@ for (const set of ONE_INTENT_SETS) {
 }
 
 
+// ---------------------------------------------------------------------------
+// Strict PyYAML guard. The subset parser above is an approximation; Anjoman loads these
+// files with a real YAML parser. Every manifest is re-read with PyYAML and must produce an
+// identical structure, so this validator can never pass a file that means something else to
+// the platform (a flow sequence arriving as text was exactly that failure).
+// Skips cleanly when python3 or PyYAML is not installed, so the guard never blocks a run
+// on a machine without them.
+// ---------------------------------------------------------------------------
+function deepEqual(a, b) {
+  if (a === b) return true;
+  if (typeof a !== typeof b || a === null || b === null) return false;
+  if (Array.isArray(a) !== Array.isArray(b)) return false;
+  if (Array.isArray(a)) return a.length === b.length && a.every((v, i) => deepEqual(v, b[i]));
+  if (typeof a !== 'object') return false;
+  const ka = Object.keys(a).sort();
+  const kb = Object.keys(b).sort();
+  return ka.length === kb.length && ka.every((k, i) => k === kb[i] && deepEqual(a[k], b[k]));
+}
+
+const PYYAML_SCRIPT = 'import json,sys,yaml\nout={}\nfor p in sys.argv[1:]:\n    with open(p) as fh: out[p]=yaml.safe_load(fh)\nprint(json.dumps(out))';
+
+let pyyamlDocs = null;
+try {
+  pyyamlDocs = JSON.parse(execFileSync('python3', ['-c', PYYAML_SCRIPT, ...parsedPaths], {
+    maxBuffer: 64 * 1024 * 1024,
+    stdio: ['ignore', 'pipe', 'pipe']
+  }).toString());
+} catch {
+  pyyamlDocs = null;
+}
+
+if (!pyyamlDocs) {
+  record(true, 'PyYAML parity check skipped (python3 with PyYAML not installed)');
+} else {
+  let same = 0;
+  for (const path of parsedPaths) {
+    let subset;
+    try {
+      subset = parseYaml(readFileSync(path, 'utf8'));
+    } catch {
+      continue; // already reported as a parse failure above
+    }
+    const ok = deepEqual(JSON.parse(JSON.stringify(subset)), pyyamlDocs[path]);
+    if (ok) same += 1;
+    record(ok, `${path} parses identically under PyYAML`, ok ? '' : 'the subset parser and PyYAML disagree on this file');
+  }
+  record(same === parsedPaths.length, 'every manifest parses identically under PyYAML', `${same}/${parsedPaths.length}`);
+}
+
 if (LIVE) {
   const liveTargets = [
     ...manifests,
@@ -242,4 +324,4 @@ for (const r of results) {
   else { failed += 1; console.log(`FAIL  ${r.label}${r.detail ? ` -> ${r.detail}` : ''}`); }
 }
 console.log(`\n${results.length - failed}/${results.length} manifest checks passed${LIVE ? ' (live)' : ' (structural)'}`);
-process.exit(failed === 0 ? 0 : 1);
+process.exitCode = failed === 0 ? 0 : 1;

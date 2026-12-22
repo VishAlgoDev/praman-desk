@@ -1,0 +1,33 @@
+version: "1"
+kind: miner
+slug: praman-delivery-window
+protocol: generic
+name: "Praman Delivery Window Verify"
+description: "Compares a delivery timestamp against the appointment window it was promised and says whether it landed inside or outside. A question with no timestamps is reported as unconfirmed rather than assumed on time."
+base_url: https://praman-desk-live.vercel.app
+
+auth:
+  type: none
+
+endpoints:
+  - path: /api/miner/delivery-window
+    external_path: /api/miner/delivery-window
+    method: GET
+    intents:
+      - DELIVERY_WINDOW_VERIFY_GENERAL
+    description: "Compares a delivery timestamp against the appointment window it was promised and says whether it landed inside or outside. A question with no timestamps is reported as unconfirmed rather than assumed on time."
+    params:
+      query:
+        optional:
+          - name: query
+            type: string
+            intents: [DELIVERY_WINDOW_VERIFY_GENERAL]
+            description: "Carrier, appointment window and delivery timestamp in plain language."
+
+semantics:
+  signal_mapping:
+    confidence_field: confidence
+    label_field: verdict
+    reason_field: summary
+  supported_intents:
+    - DELIVERY_WINDOW_VERIFY_GENERAL

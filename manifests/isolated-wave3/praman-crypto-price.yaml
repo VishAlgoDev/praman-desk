@@ -1,0 +1,33 @@
+version: "1"
+kind: miner
+slug: praman-crypto-price
+protocol: generic
+name: "Praman Crypto Price"
+description: "Returns the live USD spot price for a token symbol from public market feeds. An unknown symbol returns found false instead of a price."
+base_url: https://praman-desk-live.vercel.app
+
+auth:
+  type: none
+
+endpoints:
+  - path: /api/miner/crypto-price
+    external_path: /api/miner/crypto-price
+    method: GET
+    intents:
+      - CRYPTO_PRICE_USD
+    description: "Returns the live USD spot price for a token symbol from public market feeds. An unknown symbol returns found false instead of a price."
+    params:
+      query:
+        optional:
+          - name: symbol
+            type: string
+            intents: [CRYPTO_PRICE_USD]
+            description: "Token ticker, for example BTC or ETH."
+
+semantics:
+  signal_mapping:
+    confidence_field: confidence
+    label_field: verdict
+    reason_field: summary
+  supported_intents:
+    - CRYPTO_PRICE_USD
