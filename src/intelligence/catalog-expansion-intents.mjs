@@ -2541,24 +2541,31 @@ export async function lookupAirQualityIndex(params = {}) {
   const loc = cleanStr(params.location || params.city || extractWeatherLocationFromPrompt(extractQuery(params)) || 'London');
   try {
     const top = await openMeteoCoords(loc);
-    if (!top) return fail('AIR_QUALITY_INDEX_GENERAL', `Location "${loc}" not resolved.`);
+    if (!top) return fail('AIR_QUALITY_INDEX_GENERAL', `Location "${loc}" not resolved.`, { aqi: null, city: null, country: null });
     const aqRes = await fetch(
       `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${top.latitude}&longitude=${top.longitude}&current=us_aqi,pm2_5,pm10&timezone=auto`,
       { headers: UA, signal: AbortSignal.timeout(FETCH_MS) }
     );
-    if (!aqRes.ok) return fail('AIR_QUALITY_INDEX_GENERAL', 'Air quality feed error.');
+    if (!aqRes.ok) return fail('AIR_QUALITY_INDEX_GENERAL', 'Air quality feed error.', { aqi: null, city: null, country: null });
     const aq = await aqRes.json();
     const cur = aq?.current || {};
     const aqi = Number(cur.us_aqi);
     const place = [top.name, top.country].filter(Boolean).join(', ');
     const band = !Number.isFinite(aqi) ? 'UNKNOWN' : aqi <= 50 ? 'GOOD' : aqi <= 100 ? 'MODERATE' : aqi <= 150 ? 'UNHEALTHY_SENSITIVE' : 'UNHEALTHY';
     const summary = `AQI ${place}: US AQI ${aqi} (${band}), PM2.5 ${cur.pm2_5} µg/m³, PM10 ${cur.pm10} µg/m³.`;
+    const aqiValue = Number.isFinite(aqi) ? aqi : null;
     return {
       ok: Number.isFinite(aqi),
       intent: 'AIR_QUALITY_INDEX_GENERAL',
       verdict: band,
+      // The intent's scored fields are `aqi` and `city`; `us_aqi` and `location` are the older
+      // names for the same readings and stay for callers that already use them.
+      aqi: aqiValue,
+      us_aqi: aqiValue,
+      city: top.name || null,
+      country: top.country || null,
+      category: band,
       location: place,
-      us_aqi: aqi,
       pm2_5: cur.pm2_5,
       pm10: cur.pm10,
       confidence: Number.isFinite(aqi) ? 0.93 : 0,
@@ -2570,7 +2577,7 @@ export async function lookupAirQualityIndex(params = {}) {
       as_of: new Date().toISOString()
     };
   } catch {
-    return fail('AIR_QUALITY_INDEX_GENERAL', 'Air quality lookup failed.');
+    return fail('AIR_QUALITY_INDEX_GENERAL', 'Air quality lookup failed.', { aqi: null, city: null, country: null });
   }
 }
 

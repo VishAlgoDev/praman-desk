@@ -228,6 +228,15 @@ export async function enrichB2BIdentity(params = {}, { lookupCorporateRegistry }
     ? `B2B ENRICHMENT (${domain || companyQuery}): ${gleifFound ? `Legal entity "${legalEntity}" (LEI: ${lei}, status: ${finalGleif.entity_status || 'ACTIVE'}, jurisdiction: ${jurisdiction}, HQ: ${hqAddress || 'registered office on file'})` : `Legal entity not confirmed in public GLEIF registry (${rdapEntityName ? `RDAP registrant: ${rdapEntityName}` : 'domain lookup only'})`}. ${domain ? `Domain ${domain} validity: ${domainValid ? `VERIFIED (MX: ${mxRecords.length}, registrar: ${rdapRegistrar || 'RDAP active'})` : 'UNVERIFIED'}.` : ''} Headcount/executives/tax ID omitted (not disclosed in public GLEIF/RDAP).`
     : `B2B ENRICHMENT UNVERIFIED: Neither public GLEIF registry nor RDAP/DNS returned verifiable firmographic records for "${domain || companyQuery}".`;
 
+  // GLEIF jurisdiction is the country of legal formation; fall back to the tail of the registered
+  // address only when it is a plain two-letter code, never a guess from the city name.
+  const countryCode = (() => {
+    const j = String(finalGleif?.jurisdiction || jurisdiction || '').trim();
+    if (/^[A-Za-z]{2}$/.test(j)) return j.toUpperCase();
+    const tail = String(hqAddress || '').split(',').map((x) => x.trim()).filter(Boolean).pop();
+    return /^[A-Za-z]{2}$/.test(tail || '') ? tail.toUpperCase() : null;
+  })();
+
   return {
     ok: anyEvidence,
     found: anyEvidence,
@@ -236,6 +245,10 @@ export async function enrichB2BIdentity(params = {}, { lookupCorporateRegistry }
     domain_valid: domainValid,
     mx_valid: mxRecords.length > 0,
     registrar: rdapRegistrar,
+    // `legal_name` and `country` are the scored field names; `legal_entity` and `jurisdiction` are
+    // the older names for the same readings.
+    legal_name: legalEntity,
+    country: countryCode,
     legal_entity: legalEntity,
     lei,
     entity_status: finalGleif?.entity_status || (gleifFound ? 'ACTIVE' : 'UNVERIFIED'),
