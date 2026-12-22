@@ -14,6 +14,16 @@ async function getJson(url, ms = 3500) {
   } catch { return null; }
 }
 
+// getJson returns null for "no record" and for a throttled or timed-out request alike, so a single
+// 429 from Wikidata turned a known entity into Unverified. One retry separates the two cases for the
+// two lookups the verdict rests on.
+async function retryOnce(fn) {
+  const first = await fn().catch(() => null);
+  if (first) return first;
+  await new Promise((r) => setTimeout(r, 500));
+  return fn().catch(() => null);
+}
+
 const claim = (e, p) => (e?.claims?.[p] || []).map(c => c.mainsnak?.datavalue?.value).filter(v => v != null);
 const entId = v => v?.id;
 
@@ -168,12 +178,12 @@ export async function enrichB2BDirect(params = {}, baseFn = null) {
   const base = baseFn ? await baseFn(params).catch(() => null) : null;
   if (!domain && !company) return base || shape('Provide a company domain, work email or company name to enrich.', 'Unverified', 0, {});
 
-  const wd = await wikidataCompany(domain, company).catch(() => null);
+  const wd = await retryOnce(() => wikidataCompany(domain, company));
   let lei = wd ? claim(wd.e, 'P1278')[0] : null;
   if (!lei && base?.lei && base?.found && (!wd || wd.siteHit)) lei = base.lei;
   let gl = lei ? await gleifByLei(lei) : null;
   if (!gl && !wd && company) {
-    gl = await gleifSearchByName(company).catch(() => null);
+    gl = await retryOnce(() => gleifSearchByName(company));
   }
 
   if (!wd && !gl && !(base && base.found)) {
@@ -245,7 +255,8 @@ export async function enrichB2BDirect(params = {}, baseFn = null) {
     description: desc,
     // Scored field names first; `legal_entity` and the Wikidata country keep their old meaning.
     legal_name: legalName,
-    country: countryWd || (gl?.jurisdiction && /^[A-Za-z]{2}$/.test(gl.jurisdiction) ? gl.jurisdiction.toUpperCase() : null) || base?.country || null,
+    country: countryWd || gl?.hq_country || base?.country || null,
+    country_code: (gl?.jurisdiction && /^[A-Za-z]{2}$/.test(gl.jurisdiction) ? gl.jurisdiction.toUpperCase() : null) || base?.country || null,
     legal_entity: legalName,
     lei: gl?.lei || lei || (baseEntityMatchesTarget ? base?.lei : null) || null,
     business_id: gl?.business_id || null,

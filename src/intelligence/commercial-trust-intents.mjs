@@ -249,6 +249,7 @@ export async function enrichB2BIdentity(params = {}, { lookupCorporateRegistry }
     // the older names for the same readings.
     legal_name: legalEntity,
     country: countryCode,
+    country_code: countryCode,
     legal_entity: legalEntity,
     lei,
     entity_status: finalGleif?.entity_status || (gleifFound ? 'ACTIVE' : 'UNVERIFIED'),
