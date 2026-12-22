@@ -2629,11 +2629,11 @@ export async function lookupMacroEconomicIndicator(params = {}) {
     };
   }
   let indicator = cleanStr(params.indicator);
-  const isRate = /\b(?:fed\s*funds?|policy\s+rate|interest\s+rate|central\s+bank\s+rate|benchmark\s+rate|treasury\s+yield|10-?year\s+yield)\b/i.test(q);
+  const isRate = /\b(?:fed(?:eral)?\s*funds?|policy\s+rate|interest\s+rate|central\s+bank\s+rate|benchmark\s+rate|treasury\s+yield|10-?year\s+yield)\b/i.test(q);
   const isGdpGrowth = /\b(?:gdp\s+growth|real\s+gdp|economic\s+growth|growth\s+rate)\b/i.test(q);
   const isGdpPerCap = /\bgdp\s+per\s+capita\b/i.test(q);
   const isDebt = /\b(?:debt[\s-]+to[\s-]+gdp|public\s+debt|government\s+debt)\b/i.test(q);
-  const isInflation = /\b(?:inflation|cpi|consumer\s+price|core\s+cpi)\b/i.test(q);
+  const isInflation = /\b(?:inflation|cpi|consumer\s+prices?|core\s+cpi)\b/i.test(q);
   const isUnemp = /\b(?:unemployment|jobless)\b/i.test(q);
 
   if (!indicator) {
@@ -2669,8 +2669,8 @@ export async function lookupMacroEconomicIndicator(params = {}) {
     if (/\b(?:10-?year|treasury\s+yield)\b/i.test(q)) fredSeries = 'DGS10';
     else if (isRate) fredSeries = 'FEDFUNDS';
     else if (fredMap[indicator.toUpperCase()]) fredSeries = fredMap[indicator.toUpperCase()];
-    else if (!requestedIndicator) fredSeries = isInflation ? 'CPIAUCSL' : isUnemp ? 'UNRATE' : isGdpGrowth ? 'A191RL1Q225SBEA' : 'GDP';
-    else fredSeries = null; // a World Bank code with no FRED equivalent stays on World Bank
+    // No FRED series for this indicator (debt-to-GDP, GDP per capita, ...): stay on World Bank.
+    // Substituting GDP here answered a different question under the requested name.
   } else if (country === 'XC' || country === 'EUU') {
     if (isRate) fredSeries = 'ECBMRRFR';
   }
