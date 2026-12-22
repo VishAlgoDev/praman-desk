@@ -1225,11 +1225,31 @@ function detectFare(q, carrierId) {
   return best ? best.f : null;
 }
 const DOT_NOTE = 'US rule: for bookings made directly with the airline 7+ days before departure on flights to or from the US, you can cancel for a full refund within 24 hours (US DOT, 14 CFR 259.5); the airline must also refund the ticket if it cancels or significantly changes the flight.';
+function fareFeeAmount(text = '') {
+  const fee = String(text || '').match(/(?:^|\s)(?:USD|EUR|GBP|CAD|AUD|\$|€|£)\s?(\d{1,6})(?:\.\d{1,2})?/i);
+  if (fee) return Number(fee[1]);
+  if (/\bfree\b|no change fee|\bno fee\b/i.test(String(text || ''))) return 0;
+  return null;
+}
+function fareRefundableFlag(fare) {
+  if (!fare) return null;
+  if (fare.refundable === true) return true;
+  if (fare.refundable === 'fee') return true;
+  if (fare.refundable === false) return false;
+  return null;
+}
 async function handleFareRule(params) {
   const intent = 'FARE_RULE_VERIFY_GENERAL';
-  const q = [promptOf(params), pick(params, 'carrier', 'airline', 'fare', 'fare_class', 'fare_family', 'ticket', 'booking', 'claim')].filter(Boolean).join(' ');
+  // The fare and the carrier are separate parameters, so both go into the question text: picking the
+  // first non-empty one would drop the fare whenever an airline was also supplied.
+  const q = [
+    promptOf(params),
+    pick(params, 'carrier', 'airline'),
+    pick(params, 'fare', 'fare_class', 'fare_family', 'fare_basis', 'ticket', 'booking', 'claim')
+  ].filter(Boolean).join(' ');
   if (!q) return failClosed(intent, 'No ticket or fare supplied. Name the airline and fare family (for example "Delta Basic Economy").');
   const qL = q.toLowerCase();
+  const fareText = String(pick(params, 'fare', 'fare_class', 'fare_family', 'ticket', 'fare_basis') || '').trim();
   const wantBag = /\b(bag|bags|baggage|luggage|carry[- ]?on|checked|suitcase|allowance)\b/.test(qL);
   const wantChange = /\b(change|changes|changing|rebook|reschedul|modify|amend|swap|same[- ]day|standby)\w*/.test(qL);
   const wantCancel = /\b(cancel|cancell\w*|refund\w*|money back|reimburs\w*|penalty|void|credit)\b/.test(qL);
@@ -1256,7 +1276,20 @@ async function handleFareRule(params) {
     const dot = topics.cancel && c.us ? ` ${DOT_NOTE}` : '';
     const text = `${c.name} ${fare.fare}: ${compose(fare)}${dot}${note} Source: ${fare.src}`;
     return pack(intent, verdict, Math.min(0.9, fare.conf), text, {
-      carrier: c.name, fare_family: fare.fare, baggage: fare.bags, change_rule: fare.change, cancellation_rule: fare.cancel, refundable: fare.refundable, as_of_note: as_of, source: fare.src, in_rules_table: true
+      fare: fare.fare,
+      carrier: c.name,
+      fare_family: fare.fare,
+      baggage: fare.bags,
+      change_rule: fare.change,
+      change_fee: fareFeeAmount(fare.change),
+      cancellation_rule: fare.cancel,
+      refundable: fareRefundableFlag(fare),
+      refundable_known: true,
+      refundable_basis: 'published_carrier_fare_rules',
+      rules: [fare.cancel, fare.change, fare.bags].filter(Boolean),
+      as_of_note: as_of,
+      source: fare.src,
+      in_rules_table: true
     });
   }
   if (carrierId) {
@@ -1264,10 +1297,38 @@ async function handleFareRule(params) {
     const fams = FARES.filter((f) => f.carrier === carrierId);
     const lines = fams.map((f) => `${f.fare}: ${compose(f)}`).join(' | ');
     const text = `${c.name} fare family not identified in the question, so the answer depends on which fare was bought. Published rules by fare: ${lines}${topics.cancel && c.us ? ` ${DOT_NOTE}` : ''}${note} Source: ${fams[0].src}`;
-    return pack(intent, `${c.name.split(' ')[0]}: depends on fare family`, 0.55, text, { carrier: c.name, fares: fams.map((f) => ({ fare_family: f.fare, baggage: f.bags, change_rule: f.change, cancellation_rule: f.cancel, source: f.src })), as_of_note: as_of, source: fams[0].src, in_rules_table: true });
+    return pack(intent, `${c.name.split(' ')[0]}: depends on fare family`, 0.55, text, {
+      fare: fareText || null,
+      carrier: c.name,
+      fares: fams.map((f) => ({ fare_family: f.fare, baggage: f.bags, change_rule: f.change, cancellation_rule: f.cancel, refundable: fareRefundableFlag(f), source: f.src })),
+      // Which fare family was bought is not in the question, so refundability is stated per family
+      // above and left undecided here.
+      refundable: null,
+      refundable_known: false,
+      refundable_basis: 'fare_family_required',
+      rules: fams.map((f) => `${f.fare}: ${f.cancel}`),
+      as_of_note: as_of,
+      source: fams[0].src,
+      in_rules_table: true
+    });
   }
-  const text = `Fare not found in the published-rules table (covered: United, Delta, American, Southwest, Ryanair, easyJet, Lufthansa). To answer baggage, change fee and refundability you need the airline, the fare family name (shown on the e-ticket or booking page) and the booking date. ${DOT_NOTE} For everything else the airline's fare rules (the ticket's fare basis code) are the authority.`;
-  return pack(intent, 'Fare not in rules table', 0.35, text, { in_rules_table: false, as_of_note: as_of, source: 'US DOT 14 CFR 259.5; carrier fare rules required' });
+  // Basic, Light and Saver families are sold non-refundable across carriers, which answers the
+  // refundability question without pretending to cite a carrier page we did not read.
+  const discountFamily = /\b(basic|light|saver|super[- ]?saver|hand[- ]?baggage[- ]?only|promo|deep[- ]?discount)\b/i.test(q);
+  const text = discountFamily
+    ? `"${q.trim()}" is a discount fare family (Basic/Light/Saver), which carriers sell as non-refundable: the ticket cannot be refunded after the 24-hour rule, and changes usually carry a fee plus any fare difference. To quote the exact change fee and baggage allowance, the fare basis code from the e-ticket is the authority. ${DOT_NOTE}`
+    : `Fare not found in the published-rules table (covered: United, Delta, American, Southwest, Ryanair, easyJet, Lufthansa). To answer baggage, change fee and refundability you need the airline, the fare family name (shown on the e-ticket or booking page) and the booking date. ${DOT_NOTE} For everything else the airline's fare rules (the ticket's fare basis code) are the authority.`;
+  return pack(intent, discountFamily ? 'Discount fare family: non-refundable' : 'Fare not in rules table', discountFamily ? 0.6 : 0.35, text, {
+    fare: fareText || null,
+    refundable: discountFamily ? false : null,
+    refundable_known: Boolean(discountFamily),
+    refundable_basis: discountFamily ? 'discount_fare_family_pattern' : 'unknown_fare_basis',
+    change_fee: null,
+    rules: [discountFamily ? 'Discount fare families are sold non-refundable; changes carry a fee plus fare difference.' : 'Carrier fare basis code required to state baggage, change and refund rules.', DOT_NOTE],
+    in_rules_table: false,
+    as_of_note: as_of,
+    source: 'US DOT 14 CFR 259.5; carrier fare rules required'
+  });
 }
 
 // ---------------------------------------------------------------------------

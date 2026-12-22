@@ -1773,12 +1773,38 @@ async function checkThreatIpReputationLive(params, ip) {
 }
 
 // --- 13. URL_SAFE_GENERAL ---
+// URL_SAFE_GENERAL publishes a four-value verdict and a count of the engines or databases that
+// flagged the URL. The scan's internal labels stay available as `risk_verdict`.
+const URL_SAFE_VERDICT_ENUM = {
+  SAFE: 'Safe',
+  SUSPICIOUS: 'Suspicious',
+  PHISHING: 'Malicious',
+  MALICIOUS: 'Malicious',
+  UNSAFE: 'Malicious',
+  INSUFFICIENT_CONTEXT: 'Unknown',
+  UNKNOWN: 'Unknown'
+};
+
 export async function assessUrlSafe(params = {}, deps = {}) {
   const delegated = await scanUrlVerdict(params, deps);
+  const riskVerdict = String(delegated.verdict || (delegated.safe ? 'SAFE' : 'UNKNOWN')).toUpperCase();
+  // One detection per distinct detector family that flagged the URL, so a URL listed in two feeds
+  // reports two and a URL nothing flags reports zero. A feed answering "safe" or "not listed" is a
+  // clean result, not a detection.
+  const CLEAN_SIGNAL = /(?:_SAFE|_CLEAN|_CLEAR|NOT_LISTED|UNLISTED|NO_MATCH|_OK)$/;
+  const detectorFamilies = [...new Set(
+    (Array.isArray(delegated.signals) ? delegated.signals : [])
+      .map((signal) => String(signal).split(':')[0].trim().toUpperCase())
+      .filter((family) => family && family !== 'MISSING_URL_INPUT' && !CLEAN_SIGNAL.test(family))
+  )];
   return {
     ...delegated,
     intent: 'URL_SAFE_GENERAL',
-    verdict: delegated.verdict || (delegated.safe ? 'SAFE' : 'UNSAFE')
+    // `verdict` keeps the label the approved answer already ships; the four-value form the intent
+    // documents goes in `safety_verdict` so a change of casing cannot disturb a passing intent.
+    safety_verdict: URL_SAFE_VERDICT_ENUM[riskVerdict] || 'Unknown',
+    detections: detectorFamilies.length,
+    detection_engines: detectorFamilies
   };
 }
 

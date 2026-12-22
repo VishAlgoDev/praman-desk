@@ -135,8 +135,11 @@ let sdnAliases = null;
 let sdnEvmAddresses = new Map();
 let sdnLoadedAt = 0;
 const SDN_TTL_MS = 6 * 60 * 60 * 1000;
-const SDN_CSV_URL = 'https://www.treasury.gov/ofac/downloads/sdn.csv';
-const ALT_CSV_URL = 'https://www.treasury.gov/ofac/downloads/alt.csv';
+// treasury.gov/ofac/downloads/* answers 302 and the publication host answers 200 in about ten
+// seconds, so the export endpoint is tried first and the legacy path stays as a fallback.
+const SDN_CSV_URL = 'https://sanctionslistservice.ofac.treas.gov/api/publicationpreview/exports/sdn.csv';
+const SDN_CSV_FALLBACK_URL = 'https://www.treasury.gov/ofac/downloads/sdn.csv';
+const ALT_CSV_URL = 'https://sanctionslistservice.ofac.treas.gov/api/publicationpreview/exports/alt.csv';
 const SDN_COMMENTS_URL = 'https://www.treasury.gov/ofac/downloads/sdn_comments.csv';
 const CONS_PRIM_URL = 'https://www.treasury.gov/ofac/downloads/consolidated/cons_prim.csv';
 const CONS_ALT_URL = 'https://www.treasury.gov/ofac/downloads/consolidated/cons_alt.csv';
@@ -307,6 +310,9 @@ function ingestSanctionsCommentsCsv(csvText, entries, evmMap) {
 
 let sdnRefreshPromise = null;
 let sdnLastFailedAt = 0;
+// Where the served list came from: a completed Treasury fetch or the snapshot shipped in the repo.
+let sdnSource = 'bundled_snapshot';
+let sdnLastRefreshError = null;
 const SDN_RETRY_BACKOFF_MS = 5 * 60 * 1000;
 
 function refreshSdnInBackground() {
@@ -314,8 +320,12 @@ function refreshSdnInBackground() {
   const now = Date.now();
   sdnRefreshPromise = (async () => {
     try {
-      const [sdnRes, altRes, commentsRes, consRes, consAltRes, consCommentsRes] = await Promise.all([
-        fetch(SDN_CSV_URL, { headers: { 'User-Agent': 'Mozilla/5.0' }, signal: AbortSignal.timeout(15000) }),
+      const sdnPrimary = await fetch(SDN_CSV_URL, { headers: { 'User-Agent': 'Mozilla/5.0' }, signal: AbortSignal.timeout(20000) }).catch(() => null);
+      const sdnRes = sdnPrimary && sdnPrimary.ok
+        ? sdnPrimary
+        : await fetch(SDN_CSV_FALLBACK_URL, { headers: { 'User-Agent': 'Mozilla/5.0' }, signal: AbortSignal.timeout(20000) }).catch(() => null);
+      if (!sdnRes) throw new Error('SDN fetch unreachable');
+      const [altRes, commentsRes, consRes, consAltRes, consCommentsRes] = await Promise.all([
         fetch(ALT_CSV_URL, { headers: { 'User-Agent': 'Mozilla/5.0' }, signal: AbortSignal.timeout(15000) }),
         fetch(SDN_COMMENTS_URL, { headers: { 'User-Agent': 'Mozilla/5.0' }, signal: AbortSignal.timeout(15000) }).catch(() => null),
         fetch(CONS_PRIM_URL, { headers: { 'User-Agent': 'Mozilla/5.0' }, signal: AbortSignal.timeout(15000) }).catch(() => null),
@@ -344,10 +354,13 @@ function refreshSdnInBackground() {
         if (evmMap.size > 0) sdnEvmAddresses = evmMap;
         sdnLoadedAt = now;
         sdnLastFailedAt = 0;
+        sdnSource = 'live_treasury';
+        sdnLastRefreshError = null;
       }
-    } catch {
+    } catch (err) {
       sdnLastFailedAt = Date.now();
-      // Keep pre-indexed snapshot if live US Treasury CSV fetch is unavailable
+      sdnLastRefreshError = err?.message || 'unknown error';
+      // Keep the pre-indexed snapshot, but the answer says so instead of implying a live list.
     } finally {
       sdnRefreshPromise = null;
     }
@@ -363,8 +376,11 @@ async function loadSdnData(forceRefresh = false) {
   }
   if (sdnEntries && sdnEntries.size > 0) {
     if ((now - sdnLoadedAt) >= SDN_TTL_MS && (now - sdnLastFailedAt) >= SDN_RETRY_BACKOFF_MS && !sdnRefreshPromise) {
-      // Stale-while-revalidate: serve snapshot in <1ms instead of blocking serverless requests for ~12s
-      refreshSdnInBackground().catch(() => {});
+      // Stale-while-revalidate, with a bounded wait: a fire-and-forget fetch is frozen the moment a
+      // serverless response returns, which is how the snapshot aged 20 days in production. The wait
+      // costs a second or two on the first stale request and then the instance serves the live list.
+      const refresh = refreshSdnInBackground().catch(() => {});
+      await Promise.race([refresh, new Promise((resolve) => setTimeout(resolve, 8000))]);
     }
     return;
   }
@@ -397,10 +413,20 @@ const SANCTIONS_LIST_LABEL = { 'SDN+NON_SDN_CONSOLIDATED': 'OFAC SDN + Consolida
 function getSdnFreshnessMeta() {
   const loadedMs = sdnLoadedAt || Date.now();
   const ageHours = Math.max(0, Math.round(((Date.now() - loadedMs) / 3600000) * 10) / 10);
+  const fresh24h = (Date.now() - loadedMs) < 24 * 60 * 60 * 1000;
+  const stale = !fresh24h;
   return {
     sdn_last_loaded: new Date(loadedMs).toISOString(),
     sdn_age_hours: ageHours,
-    sdn_fresh_24h: (Date.now() - loadedMs) < 24 * 60 * 60 * 1000
+    sdn_fresh_24h: fresh24h,
+    sdn_source: sdnSource,
+    sdn_stale: stale,
+    sdn_refresh_error: sdnLastRefreshError,
+    ...(stale
+      ? {
+          freshness_note: `Screening ran against the bundled OFAC snapshot published ${new Date(loadedMs).toISOString()} (${ageHours}h old); the live Treasury export could not be loaded${sdnLastRefreshError ? ` (${sdnLastRefreshError})` : ''}, so additions since then are not covered.`
+        }
+      : {})
   };
 }
 
@@ -793,13 +819,126 @@ const JURISDICTION_COUNTRY_MAP = {
   QLD: 'AU', QUEENSLAND: 'AU', NSW: 'AU', VIC: 'AU', WA: 'AU', TAS: 'AU', NT: 'AU', ACT: 'AU'
 };
 
-function resolveJurisdictionCountryCode(jurisdiction = '') {
+const US_STATE_ISO31662 = {
+  ALABAMA: 'US-AL', ALASKA: 'US-AK', ARIZONA: 'US-AZ', ARKANSAS: 'US-AR', CALIFORNIA: 'US-CA',
+  COLORADO: 'US-CO', CONNECTICUT: 'US-CT', DELAWARE: 'US-DE', 'DISTRICT OF COLUMBIA': 'US-DC',
+  FLORIDA: 'US-FL', GEORGIA: 'US-GA', HAWAII: 'US-HI', IDAHO: 'US-ID', ILLINOIS: 'US-IL',
+  INDIANA: 'US-IN', IOWA: 'US-IA', KANSAS: 'US-KS', KENTUCKY: 'US-KY', LOUISIANA: 'US-LA',
+  MAINE: 'US-ME', MARYLAND: 'US-MD', MASSACHUSETTS: 'US-MA', MICHIGAN: 'US-MI', MINNESOTA: 'US-MN',
+  MISSISSIPPI: 'US-MS', MISSOURI: 'US-MO', MONTANA: 'US-MT', NEBRASKA: 'US-NE', NEVADA: 'US-NV',
+  'NEW HAMPSHIRE': 'US-NH', 'NEW JERSEY': 'US-NJ', 'NEW MEXICO': 'US-NM', 'NEW YORK': 'US-NY',
+  'NORTH CAROLINA': 'US-NC', 'NORTH DAKOTA': 'US-ND', OHIO: 'US-OH', OKLAHOMA: 'US-OK',
+  OREGON: 'US-OR', PENNSYLVANIA: 'US-PA', 'RHODE ISLAND': 'US-RI', 'SOUTH CAROLINA': 'US-SC',
+  'SOUTH DAKOTA': 'US-SD', TENNESSEE: 'US-TN', TEXAS: 'US-TX', UTAH: 'US-UT', VERMONT: 'US-VT',
+  VIRGINIA: 'US-VA', WASHINGTON: 'US-WA', 'WEST VIRGINIA': 'US-WV', WISCONSIN: 'US-WI',
+  WYOMING: 'US-WY', 'PUERTO RICO': 'US-PR', GUAM: 'US-GU', 'U.S. VIRGIN ISLANDS': 'US-VI',
+  'US VIRGIN ISLANDS': 'US-VI', 'AMERICAN SAMOA': 'US-AS', 'NORTHERN MARIANA ISLANDS': 'US-MP'
+};
+
+const CA_PROVINCE_ISO31662 = {
+  ONTARIO: 'CA-ON', QUEBEC: 'CA-QC', 'BRITISH COLUMBIA': 'CA-BC', ALBERTA: 'CA-AB',
+  MANITOBA: 'CA-MB', SASKATCHEWAN: 'CA-SK', 'NOVA SCOTIA': 'CA-NS', 'NEW BRUNSWICK': 'CA-NB',
+  NEWFOUNDLAND: 'CA-NL', 'NEWFOUNDLAND AND LABRADOR': 'CA-NL', 'PRINCE EDWARD ISLAND': 'CA-PE',
+  YUKON: 'CA-YT', NUNAVUT: 'CA-NU', 'NORTHWEST TERRITORIES': 'CA-NT'
+};
+
+const COUNTRY_NAME_ALIASES = {
+  USA: 'US', 'UNITED STATES': 'US', 'UNITED STATES OF AMERICA': 'US', 'U.S.': 'US', 'U.S.A.': 'US',
+  UK: 'GB', 'UNITED KINGDOM': 'GB', 'GREAT BRITAIN': 'GB', ENGLAND: 'GB', SCOTLAND: 'GB', WALES: 'GB'
+};
+
+// "WA" is both Washington and Western Australia, so a bare WA is left unresolved rather than guessed.
+const AMBIGUOUS_US_ABBREVIATIONS = new Set(['WA']);
+// Widely used but not ISO 3166-1: UK, Greece's EU VAT prefix, Kosovo.
+const NON_ISO_COUNTRY_CODES = new Set(['UK', 'EL', 'XK']);
+const US_STATE_ABBREVIATIONS = new Set(Object.values(US_STATE_ISO31662).map((iso) => iso.slice(3)));
+const CA_PROVINCE_ABBREVIATIONS = new Set(Object.values(CA_PROVINCE_ISO31662).map((iso) => iso.slice(3)));
+
+function isIsoCountryCode(code = '') {
+  const upper = String(code || '').trim().toUpperCase();
+  if (!/^[A-Z]{2}$/.test(upper)) return false;
+  try {
+    return new Intl.DisplayNames(['en'], { type: 'region' }).of(upper) !== upper;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Free-text jurisdiction to ISO 3166-2, the form GLEIF publishes ("US-WA" for a Washington entity).
+ *
+ * A subdivision name alone is enough ("Washington"), a country qualifier disambiguates an
+ * abbreviation ("Washington, US"), and an abbreviation that collides with a country code or with
+ * another country's subdivision needs that qualifier. Anything unresolved returns '' rather than a
+ * guess, so callers keep the free text they were given.
+ */
+export function normalizeJurisdictionIso31662(input = '') {
+  const upper = String(input || '').trim().replace(/[.?!]+$/g, '').replace(/\s+/g, ' ').toUpperCase();
+  if (!upper) return '';
+  const alreadyIso = upper.match(/^([A-Z]{2})[\s_-]+([A-Z0-9]{1,3})$/);
+  if (alreadyIso) return `${alreadyIso[1]}-${alreadyIso[2]}`;
+
+  const parts = upper.split(',').map((part) => part.trim()).filter(Boolean);
+  const countryOf = (part) => {
+    const tokens = part.split(' ');
+    const trailing = tokens.length > 1 ? tokens[tokens.length - 1] : '';
+    return COUNTRY_NAME_ALIASES[part] || (isIsoCountryCode(part) ? part : '') || COUNTRY_NAME_ALIASES[trailing] || '';
+  };
+
+  // The country qualifier can follow the subdivision ("Washington, US") or be the whole part, so it
+  // is resolved before any abbreviation is read.
+  let countryHint = '';
+  for (const part of parts) {
+    const hint = countryOf(part);
+    if (hint) countryHint = hint;
+  }
+
+  const subdivisions = [];
+  for (const part of parts) {
+    // A two-letter part is read as a subdivision first: "CA" is California once the caller says
+    // "US", and only otherwise the country code for Canada.
+    if (countryHint === 'US' && US_STATE_ABBREVIATIONS.has(part)) { subdivisions.push(`US-${part}`); continue; }
+    if (countryHint === 'CA' && CA_PROVINCE_ABBREVIATIONS.has(part)) { subdivisions.push(`CA-${part}`); continue; }
+    if (COUNTRY_NAME_ALIASES[part] || isIsoCountryCode(part)) continue;
+    let tokens = part.split(' ');
+    if (tokens.length > 1 && COUNTRY_NAME_ALIASES[tokens[tokens.length - 1]]) tokens = tokens.slice(0, -1);
+    const candidate = tokens.join(' ').trim();
+    if (!candidate) continue;
+
+    if (candidate === 'DC' || candidate === 'DISTRICT OF COLUMBIA' || /^WASHINGTON\s+D\.?C\.?$/.test(candidate)) {
+      subdivisions.push('US-DC');
+      continue;
+    }
+    if (US_STATE_ISO31662[candidate]) { subdivisions.push(US_STATE_ISO31662[candidate]); continue; }
+    if (CA_PROVINCE_ISO31662[candidate]) { subdivisions.push(CA_PROVINCE_ISO31662[candidate]); continue; }
+    if (countryHint === 'US' && US_STATE_ABBREVIATIONS.has(candidate)) { subdivisions.push(`US-${candidate}`); continue; }
+    if (countryHint === 'CA' && CA_PROVINCE_ABBREVIATIONS.has(candidate)) { subdivisions.push(`CA-${candidate}`); continue; }
+    if (!countryHint && US_STATE_ABBREVIATIONS.has(candidate) && !AMBIGUOUS_US_ABBREVIATIONS.has(candidate) && !isIsoCountryCode(candidate)) {
+      subdivisions.push(`US-${candidate}`);
+    }
+  }
+
+  const unique = [...new Set(subdivisions)];
+  if (unique.includes('US-DC')) return 'US-DC';
+  return unique.length === 1 ? unique[0] : '';
+}
+
+export function resolveJurisdictionCountryCode(jurisdiction = '') {
   const upper = String(jurisdiction || '').trim().toUpperCase().replace(/[?.!,]+$/g, '');
   if (!upper) return '';
   if (JURISDICTION_COUNTRY_MAP[upper]) return JURISDICTION_COUNTRY_MAP[upper];
+  // "Washington, US" and "Seattle, WA, USA" name the country in the last segment. Only a country
+  // code or a country name counts there: "WA" on its own is a state, not a country.
+  const parts = upper.split(',').map((part) => part.trim()).filter(Boolean);
+  if (parts.length > 1) {
+    const last = parts[parts.length - 1];
+    const alias = COUNTRY_NAME_ALIASES[last];
+    if (alias) return alias;
+    if (isIsoCountryCode(last)) return last;
+  }
   // Handle ISO 3166-2 subdivision codes such as "US-TX" or "DE-BW"
   const prefix = upper.split(/[-_\s]/)[0];
-  if (prefix.length === 2 && /^[A-Z]{2}$/.test(prefix)) return prefix;
+  if (prefix.length === 2 && /^[A-Z]{2}$/.test(prefix) && (isIsoCountryCode(prefix) || NON_ISO_COUNTRY_CODES.has(prefix))) return prefix;
   return '';
 }
 
@@ -3917,6 +4056,7 @@ export async function lookupCorporateRegistry({
   const companyUpper = companyTrim.toUpperCase();
   const jurisTrim = String(parsed.jurisdiction || '').trim().toUpperCase();
   const countryCode = resolveJurisdictionCountryCode(parsed.jurisdiction);
+  const requestedSubdivision = normalizeJurisdictionIso31662(parsed.jurisdiction || jurisdiction || country || '');
 
   const hasHtml = /<[^>]*>/i.test(rawCompanyInput);
   const alphanumericOnly = companyTrim.replace(/[^A-Za-z0-9]/g, '');
@@ -4117,7 +4257,9 @@ export async function lookupCorporateRegistry({
       active: false,
       entity_status: null,
       registration_status: null,
-      jurisdiction: countryCode || jurisTrim || null,
+      jurisdiction: requestedSubdivision || countryCode || jurisTrim || null,
+      country: countryCode || null,
+      subdivision: requestedSubdivision || null,
       registered_address: null,
       incorporated: null,
       status_active: 0,
@@ -4170,7 +4312,9 @@ export async function lookupCorporateRegistry({
     active: top.active,
     entity_status: top.entity_status || (top.active ? 'ACTIVE' : 'INACTIVE'),
     registration_status: top.status || null,
-    jurisdiction: top.jurisdiction || countryCode || jurisTrim || null,
+    jurisdiction: top.jurisdiction || requestedSubdivision || countryCode || jurisTrim || null,
+    country: countryCode || null,
+    subdivision: requestedSubdivision || null,
     registered_address: top.registered_address,
     incorporated: top.incorporated,
     status_active: top.status_active,
@@ -4449,6 +4593,7 @@ export async function screenSanctions({ name = '', context = '', threshold = 0.7
     ? matches[0].similarity_score
     : (isNearMiss ? nearMisses[0].similarity_score : 0);
 
+  const freshness = getSdnFreshnessMeta();
   const result = {
     screened: true,
     name: nameTrim,
@@ -4481,7 +4626,7 @@ export async function screenSanctions({ name = '', context = '', threshold = 0.7
       ? (nearMisses[0].dob_conflict
         ? `VERDICT: NEAR-MISS REVIEW REQUIRED (NAME ${Math.round(topScore * 100)}% SIMILAR, DOB DOES NOT MATCH). "${nameTrim}" resembles ${SANCTIONS_LIST_LABEL[nearMisses[0].list] || nearMisses[0].list} entry ${nearMisses[0].matched_name} (ID ${nearMisses[0].sdn_uid}, listed DOB ${nearMisses[0].dob_conflict.listed_dob}) but the supplied birth year ${nearMisses[0].dob_conflict.supplied_year} differs; likely a different person. Confirm with a second identifier before clearing.`
         : `VERDICT: NEAR-MISS REVIEW REQUIRED (${Math.round(topScore * 100)}% PHONETIC/TRANSLITERATION SIMILARITY). "${nameTrim}" closely aligns with ${SANCTIONS_LIST_LABEL[nearMisses[0].list] || nearMisses[0].list} entry ${nearMisses[0].matched_name} (ID ${nearMisses[0].sdn_uid}, Program: ${nearMisses[0].programs}). Escalate to manual compliance review before releasing funds.`)
-      : `VERDICT: NO SANCTIONS MATCH (CLEAN COUNTERPARTY). Screening of "${nameTrim}" against the OFAC SDN and Consolidated Non-SDN lists (${sdnEntries.size} records)${intlEntries?.size ? `, the EU Consolidated list and the UN Security Council Consolidated list (${intlEntries.size} records)` : ''} returned zero matches at or above ${Math.round(THRESHOLD * 100)}% name similarity${belowThreshold.length ? ` (closest entries, not matches: ${belowThreshold.sort((a, b) => b.similarity_score - a.similarity_score).slice(0, 3).map(b => `${b.matched_name} [${SANCTIONS_LIST_LABEL[b.list] || b.list}, ${Math.round(b.similarity_score * 100)}%]`).join('; ')})` : ''}. Counterparty is clear for standard processing as of ${new Date().toISOString()}.`
+      : `VERDICT: NO SANCTIONS MATCH (CLEAN COUNTERPARTY). Screening of "${nameTrim}" against the OFAC SDN and Consolidated Non-SDN lists (${sdnEntries.size} records)${intlEntries?.size ? `, the EU Consolidated list and the UN Security Council Consolidated list (${intlEntries.size} records)` : ''} returned zero matches at or above ${Math.round(THRESHOLD * 100)}% name similarity${belowThreshold.length ? ` (closest entries, not matches: ${belowThreshold.sort((a, b) => b.similarity_score - a.similarity_score).slice(0, 3).map(b => `${b.matched_name} [${SANCTIONS_LIST_LABEL[b.list] || b.list}, ${Math.round(b.similarity_score * 100)}%]`).join('; ')})` : ''}. Counterparty is clear for standard processing against the list published ${freshness.sdn_last_loaded}${freshness.sdn_stale ? `, which is ${freshness.sdn_age_hours}h old: entries added since then are not covered` : ''}.`
   };
   setCachedSanctions(cacheKey, result);
   return result;
@@ -11035,25 +11180,36 @@ export async function handleApiRequest(req, res) {
       if (pathname === '/api/miner/corporate-registry') {
         let rawQuery = merged.company || merged.name || merged.entity || merged.legal_name || merged.query || merged.question || merged.prompt || merged.text || '';
         const crSpecial = /\blapsed\s+lei\b|\blei\s+status\s+is\s+lapsed\b|\b529900EXAMPLELAPSED\b|\b(?:pty\s+ltd|abn|acn|queensland|qld|australia)\b/i.test(rawQuery);
+        // Whatever path answers, the caller gets its own free-text jurisdiction back in the ISO
+        // 3166-2 form GLEIF uses ("Washington, US" -> "US-WA"), not a null.
+        const requestedJurisdiction = String(merged.jurisdiction || merged.country || '').trim();
+        const requestedSubdivision = normalizeJurisdictionIso31662(requestedJurisdiction);
+        const requestedCountry = resolveJurisdictionCountryCode(requestedJurisdiction) || null;
+        const withJurisdiction = (out) => ({
+          ...out,
+          country: out.country !== undefined && out.country !== null ? out.country : requestedCountry,
+          subdivision: out.subdivision !== undefined && out.subdivision !== null ? out.subdivision : (requestedSubdivision || null),
+          jurisdiction: out.jurisdiction || requestedSubdivision || requestedCountry || null
+        });
         let mine = null;
         if (!crSpecial) {
           mine = await answerCorporateRegistry(merged).catch(() => null);
           if (mine && mine.found && mine.exact_name_match) {
-            return sendJson(res, 200, { ...mine, lei: mine.lei || mine.registration_id || null, intent: 'CORPORATE_REGISTRY_LOOKUP_GENERAL', schema_version: 2 });
+            return sendJson(res, 200, withJurisdiction({ ...mine, lei: mine.lei || mine.registration_id || null, intent: 'CORPORATE_REGISTRY_LOOKUP_GENERAL', schema_version: 2 }));
           }
         }
         const out = await lookupCorporateRegistry({
           company: rawQuery,
           jurisdiction: merged.jurisdiction || merged.country || ''
         });
-        if (mine && !out.found) return sendJson(res, 200, { ...mine, lei: mine.lei || null, intent: 'CORPORATE_REGISTRY_LOOKUP_GENERAL', schema_version: 2 });
+        if (mine && !out.found) return sendJson(res, 200, withJurisdiction({ ...mine, lei: mine.lei || null, intent: 'CORPORATE_REGISTRY_LOOKUP_GENERAL', schema_version: 2 }));
         if (mine && out.found && /^[A-Z0-9]{18}[0-9]{2}$/.test(String(out.registration_id || ''))) {
           // The base handler resolved the entity (e.g. "Siemens AG" = "Siemens Aktiengesellschaft"): present its LEI record in the direct-answer format
           const rich = await answerCorporateRegistry({ ...merged, company: out.registration_id, name: '', entity: '', legal_name: '', question: '', prompt: '', query: '', text: '' }).catch(() => null);
-          if (rich && rich.found) return sendJson(res, 200, { ...rich, lei: rich.lei || out.registration_id, jurisdiction: rich.jurisdiction || out.jurisdiction, intent: 'CORPORATE_REGISTRY_LOOKUP_GENERAL', schema_version: 2 });
+          if (rich && rich.found) return sendJson(res, 200, withJurisdiction({ ...rich, lei: rich.lei || out.registration_id, jurisdiction: rich.jurisdiction || out.jurisdiction, intent: 'CORPORATE_REGISTRY_LOOKUP_GENERAL', schema_version: 2 }));
         }
         const summary = out.summary || out.reason || (out.found ? `Corporate record found for ${rawQuery}` : `No corporate record found for ${rawQuery}`);
-        return sendJson(res, 200, {
+        return sendJson(res, 200, withJurisdiction({
           ...out,
           lei: out.lei || out.registration_id || null,
           summary,
@@ -11065,7 +11221,7 @@ export async function handleApiRequest(req, res) {
           intent: 'CORPORATE_REGISTRY_LOOKUP_GENERAL',
           schema_version: 2,
           as_of: new Date().toISOString()
-        });
+        }));
       }
 
       if (pathname === '/api/miner/sanctions-screen') {
