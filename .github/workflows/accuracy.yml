@@ -77,6 +77,9 @@ jobs:
       - name: Wave 3 honesty guards
         run: node scripts/test-wave3-honesty.mjs
 
+      - name: MCP evidence honesty guards
+        run: node scripts/test-mcp-evidence-honesty.mjs
+
       - name: Verify documented claims match artifacts
         run: npm run verify:claims
 

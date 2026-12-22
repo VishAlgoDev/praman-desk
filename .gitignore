@@ -49,6 +49,7 @@ scripts/test*
 !scripts/check-adapter-metrics.mjs
 !scripts/keepalive-hf-space.mjs
 !scripts/capture-mcp-evidence.mjs
+!scripts/test-mcp-evidence-honesty.mjs
 !scripts/lib/part2-pools.mjs
 !scripts/lib/hf_batch_tokenize.py
 !eval-data/part2/**
