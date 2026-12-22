@@ -25,9 +25,9 @@
         "answer": null,
         "knowledge_topic": "telegraph",
         "sources": [
-          "miners miner registration › Registering as a Miner (docs/miners_miner_registration.md)",
-          "miners miner registration › Troubleshooting (docs/miners_miner_registration.md)",
-          "miners miner registration › Identity rejections (docs/miners_miner_registration.md)"
+          "miners miner registration \u203a Registering as a Miner (docs/miners_miner_registration.md)",
+          "miners miner registration \u203a Troubleshooting (docs/miners_miner_registration.md)",
+          "miners miner registration \u203a Identity rejections (docs/miners_miner_registration.md)"
         ],
         "brief": null
       },
@@ -67,20 +67,20 @@
           {
             "basis": "provider_reported",
             "delivery": "specialist",
-            "evidence": "Registration is permissionless — anyone can register a miner. Once registered, Telegraph nodes automatically detect your YAML, validate it, and add you to the routing pool. No approval needed, no contact with the team required.",
+            "evidence": "Registration is permissionless \u2014 anyone can register a miner. Once registered, Telegraph nodes automatically detect your YAML, validate it, and add you to the routing pool. No approval needed, no contact with the team required.",
             "name": "answer",
             "path": "$.answer",
             "type": "string",
-            "value": "Registration is permissionless — anyone can register a miner. Once registered, Telegraph nodes automatically detect your YAML, validate it, and add you to the routing pool. No approval needed, no contact with the team required."
+            "value": "Registration is permissionless \u2014 anyone can register a miner. Once registered, Telegraph nodes automatically detect your YAML, validate it, and add you to the routing pool. No approval needed, no contact with the team required."
           },
           {
             "basis": "provider_reported",
             "delivery": "specialist",
-            "evidence": "Registration is permissionless — anyone can register a miner.",
+            "evidence": "Registration is permissionless \u2014 anyone can register a miner.",
             "name": "brief",
             "path": "$.brief",
             "type": "string",
-            "value": "Registration is permissionless — anyone can register a miner."
+            "value": "Registration is permissionless \u2014 anyone can register a miner."
           },
           {
             "basis": "provider_reported",
@@ -130,23 +130,23 @@
           {
             "basis": "provider_reported",
             "delivery": "specialist",
-            "evidence": "Registration is permissionless — anyone can register a miner. Once registered, Telegraph nodes automatically detect your YAML, validate it, and add you to the routing pool. No approval needed, no contact with the team required. (Telegraph...",
+            "evidence": "Registration is permissionless \u2014 anyone can register a miner. Once registered, Telegraph nodes automatically detect your YAML, validate it, and add you to the routing pool. No approval needed, no contact with the team required. (Telegraph...",
             "name": "reason",
             "path": "$.reason",
             "type": "string",
-            "value": "Registration is permissionless — anyone can register a miner. Once registered, Telegraph nodes automatically detect your YAML, validate it, and add you to the routing pool. No approval needed, no contact with the team required. (Telegraph docs: miners miner registration › Registering as a Miner)"
+            "value": "Registration is permissionless \u2014 anyone can register a miner. Once registered, Telegraph nodes automatically detect your YAML, validate it, and add you to the routing pool. No approval needed, no contact with the team required. (Telegraph docs: miners miner registration \u203a Registering as a Miner)"
           },
           {
             "basis": "provider_reported",
             "delivery": "specialist",
-            "evidence": "[\"miners miner registration › Registering as a Miner (docs/miners_miner_registration.md)\",\"miners miner registration › Troubleshooting (docs/miners_miner_registration.md)\",\"miners miner registration › Identity rejections (docs/miners_...",
+            "evidence": "[\"miners miner registration \u203a Registering as a Miner (docs/miners_miner_registration.md)\",\"miners miner registration \u203a Troubleshooting (docs/miners_miner_registration.md)\",\"miners miner registration \u203a Identity rejections (docs/miners_...",
             "name": "sources",
             "path": "$.sources",
             "type": "list",
             "value": [
-              "miners miner registration › Registering as a Miner (docs/miners_miner_registration.md)",
-              "miners miner registration › Troubleshooting (docs/miners_miner_registration.md)",
-              "miners miner registration › Identity rejections (docs/miners_miner_registration.md)"
+              "miners miner registration \u203a Registering as a Miner (docs/miners_miner_registration.md)",
+              "miners miner registration \u203a Troubleshooting (docs/miners_miner_registration.md)",
+              "miners miner registration \u203a Identity rejections (docs/miners_miner_registration.md)"
             ]
           },
           {
@@ -161,7 +161,10 @@
         ],
         "raw_sha256": "3599ced14d7065fcaab10a5605cb70c60421f6476cd79b768a89a043f7c7a480"
       }
-    }
+    },
+    "settlement_status": "escrow_receipt_only",
+    "settled_onchain": false,
+    "honesty_note": "paid on the escrow rail with a receipt hash, but no onchain transaction hash is recorded for this call; do not read it as an onchain settlement"
   },
   "directMiner6164Purchase": {
     "ok": true,
@@ -212,7 +215,10 @@
       "intent": "SANCTIONS_SCREENING_MATCH_GENERAL",
       "intent_version": 1,
       "signal_hash": "0xa876c9ed9411d16a72c82992c4a0e71f89e367473ee8398d6009d1332ab53faa"
-    }
+    },
+    "settlement_status": "escrow_receipt_only",
+    "settled_onchain": false,
+    "honesty_note": "paid on the escrow rail with a receipt hash, but no onchain transaction hash is recorded for this call; do not read it as an onchain settlement"
   },
   "visaLiveJob": {
     "jobId": "VISA-LIVE-SEASON2-01",
@@ -476,6 +482,26 @@
         ],
         "raw_sha256": "d4ec80f4513dc0a6011c9e3c16b7248e75c400192435021f6b71d39e87f7520f"
       }
-    }
+    },
+    "settlement_status": "escrow_receipt_only",
+    "settled_onchain": false,
+    "honesty_note": "paid on the escrow rail with a receipt hash, but no onchain transaction hash is recorded for this call; do not read it as an onchain settlement"
+  },
+  "honesty_audit": {
+    "audited_at": "2026-12-22T01:56:00Z",
+    "method": "searched every file in evidence/ for a transaction hash matching each purchase's receiptHash, signalHash, or (intent, minerId) pair",
+    "sources_searched": [
+      "evidence/production-settlement-receipts.json",
+      "evidence/praman-escrow-v2-receipts.json",
+      "evidence/praman-escrow-receipts.json"
+    ],
+    "result": "no transaction hash exists for any of the three purchases below",
+    "detail": {
+      "TELEGRAPH_KNOWLEDGE_GENERAL": "0 settlements recorded for this intent",
+      "B2B_IDENTITY_ENRICHMENT_GENERAL": "0 settlements recorded for this intent",
+      "SANCTIONS_SCREENING_MATCH_GENERAL": "1 settlement recorded, but for miner 302, not miner 6164, so it is a different mission"
+    },
+    "conclusion": "These calls were paid on the escrow rail and carry a receipt hash, but no onchain transaction hash is recorded for them. They are therefore escrow receipts, not onchain settlement evidence, and are labelled as such.",
+    "not_backfilled_because": "backfilling a hash from a different mission would attribute someone else's transaction to these calls"
   }
 }
