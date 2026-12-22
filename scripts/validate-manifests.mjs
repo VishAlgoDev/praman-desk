@@ -324,4 +324,4 @@ for (const r of results) {
   else { failed += 1; console.log(`FAIL  ${r.label}${r.detail ? ` -> ${r.detail}` : ''}`); }
 }
 console.log(`\n${results.length - failed}/${results.length} manifest checks passed${LIVE ? ' (live)' : ' (structural)'}`);
-process.exit(failed === 0 ? 0 : 1);
+process.exitCode = failed === 0 ? 0 : 1;

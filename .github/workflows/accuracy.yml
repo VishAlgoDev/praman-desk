@@ -70,7 +70,9 @@ jobs:
           '
 
       - name: Validate miner manifests (structural + PyYAML parity)
-        run: node scripts/validate-manifests.mjs
+        run: |
+          pip install --quiet pyyaml
+          node scripts/validate-manifests.mjs
 
       - name: Wave 3 honesty guards
         run: node scripts/test-wave3-honesty.mjs
