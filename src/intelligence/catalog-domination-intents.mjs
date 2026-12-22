@@ -3,6 +3,7 @@
  * Zero placeholders, zero fake telemetry, keyless public APIs + deterministic rules + Gemini 3 Flash.
  */
 
+import { resolveShipWeight, invalidShipWeightAnswer } from './final-g-shipping.mjs';
 import crypto from 'node:crypto';
 import { lookup as dnsLookup } from 'node:dns/promises';
 import { verifyEnterpriseAgentOutput } from './agent-output-verifier.mjs';
@@ -873,7 +874,11 @@ export async function estimateShipRateEta(params = {}) {
   const shipment = normalizeShipment(params);
   if (!q && !shipment) return failResp('SHIP_RATE_ETA_GENERAL', 'Supply origin, destination, and weight/dimensions.');
   const wMatch = q.match(/(\d+(?:\.\d+)?)\s*(?:kg|kilograms?|lbs?|pounds?)\b/i);
-  const weightKg = wMatch ? (/lb|pound/i.test(wMatch[0]) ? Number(wMatch[1]) * 0.4536 : Number(wMatch[1])) : 5;
+  const paramWeight = resolveShipWeight(params);
+  if (!wMatch && paramWeight.invalid) return invalidShipWeightAnswer(paramWeight.invalid);
+  const weightKg = wMatch
+    ? (/lb|pound/i.test(wMatch[0]) ? Number(wMatch[1]) * 0.4536 : Number(wMatch[1]))
+    : (paramWeight.kg != null ? paramWeight.kg : 5);
   const intl = /\b(?:international|overseas|uk|eu|germany|china|india|australia|japan|canada)\b/i.test(q) && /\b(?:us|usa|new\s+york|los\s+angeles|miami)\b/i.test(q);
   const groundUsd = Number((12 + weightKg * 2.4 + (intl ? 38 : 0)).toFixed(2));
   const expressUsd = Number((28 + weightKg * 5.2 + (intl ? 65 : 0)).toFixed(2));

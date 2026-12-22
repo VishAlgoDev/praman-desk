@@ -30,7 +30,7 @@ endpoints:
           - name: weight_kg
             type: string
             intents: [SHIP_RATE_ETA_GENERAL]
-            description: "Shipment weight in kilograms."
+            description: "Shipment weight in kilograms. weight, mass_kg and kg are accepted as aliases, and a value such as 27 lb is converted; an unreadable weight is refused rather than defaulted to 5 kg."
 
 semantics:
   signal_mapping:

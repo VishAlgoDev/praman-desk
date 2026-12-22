@@ -19,7 +19,7 @@ import {
 } from './final-c-intents.mjs';
 import { reviewPhpAdvisorySnapshot } from './final-g-advisories.mjs';
 import { ethValidatorAnswer } from './final-g-validator.mjs';
-import { shipRateAnswer } from './final-g-shipping.mjs';
+import { shipRateAnswer, resolveShipWeight, invalidShipWeightAnswer } from './final-g-shipping.mjs';
 import { financialDataAnswer } from './final-g-financial.mjs';
 import { smartContractPreAudit } from './final-g-audit.mjs';
 import { porRoundAnswer } from './final-g-reserve.mjs';
@@ -4161,12 +4161,17 @@ async function checkTravelDisruptionWeather(params = {}) {
 }
 
 async function estimateShipRateDetailed(params = {}) {
+  // Refused before any lookup: a geocode failure falls through to the simple estimator, and
+  // that estimator must not turn an unreadable weight into its 5 kg default.
+  const weight = resolveShipWeight(params);
+  if (weight.invalid) return invalidShipWeightAnswer(weight.invalid);
+  const normalized = weight.kg != null ? { ...params, weight_kg: String(weight.kg) } : params;
   try {
-    const out = await shipRateAnswer(params);
+    const out = await shipRateAnswer(normalized);
     if (out) return out;
   } catch {}
   const { estimateShipRateEta } = await import('./catalog-domination-intents.mjs');
-  return estimateShipRateEta(params);
+  return estimateShipRateEta(normalized);
 }
 
 export const CATALOG_EXPANSION_ROUTES = {

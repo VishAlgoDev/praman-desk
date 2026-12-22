@@ -19,6 +19,44 @@ const geoCache = new Map();
 
 function clean(v) { return String(v || '').trim(); }
 
+// A weight the caller supplied under a name we do not read used to fall through to the 5 kg
+// default, so the quote described a different parcel than the one asked about. Every alias is
+// read here, and anything unreadable is refused rather than defaulted.
+const SHIP_WEIGHT_KEYS = ['weight_kg', 'weightKg', 'weightkg', 'weight', 'mass_kg', 'kg'];
+const MAX_SHIP_KG = 20000;
+
+export function resolveShipWeight(params = {}) {
+  for (const key of SHIP_WEIGHT_KEYS) {
+    const raw = params[key];
+    if (raw == null || clean(raw) === '') continue;
+    const text = clean(raw);
+    const m = text.match(/^(-?\d+(?:\.\d+)?)\s*(kg|kgs|kilograms?|kilos?|lb|lbs|pounds?)?$/i);
+    if (!m) return { kg: null, invalid: text };
+    const n = Number(m[1]);
+    if (!Number.isFinite(n) || n <= 0 || n > MAX_SHIP_KG) return { kg: null, invalid: text };
+    const kg = /^(?:lb|lbs|pound)/i.test(m[2] || 'kg') ? n * 0.45359237 : n;
+    return { kg: Number(kg.toFixed(3)), invalid: null };
+  }
+  return { kg: null, invalid: null };
+}
+
+export function invalidShipWeightAnswer(raw) {
+  const summary = `Weight "${raw}" could not be read as a number, so no rate is quoted. Supply weight_kg as a number of kilograms (for example weight_kg=12.5), accept weight=27 lb, or state the weight in the question.`;
+  return {
+    ok: false,
+    found: false,
+    intent: 'SHIP_RATE_ETA_GENERAL',
+    verdict: 'invalid_weight',
+    weight_kg: null,
+    confidence: 0,
+    summary,
+    explanation: summary,
+    reason: summary,
+    answer: summary,
+    as_of: new Date().toISOString()
+  };
+}
+
 async function geocodePlace(raw) {
   const text = clean(raw).replace(/\([^)]*\)/g, ' ').replace(/\b\d{5}(?:-\d{4})?\b/g, ' ').replace(/\s+/g, ' ').trim();
   if (!text) return null;
@@ -185,7 +223,10 @@ export async function shipRateAnswer(params = {}) {
   if (!route) return null;
   const [o, d] = await Promise.all([geocodePlace(route.from), geocodePlace(route.to)]);
   if (!o || !d) return null;
-  const w = parseWeight(q) || (clean(params.weight_kg) ? { kg: Number(params.weight_kg), lb: Number(params.weight_kg) / 0.45359237, text: `${params.weight_kg} kg` } : null);
+  const proseWeight = parseWeight(q);
+  const weightParam = resolveShipWeight(params);
+  if (!proseWeight && weightParam.invalid) return invalidShipWeightAnswer(weightParam.invalid);
+  const w = proseWeight || (weightParam.kg != null ? { kg: weightParam.kg, lb: weightParam.kg / 0.45359237, text: `${weightParam.kg} kg` } : null);
   const assumed = !w;
   const kg = w ? w.kg : 5;
   const lb = kg / 0.45359237;
