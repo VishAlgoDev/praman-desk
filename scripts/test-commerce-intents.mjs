@@ -3,6 +3,8 @@
 // case is a sentence a buyer or carrier would actually send.
 import { parseWindows, analyzeDeliveryWindow } from '../src/intelligence/final-h-verify.mjs';
 import { verifyDeliveryWindow, verifyReturnPolicy } from '../src/intelligence/catalog-domination-intents.mjs';
+import { parsePenaltyTermsFromText } from '../src/intelligence/contract-obligations.mjs';
+import { academicSearchTerms } from '../src/intelligence/catalog-expansion-intents.mjs';
 
 let pass = 0;
 function ok(cond, label) {
@@ -45,5 +47,29 @@ ok(/expired|outside|not eligible/i.test(`${expired.verdict} ${expired.summary}`)
 
 const missing = await verifyReturnPolicy({ query: 'Can I return it?' });
 ok(missing.verdict === 'insufficient_return_detail' && missing.eligible === null && /not stated/i.test(missing.summary), 'a question with no dates abstains with the uncertainty named, not a yes');
+
+// --- penalty terms read from prose ---------------------------------------------------------
+// The structured route needs ?principal=&rate_pct=&days_overdue=; a question that states the
+// same terms in words must reach the same arithmetic, and a rate with no period must not be
+// annualised by guesswork.
+const weekly = parsePenaltyTermsFromText('What is the penalty for 20 days delay on a 500000 USD contract at 1 percent per week?');
+ok(weekly && weekly.principal === 500000, `the principal is read from the question (${weekly?.principal})`);
+ok(weekly && weekly.rate_pct_pa === 52, `a weekly rate is annualised (${weekly?.rate_pct_pa}% p.a.)`);
+ok(weekly && weekly.days === 20, `the delay is read in days (${weekly?.days})`);
+
+const inWeeks = parsePenaltyTermsFromText('Contract value USD 2,400,000, rate 0.5% per week, 7 weeks delayed.');
+ok(inWeeks && inWeeks.days === 49, `a delay stated in weeks becomes days (${inWeeks?.days})`);
+
+const monthly = parsePenaltyTermsFromText('Penalty on a $50,000 invoice at 1.5% per month, 45 days overdue.');
+ok(monthly && monthly.rate_pct_pa === 18 && monthly.days === 45, `a monthly rate is annualised and the days kept (${monthly?.rate_pct_pa}% p.a., ${monthly?.days} days)`);
+
+const noPeriod = parsePenaltyTermsFromText('A 2% penalty applies to 500000 USD after 30 days delay.');
+ok(noPeriod === null, 'a rate with no stated period is refused, not annualised by guesswork');
+ok(parsePenaltyTermsFromText('Is this contract compliant?') === null, 'a question with no figures yields no terms');
+
+// --- an instruction is not a search term ---------------------------------------------------
+ok(academicSearchTerms('Find papers on CRISPR gene editing') === 'CRISPR gene editing', 'the request framing is stripped before searching');
+ok(academicSearchTerms('What papers exist about quantum error correction?') === 'quantum error correction', 'an alternate framing is stripped too');
+ok(academicSearchTerms('transformer attention mechanism') === 'transformer attention mechanism', 'a bare query is left alone');
 
 console.log(`\n${pass}/${pass} commerce intent assertions passed`);

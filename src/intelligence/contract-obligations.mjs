@@ -263,6 +263,64 @@ function evaluateRestrictiveCovenantPrompt(rawText) {
   };
 }
 
+/**
+ * Reads penalty arithmetic terms out of a natural-language question.
+ *
+ * The structured route only accepts ?principal=&rate_pct=&days_overdue=, so "penalty for 20
+ * days delay on a 500000 USD contract at 1 percent per week" abstained for want of
+ * parameters it was being handed in prose. Every term is echoed back with the result, and a
+ * rate without an explicit period is refused rather than assumed, because the annualisation
+ * is what turns one number into another.
+ */
+export function parsePenaltyTermsFromText(rawText) {
+  const text = String(rawText || '');
+  if (!text) return null;
+
+  const amounts = [...text.matchAll(/(?:USD|US\$|EUR|GBP|INR|Rs\.?|₹|\$)\s*([\d][\d,]*(?:\.\d+)?)|([\d][\d,]*(?:\.\d+)?)\s*(?:USD|dollars?|EUR|GBP|INR|rupees?)/gi)]
+    .map(m => Number(String(m[1] ?? m[2]).replace(/,/g, '')))
+    .filter(n => Number.isFinite(n) && n >= 100);
+  const principal = amounts.length ? Math.max(...amounts) : NaN;
+
+  const rateMatch = text.match(/(\d+(?:\.\d+)?)\s*(?:%|percent|per\s*cent)\s*(p\.?\s*a\.?|per\s+annum|per\s+year|annually|a\s+year|per\s+week|weekly|a\s+week|per\s+month|monthly|a\s+month|per\s+day|daily|a\s+day)/i);
+  let ratePctPa = NaN;
+  let rateStated = null;
+  if (rateMatch) {
+    const stated = Number(rateMatch[1]);
+    const periodToken = rateMatch[2].toLowerCase();
+    const factor = /week|a\s+week/.test(periodToken) ? 52
+      : /month|a\s+month/.test(periodToken) ? 12
+        : /day|a\s+day/.test(periodToken) ? 365
+          : 1;
+    if (Number.isFinite(stated)) {
+      ratePctPa = Math.round(stated * factor * 1e6) / 1e6;
+      rateStated = `${stated}% ${periodToken.replace(/\s+/g, ' ')}${factor === 1 ? '' : ` (annualised x${factor})`}`;
+    }
+  }
+
+  const daysMatch = text.match(/(\d+(?:\.\d+)?)\s*(calendar\s+)?(days?|weeks?)\b[^.]{0,48}?\b(?:delay|delayed|overdue|late|past\s+due|behind\s+schedule)/i)
+    || text.match(/(?:delay|delayed|overdue|late|past\s+due)\D{0,24}?(\d+(?:\.\d+)?)\s*(calendar\s+)?(days?|weeks?)\b/i);
+  const monthsMatch = text.match(/(\d+(?:\.\d+)?)\s*months?\b[^.]{0,48}?\b(?:delay|delayed|overdue|late|past\s+due)/i)
+    || text.match(/(?:delay|delayed|overdue|late)\D{0,24}?(\d+(?:\.\d+)?)\s*months?\b/i);
+
+  let days = NaN;
+  if (daysMatch) {
+    const n = Number(daysMatch[1]);
+    if (Number.isFinite(n)) days = /^week/i.test(daysMatch[3]) ? n * 7 : n;
+  }
+  const months = monthsMatch ? Number(monthsMatch[1]) : NaN;
+
+  if (!Number.isFinite(principal) || principal <= 0) return null;
+  if (!Number.isFinite(ratePctPa)) return null;
+  if (!Number.isFinite(days) && !Number.isFinite(months)) return null;
+  return {
+    principal,
+    rate_pct_pa: ratePctPa,
+    rate_stated: rateStated,
+    days: Number.isFinite(days) ? days : null,
+    months: Number.isFinite(months) ? months : null
+  };
+}
+
 export function auditContractObligations(rawText) {
   const text = String(rawText || '').replace(/\s+/g, ' ').trim();
   if (text.length < 20) return null;

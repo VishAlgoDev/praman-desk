@@ -132,6 +132,10 @@ export async function ethValidatorAnswer(params = {}, query = '') {
     found: true,
     intent: 'VALIDATOR_PERFORMANCE_VERIFY_GENERAL',
     verdict,
+    // The intent scores `effective_balance`; the beacon API's own unit for it is gwei, so that
+    // is the value reported, with the unit stated and the ETH form kept alongside.
+    effective_balance: answerValue,
+    effective_balance_unit: 'gwei',
     effective_balance_gwei: answerValue,
     effective_balance_eth: answerValue == null ? null : answerValue / GWEI,
     ...common,

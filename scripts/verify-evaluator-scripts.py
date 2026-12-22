@@ -128,6 +128,35 @@ with tempfile.TemporaryDirectory() as tmp:
         got = train.read_scores(broken)
     ok(got == {}, "a malformed scores file is reported, not raised")
 
+# --- the reward head is found under peft's ModulesToSaveWrapper -----------------------------
+# peft renames the head to `<head>.modules_to_save.default` when it is attached, so a suffix
+# test that only knows "classifier"/"score" finds no head and the scorer dies with
+# "no two-class classifier head found in the loaded model". The trainer then reports exit 2.
+ok(score.is_reward_head_name("classifier"), "a plain classifier head is recognised")
+ok(score.is_reward_head_name("score"), "a plain score head is recognised")
+ok(score.is_reward_head_name("classifier.modules_to_save.default"),
+   "the head peft renames to modules_to_save.default is recognised")
+ok(score.is_reward_head_name("base_model.model.score.modules_to_save.default"),
+   "a nested wrapped head is recognised")
+ok(not score.is_reward_head_name("modules_to_save.default"),
+   "a wrapper with no head in its name is not mistaken for the head")
+ok(not score.is_reward_head_name("classifier.lora_A.default"),
+   "a LoRA child of the head is not mistaken for the head")
+
+ok(score.is_reward_head_key("classifier.weight"), "a plain head checkpoint key is recognised")
+ok(score.is_reward_head_key("base_model.model.classifier.modules_to_save.default.weight"),
+   "a wrapped head checkpoint key counts as shipping a head")
+ok(score.is_reward_head_key("score.modules_to_save.default.bias"),
+   "the wrapped head bias key is recognised")
+ok(not score.is_reward_head_key("base_model.model.lora_A.default.weight"),
+   "a LoRA checkpoint key is not mistaken for a head")
+
+score_src = (HERE / "score-evaluator-lora.py").read_text()
+ok("is_reward_head_name(name)" in score_src,
+   "the head lookup uses the shared predicate instead of an inline suffix test")
+ok('name.endswith("classifier") or name.endswith("score")' not in score_src,
+   "the inline suffix test that missed the wrapped head is gone")
+
 # --- the trainer passes the same base model it trained from --------------------------------
 src = (HERE / "train-evaluator-lora.py").read_text()
 ok("--base-model foundation/training-base" in src,
