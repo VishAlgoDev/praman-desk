@@ -37,6 +37,36 @@ INTENTS = [
 ]
 
 
+def resolve_base_model(requested, baseline, runtime_default=None):
+    """Where the foundation weights live.
+
+    A relative --base-model is resolved against --baseline, not the working directory: the trainer
+    passes `foundation/training-base` and runs with cwd set to the baseline checkout, so resolving
+    against cwd here would silently score a different model than the one that was trained.
+    """
+    if requested:
+        p = Path(requested)
+        return p if p.is_absolute() else Path(baseline) / p
+    if runtime_default:
+        return Path(runtime_default)
+    training_base = Path(baseline) / "foundation" / "training-base"
+    return training_base if training_base.is_dir() else Path(baseline) / "foundation"
+
+
+def run_with_clean_stdout(work):
+    """Run `work` with stdout pointed at stderr, so only the caller's JSON reaches stdout.
+
+    transformers and torch print to stdout on import and on load; a scorer whose stdout is parsed
+    as JSON has to keep that channel clean.
+    """
+    real = sys.stdout
+    sys.stdout = sys.stderr
+    try:
+        return work()
+    finally:
+        sys.stdout = real
+
+
 def read_rows(path):
     """Rows with their label, in file order. The trainer's loader drops the label, so
     per-label accuracy needs this alongside the pairs it returns."""
@@ -266,7 +296,7 @@ def run_ab(model_base, model_tuned, tok, runtime, rows, path, hp):
     }
 
 
-def main():
+def parse_args(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--intent", required=True, choices=INTENTS)
     ap.add_argument("--adapter", default=None, help="PEFT adapter directory written by the trainer")
@@ -275,13 +305,25 @@ def main():
     ap.add_argument("--ood-dir", default="eval-data/part2-ood",
                     help="hand-written out-of-distribution pairs used by --ab-base")
     ap.add_argument("--baseline", default="/content/baseline", help="telegraph-wasm-baseline checkout")
+    ap.add_argument("--base-model", default=None,
+                    help="foundation weights directory; a relative path resolves against --baseline "
+                         "(default: <baseline>/foundation/training-base, the weights the trainer starts from)")
     ap.add_argument("--data-dir", default="eval-data/part2")
     ap.add_argument("--out", default=None, help="write the scores JSON here as well as stdout")
     ap.add_argument("--max-length", type=int, default=512)
     ap.add_argument("--lora-rank", type=int, default=8)
     ap.add_argument("--lora-alpha", type=int, default=32)
-    args = ap.parse_args()
+    return ap.parse_args(argv)
 
+
+def main(argv=None):
+    args = parse_args(argv)
+    text = run_with_clean_stdout(lambda: _score(args))
+    if text is not None:
+        print(text)
+
+
+def _score(args):
     baseline = Path(args.baseline).resolve()
     if not (baseline / "float_runtime" / "train_adapter.py").exists():
         raise SystemExit(
@@ -304,7 +346,12 @@ def main():
     hp.lora_rank = args.lora_rank
     hp.lora_alpha = args.lora_alpha
 
-    base_model = Path(getattr(runtime, "TRAINING_BASE_DIR", baseline / "foundation"))
+    base_model = resolve_base_model(args.base_model, baseline, getattr(runtime, "TRAINING_BASE_DIR", None))
+    if not base_model.is_dir():
+        raise SystemExit(
+            f"base model directory not found: {base_model}\n"
+            "  pass --base-model foundation/training-base (relative paths resolve against --baseline), "
+            "or fetch the weights with the baseline's download-foundation.sh --training-base")
 
     if args.ab_base:
         if not args.adapter:
@@ -337,8 +384,7 @@ def main():
         text = json.dumps(out, indent=2)
         if args.out:
             Path(args.out).write_text(text + "\n")
-        print(text)
-        return
+        return text
 
     if not args.adapter:
         raise SystemExit("--adapter is required unless --ab-base is set")
@@ -375,7 +421,7 @@ def main():
     text = json.dumps(out, indent=2)
     if args.out:
         Path(args.out).write_text(text + "\n")
-    print(text)
+    return text
 
 
 if __name__ == "__main__":

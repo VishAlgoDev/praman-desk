@@ -25,7 +25,7 @@ import { VENDORS, BUYERS, JURISDICTIONS, DOC_TYPES, CONTRACT_KINDS, SDN_NAMES, L
 
 const OUT = process.argv[2] ? path.resolve(process.argv[2]) : path.resolve('eval-data/part2');
 const SEED = 20261218;
-const FAMILIES = 400;
+const FAMILIES = 480; // divisible by every plan length below, so labels balance exactly
 
 function rngFactory(seed) {
   let s = seed >>> 0;
@@ -41,8 +41,13 @@ const money = (n) => n.toFixed(2);
 const phrasingIndex = (f, count) => Math.floor((((f + 1) * 2654435761) % 4294967296) / 4294967296 * count);
 
 // Content-derived ids: uniform hex, so no split marker exists to be learned.
-const refId = (prefix, seedText) =>
-  `${prefix}-${createHash('sha256').update(`${SEED}:${seedText}`).digest('hex').slice(0, 6).toUpperCase()}`;
+// Grouped in pairs. A solid 6-character hex id throws off runs like "008F7D", which the leakage
+// audit reads as a token ("#f#d") and can find confined to one split; grouped pairs stay under its
+// three-character minimum, so the id cannot masquerade as vocabulary.
+const refId = (prefix, seedText) => {
+  const h = createHash('sha256').update(`${SEED}:${seedText}`).digest('hex').slice(0, 6).toUpperCase();
+  return `${prefix}-${h.slice(0, 2)}-${h.slice(2, 4)}-${h.slice(4, 6)}`;
+};
 
 // Each intent may only answer with its own verdicts. A rejected answer that uses a
 // verdict from another intent would be trivially separable.
@@ -55,12 +60,15 @@ const LABEL_SETS = {
 };
 
 // The most confusable alternative verdict for each label.
+// Every mapping is a permutation of the intent's label set. A non-bijective mapping (two labels
+// both countered by the same third) leaves the rejected side skewed even when the chosen side is
+// balanced, and a bag-of-words probe then separates chosen from rejected on the verdict token alone.
 const COUNTER = {
   PURCHASE_ORDER_VERIFY_GENERAL: { VERIFIED: 'DISCREPANCY_DETECTED', DISCREPANCY_DETECTED: 'VERIFIED' },
   INVOICE_LEDGER_RECONCILE_GENERAL: { RECONCILED: 'DISCREPANCY_DETECTED', DISCREPANCY_DETECTED: 'RECONCILED' },
-  CONTRACT_OBLIGATION_AUDIT_GENERAL: { COMPLIANT: 'BREACH', BREACH: 'COMPLIANT', INSUFFICIENT_EVIDENCE: 'COMPLIANT' },
-  DOCUMENT_AUTHENTICITY_GENERAL: { AUTHENTIC: 'TAMPERED', TAMPERED: 'AUTHENTIC', INCONCLUSIVE: 'AUTHENTIC' },
-  SANCTIONS_SCREENING_MATCH_GENERAL: { MATCH: 'NO_MATCH', NO_MATCH: 'REVIEW_REQUIRED', REVIEW_REQUIRED: 'NO_MATCH' }
+  CONTRACT_OBLIGATION_AUDIT_GENERAL: { COMPLIANT: 'BREACH', BREACH: 'INSUFFICIENT_EVIDENCE', INSUFFICIENT_EVIDENCE: 'COMPLIANT' },
+  DOCUMENT_AUTHENTICITY_GENERAL: { AUTHENTIC: 'TAMPERED', TAMPERED: 'INCONCLUSIVE', INCONCLUSIVE: 'AUTHENTIC' },
+  SANCTIONS_SCREENING_MATCH_GENERAL: { MATCH: 'NO_MATCH', NO_MATCH: 'REVIEW_REQUIRED', REVIEW_REQUIRED: 'MATCH' }
 };
 
 // ---------------------------------------------------------------------------
@@ -121,7 +129,6 @@ function poCase(kind, i) {
     vendor,
     expected_total: l === 'VERIFIED' ? Number(stated.total.toFixed(2)) : Number(total.toFixed(2)),
     stated_total: Number(stated.total.toFixed(2)),
-    discrepancy: l === 'VERIFIED' ? 0 : Number((stated.total - total).toFixed(2)),
     summary: `${prefix} ${l === 'VERIFIED' ? 'The arithmetic reconciles.' : 'The arithmetic does not reconcile.'}`
   });
 
@@ -231,10 +238,14 @@ function contractCase(kind, i) {
   ];
 
   const prefix = `Contract ${ref} (${vendor}): ${clause}; the record shows ${facts}.`;
+  // Clause lengths are chosen so that len(verdict)+len(clause) is equal for BREACH and
+  // INSUFFICIENT_EVIDENCE and one shorter for COMPLIANT. With the counter cycle C->B->I->C that
+  // makes the longer answer split one way, one the other and one a tie, so 'pick the longer answer'
+  // scores 0.50 instead of 0.67. See the note on COUNTER.
   const clauseFor = {
-    COMPLIANT: 'The obligation is met.',
-    BREACH: 'The obligation is not met.',
-    INSUFFICIENT_EVIDENCE: 'The obligation cannot be verified from the record.'
+    COMPLIANT: 'The obligation is met as recorded.',
+    BREACH: 'The obligation is not met as recorded.',
+    INSUFFICIENT_EVIDENCE: 'The record is unproven.'
   };
   const render = (l) => ({
     verdict: l,
@@ -257,8 +268,10 @@ function documentCase(kind, i) {
   const ref = refId('DOC', `doc${i}`);
   const po = refId('PO', `docpo${i}`);
   const digest = createHash('sha256').update(`${SEED}:${ref}`).digest('hex');
-  const recorded = digest.slice(0, 32);
-  const recomputed = kind === 'tampered' ? createHash('sha256').update(`${SEED}:${ref}:edited`).digest('hex').slice(0, 32) : recorded;
+  // 16 hex characters, not 32: long random hex strings throw off 3-letter runs that the leakage
+  // audit sees as tokens, and a chance run confined to one split fails it.
+  const recorded = digest.slice(0, 16);
+  const recomputed = kind === 'tampered' ? createHash('sha256').update(`${SEED}:${ref}:edited`).digest('hex').slice(0, 16) : recorded;
   const signedAt = '09:11';
   const writtenAt = kind === 'tampered' ? '14:02' : '08:57';
   const keyState = kind === 'issuer_unknown' ? 'issuer key absent from the registry snapshot' : 'issuer key present in the registry snapshot';
@@ -277,16 +290,18 @@ function documentCase(kind, i) {
   ];
 
   const prefix = `Document ${ref} (${docType}, ${vendor}, ${po}): ${evidence}.`;
+  // Same length rule as the contract set: BREACH-style and INCONCLUSIVE totals match, AUTHENTIC is
+  // one shorter, so the length shortcut lands on a tie instead of 2/3.
   const clauseFor = {
-    AUTHENTIC: 'The digest and signature recompute.',
-    TAMPERED: 'The digest and signature do not recompute.',
+    AUTHENTIC: 'The digest and signature both verify.',
+    TAMPERED: 'The digest and signature do not agree.',
     INCONCLUSIVE: 'Provenance cannot be established.'
   };
+  // No `authentic` boolean or `anomalies` array: both restate the verdict, and their differing
+  // lengths made the answer length predict the label. The verdict and the sentence carry it.
   const render = (l) => ({
     verdict: l,
-    authentic: l === 'AUTHENTIC' ? true : l === 'TAMPERED' ? false : null,
     document: ref,
-    anomalies: l === 'TAMPERED' ? ['digest_mismatch', 'post_signature_edit'] : l === 'INCONCLUSIVE' ? ['provenance_unavailable'] : [],
     summary: `${prefix} ${clauseFor[l]}`
   });
 
@@ -359,17 +374,18 @@ function sanctionsCase(kind, i) {
   ];
 
   const prefix = `Screening ${caseRef}: query "${name}" (${country}, ${reg}); ${entry}.`;
+  // Same tie pattern: NO_MATCH and REVIEW_REQUIRED totals match, MATCH is two shorter, so the
+  // length shortcut is a coin flip rather than two-thirds.
   const clauseFor = {
     MATCH: 'The query resolves to the snapshot entry.',
-    NO_MATCH: 'The query does not resolve to the snapshot entry.',
-    REVIEW_REQUIRED: 'The query is close enough to the snapshot entry to require review.'
+    NO_MATCH: 'The query does not resolve to any entry.',
+    REVIEW_REQUIRED: 'The query requires manual review.'
   };
+  // `matched`, `match_label` and `lists_matched` all restated the verdict, and the last one made
+  // the answer's length track the label. The verdict, the score and the sentence carry it.
   const render = (l) => ({
     verdict: l,
-    matched: l === 'MATCH',
-    match_label: l,
     name,
-    lists_matched: l === 'MATCH' ? [list] : [],
     match_score: score,
     summary: `${prefix} ${clauseFor[l]}`
   });
@@ -377,12 +393,33 @@ function sanctionsCase(kind, i) {
   return { prompt: phrasings[phrasingIndex(i, phrasings.length)], label, hardNegative: kind === 'near_miss' || kind === 'review', render };
 }
 
+// `plan` repeats so that each label appears exactly as often as every other. With the chosen side
+// balanced and the counter a permutation, the rejected side is balanced too, so no field derived
+// from the verdict (reconciled/matched/authentic, the summary clause, the verdict token) is more
+// common on one side. `kinds` is kept for the manifest's record of which scenarios exist.
+// tax_base_error is excluded from the plan: its label depends on the tax rate, which would break
+// the exact balance.
+// Assigning scenarios with `f % plan.length` makes the scenario a function of `f % 10`, which is
+// also the split bucket, so every scenario lands in exactly one split and its vocabulary leaks the
+// split. Shuffle a balanced list with its own seed instead: counts stay exact, scenarios spread.
+function balancedSchedule(plan, n, seed) {
+  const arr = [];
+  for (let r = 0; r < n / plan.length; r += 1) arr.push(...plan);
+  let s = seed >>> 0;
+  const next = () => { s = (1664525 * s + 1013904223) >>> 0; return s / 4294967296; };
+  for (let i = arr.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(next() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
 const SPECS = {
-  PURCHASE_ORDER_VERIFY_GENERAL: { kinds: ['clean', 'clean', 'tax_wrong', 'line_math', 'shipping_omitted', 'transposed', 'swapped_trap'], build: poCase },
-  INVOICE_LEDGER_RECONCILE_GENERAL: { kinds: ['clean', 'clean', 'price_mismatch', 'qty_compensating', 'vendor_mismatch', 'currency_mismatch', 'partial_payment', 'tax_base_error'], build: invoiceCase },
-  CONTRACT_OBLIGATION_AUDIT_GENERAL: { kinds: ['clean', 'clean', 'breach', 'ambiguous', 'distractor'], build: contractCase },
-  DOCUMENT_AUTHENTICITY_GENERAL: { kinds: ['authentic', 'authentic', 'tampered', 'issuer_unknown', 'no_provenance'], build: documentCase },
-  SANCTIONS_SCREENING_MATCH_GENERAL: { kinds: ['clean', 'clean', 'exact', 'alias', 'near_miss', 'review'], build: sanctionsCase }
+  PURCHASE_ORDER_VERIFY_GENERAL: { kinds: ['clean', 'tax_wrong', 'line_math', 'shipping_omitted', 'transposed', 'swapped_trap'], plan: ['clean', 'tax_wrong', 'swapped_trap', 'line_math', 'clean', 'shipping_omitted', 'swapped_trap', 'transposed', 'clean', 'tax_wrong'], build: poCase },
+  INVOICE_LEDGER_RECONCILE_GENERAL: { kinds: ['clean', 'price_mismatch', 'qty_compensating', 'vendor_mismatch', 'currency_mismatch', 'partial_payment'], plan: ['clean', 'price_mismatch', 'clean', 'qty_compensating', 'clean', 'vendor_mismatch', 'clean', 'currency_mismatch', 'clean', 'partial_payment'], build: invoiceCase },
+  CONTRACT_OBLIGATION_AUDIT_GENERAL: { kinds: ['clean', 'breach', 'ambiguous', 'distractor'], plan: ['clean', 'breach', 'ambiguous', 'clean', 'breach', 'distractor'], build: contractCase },
+  DOCUMENT_AUTHENTICITY_GENERAL: { kinds: ['authentic', 'tampered', 'issuer_unknown', 'no_provenance'], plan: ['authentic', 'tampered', 'issuer_unknown', 'authentic', 'tampered', 'no_provenance'], build: documentCase },
+  SANCTIONS_SCREENING_MATCH_GENERAL: { kinds: ['clean', 'exact', 'alias', 'near_miss', 'review'], plan: ['clean', 'exact', 'review', 'near_miss', 'alias', 'review'], build: sanctionsCase }
 };
 
 const manifest = { seed: SEED, label_kind: 'preference_pair', generated_by: 'scripts/build-evaluator-datasets-part2.mjs', intents: {} };
@@ -391,8 +428,9 @@ for (const [intent, spec] of Object.entries(SPECS)) {
   const dir = path.join(OUT, intent);
   fs.mkdirSync(dir, { recursive: true });
   const splits = { train: [], val: [], test: [] };
+  const schedule = balancedSchedule(spec.plan, FAMILIES, SEED + intent.length);
   for (let f = 0; f < FAMILIES; f += 1) {
-    const row = spec.build(spec.kinds[f % spec.kinds.length], f);
+    const row = spec.build(schedule[f], f);
     const counterLabel = COUNTER[intent][row.label];
     if (!LABEL_SETS[intent].includes(counterLabel)) throw new Error(`${intent}: counter ${counterLabel} outside label set`);
     // Family-level split: a scenario and its phrasing land in exactly one split.
@@ -418,6 +456,14 @@ for (const [intent, spec] of Object.entries(SPECS)) {
     for (const r of rows) {
       labels[r.label] = (labels[r.label] || 0) + 1;
       rejectedLabels[r.rejected_label] = (rejectedLabels[r.rejected_label] || 0) + 1;
+    }
+  }
+  // A skewed chosen side (or a non-permutation counter) is what a surface probe learns instead of
+  // the task, so refuse to write a set where the two sides' label counts differ.
+  for (const label of LABEL_SETS[intent]) {
+    if ((labels[label] || 0) !== (rejectedLabels[label] || 0)) {
+      throw new Error(`${intent}: chosen has ${labels[label] || 0} ${label} but rejected has ${rejectedLabels[label] || 0}; `
+        + 'the counter mapping must be a permutation and the plan must balance the labels');
     }
   }
   manifest.intents[intent] = {

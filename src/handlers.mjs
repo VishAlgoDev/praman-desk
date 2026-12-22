@@ -4270,6 +4270,16 @@ function cleanSanctionsQuery(raw = '') {
   return { primary: candidates[0] || q, candidates: [...new Set(candidates.filter(Boolean))] };
 }
 
+/**
+ * Whether a screening outcome needs a human.
+ *
+ * A hit on the list is a decision (block and report) and a clean screen is a decision (clear), so
+ * neither is 'review required'; only a near miss that cannot be resolved from the supplied data is.
+ */
+export function sanctionsReviewFlag({ matched = false, nearMiss = false } = {}) {
+  return Boolean(nearMiss) && !matched;
+}
+
 export async function screenSanctions({ name = '', context = '', threshold = 0.70, refresh = false }) {
   const rawNameTrim = String(name).trim();
   const fullContext = String(context || rawNameTrim).trim();
@@ -4444,7 +4454,7 @@ export async function screenSanctions({ name = '', context = '', threshold = 0.7
     name: nameTrim,
     matched: isMatched,
     near_miss: isNearMiss,
-    review_required: isMatched || isNearMiss,
+    review_required: sanctionsReviewFlag({ matched: isMatched, nearMiss: isNearMiss }),
     verdict: isMatched ? 'SANCTIONED' : (isNearMiss ? 'NEAR_MISS_REVIEW' : 'CLEAR'),
     confidence: isNearMiss ? topScore : 1.0,
     matches: matches.slice(0, 10),

@@ -147,15 +147,24 @@ export function reasonListEntryScenario(rawText) {
     facts.push(`nationality/document country ${same ? 'matches' : 'differs'}`);
   }
 
+  // A corroborating identifier or birth date is what makes a name match a true match. Without one,
+  // a contradicting discriminator clears the case; with neither, a human has to look.
+  const corroborated = idRel === 'same' || dobRel === 'same';
+  // A shared document prefix is a partial overlap, not a contradiction: the DOB difference alone
+  // cannot clear a case where the identifiers still agree on part of the number.
+  const contradicted = idRel === 'different' || (dobRel === 'different' && idRel !== 'prefix_only');
+
   let decision; let verdict;
-  if (idRel === 'same' || (nameExact && (dobRel === 'same' || !idRel))) { verdict = 'SANCTIONED'; decision = 'TRUE MATCH: block the transaction, freeze any funds, and file the required report (OFAC blocked-property report within 10 business days for US persons).'; }
-  else if (dobRel === 'different' && idRel !== 'prefix_only' && (idRel === 'different' || cS.length || !idRel)) { verdict = 'LIKELY_FALSE_POSITIVE'; decision = 'LIKELY FALSE POSITIVE: the name matches or collides, but the supplied date of birth / birth year clearly differs. Record the disambiguation with identity documentation and clear, retaining audit evidence.'; }
+  if (nameExact && corroborated) { verdict = 'SANCTIONED'; decision = 'TRUE MATCH: block the transaction, freeze any funds, and file the required report (OFAC blocked-property report within 10 business days for US persons).'; }
+  else if (contradicted) { verdict = 'LIKELY_FALSE_POSITIVE'; decision = 'LIKELY FALSE POSITIVE: the name matches or collides, but the supplied date of birth / birth year clearly differs. Record the disambiguation with identity documentation and clear, retaining audit evidence.'; }
   else { verdict = 'NEAR_MISS_REVIEW'; decision = 'POTENTIAL MATCH, ESCALATE: do not auto-clear and do not auto-block. Hold the transaction, obtain and verify the original identity document (and a second identifier such as full DOB, place of birth or address), and have compliance compare it with the full list entry; a one-digit ID difference, middle initial mismatch, or shared passport prefix can indicate either a false positive or identity variation/typo.'; }
 
   const summary = `VERDICT: ${verdict.replace(/_/g, ' ')}. Screening '${subject || '(subject)'}' against ${listName} '${listed}': ${facts.join('; ')}. ${decision}`;
   return {
     screened: true, name: subject, listed_entry: listed, list: listName,
-    matched: verdict === 'SANCTIONED', near_miss: verdict === 'NEAR_MISS_REVIEW', review_required: verdict !== 'LIKELY_FALSE_POSITIVE',
+    // Only the escalate verdict needs a human. A true match is blocked and reported; a false
+    // positive is cleared with the disambiguation recorded, so neither is 'review required'.
+    matched: verdict === 'SANCTIONED', near_miss: verdict === 'NEAR_MISS_REVIEW', review_required: verdict === 'NEAR_MISS_REVIEW',
     verdict, confidence: verdict === 'NEAR_MISS_REVIEW' ? 0.7 : 0.85,
     match_score: Math.max(0, Math.min(1, (score + 3) / 10)),
     comparison: { name_exact: nameExact, listed_name_contained: listSubset, id: idRel, dob: dobRel },

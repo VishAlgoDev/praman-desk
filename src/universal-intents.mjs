@@ -2003,19 +2003,22 @@ export async function checkWalletBalance({ wallet_address, address, account, tok
   }
 
   if (!targetWallet) {
+    // No address was parsed, so there is no wallet to call funded or unfunded: report the refusal.
+    const refusal = 'No valid 40-character hexadecimal wallet address, ENS name, or Solana pubkey provided';
     return {
+      ok: false,
       status: 'error',
       address: null,
       wallet_address: null,
       chain: targetChain,
       balance: null,
       token_symbol: null,
-      funded: false,
-      verdict: 'unfunded',
-      answer: 'unfunded',
+      funded: null,
+      verdict: 'invalid_address',
+      answer: refusal,
       confidence: 0.0,
-      reason: 'No valid 40-character hexadecimal wallet address, ENS name, or Solana pubkey provided',
-      summary: 'No valid 40-character hexadecimal wallet address, ENS name, or Solana pubkey provided'
+      reason: refusal,
+      summary: refusal
     };
   }
 
