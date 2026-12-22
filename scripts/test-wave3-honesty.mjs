@@ -96,6 +96,20 @@ try {
     shipLb.json.ok === true && Math.abs(shipLb.json.weight_kg - 12.25) < 0.01,
     JSON.stringify({ kg: shipLb.json.weight_kg }));
 
+  // 9b. The estimator behind the geocode fallback must keep the lane and the weight. It used
+  // to answer "supply origin, destination and weight" to a request that supplied all three,
+  // which is what made the guard above fail on runners whose geocoding was rate limited.
+  const { estimateShipRateEta } = await import('../src/intelligence/catalog-domination-intents.mjs');
+  const laneOnly = await estimateShipRateEta({ origin: 'Shanghai', destination: 'Sydney', weight_kg: '100' });
+  check('ship-rate fallback keeps the lane and the weight when the geocoder is unavailable',
+    laneOnly.ok === true && laneOnly.weight_kg === 100 && laneOnly.international === null && /Shanghai to Sydney/.test(laneOnly.summary),
+    JSON.stringify({ ok: laneOnly.ok, kg: laneOnly.weight_kg, intl: laneOnly.international }));
+
+  const laneAssumed = await estimateShipRateEta({ origin: 'Shanghai', destination: 'Sydney' });
+  check('ship-rate fallback says so when it assumes the 5 kg default',
+    laneAssumed.ok === true && laneAssumed.weight_kg === 5 && /5 kg was assumed/.test(laneAssumed.summary),
+    JSON.stringify({ kg: laneAssumed.weight_kg }));
+
   // 10. The subset parser must read a flow sequence the way a real YAML parser does.
   const flow = parseYaml('a:\n  b: [X, Y]\n');
   check('the manifest parser reads a flow sequence as a list, not as text',

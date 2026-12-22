@@ -870,15 +870,24 @@ export async function verifyDeliveryWindow(params = {}) {
 
 // 24. SHIP_RATE_ETA_GENERAL (Deterministic dimensional weight + lane transit estimator)
 export async function estimateShipRateEta(params = {}) {
-  const q = extractQuery(params);
+  const q0 = extractQuery(params);
   const shipment = normalizeShipment(params);
-  if (!q && !shipment) return failResp('SHIP_RATE_ETA_GENERAL', 'Supply origin, destination, and weight/dimensions.');
+  // A caller that passes a lane and a weight has supplied what this estimator needs, so the
+  // lane is kept even when no question text came with it. Without this the geocode fallback
+  // answered "supply origin, destination and weight" to a request that supplied all three.
+  const origin = cleanStr(params.origin || params.from);
+  const destination = cleanStr(params.destination || params.to);
+  const lane = origin && destination ? `${origin} to ${destination}` : '';
+  if (!q0 && !shipment && !lane) return failResp('SHIP_RATE_ETA_GENERAL', 'Supply origin, destination, and weight/dimensions.');
+  const laneOnly = !q0 && Boolean(lane);
+  const q = q0 || lane;
   const wMatch = q.match(/(\d+(?:\.\d+)?)\s*(?:kg|kilograms?|lbs?|pounds?)\b/i);
   const paramWeight = resolveShipWeight(params);
   if (!wMatch && paramWeight.invalid) return invalidShipWeightAnswer(paramWeight.invalid);
   const weightKg = wMatch
     ? (/lb|pound/i.test(wMatch[0]) ? Number(wMatch[1]) * 0.4536 : Number(wMatch[1]))
     : (paramWeight.kg != null ? paramWeight.kg : 5);
+  const assumed = !wMatch && paramWeight.kg == null;
   const intl = /\b(?:international|overseas|uk|eu|germany|china|india|australia|japan|canada)\b/i.test(q) && /\b(?:us|usa|new\s+york|los\s+angeles|miami)\b/i.test(q);
   const groundUsd = Number((12 + weightKg * 2.4 + (intl ? 38 : 0)).toFixed(2));
   const expressUsd = Number((28 + weightKg * 5.2 + (intl ? 65 : 0)).toFixed(2));
@@ -893,7 +902,7 @@ export async function estimateShipRateEta(params = {}) {
     if (last) parts.push(`latest status "${last.description}"${last.at ? ` at ${last.at}` : ''}`);
     if (eta) parts.push(`carrier ETA ${eta}`);
     if (shipment.delivered_at) parts.push(`delivered ${shipment.delivered_at}`);
-    const modelText = q ? ` Separately, the list-rate model for ${weightKg.toFixed(1)} kg ${intl ? 'international' : 'domestic'} is ground ~$${groundUsd}, express ~$${expressUsd}.` : '';
+    const modelText = q ? ` Separately, the list-rate model for ${weightKg.toFixed(1)} kg${laneOnly ? '' : ` ${intl ? 'international' : 'domestic'}`} is ground ~$${groundUsd}, express ~$${expressUsd}.` : '';
     const summary = `Carrier record: ${parts.join(', ')}.${modelText}${shipment.exceptions.length ? ` Exceptions: ${shipment.exceptions.join('; ')}.` : ''}`;
     return okResp('SHIP_RATE_ETA_GENERAL', summary, {
       source: shipment.source,
@@ -906,7 +915,7 @@ export async function estimateShipRateEta(params = {}) {
       events: shipment.events,
       exceptions: shipment.exceptions,
       weight_kg: q ? Number(weightKg.toFixed(2)) : null,
-      international: q ? intl : null,
+      international: q && !laneOnly ? intl : null,
       ground_usd: q ? groundUsd : null,
       express_usd: q ? expressUsd : null,
       estimate_basis: q ? 'carrier EDI/manifest status plus published list-rate structure' : 'carrier EDI/manifest status',
@@ -914,8 +923,21 @@ export async function estimateShipRateEta(params = {}) {
     });
   }
 
-  const summary = `SHIP RATE & ETA ESTIMATE (${weightKg.toFixed(1)} kg, ${intl ? 'international' : 'domestic'}): Ground ~$${groundUsd} (${intl ? '5-9' : '3-5'} business days); Express ~$${expressUsd} (${intl ? '2-4' : '1-2'} business days).`;
-  return okResp('SHIP_RATE_ETA_GENERAL', summary, { weight_kg: Number(weightKg.toFixed(2)), international: intl, ground_usd: groundUsd, express_usd: expressUsd, confidence: 0.85 });
+  const summary = laneOnly
+    ? `SHIP RATE & ETA ESTIMATE (${weightKg.toFixed(1)} kg, ${origin} to ${destination}): Ground ~$${groundUsd} (3-5 business days); Express ~$${expressUsd} (1-2 business days). The lane could not be geocoded in this run, so no distance band and no international surcharge are applied and the transit days are typical windows for this weight; treat the figures as a floor.`
+    : `SHIP RATE & ETA ESTIMATE (${weightKg.toFixed(1)} kg, ${intl ? 'international' : 'domestic'}): Ground ~$${groundUsd} (${intl ? '5-9' : '3-5'} business days); Express ~$${expressUsd} (${intl ? '2-4' : '1-2'} business days).`;
+  const assumedNote = assumed ? ' No weight was supplied, so 5 kg was assumed.' : '';
+  return okResp('SHIP_RATE_ETA_GENERAL', summary + assumedNote, {
+    weight_kg: Number(weightKg.toFixed(2)),
+    international: laneOnly ? null : intl,
+    lane: laneOnly ? `${origin} to ${destination}` : null,
+    ground_usd: groundUsd,
+    express_usd: expressUsd,
+    estimate_basis: laneOnly
+      ? 'published list-rate structure by weight only; the lane was not geocoded in this run'
+      : 'published list-rate structure by weight',
+    confidence: laneOnly ? 0.6 : 0.85
+  });
 }
 
 // 25. COMMERCE_PURCHASE_VERIFY_GENERAL
