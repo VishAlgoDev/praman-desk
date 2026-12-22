@@ -22,10 +22,10 @@ public/audit_frame_*.png
 public/clean_frame_*.png
 public/demo.mp4
 public/narration.mp3
-# Scratch tests stay local, but a suite `npm test` runs must ship. Naming the scratch
-# shapes instead of ignoring scripts/test* and re-allowing each suite one by one: that
-# allowlist silently rotted twice (test-regulatory-filing-parser.mjs, then
-# test-macro-indicator-series.mjs) and the only symptom was a missing module in CI.
+# Scratch tests stay local, but a suite `npm test` runs must ship. Ignore the scratch
+# shapes by name instead of ignoring scripts/test* and re-allowing each suite by hand:
+# without its negation a new suite never shows up in `git status`, so the commit leaves
+# it behind and CI fails on a missing module.
 scripts/test-scratch*
 scripts/tmp-*
 scripts/scratch-*
