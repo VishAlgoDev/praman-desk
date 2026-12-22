@@ -6,7 +6,7 @@
  * anything but the record it was handed.
  */
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 
 export const sha256 = (value) => createHash('sha256')
@@ -59,6 +59,12 @@ export function dedupe(rows, seen) {
 export function writeRows(out, rows) {
   mkdirSync(dirname(out), { recursive: true });
   writeFileSync(out, rows.map((r) => JSON.stringify(r)).join('\n') + (rows.length ? '\n' : ''));
+}
+
+/** Every committed batch, so a builder can avoid a prompt that already exists anywhere. */
+export function verifiedFiles(dir = 'eval-data/verified') {
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir).filter((f) => f.endsWith('.jsonl')).sort().map((f) => `${dir}/${f}`);
 }
 
 export function arg(name, fallback) {
