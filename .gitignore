@@ -29,6 +29,7 @@ scripts/test*
 !scripts/test-inventory-ops.mjs
 !scripts/test-carrier-edi.mjs
 !scripts/test-entity-extraction.mjs
+!scripts/test-macro-indicator-series.mjs
 !scripts/test-fact-and-ship.mjs
 !scripts/test-regulatory-filing-parser.mjs
 !scripts/test-caiso-timeout.mjs

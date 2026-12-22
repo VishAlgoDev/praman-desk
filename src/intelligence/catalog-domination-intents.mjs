@@ -760,7 +760,18 @@ export async function checkTextAuthenticity(params = {}) {
 export async function verifyReturnPolicy(params = {}) {
   const q = extractQuery(params);
   if (!q) return failResp('RETURN_POLICY_VERIFY_GENERAL', 'Supply purchase date, return date/days elapsed, and policy rules.');
-  const windowMatch = q.match(/(\d+)\s*[- ]?day\s+(?:return|refund|exchange)/i);
+  // The stated window is a premise of the question, and a missed window makes the answer wrong, not
+  // vague: "policy allows 14 days" with 20 days elapsed came back eligible against an assumed 30.
+  // Each pattern is anchored on the policy wording so "bought 10 days ago" is never read as a window.
+  const windowPatterns = [
+    /(\d+)\s*[- ]?\s*days?\s+(?:return|refund|exchange|returns|refunds|exchanges)/i,
+    /(?:return|refund|exchange)\s+(?:window|period|policy)\D{0,24}?(\d+)\s*days?/i,
+    /(\d+)\s*[- ]?\s*days?\s+(?:to|for)\s+(?:return|refund|exchange|returns|refunds|exchanges)/i,
+    /(?:policy|window|period)\s+(?:allows|permits|gives|grants|is|of|states)?\D{0,16}?(\d+)\s*days?/i,
+    /(?:within|inside|up\s+to)\s+(\d+)\s*days?/i,
+    /(\d+)\s*[- ]?\s*days?\s+(?:return|refund|exchange)?\s*(?:window|policy|period)/i
+  ];
+  const windowMatch = windowPatterns.map((re) => q.match(re)).find(Boolean) || null;
   const windowDays = Number(params.windowDays || (windowMatch ? windowMatch[1] : 30));
   const daysAgoMatch = q.match(/(?:bought|purchased|delivered|ordered)\s+(\d+)\s+days?\s+ago/i);
   let elapsedDays = daysAgoMatch ? Number(daysAgoMatch[1]) : null;

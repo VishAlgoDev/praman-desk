@@ -48,6 +48,22 @@ ok(/expired|outside|not eligible/i.test(`${expired.verdict} ${expired.summary}`)
 const missing = await verifyReturnPolicy({ query: 'Can I return it?' });
 ok(missing.verdict === 'insufficient_return_detail' && missing.eligible === null && /not stated/i.test(missing.summary), 'a question with no dates abstains with the uncertainty named, not a yes');
 
+// The window is a premise of the question. Reading only "N-day return" meant a policy stated any
+// other way was replaced with an assumed 30 days, and 20 days against a 14-day policy came back
+// eligible — a wrong answer, not a vague one.
+const stated = [
+  ['Bought 10 days ago under a 30-day return policy', 30, true],
+  ['Can I return an item bought 20 days ago? The policy allows 14 days.', 14, false],
+  ['Purchased 45 days ago with a 30-day window', 30, false],
+  ['Item delivered 5 days ago, returns accepted within 14 days', 14, true],
+  ['Bought 40 days ago, 21 days to return', 21, false]
+];
+for (const [query, windowDays, expected] of stated) {
+  const r = await verifyReturnPolicy({ query });
+  ok(r.window_days === windowDays, `the stated window is read from "${query.slice(0, 34)}..." (${r.window_days})`);
+  ok(r.eligible === expected, `eligibility against that window is ${expected} (${r.eligible})`);
+}
+
 // --- penalty terms read from prose ---------------------------------------------------------
 // The structured route needs ?principal=&rate_pct=&days_overdue=; a question that states the
 // same terms in words must reach the same arithmetic, and a rate with no period must not be

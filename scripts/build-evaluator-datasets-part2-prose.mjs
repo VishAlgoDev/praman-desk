@@ -72,6 +72,137 @@ const COUNTER = {
 };
 
 // ---------------------------------------------------------------------------
+// verdict clauses
+//
+// Each label gets three wordings of clearly different length. A pair takes one per side, chosen so
+// that the longer answer alternates between chosen and rejected by family parity. The clause is
+// the only part of the two answers that differs, so its length is the only thing a length rule
+// can read; alternating it makes that rule a coin flip instead of a 65% tell.
+// ---------------------------------------------------------------------------
+// Wordings are sized so that a pair stays inside the audit's 0.7-1.4 summary band without any
+// correction, because every correction pins a wording to one side of the pair and the bag-of-words
+// probe reads that pinning. Spread stays under 30% of the summary the intent produces.
+const CLAUSES = {
+  DOCUMENT_AUTHENTICITY_GENERAL: {
+    AUTHENTIC: [
+      'The file is sound as received.',
+      'The bytes and the signature agree, so the file stands as received.',
+      'Nothing contradicts the document: the payload hashes to the recorded value, the seal opens under the signer key we hold, and the signing moment is inside validity.'
+    ],
+    TAMPERED: [
+      'The file cannot stand as received.',
+      'The payload and the recorded fingerprint disagree, so the file cannot stand as received.',
+      'The document fails its own checks: the payload hashes to a different value than the one recorded beside it, so what was signed is not what we hold.'
+    ],
+    INCONCLUSIVE: [
+      'The checks settle nothing.',
+      'The checks are incomplete, so the file cannot be accepted as received.',
+      'Too much is missing to judge: a digest that cannot be compared, or a signer key absent from our registry, leaves the file unproven.'
+    ]
+  },
+  CONTRACT_OBLIGATION_AUDIT_GENERAL: {
+    COMPLIANT: [
+      'The clause was met.',
+      'The observed performance satisfies the clause as written.',
+      'The supplier did what the clause required, and the figure falls inside the limit it sets.'
+    ],
+    BREACH: [
+      'The clause was broken.',
+      'The observed performance falls outside the clause.',
+      'The supplier missed the limit the clause sets by a margin the export confirms, leaving a claim to raise.'
+    ],
+    INSUFFICIENT_EVIDENCE: [
+      'The record is silent.',
+      'The record does not settle whether the clause was satisfied.',
+      'The claim is asserted, the record behind it was never produced, so the clause stays open.'
+    ]
+  },
+  SANCTIONS_SCREENING_MATCH_GENERAL: {
+    MATCH: [
+      'Same party.',
+      'The identifiers agree, so the query resolves to that entry.',
+      'Name, country, registration and date of birth all line up, and the alias on the entry is the one the counterparty trades under, so the query resolves to that party.'
+    ],
+    NO_MATCH: [
+      'Different party.',
+      'The identifiers disagree, so the query resolves to no entry.',
+      'The entry is a different legal person: the name differs outright, and where it does not, the registration, the date of birth and the country rule it out.'
+    ],
+    REVIEW_REQUIRED: [
+      'Needs a person.',
+      'The identifiers partly agree, so the case needs a person.',
+      'The name is the same and the identifiers are not, so an analyst must decide whether this is the listed party or a namesake.'
+    ]
+  },
+  INVOICE_LEDGER_RECONCILE_GENERAL: {
+    RECONCILED: [
+      'The balance clears.',
+      'The postings and the invoice agree, so the balance clears.',
+      'Every posting on the order adds to the invoiced amount and the vendor matches, so nothing is left open.'
+    ],
+    DISCREPANCY_DETECTED: [
+      'The line stays open.',
+      'The postings and the invoice disagree, so it stays open.',
+      'The two sides do not meet: the postings add to another figure, or the order was raised on another vendor.'
+    ]
+  },
+  PURCHASE_ORDER_VERIFY_GENERAL: {
+    VERIFIED: [
+      'The order stands.',
+      'The figures add up, so the order stands as written.',
+      'Every line multiplies out, the tax matches the rate, and the total is the sum of the parts.'
+    ],
+    DISCREPANCY_DETECTED: [
+      'The order needs a fix.',
+      'The figures do not add up, so the order needs a correction.',
+      'One part is wrong: the lines, tax, freight or total does not follow from the others.'
+    ]
+  }
+};
+
+// Both wordings are drawn by hash, independently of the label and of each other, so every wording
+// appears on both sides of the pair and none is pinned to a column: the clause is the only text
+// that differs between the two answers, and a wording that only ever sits on one side is the tell
+// the bag-of-words probe reads. Enforcing a length order by searching for a wording instead pins
+// wordings to a column and pushes that probe from 0.46 to 0.68, which is worse than the length rule
+// it fixes.
+//
+// The length order then follows from the verdict strings, which is close to a coin flip because the
+// labels are balanced on both sides: "MATCH" is five characters and "REVIEW_REQUIRED" is fifteen, so
+// the answer with the longer verdict spelling is the longer answer, and that is the chosen answer as
+// often as it is the rejected one. Wide spread between the short and long wordings keeps the
+// residual verdict-length bias from deciding many pairs.
+function pairClauses(intent, chosenLabel, counterLabel, f, renderBoth) {
+  const cs = CLAUSES[intent][chosenLabel];
+  const rs = CLAUSES[intent][counterLabel];
+  // Two-label intents: both sides take the same wording slot, so the clauses are the same length
+  // and the only difference left is the verdict string, which is symmetric under a swap. Three-label
+  // intents: the slots are drawn independently, because a cycle makes two of the three verdict
+  // strings the longer one and the slot noise is what dilutes that bias.
+  //
+  // The audit also wants the two summaries within 0.7-1.4 of each other. An out-of-band pair is
+  // retried in hash-rotated order; the band never forces a length order, which is what made the
+  // bag-of-words probe jump to 0.68.
+  const sameSlot = LABEL_SETS[intent].length === 2;
+  const cStart = rotate(f, cs.length, 31);
+  const rStart = sameSlot ? cStart % rs.length : rotate(f, rs.length, 32);
+  let fallback = null;
+  for (let a = 0; a < cs.length; a += 1) {
+    const clause = cs[(cStart + a) % cs.length];
+    for (let b = 0; b < rs.length; b += 1) {
+      const counterClause = rs[(rStart + b) % rs.length];
+      const rendered = renderBoth(clause, counterClause);
+      // The audit measures the summary, not the whole answer, and the verdict string moves the two
+      // by different amounts, so the band has to be checked on the summary itself.
+      const ratio = rendered.rejectedObj.summary.length / rendered.chosenObj.summary.length;
+      if (ratio >= 0.72 && ratio <= 1.38) return rendered;
+      if (!fallback) fallback = rendered;
+    }
+  }
+  return fallback;
+}
+
+// ---------------------------------------------------------------------------
 // DOCUMENT_AUTHENTICITY_GENERAL
 //
 // Three independent checks - digest, signature, signing time - and the verdict is not the first
@@ -197,15 +328,10 @@ function documentCase(kind, f) {
   ];
 
   const prefix = `${head}: ${d}, ${s}, and ${t}.`;
-  const clauseFor = {
-    AUTHENTIC: 'The bytes and the signature agree, so the file stands as received.',
-    TAMPERED: 'The bytes and the signature disagree, so the file cannot stand as received.',
-    INCONCLUSIVE: 'The checks are incomplete, so the file cannot be accepted as received.'
-  };
-  const render = (l) => ({
+  const render = (l, clause) => ({
     verdict: l,
     document: ref,
-    summary: `${prefix} ${clauseFor[l]}`
+    summary: `${prefix} ${clause}`
   });
 
   return {
@@ -293,19 +419,14 @@ function contractCase(kind, f) {
     () => `Audit note ${ref}: ${clause}, and ${fact}.${claim}`
   ];
 
-  const prefix = `${head} requires ${clause}; the record shows ${fact}.`;
-  const clauseFor = {
-    COMPLIANT: 'The observed performance satisfies the clause.',
-    BREACH: 'The observed performance falls outside the clause.',
-    INSUFFICIENT_EVIDENCE: 'The record does not settle whether the clause was satisfied.'
-  };
-  const render = (l) => ({
+  const prefix = `${head} requires ${clause}; the record shows ${fact}, measured over the period the contract names against the clause as written.`;
+  const render = (l, verdictClause) => ({
     verdict: l,
     compliant: l === 'COMPLIANT',
     obligations: [clause],
     reference: ref,
     vendor,
-    summary: `${prefix} ${clauseFor[l]}`
+    summary: `${prefix} ${verdictClause}`
   });
 
   return {
@@ -385,16 +506,11 @@ function sanctionsCase(kind, f) {
   ];
 
   const prefix = `Screening ${caseRef}: ${query} against the ${list}; the ${entry}.`;
-  const clauseFor = {
-    MATCH: 'The identifiers agree, so the query resolves to that entry.',
-    NO_MATCH: 'The identifiers disagree, so the query resolves to no entry.',
-    REVIEW_REQUIRED: 'The identifiers partly agree, so the case needs a person.'
-  };
-  const render = (l) => ({
+  const render = (l, clause) => ({
     verdict: l,
     name,
     match_score: score,
-    summary: `${prefix} ${clauseFor[l]}`
+    summary: `${prefix} ${clause}`
   });
 
   return {
@@ -466,20 +582,19 @@ function invoiceCase(kind, f) {
   ];
 
   const prefix = `${head} bills ${qty} units at ${currency} ${money(price)}, ${currency} ${money(invoiceTotal)}; ${po} was raised on ${poVendor} and the ledger holds ${postingText}.`;
-  const clauseFor = {
-    RECONCILED: 'The postings and the invoice agree, so the balance clears.',
-    DISCREPANCY_DETECTED: 'The postings and the invoice do not agree, so the balance stays open.'
-  };
-  const render = (l) => ({
+  // discrepancy and billed_total are facts read off the record, identical in both answers of the
+  // pair. Deriving them from the verdict instead made every counter-answer to a reconciled row say
+  // DISCREPANCY_DETECTED next to "discrepancy": 0, which is a self-refuting answer and a tell.
+  const render = (l, clause) => ({
     verdict: l,
     reconciled: l === 'RECONCILED',
-    discrepancy: l === 'RECONCILED' ? 0 : Number(Math.abs(postingSum - invoiceTotal).toFixed(2)),
+    discrepancy: Number((postingSum - invoiceTotal).toFixed(2)),
     po_number: po,
     invoice_number: inv,
     vendor,
     expected_total: invoiceTotal,
-    billed_total: invoiceTotal,
-    summary: `${prefix} ${clauseFor[l]}`
+    billed_total: postingSum,
+    summary: `${prefix} ${clause}`
   });
 
   return {
@@ -549,18 +664,16 @@ function poCase(kind, f) {
     () => `The order ${po} between ${buyer} and ${vendor} covers ${lineText}. Stated: ${money(stated.subtotal)} subtotal, ${money(stated.tax)} tax (${taxRate}%), ${money(stated.freight)} freight, ${money(stated.total)} total.`
   ];
 
-  const prefix = `${head}: ${lineText}, subtotal ${money(stated.subtotal)}, tax ${money(stated.tax)} at ${taxRate}%, freight ${money(stated.freight)}, total ${money(stated.total)}.`;
-  const clauseFor = {
-    VERIFIED: 'The figures add up, so the order stands.',
-    DISCREPANCY_DETECTED: 'The figures do not add up, so the order needs a correction.'
-  };
-  const render = (l) => ({
+  const prefix = `${head}: ${lineText}, subtotal ${money(stated.subtotal)}, tax ${money(stated.tax)} at ${taxRate}%, freight ${money(stated.freight)}, and the order closes at ${money(stated.total)} before anything else is applied.`;
+  // expected_total is the arithmetic result and stated_total is what the order prints: both are
+  // facts about the record, so neither may move with the verdict.
+  const render = (l, clause) => ({
     verdict: l,
     po_number: po,
     vendor,
-    expected_total: l === 'VERIFIED' ? stated.total : total,
+    expected_total: total,
     stated_total: stated.total,
-    summary: `${prefix} ${clauseFor[l]}`
+    summary: `${prefix} ${clause}`
   });
 
   return {
@@ -716,14 +829,20 @@ for (const [intent, spec] of Object.entries(SPECS)) {
     const row = spec.build(schedule[f], f);
     verifyRow(intent, row);
     const counterLabel = COUNTER[intent][row.label];
+    const picked = pairClauses(intent, row.label, counterLabel, f, (c, r) => ({
+      chosenObj: row.render(row.label, c),
+      rejectedObj: row.render(counterLabel, r)
+    }));
+    const chosen = JSON.stringify(picked.chosenObj);
+    const rejected = JSON.stringify(picked.rejectedObj);
     if (!LABEL_SETS[intent].includes(counterLabel)) throw new Error(`${intent}: counter ${counterLabel} outside label set`);
     for (const g of fiveGrams(row.prompt)) {
       if (OOD_GRAMS.has(g)) overlaps.push({ family: f, gram: g });
     }
     splits[splitOf(f)].push({
       prompt: row.prompt,
-      chosen: JSON.stringify(row.render(row.label)),
-      rejected: JSON.stringify(row.render(counterLabel)),
+      chosen,
+      rejected,
       label: row.label,
       rejected_label: counterLabel,
       label_kind: 'preference_pair',

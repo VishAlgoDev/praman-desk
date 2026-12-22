@@ -44,7 +44,9 @@ with tempfile.TemporaryDirectory() as tmp:
     ok(got == base / "foundation" / "training-base",
        "a relative --base-model resolves against --baseline", str(got))
 
-    absolute = Path("/tmp/somewhere/else")
+    # Not Path("/tmp/..."): on Windows that has no drive and is not absolute, so the check would
+    # pass on Linux and fail there for a reason that has nothing to do with the resolver.
+    absolute = (Path(tempfile.gettempdir()) / "somewhere" / "else").resolve()
     ok(score.resolve_base_model(str(absolute), base) == absolute,
        "an absolute --base-model is left alone")
 
