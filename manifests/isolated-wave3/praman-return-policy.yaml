@@ -1,0 +1,33 @@
+version: "1"
+kind: miner
+slug: praman-return-policy
+protocol: generic
+name: "Praman Return Policy Verify"
+description: "Compares the days elapsed since purchase or delivery against the retailer return window and reports eligible or not. With no dates it abstains instead of assuming a yes."
+base_url: https://praman-desk-live.vercel.app
+
+auth:
+  type: none
+
+endpoints:
+  - path: /api/miner/return-policy
+    external_path: /api/miner/return-policy
+    method: GET
+    intents:
+      - RETURN_POLICY_VERIFY_GENERAL
+    description: "Compares the days elapsed since purchase or delivery against the retailer return window and reports eligible or not. With no dates it abstains instead of assuming a yes."
+    params:
+      query:
+        optional:
+          - name: query
+            type: string
+            intents: [RETURN_POLICY_VERIFY_GENERAL]
+            description: "Retailer, purchase date, return date and any stated policy window."
+
+semantics:
+  signal_mapping:
+    confidence_field: confidence
+    label_field: verdict
+    reason_field: summary
+  supported_intents:
+    - RETURN_POLICY_VERIFY_GENERAL

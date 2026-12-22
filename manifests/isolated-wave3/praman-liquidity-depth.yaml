@@ -1,0 +1,37 @@
+version: "1"
+kind: miner
+slug: praman-liquidity-depth
+protocol: generic
+name: "Praman Liquidity Depth"
+description: "Measures order-book or pool depth for a pair and reports whether depth is sufficient for the stated size. When the RPC or pool cannot be read it returns RPC_UNAVAILABLE with zero confidence."
+base_url: https://praman-desk-live.vercel.app
+
+auth:
+  type: none
+
+endpoints:
+  - path: /api/miner/liquidity-depth
+    external_path: /api/miner/liquidity-depth
+    method: GET
+    intents:
+      - LIQUIDITY_DEPTH_VERIFY_GENERAL
+    description: "Measures order-book or pool depth for a pair and reports whether depth is sufficient for the stated size. When the RPC or pool cannot be read it returns RPC_UNAVAILABLE with zero confidence."
+    params:
+      query:
+        optional:
+          - name: pair
+            type: string
+            intents: [LIQUIDITY_DEPTH_VERIFY_GENERAL]
+            description: "Trading pair, for example ETH/USDC."
+          - name: chain
+            type: string
+            intents: [LIQUIDITY_DEPTH_VERIFY_GENERAL]
+            description: "Chain to read pools from, for example ethereum."
+
+semantics:
+  signal_mapping:
+    confidence_field: confidence
+    label_field: verdict
+    reason_field: summary
+  supported_intents:
+    - LIQUIDITY_DEPTH_VERIFY_GENERAL

@@ -2504,6 +2504,30 @@ export async function lookupMacroEconomicIndicator(params = {}) {
     if (!country) country = 'US';
   }
 
+  // An explicitly requested indicator is never swapped for a different series. A code we
+  // cannot map is reported as unsupported, because answering "US GDP" to a question about
+  // something else is a wrong answer, not a default.
+  const MACRO_KNOWN_INDICATORS = new Set([
+    'CPI', 'CPIAUCSL', 'INFLATION', 'UNRATE', 'UNR', 'UNEMP', 'UNEMPLOYMENT', 'GDP',
+    'GDPGROWTH', 'GDP GROWTH', 'FEDFUNDS', 'DGS10', 'TREASURY YIELD', 'POLICY RATE',
+    'INTEREST RATE', 'GDP PER CAPITA', 'DEBT TO GDP', 'DEBT-TO-GDP'
+  ]);
+  const requestedIndicator = cleanStr(params.indicator).toUpperCase();
+  if (requestedIndicator && !/^[A-Z]{2}\.[A-Z0-9._]+$/.test(requestedIndicator) && !MACRO_KNOWN_INDICATORS.has(requestedIndicator)) {
+    const reason = `"${cleanStr(params.indicator)}" is not an indicator this miner maps to a public series. Supported: inflation/CPI, unemployment, GDP, GDP growth, GDP per capita, debt-to-GDP, policy rate, 10-year yield, or a World Bank indicator code such as NY.GDP.MKTP.CD.`;
+    return {
+      ok: false,
+      status: 'error',
+      intent: 'MACRO_ECONOMIC_INDICATOR_GENERAL',
+      verdict: 'unsupported_indicator',
+      confidence: 0,
+      requested_indicator: cleanStr(params.indicator),
+      reason,
+      summary: reason,
+      answer: reason,
+      as_of: new Date().toISOString()
+    };
+  }
   let indicator = cleanStr(params.indicator);
   const isRate = /\b(?:fed\s*funds?|policy\s+rate|interest\s+rate|central\s+bank\s+rate|benchmark\s+rate|treasury\s+yield|10-?year\s+yield)\b/i.test(q);
   const isGdpGrowth = /\b(?:gdp\s+growth|real\s+gdp|economic\s+growth|growth\s+rate)\b/i.test(q);
@@ -2525,11 +2549,18 @@ export async function lookupMacroEconomicIndicator(params = {}) {
   const fredMap = {
     'FP.CPI.TOTL.ZG': 'CPIAUCSL',
     CPI: 'CPIAUCSL',
+    CPIAUCSL: 'CPIAUCSL',
+    INFLATION: 'CPIAUCSL',
     'SL.UEM.TOTL.ZS': 'UNRATE',
     UNEMPLOYMENT: 'UNRATE',
+    UNRATE: 'UNRATE',
+    UNR: 'UNRATE',
+    UNEMP: 'UNRATE',
     'NY.GDP.MKTP.CD': 'GDP',
     GDP: 'GDP',
     'NY.GDP.MKTP.KD.ZG': 'A191RL1Q225SBEA',
+    GDPGROWTH: 'A191RL1Q225SBEA',
+    'GDP GROWTH': 'A191RL1Q225SBEA',
     FEDFUNDS: 'FEDFUNDS',
     DGS10: 'DGS10'
   };
@@ -2537,7 +2568,9 @@ export async function lookupMacroEconomicIndicator(params = {}) {
   if (country === 'US') {
     if (/\b(?:10-?year|treasury\s+yield)\b/i.test(q)) fredSeries = 'DGS10';
     else if (isRate) fredSeries = 'FEDFUNDS';
-    else fredSeries = fredMap[indicator.toUpperCase()] || (isInflation ? 'CPIAUCSL' : isUnemp ? 'UNRATE' : isGdpGrowth ? 'A191RL1Q225SBEA' : 'GDP');
+    else if (fredMap[indicator.toUpperCase()]) fredSeries = fredMap[indicator.toUpperCase()];
+    else if (!requestedIndicator) fredSeries = isInflation ? 'CPIAUCSL' : isUnemp ? 'UNRATE' : isGdpGrowth ? 'A191RL1Q225SBEA' : 'GDP';
+    else fredSeries = null; // a World Bank code with no FRED equivalent stays on World Bank
   } else if (country === 'XC' || country === 'EUU') {
     if (isRate) fredSeries = 'ECBMRRFR';
   }
@@ -2987,11 +3020,25 @@ export async function runFactCheck(params = {}) {
     } else {
       const extLc = combinedEvidence.toLowerCase();
       const claimWords = claim.toLowerCase().split(/\W+/).filter(w => w.length >= 4 && !STOP.has(w));
-      const matchedWords = claimWords.filter(w => extLc.includes(w) || extLc.includes(w.slice(0, -1)));
-      const overlapRatio = claimWords.length ? matchedWords.length / claimWords.length : 0;
       const explicitNeg = /\b(?:urban\s+myth|popular\s+myth|debunked|hoax|factually\s+false|proven\s+false|no\s+credible\s+evidence)\b/i.test(extLc) && !/\b(?:myth|false|hoax)\b/i.test(claim);
       const isComparativeOrAbsolute = /\b(?:taller|shorter|higher|lower|larger|bigger|smaller|older|younger|faster|slower|heavier|lighter|more|less|fewer|most|least|largest|highest|oldest|only|never|always|first|longest|greater|deeper|wider)\b/i.test(claim);
-      verdict = explicitNeg ? 'REFUTED' : (!isComparativeOrAbsolute && !/\?\s*$/.test(claim) && overlapRatio >= 0.6 && l1NumbersCovered(claim, extLc)) ? 'SUPPORTED' : 'UNVERIFIED';
+      // A claim is only supported when one sentence of the evidence contains every content
+      // word of the claim. Scattered word matches ("moon" here, "made" there) confirm
+      // nothing, and treating them as support is how a false claim gets called true.
+      const supportingSentence = claimWords.length >= 2
+        ? combinedEvidence.split(/(?<=[.!?])\s+/).find(sent => {
+          const sl = sent.toLowerCase();
+          return claimWords.every(w => sl.includes(w) || sl.includes(w.slice(0, -1)));
+        }) || null
+        : null;
+      // The evidence can contain the claim word for word while calling it a belief, proverb or
+      // misconception ("'The Moon is made of green cheese' is a statement referring to a
+      // fanciful belief"), so the sentence itself decides whether it asserts or dismisses it.
+      const sentenceDismisses = Boolean(supportingSentence)
+        && /\b(?:fanciful|misconception|common\s+belief|popular\s+belief|widely\s+believed|proverb|idiom|old\s+wives|myth|mythical|legend|legendary|hoax|debunked|jocular|humorous|satirical|fictitious|not\s+true|untrue|false)\b/i.test(supportingSentence)
+        && !/\b(?:myth|false|hoax|belief|legend|idiom|proverb)\b/i.test(claim);
+      verdict = explicitNeg || sentenceDismisses ? 'REFUTED'
+        : (!isComparativeOrAbsolute && !/\?\s*$/.test(claim) && supportingSentence && l1NumbersCovered(claim, supportingSentence.toLowerCase())) ? 'SUPPORTED' : 'UNVERIFIED';
       // Quote the most claim-relevant sentence (not just the first article's opening line).
       const claimTokens = [...new Set([...claimWords, ...(claim.match(/\b\d{3,4}\b/g) || [])])];
       let bestSentence = '';

@@ -1,0 +1,33 @@
+version: "1"
+kind: miner
+slug: praman-weather-forecast
+protocol: generic
+name: "Praman Weather Forecast"
+description: "Returns a multi-day forecast for a location from an open weather feed. An unresolved place returns unavailable with zero confidence instead of a guessed forecast."
+base_url: https://praman-desk-live.vercel.app
+
+auth:
+  type: none
+
+endpoints:
+  - path: /api/miner/weather-forecast
+    external_path: /api/miner/weather-forecast
+    method: GET
+    intents:
+      - WEATHER_FORECAST_GENERAL
+    description: "Returns a multi-day forecast for a location from an open weather feed. An unresolved place returns unavailable with zero confidence instead of a guessed forecast."
+    params:
+      query:
+        optional:
+          - name: location
+            type: string
+            intents: [WEATHER_FORECAST_GENERAL]
+            description: "City name, for example Sydney or London."
+
+semantics:
+  signal_mapping:
+    confidence_field: confidence
+    label_field: verdict
+    reason_field: summary
+  supported_intents:
+    - WEATHER_FORECAST_GENERAL

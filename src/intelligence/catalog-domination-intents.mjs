@@ -784,25 +784,29 @@ export async function verifyReturnPolicy(params = {}) {
   const opened = /\b(?:opened|unboxed|used|activated|set it up|tried it)\b/i.test(q) && !/\b(?:unopened|not opened|sealed|never opened)\b/i.test(q);
   const defective = /\b(?:defective|broken|faulty|doesn'?t work|does not work|dead on arrival|doa|damaged)\b/i.test(q);
   const asksFee = /restocking|fee/i.test(q);
-  const eligible = !finalSale && (elapsedDays == null || elapsedDays <= effWindow);
+  // With no purchase date and no elapsed days there is nothing to compare against the window,
+  // so eligibility is unknown. Saying yes here would be a guess dressed as an answer.
+  const eligible = !finalSale && elapsedDays != null && elapsedDays <= effWindow;
   const who = retailer ? `${retailer.name}'s` : statedWindow ? 'the stated' : 'a typical';
   const windowPhrase = `${who} ${effWindow}-day return window${retailer ? ` (counted from ${retailer.from})` : ''}`;
   let answer;
   if (finalSale) answer = 'No. The item falls under a final-sale or non-returnable clause, so it cannot be returned for a refund.';
-  else if (elapsedDays == null) answer = `Likely yes, if you are still within ${windowPhrase}; the elapsed days since ${retailer?.from || 'purchase or delivery'} were not stated, so confirm the date.`;
+  else if (elapsedDays == null) answer = `Cannot confirm. The elapsed days since ${retailer?.from || 'purchase or delivery'} were not stated, so eligibility against ${windowPhrase} cannot be determined; supply the purchase date or the days elapsed.`;
   else if (eligible) answer = `Yes. ${elapsedDays} days since ${basis} is within ${windowPhrase}, so you can still return it (${effWindow - elapsedDays} day${effWindow - elapsedDays === 1 ? '' : 's'} left).`;
   else answer = `No. ${elapsedDays} days have passed since ${basis}, which is past ${windowPhrase} by ${elapsedDays - effWindow} day${elapsedDays - effWindow === 1 ? '' : 's'}, so a standard return is no longer accepted.`;
   const notes = [];
   if (retailer) notes.push(`${retailer.name} policy: ${retailer.rule}.`);
   if (retailer?.fee && (opened || asksFee)) notes.push(`${retailer.fee}${eligible ? '' : ', which would have applied to an opened, non-defective return inside the window'}.`);
   else if (!retailer && (opened || asksFee)) notes.push('Opened items often carry a restocking fee (commonly 15-20%) depending on the retailer; check its written policy.');
-  if (!eligible && defective) notes.push('Because the device is faulty, a warranty claim (repair or replacement) may still be possible outside the return window.');
-  else if (!eligible) notes.push(retailer ? `Contact ${retailer.name} support to ask about warranty options.` : 'Ask the retailer whether an exception or warranty claim applies.');
+  if (eligible === false && defective) notes.push('Because the device is faulty, a warranty claim (repair or replacement) may still be possible outside the return window.');
+  else if (eligible === false) notes.push(retailer ? `Contact ${retailer.name} support to ask about warranty options.` : 'Ask the retailer whether an exception or warranty claim applies.');
   if (!retailer && !statedWindow && !finalSale) notes.push(`The retailer's exact policy was not identified, so the common ${windowDays}-day window was assumed.`);
   if (retailer) notes.push(`Source: ${retailer.source}.`);
   const summary = `${answer} ${notes.join(' ')}`.trim();
-  const verdict = finalSale ? 'Not eligible' : elapsedDays == null ? 'Likely eligible' : eligible ? ((opened && retailer?.feePct) ? `Eligible with ${retailer.feePct}% restocking fee` : 'Eligible') : 'Not eligible';
-  return okResp('RETURN_POLICY_VERIFY_GENERAL', summary, { verdict, eligible, window_days: effWindow, elapsed_days: elapsedDays, elapsed_from: basis, restocking_fee_pct: retailer?.feePct ?? null, retailer: retailer?.name || null, final_sale_excluded: finalSale, source: retailer?.source || null, confidence: retailer ? 0.9 : 0.7 });
+  const verdict = finalSale ? 'Not eligible'
+    : elapsedDays == null ? 'insufficient_return_detail'
+      : eligible ? ((opened && retailer?.feePct) ? `Eligible with ${retailer.feePct}% restocking fee` : 'Eligible') : 'Not eligible';
+  return okResp('RETURN_POLICY_VERIFY_GENERAL', summary, { verdict, eligible: elapsedDays == null ? null : eligible, window_days: effWindow, elapsed_days: elapsedDays, elapsed_from: basis, restocking_fee_pct: retailer?.feePct ?? null, retailer: retailer?.name || null, final_sale_excluded: finalSale, source: retailer?.source || null, confidence: elapsedDays == null ? 0.3 : retailer ? 0.9 : 0.7 });
 }
 
 // 23. DELIVERY_WINDOW_VERIFY_GENERAL

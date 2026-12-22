@@ -1,0 +1,41 @@
+version: "1"
+kind: miner
+slug: praman-payment-method-verify
+protocol: generic
+name: "Praman Payment Method Verify"
+description: "Validates a card BIN, ABA routing number or IBAN and separates what is confirmed from what is only well formed. A BIN outside every card scheme range is reported as not recognised, not Confirmed."
+base_url: https://praman-desk-live.vercel.app
+
+auth:
+  type: none
+
+endpoints:
+  - path: /api/miner/payment-method-verify
+    external_path: /api/miner/payment-method-verify
+    method: GET
+    intents:
+      - PAYMENT_METHOD_VERIFY_GENERAL
+    description: "Validates a card BIN, ABA routing number or IBAN and separates what is confirmed from what is only well formed. A BIN outside every card scheme range is reported as not recognised, not Confirmed."
+    params:
+      query:
+        optional:
+          - name: bin
+            type: string
+            intents: [PAYMENT_METHOD_VERIFY_GENERAL]
+            description: "First six to eight digits of a card number."
+          - name: routing_number
+            type: string
+            intents: [PAYMENT_METHOD_VERIFY_GENERAL]
+            description: "Nine-digit US ABA routing number."
+          - name: iban
+            type: string
+            intents: [PAYMENT_METHOD_VERIFY_GENERAL]
+            description: "International bank account number."
+
+semantics:
+  signal_mapping:
+    confidence_field: confidence
+    label_field: verdict
+    reason_field: summary
+  supported_intents:
+    - PAYMENT_METHOD_VERIFY_GENERAL

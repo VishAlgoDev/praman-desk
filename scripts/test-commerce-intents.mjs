@@ -44,6 +44,6 @@ const expired = await verifyReturnPolicy({ query: 'Bought on 2026-01-01, returni
 ok(/expired|outside|not eligible/i.test(`${expired.verdict} ${expired.summary}`), `a late return is not eligible (${expired.verdict})`);
 
 const missing = await verifyReturnPolicy({ query: 'Can I return it?' });
-ok(/likely/i.test(missing.verdict) && /not stated|confirm the date/i.test(missing.summary), 'a question with no dates is answered with the uncertainty named, not a bare yes');
+ok(missing.verdict === 'insufficient_return_detail' && missing.eligible === null && /not stated/i.test(missing.summary), 'a question with no dates abstains with the uncertainty named, not a yes');
 
 console.log(`\n${pass}/${pass} commerce intent assertions passed`);

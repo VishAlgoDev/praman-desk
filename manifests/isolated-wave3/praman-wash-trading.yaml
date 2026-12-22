@@ -1,0 +1,33 @@
+version: "1"
+kind: miner
+slug: praman-wash-trading
+protocol: generic
+name: "Praman Wash Trading Detection"
+description: "Measures wash-trading signals for a pair from live DEX pool volume, liquidity and transfer patterns, and reports the metrics it used. A subject it cannot resolve returns inconclusive with low confidence."
+base_url: https://praman-desk-live.vercel.app
+
+auth:
+  type: none
+
+endpoints:
+  - path: /api/miner/wash-trading
+    external_path: /api/miner/wash-trading
+    method: GET
+    intents:
+      - WASH_TRADING_DETECTION_GENERAL
+    description: "Measures wash-trading signals for a pair from live DEX pool volume, liquidity and transfer patterns, and reports the metrics it used. A subject it cannot resolve returns inconclusive with low confidence."
+    params:
+      query:
+        optional:
+          - name: subject
+            type: string
+            intents: [WASH_TRADING_DETECTION_GENERAL]
+            description: "Pair or token, for example BTC/USDT."
+
+semantics:
+  signal_mapping:
+    confidence_field: confidence
+    label_field: verdict
+    reason_field: summary
+  supported_intents:
+    - WASH_TRADING_DETECTION_GENERAL

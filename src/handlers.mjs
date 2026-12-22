@@ -11582,7 +11582,9 @@ export async function handleApiRequest(req, res) {
         const trialAnswer = await answerClinicalTrialQuestion(merged).catch(() => null);
         if (trialAnswer) return sendJson(res, 200, trialAnswer);
         const out = await executeResearchQuery(merged);
-        return sendJson(res, 200, out);
+        // The helper returns several shapes and none of them names the intent, so the route
+        // stamps it: an answer the platform cannot attribute cannot be scored.
+        return sendJson(res, 200, { ...out, intent: 'RESEARCH_QUERY_GENERAL' });
       }
 
       // 15. GET / POST /api/miner/arbitrate (MULTI_MINER_DISCREPANCY_ARBITRATION)
@@ -11715,8 +11717,27 @@ export async function handleApiRequest(req, res) {
       }
 
       // 32. FX_NOW_CAD / FX_NOW_EUR / FX_NOW_SEK
+      // This endpoint declares exactly three intents. A rate for any other pair would be
+      // published under an intent the manifest never claimed, so it abstains and points at
+      // the general converter instead.
       if (pathname === '/api/miner/fx-now' || pathname === '/api/fx-now') {
         const out = await lookupFxNow(merged);
+        const declared = ['FX_NOW_EUR', 'FX_NOW_CAD', 'FX_NOW_SEK'];
+        if (out && out.ok && out.intent && !declared.includes(out.intent)) {
+          const reason = `This endpoint declares ${declared.join(', ')} only; ${out.from}/${out.to} is outside that set. Use /api/miner/currency-exchange for an arbitrary pair.`;
+          return sendJson(res, 200, {
+            ok: false,
+            status: 'error',
+            verdict: 'unsupported_currency',
+            confidence: 0,
+            requested_pair: `${out.from}/${out.to}`,
+            supported_intents: declared,
+            reason,
+            summary: reason,
+            answer: reason,
+            as_of: new Date().toISOString()
+          });
+        }
         return sendJson(res, 200, out);
       }
 

@@ -1,0 +1,33 @@
+version: "1"
+kind: miner
+slug: praman-vendor-verify
+protocol: generic
+name: "Praman Vendor Verify"
+description: "Resolves a vendor name to a registered entity and marks it Verified only when a public registry supports the match. An unmatched name returns Needs review with low confidence."
+base_url: https://praman-desk-live.vercel.app
+
+auth:
+  type: none
+
+endpoints:
+  - path: /api/miner/vendor-verify
+    external_path: /api/miner/vendor-verify
+    method: GET
+    intents:
+      - VENDOR_VERIFY_GENERAL
+    description: "Resolves a vendor name to a registered entity and marks it Verified only when a public registry supports the match. An unmatched name returns Needs review with low confidence."
+    params:
+      query:
+        optional:
+          - name: vendor
+            type: string
+            intents: [VENDOR_VERIFY_GENERAL]
+            description: "Legal vendor or company name."
+
+semantics:
+  signal_mapping:
+    confidence_field: confidence
+    label_field: verdict
+    reason_field: summary
+  supported_intents:
+    - VENDOR_VERIFY_GENERAL

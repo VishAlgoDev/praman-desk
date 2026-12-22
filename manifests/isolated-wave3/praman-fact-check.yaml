@@ -1,0 +1,33 @@
+version: "1"
+kind: miner
+slug: praman-fact-check
+protocol: generic
+name: "Praman Fact Check"
+description: "Checks a claim against Wikipedia evidence and returns SUPPORTED, REFUTED or UNVERIFIED with the sentence it relied on. A claim the evidence merely repeats while calling it a belief is refuted, not supported."
+base_url: https://praman-desk-live.vercel.app
+
+auth:
+  type: none
+
+endpoints:
+  - path: /api/miner/fact-check
+    external_path: /api/miner/fact-check
+    method: GET
+    intents:
+      - FACT_CHECK_GENERAL
+    description: "Checks a claim against Wikipedia evidence and returns SUPPORTED, REFUTED or UNVERIFIED with the sentence it relied on. A claim the evidence merely repeats while calling it a belief is refuted, not supported."
+    params:
+      query:
+        optional:
+          - name: claim
+            type: string
+            intents: [FACT_CHECK_GENERAL]
+            description: "The claim to check, stated as a sentence."
+
+semantics:
+  signal_mapping:
+    confidence_field: confidence
+    label_field: verdict
+    reason_field: summary
+  supported_intents:
+    - FACT_CHECK_GENERAL

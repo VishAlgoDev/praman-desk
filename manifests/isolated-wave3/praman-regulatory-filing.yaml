@@ -1,0 +1,33 @@
+version: "1"
+kind: miner
+slug: praman-regulatory-filing
+protocol: generic
+name: "Praman Regulatory Filing Monitor"
+description: "Reports whether an entity is an active filer and lists recent filings from the public regulator feed. An entity with no filings returns not_found rather than an assumed status."
+base_url: https://praman-desk-live.vercel.app
+
+auth:
+  type: none
+
+endpoints:
+  - path: /api/miner/regulatory-filing
+    external_path: /api/miner/regulatory-filing
+    method: GET
+    intents:
+      - REGULATORY_FILING_MONITOR_GENERAL
+    description: "Reports whether an entity is an active filer and lists recent filings from the public regulator feed. An entity with no filings returns not_found rather than an assumed status."
+    params:
+      query:
+        optional:
+          - name: entity
+            type: string
+            intents: [REGULATORY_FILING_MONITOR_GENERAL]
+            description: "Entity or ticker to look up, for example NAB or Apple Inc."
+
+semantics:
+  signal_mapping:
+    confidence_field: confidence
+    label_field: verdict
+    reason_field: summary
+  supported_intents:
+    - REGULATORY_FILING_MONITOR_GENERAL

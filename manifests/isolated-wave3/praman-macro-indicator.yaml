@@ -1,0 +1,37 @@
+version: "1"
+kind: miner
+slug: praman-macro-indicator
+protocol: generic
+name: "Praman Macro Indicator"
+description: "Returns one macroeconomic series for a country from the World Bank or FRED, with the series id and observation date. An indicator that maps to no series is rejected rather than answered with GDP."
+base_url: https://praman-desk-live.vercel.app
+
+auth:
+  type: none
+
+endpoints:
+  - path: /api/miner/macro-indicator
+    external_path: /api/miner/macro-indicator
+    method: GET
+    intents:
+      - MACRO_ECONOMIC_INDICATOR_GENERAL
+    description: "Returns one macroeconomic series for a country from the World Bank or FRED, with the series id and observation date. An indicator that maps to no series is rejected rather than answered with GDP."
+    params:
+      query:
+        optional:
+          - name: country
+            type: string
+            intents: [MACRO_ECONOMIC_INDICATOR_GENERAL]
+            description: "ISO country code, for example US or AU."
+          - name: indicator
+            type: string
+            intents: [MACRO_ECONOMIC_INDICATOR_GENERAL]
+            description: "Series alias such as CPI, UNRATE or GDP, or a World Bank code such as NY.GDP.MKTP.CD."
+
+semantics:
+  signal_mapping:
+    confidence_field: confidence
+    label_field: verdict
+    reason_field: summary
+  supported_intents:
+    - MACRO_ECONOMIC_INDICATOR_GENERAL

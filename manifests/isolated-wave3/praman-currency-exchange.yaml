@@ -1,0 +1,41 @@
+version: "1"
+kind: miner
+slug: praman-currency-exchange
+protocol: generic
+name: "Praman Currency Exchange"
+description: "Converts an amount between two currencies at the live mid-market rate and reports the rate date and source. An unsupported pair returns ok false with verdict error rather than an approximate number."
+base_url: https://praman-desk-live.vercel.app
+
+auth:
+  type: none
+
+endpoints:
+  - path: /api/miner/currency-exchange
+    external_path: /api/miner/currency-exchange
+    method: GET
+    intents:
+      - CURRENCY_EXCHANGE_CONVERT
+    description: "Converts an amount between two currencies at the live mid-market rate and reports the rate date and source. An unsupported pair returns ok false with verdict error rather than an approximate number."
+    params:
+      query:
+        optional:
+          - name: from_currency
+            type: string
+            intents: [CURRENCY_EXCHANGE_CONVERT]
+            description: "Source ISO 4217 currency code, for example USD."
+          - name: to_currency
+            type: string
+            intents: [CURRENCY_EXCHANGE_CONVERT]
+            description: "Target ISO 4217 currency code, for example AUD."
+          - name: amount
+            type: string
+            intents: [CURRENCY_EXCHANGE_CONVERT]
+            description: "Amount to convert; defaults to 1."
+
+semantics:
+  signal_mapping:
+    confidence_field: confidence
+    label_field: verdict
+    reason_field: summary
+  supported_intents:
+    - CURRENCY_EXCHANGE_CONVERT
