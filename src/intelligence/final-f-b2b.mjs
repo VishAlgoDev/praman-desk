@@ -243,6 +243,9 @@ export async function enrichB2BDirect(params = {}, baseFn = null) {
     domain,
     company_name: name,
     description: desc,
+    // Scored field names first; `legal_entity` and the Wikidata country keep their old meaning.
+    legal_name: legalName,
+    country: countryWd || (gl?.jurisdiction && /^[A-Za-z]{2}$/.test(gl.jurisdiction) ? gl.jurisdiction.toUpperCase() : null) || base?.country || null,
     legal_entity: legalName,
     lei: gl?.lei || lei || (baseEntityMatchesTarget ? base?.lei : null) || null,
     business_id: gl?.business_id || null,
@@ -251,7 +254,7 @@ export async function enrichB2BDirect(params = {}, baseFn = null) {
     legal_address: gl?.legal_address || null,
     hq_address: gl?.hq_address || base?.hq_address || null,
     headquarters: hqWd || null,
-    country: countryWd || null,
+    country_wikidata: countryWd || null,
     industry,
     founded: inc,
     employees: emp,

@@ -256,6 +256,25 @@ export async function resolvePools(subject) {
   if (chain) {
     // The caller named a chain: never answer about a same-ticker token elsewhere.
     matches = matches.filter(p => p.chainId === chain);
+    if (!matches.length) {
+      // DexScreener's search returns 30 pairs and can omit the named pool while listing the same
+      // token in another one: WETH/USDC on Base is missing while cbBTC/WETH on Base is not, so a
+      // liquid pair answered inconclusive. Take the address the sample did give for this chain and
+      // ask for every pool of that token directly.
+      const wanted = [base, quote].filter(Boolean);
+      for (const leg of wanted) {
+        const anchor = dedup.find(p => p.chainId === chain && (sym(p.baseToken) === leg || sym(p.quoteToken) === leg));
+        const anchorAddress = anchor ? (sym(anchor.baseToken) === leg ? anchor.baseToken?.address : anchor.quoteToken?.address) : null;
+        if (!anchorAddress) continue;
+        const all = pairsOf(await getJson(`https://api.dexscreener.com/token-pairs/v1/${chain}/${anchorAddress}`));
+        const onChain = all.filter(p => p.chainId === chain && wanted.every(w => [sym(p.baseToken), sym(p.quoteToken)].includes(w)));
+        if (onChain.length) {
+          matches = onChain;
+          mode = quote ? 'pair' : 'token';
+          break;
+        }
+      }
+    }
   } else if (['WETH', 'WBTC', 'ETH', 'CBBTC'].includes(base)) {
     const evm = matches.filter(p => EVM_CHAINS.has(p.chainId));
     if (evm.length) matches = evm;
@@ -448,7 +467,7 @@ export async function detectWashTrading(params = {}) {
   if (!layers.length) {
     const what = subject.address || subject.base || text.slice(0, 80);
     return {
-      ok: true, intent: INTENT, subject: what, verdict: 'inconclusive', wash_trading_detected: false, risk_score: 0, wash_volume_pct: 0,
+      ok: true, intent: INTENT, subject: what, verdict: 'inconclusive', wash_trading_detected: false, risk_score: 0, wash_volume_pct: null,
       confidence: 0.2, signals: ['NO_RESOLVABLE_TOKEN_POOL_OR_TRANSFERS'],
       summary: `INCONCLUSIVE: could not resolve "${what}" to a live DEX pool or token contract, and the question describes no transfers or pool metrics to evaluate. No verdict is given without evidence.`,
       as_of: asOf
@@ -507,7 +526,7 @@ export async function detectWashTrading(params = {}) {
     wash_trading_detected: detected,
     is_wash_trading: detected,
     risk_score: riskScore,
-    wash_volume_pct: riskScore,
+    wash_volume_pct: makerLedger ? makerLedger.artificial_share_pct : null,
     confidence,
     volume_24h_usd: telemetry?.metrics.volume_24h_usd ?? stated.volume_24h_usd ?? null,
     liquidity_usd: telemetry?.metrics.liquidity_usd ?? stated.liquidity_usd ?? null,

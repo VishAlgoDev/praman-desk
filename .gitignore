@@ -22,27 +22,14 @@ public/audit_frame_*.png
 public/clean_frame_*.png
 public/demo.mp4
 public/narration.mp3
-# Ad-hoc scratch tests stay local, but the suites npm test runs must ship.
-scripts/test*
-!scripts/test-endpoints-local.mjs
-!scripts/test-erp-po.mjs
-!scripts/test-inventory-ops.mjs
-!scripts/test-carrier-edi.mjs
-!scripts/test-entity-extraction.mjs
-!scripts/test-macro-indicator-series.mjs
-!scripts/test-fact-and-ship.mjs
-!scripts/test-regulatory-filing-parser.mjs
-!scripts/test-caiso-timeout.mjs
-!scripts/test-keyword-spine.mjs
-!scripts/test-commerce-intents.mjs
-!scripts/test-epoch111-fixes.mjs
-!scripts/test-evaluator-datasets.mjs
-!scripts/test-keepalive-probe.mjs
-!scripts/test-invoice-doc-regressions.mjs
-!scripts/test-ssl-sla-verdicts.mjs
-!scripts/test-cascade-engine.mjs
-!scripts/test-wave3-honesty.mjs
-!scripts/test-scoring-and-deploy.py
+# Scratch tests stay local, but a suite `npm test` runs must ship. Naming the scratch
+# shapes instead of ignoring scripts/test* and re-allowing each suite one by one: that
+# allowlist silently rotted twice (test-regulatory-filing-parser.mjs, then
+# test-macro-indicator-series.mjs) and the only symptom was a missing module in CI.
+scripts/test-scratch*
+scripts/tmp-*
+scripts/scratch-*
+scripts/debug-*
 !scripts/score-evaluator-lora.py
 !scripts/deploy-hf-space-bridge.py
 !notebooks/**
@@ -51,7 +38,6 @@ scripts/test*
 !scripts/check-adapter-metrics.mjs
 !scripts/keepalive-hf-space.mjs
 !scripts/capture-mcp-evidence.mjs
-!scripts/test-mcp-evidence-honesty.mjs
 !scripts/lib/part2-pools.mjs
 !scripts/lib/hf_batch_tokenize.py
 !eval-data/part2/**

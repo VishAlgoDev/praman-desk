@@ -985,7 +985,9 @@ endpoints:
       Detects synthetic DEX volume churn and symmetric wash flow using DexScreener
       pool telemetry (24h volume, buy/sell txn balance, volume-to-TVL turnover) with
       GeckoTerminal pool search fallback. Returns structured verdict, wash_trading_detected,
-      risk_score, wash_volume_pct, metrics, and evidence URLs.
+      risk_score, wash_volume_pct, metrics, and evidence URLs. wash_volume_pct is the measured
+      artificial volume share and is null when the caller stated no maker ledger; risk_score is
+      the composite 0-100 score.
     params:
       query:
         optional:
