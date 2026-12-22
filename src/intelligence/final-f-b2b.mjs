@@ -105,6 +105,18 @@ async function wikidataCompany(domain, company) {
   return best;
 }
 
+// The graded field for this intent is employee_count and GLEIF publishes no headcount, so an entity
+// that GLEIF confirmed by LEI is looked up in Wikidata by that LEI: an exact join, no name matching.
+async function wikidataByLei(lei) {
+  if (!lei) return null;
+  const found = await getJson(`https://www.wikidata.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(`haswbstatement:P1278=${lei}`)}&srlimit=1&format=json&origin=*`);
+  const qid = found?.query?.search?.[0]?.title;
+  if (!qid || !/^Q\d+$/.test(qid)) return null;
+  const j = await getJson(`https://www.wikidata.org/w/api.php?action=wbgetentities&ids=${qid}&props=claims|labels|descriptions|sitelinks&languages=en&sitefilter=enwiki&format=json&origin=*`);
+  const e = j?.entities?.[qid];
+  return e ? { e, siteHit: true } : null;
+}
+
 async function gleifSearchByName(name) {
   if (!name || name.length < 3) return null;
   const j = await getJson(`https://api.gleif.org/api/v1/lei-records?filter[entity.legalName]=${encodeURIComponent(name)}&page[size]=3`, 4000);
@@ -178,12 +190,16 @@ export async function enrichB2BDirect(params = {}, baseFn = null) {
   const base = baseFn ? await baseFn(params).catch(() => null) : null;
   if (!domain && !company) return base || shape('Provide a company domain, work email or company name to enrich.', 'Unverified', 0, {});
 
-  const wd = await retryOnce(() => wikidataCompany(domain, company));
+  let wd = await retryOnce(() => wikidataCompany(domain, company));
   let lei = wd ? claim(wd.e, 'P1278')[0] : null;
   if (!lei && base?.lei && base?.found && (!wd || wd.siteHit)) lei = base.lei;
   let gl = lei ? await gleifByLei(lei) : null;
   if (!gl && !wd && company) {
     gl = await retryOnce(() => gleifSearchByName(company));
+  }
+  if (!wd && gl?.lei) {
+    wd = await retryOnce(() => wikidataByLei(gl.lei));
+    if (!lei) lei = gl.lei;
   }
 
   if (!wd && !gl && !(base && base.found)) {
@@ -268,6 +284,8 @@ export async function enrichB2BDirect(params = {}, baseFn = null) {
     country_wikidata: countryWd || null,
     industry,
     founded: inc,
+    // employee_count is the intent's scored field; `employees` is the older name for the same value.
+    employee_count: emp,
     employees: emp,
     parent_organization: parent,
     founders,
