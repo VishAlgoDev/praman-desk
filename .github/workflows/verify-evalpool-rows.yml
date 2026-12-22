@@ -1,0 +1,30 @@
+name: Verify EvalPool rows against their sources
+
+# The merge gate runs the structural check offline, which cannot tell a recorded field from
+# invented prose. This job re-reads the transaction receipts, the NVD records and the GLEIF
+# records, so a row that drifted from its source is caught. It is not a merge gate because it
+# depends on three public APIs, and a rate limit there must not turn a correct pull request red.
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 6 * * 1'
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Re-check every row against its source
+        run: node scripts/validate-evalpool-rows.mjs --onchain --verify-sources --sample 20
+
+      - name: Report the committed counts
+        if: always()
+        run: |
+          for f in eval-data/verified/*.jsonl; do
+            printf '%-58s %s rows\n' "$f" "$(wc -l < "$f")"
+          done

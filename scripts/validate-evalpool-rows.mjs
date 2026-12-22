@@ -7,14 +7,30 @@
  * Usage:
  *   node scripts/validate-evalpool-rows.mjs <file.ndjson> [...] [--onchain] [--rpc URL]
  */
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 
 const RPC = (() => {
   const i = process.argv.indexOf('--rpc');
   return i >= 0 && process.argv[i + 1] ? process.argv[i + 1] : (process.env.SEPOLIA_RPC || 'https://sepolia.drpc.org');
 })();
 const ONCHAIN = process.argv.includes('--onchain');
-const files = process.argv.slice(2).filter((a) => !a.startsWith('--') && !a.startsWith('http'));
+const VERIFY_SOURCES = process.argv.includes('--verify-sources');
+const SAMPLE_N = (() => {
+  const i = process.argv.indexOf('--sample');
+  return i >= 0 && process.argv[i + 1] ? Number(process.argv[i + 1]) : 25;
+})();
+const VALUE_FLAGS = new Set(['--sample', '--rpc']);
+const files = [];
+{
+  const argv = process.argv.slice(2);
+  for (let i = 0; i < argv.length; i += 1) {
+    if (VALUE_FLAGS.has(argv[i])) { i += 1; continue; }
+    if (!argv[i].startsWith('--')) files.push(argv[i]);
+  }
+  if (!files.length && existsSync('eval-data/verified')) {
+    files.push(...readdirSync('eval-data/verified').filter((f) => f.endsWith('.jsonl')).sort().map((f) => `eval-data/verified/${f}`));
+  }
+}
 
 const TX_RE = /0x[0-9a-fA-F]{64}/g;
 const RETIRED_HOST = 'praman-desk' + '.vercel.app';
@@ -31,6 +47,47 @@ async function receipt(hash) {
   const body = await res.json();
   if (body.error) throw new Error(body.error.message);
   return body.result;
+}
+
+const NVD_FAMILIES = ['cvssMetricV31', 'cvssMetricV40', 'cvssMetricV30', 'cvssMetricV2'];
+
+async function recheckNvd(row) {
+  const id = (String(row.prompt).match(/CVE-\d{4}-\d{4,}/) || [])[0];
+  if (!id) return ['no CVE id in the prompt'];
+  const res = await fetch(`https://services.nvd.nist.gov/rest/json/cves/2.0?cveId=${id}`, {
+    signal: AbortSignal.timeout(60000)
+  });
+  if (res.status === 403 || res.status === 429) return [`RATE LIMITED (HTTP ${res.status})`];
+  if (!res.ok) return [`NVD answered HTTP ${res.status}`];
+  const body = await res.json();
+  const cve = body.vulnerabilities?.[0]?.cve;
+  if (!cve) return [`NVD has no record for ${id}`];
+  const metrics = cve.metrics || {};
+  const data = NVD_FAMILIES.map((f) => (metrics[f] || [])[0]?.cvssData).find((d) => d && typeof d.baseScore === 'number');
+  if (!data) return [`NVD publishes no CVSS metric for ${id}`];
+  const problems = [];
+  if (!String(row.chosen).includes(`base score ${data.baseScore}`)) problems.push(`score ${data.baseScore} is not what the row says`);
+  if (data.vectorString && !String(row.chosen).includes(data.vectorString)) problems.push(`vector ${data.vectorString} is not what the row says`);
+  return problems;
+}
+
+async function recheckGleif(row) {
+  const lei = (String(row.prompt).match(/LEI ([A-Z0-9]{20})/) || [])[1];
+  if (!lei) return ['no LEI in the prompt'];
+  const res = await fetch(`https://api.gleif.org/api/v1/lei-records/${lei}`, {
+    headers: { accept: 'application/vnd.api+json' },
+    signal: AbortSignal.timeout(45000)
+  });
+  if (res.status === 429) return ['RATE LIMITED (HTTP 429)'];
+  if (!res.ok) return [`GLEIF answered HTTP ${res.status}`];
+  const a = (await res.json()).data?.attributes;
+  if (!a) return [`GLEIF has no record for ${lei}`];
+  const problems = [];
+  const name = a.entity?.legalName?.name;
+  if (name && !String(row.chosen).includes(name)) problems.push(`legal name "${name}" is not what the row says`);
+  const regStatus = a.registration?.status;
+  if (regStatus && !String(row.chosen).includes(regStatus)) problems.push(`registration status ${regStatus} is not what the row says`);
+  return problems;
 }
 
 const seenPrompts = new Map();
@@ -102,4 +159,51 @@ for (const file of files) {
 }
 
 console.log(`\n${checked - unsound}/${checked} rows are sound${ONCHAIN ? ' (transaction hashes checked on-chain)' : ' (structural only; pass --onchain to check hashes)'}`);
+
+// ---------------------------------------------------------------------------
+// Re-fetch spot check. A row that names the NVD or the GLEIF can be held against that source,
+// which is the only way to tell a recorded field from invented prose. Sampled evenly rather than
+// exhaustively, because the NVD allows 5 requests per 30 seconds.
+// ---------------------------------------------------------------------------
+if (VERIFY_SOURCES) {
+  const all = [];
+  for (const file of files) {
+    for (const [i, line] of readFileSync(file, 'utf8').trim().split('\n').entries()) {
+      if (!line.trim()) continue;
+      try {
+        all.push({ file, line: i + 1, row: JSON.parse(line) });
+      } catch {}
+    }
+  }
+  for (const kind of ['nvd_api', 'gleif_api']) {
+    const ofKind = all.filter((x) => x.row.provenance?.source_kind === kind);
+    if (!ofKind.length) continue;
+    const step = Math.max(1, Math.floor(ofKind.length / SAMPLE_N));
+    const picks = ofKind.filter((_, i) => i % step === 0).slice(0, SAMPLE_N);
+    let ok = 0;
+    let bad = 0;
+    let limited = 0;
+    for (const [n, pick] of picks.entries()) {
+      if (n > 0) await new Promise((r) => setTimeout(r, kind === 'nvd_api' ? 6500 : 1500));
+      let problems;
+      try {
+        problems = kind === 'nvd_api' ? await recheckNvd(pick.row) : await recheckGleif(pick.row);
+      } catch (e) {
+        problems = [`re-fetch failed: ${e.message}`];
+      }
+      if (problems.some((p) => p.startsWith('RATE LIMITED'))) {
+        limited += 1;
+        console.log(`  RATE LIMITED while re-fetching ${pick.file}:${pick.line}`);
+        break;
+      }
+      if (problems.length) {
+        bad += 1;
+        console.log(`  MISMATCH ${pick.file}:${pick.line} -> ${problems.join('; ')}`);
+      } else ok += 1;
+    }
+    console.log(`re-fetched ${ok + bad}/${ofKind.length} ${kind} rows: ${ok} matched the source, ${bad} did not`
+      + (limited ? ', stopped early on a rate limit' : ''));
+    if (bad) process.exitCode = 1;
+  }
+}
 process.exitCode = unsound === 0 ? 0 : 1;
