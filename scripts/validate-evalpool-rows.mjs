@@ -134,6 +134,46 @@ async function recheckDbnomics(row) {
   return problems;
 }
 
+async function recheckCrossref(row) {
+  const p = row.provenance || {};
+  const res = await fetch(p.source_url, {
+    headers: { accept: 'application/json' },
+    signal: AbortSignal.timeout(45000)
+  });
+  if (!res.ok) return [`Crossref answered HTTP ${res.status} for ${p.doi}`];
+  const message = (await res.json()).message || {};
+  const title = (message.title || []).map((t) => String(t).trim()).filter(Boolean)[0];
+  if (!title) return [`Crossref holds no title for ${p.doi}`];
+  const problems = [];
+  if (title !== p.title) problems.push(`title "${title}" is not the "${p.title}" the row records`);
+  if (!String(row.chosen).includes(title)) problems.push('the title does not appear in the chosen text');
+  const year = ((message.published || message.issued || {}).dateParts
+    || (message.published || message.issued || {})['date-parts'])?.[0]?.[0];
+  if (year && String(year) !== String(p.year)) problems.push(`year ${year} is not the ${p.year} the row records`);
+  return problems;
+}
+
+async function recheckOpenMeteo(row) {
+  const p = row.provenance || {};
+  const res = await fetch(p.source_url, { signal: AbortSignal.timeout(45000) });
+  if (!res.ok) return [`Open-Meteo answered HTTP ${res.status}`];
+  const body = await res.json();
+  const daily = body.daily || {};
+  const i = (daily.time || []).indexOf(p.date);
+  if (i < 0) return [`Open-Meteo has no reading for ${p.date}`];
+  const tMax = (daily.temperature_2m_max || [])[i];
+  const tMin = (daily.temperature_2m_min || [])[i];
+  if (tMax === null || tMax === undefined || tMin === null || tMin === undefined) {
+    return [`Open-Meteo reading for ${p.date} is null`];
+  }
+  const problems = [];
+  if (Number(tMax) !== Number(p.temperature_2m_max)) problems.push(`maximum ${tMax} is not the ${p.temperature_2m_max} the row records`);
+  if (Number(tMin) !== Number(p.temperature_2m_min)) problems.push(`minimum ${tMin} is not the ${p.temperature_2m_min} the row records`);
+  if (!String(row.chosen).includes(String(tMax))) problems.push(`maximum ${tMax} does not appear in the chosen text`);
+  if (!String(row.chosen).includes(String(tMin))) problems.push(`minimum ${tMin} does not appear in the chosen text`);
+  return problems;
+}
+
 let ofacCache = null;
 function recheckOfac(row) {
   const p = row.provenance || {};
@@ -245,6 +285,8 @@ if (VERIFY_SOURCES) {
     { kind: 'frankfurter_api', delay: 300 },
     { kind: 'worldbank_api', delay: 700 },
     { kind: 'dbnomics_wdi', delay: 400 },
+    { kind: 'crossref_api', delay: 250 },
+    { kind: 'openmeteo_archive', delay: 400 },
     // Local file, so every row is checked rather than a sample.
     { kind: 'ofac_snapshot', delay: 0, exhaustive: true }
   ];
@@ -265,6 +307,8 @@ if (VERIFY_SOURCES) {
           : kind === 'frankfurter_api' ? await recheckFrankfurter(pick.row)
           : kind === 'worldbank_api' ? await recheckWorldBank(pick.row)
           : kind === 'dbnomics_wdi' ? await recheckDbnomics(pick.row)
+          : kind === 'crossref_api' ? await recheckCrossref(pick.row)
+          : kind === 'openmeteo_archive' ? await recheckOpenMeteo(pick.row)
           : recheckOfac(pick.row);
       } catch (e) {
         problems = [`re-fetch failed: ${e.message}`];
