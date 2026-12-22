@@ -10,8 +10,8 @@ auth:
   type: none
 
 endpoints:
-  - path: /api/miner/research
-    external_path: /api/miner/research
+  - path: /api/miner/news-search
+    external_path: /api/miner/news-search
     method: GET
     intents:
       - NEWS_SEARCH_GENERAL
