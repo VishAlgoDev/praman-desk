@@ -29,6 +29,13 @@ All remediation work, newly discovered defects, regressions, security issues, pr
 
 ## Newly Discovered Issues Log (Appended During Execution)
 
+- **ND-67 (The Prose-V2 Routes Were Missing, and the Release They Point At Has No Assets)**:
+  - **Finding**: three prose-v2 deltas trained on `eval-data/part2-prose/` had no route on the evaluator Space. Adding them inside `INTENT_SPECS` would have collided with the seven v10 packages on filename and port, because a prose delta is the same family with different weights.
+  - **Change**: `PROSE_V2_SPECS` holds the three deltas beside `INTENT_SPECS`, each with its own package name and port (`18200`, `18201`, `18202`) against the v10 range (`18100`-`18106`), fetched into `PKG_DIR` by `fetch_prose_v2_packages()`, warmed in `boot_background()`, and routed by the existing `/{intent}` and `/{intent}/runnable` handlers. `/health` gains `prose_v2_warm_intents` and `prose_v2_errors`; `warm_intents` keeps its meaning. `INVOICE_LEDGER_RECONCILE_PROSE_V2` is excluded: unseen OOD accuracy regressed `0.733 -> 0.600`.
+  - **Blocker found**: the release `part2-prose-v1` exists with its results table in the notes but **its asset list is empty**. All four documented download URLs return `HTTP 404` (checked with a ranged GET, 2026-12-22), so the three routes answer `503` and report the reason in `prose_v2_errors` until the files are uploaded. `scripts/test_prose_v2_routes.py` asserts the route contract and prints a `WARN` per missing asset rather than a pass.
+  - **Change (paid receipts)**: `verify-submission.mjs` counted a `LIVE_TELEGRAPH_PAID` call paid through the escrow 402 scheme as "neither settled nor explained" and failed the run. Such a call is now explained when `mode` is `LIVE_TELEGRAPH_PAID`, `payment_proof` is `escrow_receipt_only`, `error` is null, `signal_hash` is 64 hex behind `0x`, and it claims neither `settled: true` nor a `tx_hash`. A call claiming settlement without a valid transaction hash now fails, where before a bare `settled: true` was trusted.
+  - **Evidence**: `11/11` route checks, `18/18` receipt checks, `python3 -m py_compile` clean, `node scripts/verify-submission.mjs --offline` 4 pass / 0 fail / 5 pending.
+
 - **ND-66 (The Devnode Came Back: Only Three Fields Are Scored, and ND-64 Named the Wrong Ones)**:
   - **Finding**: `https://devnode.telegraphprotocol.com` answered again on 2026-12-22 after the `502` window, so the published schemas could finally be read.
   - **`WASH_TRADING_DETECTION_GENERAL`**: `response.fields` is `subject` (off_chain), `verdict` (enum), **`wash_volume_pct` (number, `scored: true`, unit percent, range `[0, 100]`, 6 decimals)**, `signals` (off_chain), `summary` (off_chain). `risk_score` is not a declared field.
