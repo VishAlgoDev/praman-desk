@@ -29,8 +29,11 @@ const CASES = [
   { intent: 'WALLET_BALANCE_CHECK_GENERAL', field: 'balance', type: 'number', path: '/api/miner/wallet-balance?address=0x0000000000000000000000000000000000000000' },
   { intent: 'AIR_QUALITY_INDEX_GENERAL', field: 'aqi', type: 'number', path: '/api/miner/air-quality?location=Sydney' },
   { intent: 'AIR_QUALITY_INDEX_GENERAL', field: 'city', type: 'string', path: '/api/miner/air-quality?location=Sydney' },
-  { intent: 'B2B_IDENTITY_ENRICHMENT_GENERAL', field: 'legal_name', type: 'string', path: '/api/miner/b2b-identity?question=What%20is%20the%20B2B%20identity%20of%20Schaeffler%20AG%3F' },
-  { intent: 'B2B_IDENTITY_ENRICHMENT_GENERAL', field: 'country', type: 'string', path: '/api/miner/b2b-identity?question=What%20is%20the%20B2B%20identity%20of%20Schaeffler%20AG%3F' },
+  { intent: 'B2B_IDENTITY_ENRICHMENT_GENERAL', field: 'employee_count', type: 'number', path: '/api/miner/b2b-identity?domain=atlascopcogroup.com' },
+  { intent: 'B2B_IDENTITY_ENRICHMENT_GENERAL', field: 'legal_name', type: 'string', path: '/api/miner/b2b-identity?domain=atlascopcogroup.com' },
+  { intent: 'B2B_IDENTITY_ENRICHMENT_GENERAL', field: 'country', type: 'string', path: '/api/miner/b2b-identity?domain=atlascopcogroup.com' },
+  { intent: 'WASH_TRADING_DETECTION_GENERAL', field: 'wash_volume_pct', type: 'number', path: '/api/miner/wash-trading?subject=WETH%2FUSDC' },
+  { intent: 'WASH_TRADING_DETECTION_GENERAL', field: 'wash_volume_pct', type: 'number', path: '/api/miner/wash-trading?subject=WETH%2FUSDC&chain=base' },
   { intent: 'WASH_TRADING_DETECTION_GENERAL', field: 'risk_score', type: 'number', path: '/api/miner/wash-trading?subject=WETH%2FUSDC' },
   { intent: 'WASH_TRADING_DETECTION_GENERAL', field: 'wash_trading_detected', type: 'boolean', path: '/api/miner/wash-trading?subject=WETH%2FUSDC' }
 ];

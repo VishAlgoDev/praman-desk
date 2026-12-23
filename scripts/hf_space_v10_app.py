@@ -53,6 +53,29 @@ INTENT_SPECS = {
     "DOCUMENT_AUTHENTICITY": {"train": "v10_document_authenticity_train.jsonl", "val": "v10_document_authenticity_val.jsonl"},
 }
 
+# Part 2 prose-v2 deltas, served beside the seven v10 packages above without touching them: a
+# prose delta is different weights for a family that already exists, so it needs its own package
+# file, its own port and its own intent key, and no change to any v10 filename or hash.
+# INVOICE_LEDGER_RECONCILE is absent on purpose: its unseen OOD accuracy regressed 0.733 -> 0.600.
+PROSE_V2_RELEASE = "https://github.com/VishAlgoDev/praman-desk/releases/download/part2-prose-v1"
+PROSE_V2_SPECS = {
+    "DOCUMENT_AUTHENTICITY_PROSE_V2": {
+        "package": "DOCUMENT_AUTHENTICITY_PROSE_V2.safetensors",
+        "url": f"{PROSE_V2_RELEASE}/DOCUMENT_AUTHENTICITY.safetensors",
+        "family": "DOCUMENT_AUTHENTICITY",
+    },
+    "SANCTIONS_SCREENING_MATCH_PROSE_V2": {
+        "package": "SANCTIONS_SCREENING_MATCH_PROSE_V2.safetensors",
+        "url": f"{PROSE_V2_RELEASE}/SANCTIONS_SCREENING_MATCH.safetensors",
+        "family": "SANCTIONS_SCREENING_MATCH",
+    },
+    "CONTRACT_OBLIGATION_AUDIT_PROSE_V2": {
+        "package": "CONTRACT_OBLIGATION_AUDIT_PROSE_V2.safetensors",
+        "url": f"{PROSE_V2_RELEASE}/CONTRACT_OBLIGATION_AUDIT.safetensors",
+        "family": "CONTRACT_OBLIGATION_AUDIT",
+    },
+}
+
 STATE = {
     "prep_done": False,
     "ready": False,
@@ -63,6 +86,8 @@ STATE = {
     "adapters": {},
     "warm_intents": {},
     "ports": {},
+    "prose_v2_warm_intents": {},
+    "prose_v2_errors": {},
     "log": [],
 }
 _PROCS = {}
@@ -157,9 +182,93 @@ def ensure_setup():
         STATE["stage"] = "ready"
         log("Setup complete: ec915083 foundation + Go adapterbuild/adapterexec ready.")
 
+    # Outside the lock-protected block's early return, so a cached v10 setup still retries a
+    # prose package that was missing when the Space last booted.
+    fetch_prose_v2_packages()
+
+
+def fetch_prose_v2_packages():
+    """Download the prose-v2 deltas into PKG_DIR, recording why any of them is unavailable.
+
+    The release is the permanent home of these weights, so a missing asset is recorded rather
+    than raised: /health then names the intent and the HTTP status instead of the Space booting
+    with a route that cannot answer.
+    """
+    for ik, spec in PROSE_V2_SPECS.items():
+        dest = PKG_DIR / spec["package"]
+        if dest.exists() and dest.stat().st_size > 10000:
+            STATE["prose_v2_errors"].pop(ik, None)
+            continue
+        try:
+            r = httpx.get(spec["url"], follow_redirects=True, timeout=60.0)
+            if r.status_code == 200 and len(r.content) > 10000:
+                dest.write_bytes(r.content)
+                STATE["prose_v2_errors"].pop(ik, None)
+                log(f"Fetched {spec['package']} ({len(r.content)} bytes) from {spec['url']}")
+            else:
+                STATE["prose_v2_errors"][ik] = f"HTTP {r.status_code} for {spec['url']}"
+                log(f"PROSE_V2 unavailable {ik}: {STATE['prose_v2_errors'][ik]}")
+        except Exception as exc:
+            STATE["prose_v2_errors"][ik] = f"{type(exc).__name__}: {exc}"
+            log(f"PROSE_V2 unavailable {ik}: {STATE['prose_v2_errors'][ik]}")
+
+
+def _spawn_runner(intent_key: str, pkg_path: Path, port: int) -> int:
+    """Start adapterexec on `port` for `pkg_path` and wait until it answers below 500."""
+    env = go_env()
+    env["FOUNDATION_MODEL_PATH"] = str(FOUNDATION_DIR / "foundation.json")
+    env["FOUNDATION_MODEL_HASH"] = FOUNDATION_HASH
+    env["FOUNDATION_MODEL_VERSION"] = "minicheck-deberta-v3-large"
+    env["FOUNDATION_ENGINE_WASM_PATH"] = str(FOUNDATION_DIR / "foundation_engine.wasm")
+    env["FOUNDATION_ENGINE_WASM_HASH"] = ENGINE_HASH
+    proc = subprocess.Popen(
+        [str(BASELINE / "adapterexec"), "--package", str(pkg_path), "--listen", f"127.0.0.1:{port}"],
+        cwd=str(BASELINE), env=env,
+    )
+    _PROCS[intent_key] = proc
+    STATE["ports"][intent_key] = port
+    for _ in range(40):
+        try:
+            probe = httpx.post(
+                f"http://127.0.0.1:{port}/runnable",
+                json={"batch": [{"tokens": [1, 4118, 17526, 2]}]},
+                timeout=3.0,
+            )
+            if probe.status_code < 500:
+                return port
+        except Exception:
+            pass
+        time.sleep(0.5)
+    raise TimeoutError(f"adapterexec failed to bind {port} for {intent_key}")
+
+
+def ensure_prose_v2_runner(intent_key: str) -> int:
+    """Serve a prose-v2 delta on its own port, 18200 and up, apart from every v10 port."""
+    spec = PROSE_V2_SPECS[intent_key]
+    pkg_path = PKG_DIR / spec["package"]
+    if not pkg_path.exists():
+        raise FileNotFoundError(
+            STATE["prose_v2_errors"].get(intent_key) or f"Package missing for {intent_key}"
+        )
+    existing = STATE["ports"].get(intent_key)
+    if existing and _PROCS.get(intent_key) and _PROCS[intent_key].poll() is None:
+        return existing
+    port = 18200 + list(PROSE_V2_SPECS).index(intent_key)
+    port = _spawn_runner(intent_key, pkg_path, port)
+    STATE["prose_v2_warm_intents"][intent_key] = True
+    return port
+
+
+def _mark_cold(intent_key: str):
+    STATE["ports"].pop(intent_key, None)
+    STATE["warm_intents"].pop(intent_key, None)
+    STATE["prose_v2_warm_intents"].pop(intent_key, None)
+
 
 def ensure_runner(intent_key: str) -> int:
     intent_key = intent_key.upper().removesuffix("_V10")
+    if intent_key in PROSE_V2_SPECS:
+        return ensure_prose_v2_runner(intent_key)
     pkg_path = PKG_DIR / f"{intent_key}_v10.safetensors"
     if not pkg_path.exists():
         raise FileNotFoundError(f"Package missing for {intent_key}; train it first.")
@@ -300,6 +409,13 @@ def boot_background():
                     ensure_runner(ik)
                 except Exception as exc:
                     log(f"Warm skip {ik}: {exc}")
+        for ik, spec in PROSE_V2_SPECS.items():
+            if (PKG_DIR / spec["package"]).exists():
+                try:
+                    ensure_runner(ik)
+                except Exception as exc:
+                    STATE["prose_v2_errors"][ik] = str(exc)
+                    log(f"Warm skip {ik}: {exc}")
         STATE["ready"] = True
     except Exception as exc:
         STATE["stage"] = f"boot_error:{exc!r}"
@@ -313,6 +429,8 @@ async def ep_health():
             "stage": STATE["stage"],
             "foundation_hash": FOUNDATION_HASH,
             "warm_intents": STATE["warm_intents"],
+            "prose_v2_warm_intents": STATE["prose_v2_warm_intents"],
+            "prose_v2_errors": STATE["prose_v2_errors"],
             "adapters": list(STATE["adapters"].keys()),
         },
         status_code=200 if STATE["prep_done"] else 503,
@@ -334,7 +452,7 @@ async def ep_download(request: Request):
 
 async def ep_runnable(request: Request) -> Response:
     raw_intent = (request.path_params.get("intent") or "SANCTIONS_SCREENING_MATCH").upper().removesuffix("_V10")
-    if raw_intent not in INTENT_SPECS:
+    if raw_intent not in INTENT_SPECS and raw_intent not in PROSE_V2_SPECS:
         return JSONResponse({"error": f"Unknown intent {raw_intent}"}, status_code=404)
     body = await request.body()
     # The executor scores token ids, not text: a batch item carrying only "prompt" or
@@ -358,8 +476,7 @@ async def ep_runnable(request: Request) -> Response:
             # The runner died or restarted between the check and the call. Drop the stale
             # port, respawn once, and answer 503 rather than letting httpx surface as 500.
             log(f"upstream transport error for {raw_intent}: {exc!r}")
-            STATE["ports"].pop(raw_intent, None)
-            STATE["warm_intents"].pop(raw_intent, None)
+            _mark_cold(raw_intent)
             try:
                 port = await asyncio.to_thread(ensure_runner, raw_intent)
                 upstream = await client.post(f"http://127.0.0.1:{port}/runnable", content=body, headers={"Content-Type": "application/json"})

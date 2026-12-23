@@ -45,6 +45,8 @@ const AS_JSON = args.includes('--json');
 const LIVE = argOf('live', process.env.PRAMAN_LIVE_URL || 'https://praman-desk-live.vercel.app').replace(/\/$/, '');
 const SPACE = argOf('space', process.env.PRAMAN_EVAL_SPACE || 'https://karadakash1-praman-sanctions-evaluator.hf.space').replace(/\/$/, '');
 const TIMEOUT_MS = Number(argOf('timeout', process.env.PRAMAN_VERIFY_TIMEOUT_MS || 45000));
+// Overridable so the receipt rules can be tested against fixtures outside the repo.
+const RECEIPTS_DIR = path.resolve(ROOT, argOf('receipts-dir', 'evidence/mcp-paid'));
 
 const rows = [];
 function record(status, check, detail = '') {
@@ -206,21 +208,40 @@ function checkEvaluatorScripts() {
 }
 
 // --- 7. paid MCP receipts -------------------------------------------------------------------
-function checkPaidReceipts() {
-  const dir = path.join(ROOT, 'evidence', 'mcp-paid');
-  if (!fs.existsSync(dir)) return pending('paid MCP receipts', 'evidence/mcp-paid does not exist; run `node scripts/run-paid-mcp-session.mjs` to produce one');
-  const files = fs.readdirSync(dir).filter(f => f.endsWith('.json'));
-  if (!files.length) return pending('paid MCP receipts', 'evidence/mcp-paid holds no .json receipts yet');
-  const broken = [];
-  let dryRunOnly = true;
-  let totalCalls = 0;
-  let settledCalls = 0;
+const ESCROW_MODE = 'LIVE_TELEGRAPH_PAID';
+const ESCROW_PROOF = 'escrow_receipt_only';
+const TX_HASH = /^0x[0-9a-fA-F]{64}$/;
+
+// A call paid through the node's escrow 402 scheme is explained without a transaction hash.
+// The escrow receipt proves the node wrote an entry and the signal hash proves the miner
+// answered, but neither proves the payer was charged, so `settled` must stay false and no
+// tx_hash may be claimed. Anything short of that shape is still an unexplained call.
+export function isEscrowPaidCall(call) {
+  if (!call || typeof call !== 'object') return false;
+  return (
+    call.mode === ESCROW_MODE &&
+    call.payment_proof === ESCROW_PROOF &&
+    call.error === null &&
+    call.settled !== true &&
+    call.tx_hash == null &&
+    typeof call.signal_hash === 'string' &&
+    TX_HASH.test(call.signal_hash)
+  );
+}
+
+// Pure so the receipt rules can be exercised without writing evidence into the repo.
+export function classifyPaidReceipts(dir) {
+  const out = { problems: [], files: 0, totalCalls: 0, settledCalls: 0, escrowCalls: 0, dryRunOnly: true };
+  if (!fs.existsSync(dir)) return out;
+  const files = fs.readdirSync(dir).filter((f) => f.endsWith('.json'));
+  if (!files.length) return out;
+  out.files = files.length;
   for (const file of files) {
     let doc = null;
     try {
       doc = JSON.parse(fs.readFileSync(path.join(dir, file), 'utf8'));
     } catch {
-      broken.push(`${file}: not JSON`);
+      out.problems.push(`${file}: not JSON`);
       continue;
     }
     // run-paid-mcp-session.mjs writes { date, dry_run, spent_usd, calls: [{ miner_id, ... }] };
@@ -229,19 +250,34 @@ function checkPaidReceipts() {
     if (!doc.date) problems.push('no date');
     if (!Array.isArray(doc.calls) || !doc.calls.length) problems.push('no calls');
     const calls = Array.isArray(doc.calls) ? doc.calls : [];
-    const unnamed = calls.filter(c => !c || c.miner_id == null);
+    const unnamed = calls.filter((c) => !c || c.miner_id == null);
     if (unnamed.length) problems.push(`${unnamed.length} call(s) with no miner_id`);
-    const settled = calls.filter(c => c && c.settled === true);
-    const silentFailures = calls.filter(c => c && c.settled !== true && !c.dry_run && !c.skipped && !c.error);
+    const settled = calls.filter((c) => c && c.settled === true);
+    // A call that says it settled has to show the transaction that settled it.
+    const unprovenSettlement = settled.filter((c) => !TX_HASH.test(String(c.tx_hash || '')));
+    if (unprovenSettlement.length) problems.push(`${unprovenSettlement.length} call(s) claim settled with no transaction hash`);
+    const silentFailures = calls.filter(
+      (c) => c && c.settled !== true && !c.dry_run && !c.skipped && !c.error && !isEscrowPaidCall(c),
+    );
     if (silentFailures.length) problems.push(`${silentFailures.length} call(s) neither settled nor explained`);
-    if (doc.dry_run !== true) dryRunOnly = false;
-    totalCalls += calls.length;
-    settledCalls += settled.length;
-    if (problems.length) broken.push(`${file}: ${problems.join(', ')}`);
+    if (doc.dry_run !== true) out.dryRunOnly = false;
+    out.totalCalls += calls.length;
+    out.settledCalls += settled.filter((c) => TX_HASH.test(String(c.tx_hash || ''))).length;
+    out.escrowCalls += calls.filter((c) => isEscrowPaidCall(c)).length;
+    if (problems.length) out.problems.push(`${file}: ${problems.join(', ')}`);
   }
-  if (broken.length) return fail('paid MCP receipts', broken.slice(0, 3).join('; '));
-  if (dryRunOnly) return pending('paid MCP receipts', `${files.length} receipt(s) but all are dry runs, so no paid call is evidenced`);
-  return pass('paid MCP receipts', `${files.length} receipt(s), ${totalCalls} call(s), ${settledCalls} settled`);
+  return out;
+}
+
+function checkPaidReceipts() {
+  const dir = RECEIPTS_DIR;
+  if (!fs.existsSync(dir)) return pending('paid MCP receipts', `${path.relative(ROOT, dir) || dir} does not exist; run \`node scripts/run-paid-mcp-session.mjs\` to produce one`);
+  const r = classifyPaidReceipts(dir);
+  if (!r.files) return pending('paid MCP receipts', 'evidence/mcp-paid holds no .json receipts yet');
+  if (r.problems.length) return fail('paid MCP receipts', r.problems.slice(0, 3).join('; '));
+  if (r.dryRunOnly) return pending('paid MCP receipts', `${r.files} receipt(s) but all are dry runs, so no paid call is evidenced`);
+  const escrow = r.escrowCalls ? `, ${r.escrowCalls} escrow-paid by receipt (settled stays false, no tx_hash claimed)` : '';
+  return pass('paid MCP receipts', `${r.files} receipt(s), ${r.totalCalls} call(s), ${r.settledCalls} settled${escrow}`);
 }
 
 // --- 8. HF Space keepalive ------------------------------------------------------------------
@@ -278,7 +314,12 @@ async function main() {
   process.exit(count('FAIL') ? 1 : 0);
 }
 
-main().catch(e => {
-  console.error(`verify-submission crashed: ${e.stack || e}`);
-  process.exit(1);
-});
+// Importable: the receipt classifier above is a pure function the test suite exercises, so
+// main() only runs when this file is the entry point.
+const invokedDirectly = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (invokedDirectly) {
+  main().catch(e => {
+    console.error(`verify-submission crashed: ${e.stack || e}`);
+    process.exit(1);
+  });
+}
