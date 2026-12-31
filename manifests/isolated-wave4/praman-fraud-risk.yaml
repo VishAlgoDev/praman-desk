@@ -1,0 +1,102 @@
+version: "1"
+kind: miner
+slug: praman-fraud-risk
+protocol: generic
+name: "Praman Fraud Risk"
+description: "Scores a counterparty for fraud risk from sanctions screening, disposable-email and domain signals, and returns a risk level with the signals that fired."
+base_url: https://praman-desk-live.vercel.app
+
+auth:
+  type: none
+
+endpoints:
+  - path: /api/miner/fraud-risk
+    external_path: /api/miner/fraud-risk
+    method: GET
+    intents:
+      - FRAUD_RISK_GENERAL
+    description: "Returns a risk level, a risk score in 0..1 and the signals that fired for the named subject."
+    params:
+      query:
+        required:
+          - name: subject
+            type: string
+            intents: [FRAUD_RISK_GENERAL]
+            description: "Counterparty name, email or domain to score."
+        optional:
+          - name: question
+            type: string
+            intents: [FRAUD_RISK_GENERAL]
+            description: "Verbatim fraud question naming the subject."
+
+input_schema:
+  type: object
+  required: [subject]
+  properties:
+    subject:
+      type: string
+      description: "Counterparty name, email or domain."
+    question:
+      type: string
+      description: "Verbatim fraud question."
+
+output_schema:
+  type: object
+  properties:
+    ok:
+      type: boolean
+      description: "True when the route answered from a live source."
+    intent:
+      type: string
+      description: "Intent the answer is stamped with."
+    verdict:
+      type: string
+      description: "Decision label named by semantics.signal_mapping.label_field."
+    confidence:
+      type: number
+      description: "Confidence in 0..1; 0 is a fail-closed answer."
+    reason:
+      type: string
+      description: "Factual explanation naming the source read."
+    summary:
+      type: string
+      description: "One or two sentences summarising the answer."
+    risk_level:
+      type: string
+      description: "LOW, MEDIUM, HIGH or CRITICAL."
+    risk_score:
+      type: number
+      description: "Risk score in 0..1."
+    signals:
+      type: array
+      description: "Signals that fired."
+      items:
+        type: string
+    recommend_action:
+      type: string
+      description: "Suggested handling."
+
+intent_mapping:
+  FRAUD_RISK_GENERAL:
+    endpoint: /api/miner/fraud-risk
+    input:
+      subject:
+        from: subject
+        how: "Counterparty name, email or domain, verbatim."
+    output:
+      risk_level:
+        path: "risk_level"
+      risk_score:
+        path: "risk_score"
+      signals:
+        path: "signals"
+      summary:
+        path: "summary"
+
+semantics:
+  signal_mapping:
+    confidence_field: confidence
+    label_field: verdict
+    reason_field: reason
+  supported_intents:
+    - FRAUD_RISK_GENERAL

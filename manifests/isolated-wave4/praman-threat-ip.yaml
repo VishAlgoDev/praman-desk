@@ -1,0 +1,97 @@
+version: "1"
+kind: miner
+slug: praman-threat-ip
+protocol: generic
+name: "Praman Threat IP"
+description: "Reputation for an IP address from the FeodoTracker C2 blocklist plus Tor, proxy and datacenter checks, returning a verdict with the signals that matched."
+base_url: https://praman-desk-live.vercel.app
+
+auth:
+  type: none
+
+endpoints:
+  - path: /api/miner/threat-ip
+    external_path: /api/miner/threat-ip
+    method: GET
+    intents:
+      - THREAT_IP_REPUTATION_GENERAL
+    description: "Returns a reputation verdict for an IP address, with country, ASN and the signals that matched."
+    params:
+      query:
+        required:
+          - name: question
+            type: string
+            intents: [THREAT_IP_REPUTATION_GENERAL]
+            description: "Verbatim question naming the IP address."
+        optional:
+          - name: ip
+            type: string
+            intents: [THREAT_IP_REPUTATION_GENERAL]
+            description: "IP address to check."
+
+input_schema:
+  type: object
+  required: [question]
+  properties:
+    question:
+      type: string
+      description: "Verbatim question naming the IP address."
+    ip:
+      type: string
+      description: "IPv4 or IPv6 address."
+
+output_schema:
+  type: object
+  description: "This intent publishes no request or response block on the devnode, so the mapping declares only the endpoint and the question that fills it."
+  properties:
+    ok:
+      type: boolean
+      description: "True when the route answered from a live source."
+    intent:
+      type: string
+      description: "Intent the answer is stamped with."
+    verdict:
+      type: string
+      description: "Decision label named by semantics.signal_mapping.label_field."
+    confidence:
+      type: number
+      description: "Confidence in 0..1; 0 is a fail-closed answer."
+    reason:
+      type: string
+      description: "Factual explanation naming the source read."
+    summary:
+      type: string
+      description: "One or two sentences summarising the answer."
+    ip:
+      type: string
+      description: "Address that was checked."
+    malicious:
+      type: boolean
+      description: "True when a blocklist matched."
+    signals:
+      type: array
+      description: "Signals that matched."
+      items:
+        type: string
+    country:
+      type: string
+      description: "Country of the address."
+    asn:
+      type: string
+      description: "Autonomous system of the address."
+
+intent_mapping:
+  THREAT_IP_REPUTATION_GENERAL:
+    endpoint: /api/miner/threat-ip
+    input:
+      question:
+        from: question
+        how: "Verbatim question carrying the IP address."
+
+semantics:
+  signal_mapping:
+    confidence_field: confidence
+    label_field: verdict
+    reason_field: reason
+  supported_intents:
+    - THREAT_IP_REPUTATION_GENERAL

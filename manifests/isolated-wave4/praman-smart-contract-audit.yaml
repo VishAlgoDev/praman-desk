@@ -1,0 +1,98 @@
+version: "1"
+kind: miner
+slug: praman-smart-contract-audit
+protocol: generic
+name: "Praman Smart Contract Audit"
+description: "Fetches deployed bytecode for a contract address and reports static red flags such as missing access control, pre-0.8 arithmetic and selfdestruct."
+base_url: https://praman-desk-live.vercel.app
+
+auth:
+  type: none
+
+endpoints:
+  - path: /api/miner/smart-contract-audit
+    external_path: /api/miner/smart-contract-audit
+    method: GET
+    intents:
+      - SMART_CONTRACT_AUDIT_GENERAL
+    description: "Returns the audit verdict and findings for a contract address or supplied source, with the bytecode size that was read."
+    params:
+      query:
+        required:
+          - name: question
+            type: string
+            intents: [SMART_CONTRACT_AUDIT_GENERAL]
+            description: "Verbatim question naming the contract address and chain."
+        optional:
+          - name: address
+            type: string
+            intents: [SMART_CONTRACT_AUDIT_GENERAL]
+            description: "Contract address, 0x-prefixed."
+          - name: chain
+            type: string
+            intents: [SMART_CONTRACT_AUDIT_GENERAL]
+            description: "Chain name, default ethereum."
+
+input_schema:
+  type: object
+  required: [question]
+  properties:
+    question:
+      type: string
+      description: "Verbatim question naming the contract address and chain."
+    address:
+      type: string
+      description: "Contract address, 0x-prefixed."
+    chain:
+      type: string
+      description: "Chain name."
+
+output_schema:
+  type: object
+  description: "This intent publishes no request or response block on the devnode, so the mapping declares only the endpoint and the question that fills it."
+  properties:
+    ok:
+      type: boolean
+      description: "True when the route answered from a live source."
+    intent:
+      type: string
+      description: "Intent the answer is stamped with."
+    verdict:
+      type: string
+      description: "Decision label named by semantics.signal_mapping.label_field."
+    confidence:
+      type: number
+      description: "Confidence in 0..1; 0 is a fail-closed answer."
+    reason:
+      type: string
+      description: "Factual explanation naming the source read."
+    summary:
+      type: string
+      description: "One or two sentences summarising the answer."
+    address:
+      type: string
+      description: "Contract address audited."
+    bytecode_bytes:
+      type: number
+      description: "Deployed bytecode size."
+    findings:
+      type: array
+      description: "Red flags found."
+      items:
+        type: string
+
+intent_mapping:
+  SMART_CONTRACT_AUDIT_GENERAL:
+    endpoint: /api/miner/smart-contract-audit
+    input:
+      question:
+        from: question
+        how: "Verbatim question carrying the contract address and chain."
+
+semantics:
+  signal_mapping:
+    confidence_field: confidence
+    label_field: verdict
+    reason_field: reason
+  supported_intents:
+    - SMART_CONTRACT_AUDIT_GENERAL

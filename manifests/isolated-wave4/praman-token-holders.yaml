@@ -1,0 +1,105 @@
+version: "1"
+kind: miner
+slug: praman-token-holders
+protocol: generic
+name: "Praman Token Holders"
+description: "Returns the current holder count for an ERC-20 token from a public block explorer, with the contract address and chain it was read on."
+base_url: https://praman-desk-live.vercel.app
+
+auth:
+  type: none
+
+endpoints:
+  - path: /api/miner/token-holders
+    external_path: /api/miner/token-holders
+    method: GET
+    intents:
+      - TOKEN_HOLDER_COUNT_GENERAL
+    description: "Returns the holder count, token symbol and contract for a token on a named chain."
+    params:
+      query:
+        required:
+          - name: token
+            type: string
+            intents: [TOKEN_HOLDER_COUNT_GENERAL]
+            description: "Token symbol or contract address."
+          - name: chain
+            type: string
+            intents: [TOKEN_HOLDER_COUNT_GENERAL]
+            description: "Chain name, for example ethereum or base."
+
+input_schema:
+  type: object
+  required: [token, chain]
+  properties:
+    token:
+      type: string
+      description: "Token symbol or contract address."
+    chain:
+      type: string
+      description: "Chain name."
+
+output_schema:
+  type: object
+  properties:
+    ok:
+      type: boolean
+      description: "True when the route answered from a live source."
+    intent:
+      type: string
+      description: "Intent the answer is stamped with."
+    verdict:
+      type: string
+      description: "Decision label named by semantics.signal_mapping.label_field."
+    confidence:
+      type: number
+      description: "Confidence in 0..1; 0 is a fail-closed answer."
+    reason:
+      type: string
+      description: "Factual explanation naming the source read."
+    summary:
+      type: string
+      description: "One or two sentences summarising the answer."
+    token:
+      type: string
+      description: "Token contract address."
+    token_symbol:
+      type: string
+      description: "Token symbol."
+    chain:
+      type: string
+      description: "Chain read."
+    holders_count:
+      type: number
+      description: "Number of holding addresses."
+    source:
+      type: string
+      description: "Explorer the count came from."
+
+intent_mapping:
+  TOKEN_HOLDER_COUNT_GENERAL:
+    endpoint: /api/miner/token-holders
+    input:
+      token:
+        from: token
+        how: "Token symbol or contract address."
+      chain:
+        from: chain
+        how: "Chain name, lower case."
+    output:
+      token:
+        path: "token"
+      chain:
+        path: "chain"
+      holders_count:
+        path: "holders_count"
+      token_symbol:
+        path: "token_symbol"
+
+semantics:
+  signal_mapping:
+    confidence_field: confidence
+    label_field: verdict
+    reason_field: reason
+  supported_intents:
+    - TOKEN_HOLDER_COUNT_GENERAL

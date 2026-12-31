@@ -1,0 +1,104 @@
+version: "1"
+kind: miner
+slug: praman-fx-now-sek
+protocol: generic
+name: "Praman FX Now SEK"
+description: "Returns the current USD to SEK mid-market rate from the ECB reference feed, with the inverse rate and the date the rate was published."
+base_url: https://praman-desk-live.vercel.app
+
+auth:
+  type: none
+
+endpoints:
+  - path: /api/miner/fx-now
+    external_path: /api/miner/fx-now
+    method: GET
+    intents:
+      - FX_NOW_SEK
+    description: "Returns the USD to SEK mid-market rate and its inverse, as published for the latest reference date."
+    params:
+      query:
+        required:
+          - name: currency
+            type: string
+            intents: [FX_NOW_SEK]
+            description: "ISO 4217 quote currency; this route serves SEK."
+        optional:
+          - name: question
+            type: string
+            intents: [FX_NOW_SEK]
+            description: "Verbatim rate question."
+
+input_schema:
+  type: object
+  required: [currency]
+  properties:
+    currency:
+      type: string
+      description: "ISO 4217 quote currency, upper case."
+    question:
+      type: string
+      description: "Verbatim rate question."
+
+output_schema:
+  type: object
+  properties:
+    ok:
+      type: boolean
+      description: "True when the route answered from a live source."
+    intent:
+      type: string
+      description: "Intent the answer is stamped with."
+    verdict:
+      type: string
+      description: "Decision label named by semantics.signal_mapping.label_field."
+    confidence:
+      type: number
+      description: "Confidence in 0..1; 0 is a fail-closed answer."
+    reason:
+      type: string
+      description: "Factual explanation naming the source read."
+    summary:
+      type: string
+      description: "One or two sentences summarising the answer."
+    status:
+      type: string
+      description: "ok when the rate was read."
+    base:
+      type: string
+      description: "Base currency, USD."
+    quote:
+      type: string
+      description: "Quote currency, SEK."
+    rate:
+      type: number
+      description: "Units of the quote currency per one USD."
+    inverse_rate:
+      type: number
+      description: "Units of USD per one quote unit."
+    rate_date:
+      type: string
+      description: "Reference date of the rate."
+    source:
+      type: string
+      description: "Feed the rate came from."
+
+intent_mapping:
+  FX_NOW_SEK:
+    endpoint: /api/miner/fx-now
+    input:
+      currency:
+        from: const
+        value: SEK
+        how: "The intent fixes the quote currency as SEK."
+    output:
+      rate:
+        path: "rate"
+
+semantics:
+  signal_mapping:
+    confidence_field: confidence
+    label_field: verdict
+    reason_field: reason
+  supported_intents:
+    - FX_NOW_SEK

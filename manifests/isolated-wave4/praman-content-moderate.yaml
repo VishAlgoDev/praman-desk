@@ -1,0 +1,110 @@
+version: "1"
+kind: miner
+slug: praman-content-moderate
+protocol: generic
+name: "Praman Content Moderate"
+description: "Applies deterministic moderation rules to a passage and returns Safe or Flagged with the categories that fired, such as threat of violence or harassment."
+base_url: https://praman-desk-live.vercel.app
+
+auth:
+  type: none
+
+endpoints:
+  - path: /api/miner/content-moderate
+    external_path: /api/miner/content-moderate
+    method: GET
+    intents:
+      - CONTENT_MODERATION_GENERAL
+    description: "Returns a Safe or Flagged decision, the flagged boolean and the categories that fired."
+    params:
+      query:
+        required:
+          - name: text
+            type: string
+            intents: [CONTENT_MODERATION_GENERAL]
+            description: "Text to moderate."
+        optional:
+          - name: question
+            type: string
+            intents: [CONTENT_MODERATION_GENERAL]
+            description: "Verbatim moderation question."
+
+input_schema:
+  type: object
+  required: [text]
+  properties:
+    text:
+      type: string
+      description: "Text to moderate."
+    question:
+      type: string
+      description: "Verbatim moderation question."
+
+output_schema:
+  type: object
+  properties:
+    ok:
+      type: boolean
+      description: "True when the route answered from a live source."
+    intent:
+      type: string
+      description: "Intent the answer is stamped with."
+    verdict:
+      type: string
+      description: "Decision label named by semantics.signal_mapping.label_field."
+    confidence:
+      type: number
+      description: "Confidence in 0..1; 0 is a fail-closed answer."
+    reason:
+      type: string
+      description: "Factual explanation naming the source read."
+    summary:
+      type: string
+      description: "One or two sentences summarising the answer."
+    flagged:
+      type: boolean
+      description: "True when the text was flagged."
+    decision:
+      type: string
+      description: "Safe or Flagged."
+    categories:
+      type: array
+      description: "Categories that fired."
+      items:
+        type: string
+    flags:
+      type: array
+      description: "Rule codes that fired."
+      items:
+        type: string
+    category:
+      type: string
+      description: "Primary category."
+    source:
+      type: string
+      description: "Rule set that decided."
+
+intent_mapping:
+  CONTENT_MODERATION_GENERAL:
+    endpoint: /api/miner/content-moderate
+    input:
+      text:
+        from: text
+        how: "The text to moderate, verbatim."
+    output:
+      verdict:
+        path: "decision"
+      flagged:
+        path: "flagged"
+      categories:
+        path: "categories"
+      reason:
+        path: "reason"
+
+semantics:
+  signal_mapping:
+    confidence_field: confidence
+    label_field: verdict
+    reason_field: reason
+  supported_intents:
+    - CONTENT_MODERATION_GENERAL

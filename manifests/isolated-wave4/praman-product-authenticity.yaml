@@ -1,0 +1,120 @@
+version: "1"
+kind: miner
+slug: praman-product-authenticity
+protocol: generic
+name: "Praman Product Authenticity"
+description: "Checks a barcode with the GS1 mod-10 check digit and resolves it through Open Food Facts, Open Products Facts and UPCitemdb. States plainly that a barcode identifies a model, not a physical unit."
+base_url: https://praman-desk-live.vercel.app
+
+auth:
+  type: none
+
+endpoints:
+  - path: /api/miner/product-authenticity
+    external_path: /api/miner/product-authenticity
+    method: GET
+    intents:
+      - PRODUCT_AUTHENTICITY_GENERAL
+    description: "Validates a GTIN check digit, resolves the registered brand and product, and reports whether the brand named in the question matches the registration."
+    params:
+      query:
+        required:
+          - name: question
+            type: string
+            intents: [PRODUCT_AUTHENTICITY_GENERAL]
+            description: "Verbatim product question naming the brand and any barcode or serial number."
+        optional:
+          - name: gtin
+            type: string
+            intents: [PRODUCT_AUTHENTICITY_GENERAL]
+            description: "Barcode digits (GTIN-8/12/13/14)."
+          - name: serial
+            type: string
+            intents: [PRODUCT_AUTHENTICITY_GENERAL]
+            description: "Serial number when no barcode was supplied."
+
+input_schema:
+  type: object
+  required: [question]
+  properties:
+    question:
+      type: string
+      description: "Verbatim product question, for example Is a Rolex Submariner with barcode 5449000000996 genuine?"
+    gtin:
+      type: string
+      description: "Barcode digits, 8 to 14 characters."
+    serial:
+      type: string
+      description: "Serial number when no barcode exists."
+
+output_schema:
+  type: object
+  properties:
+    ok:
+      type: boolean
+      description: "True when the route answered from a live source."
+    intent:
+      type: string
+      description: "Intent the answer is stamped with."
+    verdict:
+      type: string
+      description: "Decision label named by semantics.signal_mapping.label_field."
+    confidence:
+      type: number
+      description: "Confidence in 0..1; 0 is a fail-closed answer."
+    reason:
+      type: string
+      description: "Factual explanation naming the source read."
+    summary:
+      type: string
+      description: "One or two sentences summarising the answer."
+    gtin:
+      type: string
+      description: "Barcode digits that were checked."
+    gtin_valid:
+      type: boolean
+      description: "True when the GS1 check digit passes."
+    gtin_type:
+      type: string
+      description: "GTIN-8, GTIN-12, GTIN-13 or GTIN-14."
+    gs1_prefix_country:
+      type: string
+      description: "Country where the code was registered."
+    product_name:
+      type: string
+      description: "Registered product name."
+    brand:
+      type: string
+      description: "Registered brand."
+    brand_matches_claim:
+      type: boolean
+      description: "True or false when the question named a brand, null otherwise."
+    genuine:
+      type: boolean
+      description: "True or false when the answer resolves it, null when a registry is required."
+    source:
+      type: string
+      description: "Registries and rules the answer used."
+
+intent_mapping:
+  PRODUCT_AUTHENTICITY_GENERAL:
+    endpoint: /api/miner/product-authenticity
+    input:
+      question:
+        from: product
+        how: "Verbatim product question carrying the brand and the barcode or serial number."
+    output:
+      product:
+        path: "product_name"
+      verdict:
+        path: "verdict"
+      authentic:
+        path: "genuine"
+
+semantics:
+  signal_mapping:
+    confidence_field: confidence
+    label_field: verdict
+    reason_field: reason
+  supported_intents:
+    - PRODUCT_AUTHENTICITY_GENERAL

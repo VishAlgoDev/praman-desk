@@ -1,0 +1,144 @@
+version: "1"
+kind: miner
+slug: praman-onchain-metric
+protocol: generic
+name: "Praman Onchain Metric"
+description: "Reads an on-chain metric for an address at a named block: native balance in wei and gwei from archive JSON-RPC, or transaction count when the metric asks for it."
+base_url: https://praman-desk-live.vercel.app
+
+auth:
+  type: none
+
+endpoints:
+  - path: /api/miner/onchain-metric
+    external_path: /api/miner/onchain-metric
+    method: GET
+    intents:
+      - ONCHAIN_METRIC_VERIFY_GENERAL
+    description: "Returns the balance or transaction count of an address at a block, with the method and RPC that produced it."
+    params:
+      query:
+        required:
+          - name: address
+            type: string
+            intents: [ONCHAIN_METRIC_VERIFY_GENERAL]
+            description: "Account address, 0x-prefixed."
+          - name: block
+            type: string
+            intents: [ONCHAIN_METRIC_VERIFY_GENERAL]
+            description: "Block number, for example 12451465."
+        optional:
+          - name: chain
+            type: string
+            intents: [ONCHAIN_METRIC_VERIFY_GENERAL]
+            description: "Chain name, default ethereum."
+          - name: metric
+            type: string
+            intents: [ONCHAIN_METRIC_VERIFY_GENERAL]
+            description: "balance or tx_count."
+
+input_schema:
+  type: object
+  required: [address, block]
+  properties:
+    address:
+      type: string
+      description: "Account address, 0x-prefixed."
+    block:
+      type: string
+      description: "Block number."
+    chain:
+      type: string
+      description: "Chain name, default ethereum."
+    metric:
+      type: string
+      description: "balance or tx_count."
+
+output_schema:
+  type: object
+  properties:
+    ok:
+      type: boolean
+      description: "True when the route answered from a live source."
+    intent:
+      type: string
+      description: "Intent the answer is stamped with."
+    verdict:
+      type: string
+      description: "Decision label named by semantics.signal_mapping.label_field."
+    confidence:
+      type: number
+      description: "Confidence in 0..1; 0 is a fail-closed answer."
+    reason:
+      type: string
+      description: "Factual explanation naming the source read."
+    summary:
+      type: string
+      description: "One or two sentences summarising the answer."
+    found:
+      type: boolean
+      description: "True when the RPC answered."
+    chain:
+      type: string
+      description: "Chain read."
+    metric:
+      type: string
+      description: "Metric that was read."
+    address:
+      type: string
+      description: "Account address."
+    block_number:
+      type: number
+      description: "Block read."
+    balance_wei:
+      type: string
+      description: "Balance in wei."
+    balance_gwei:
+      type: string
+      description: "Balance in gwei."
+    tx_count:
+      type: number
+      description: "Transaction count."
+    method:
+      type: string
+      description: "JSON-RPC method used."
+    source:
+      type: string
+      description: "RPC endpoint read."
+
+intent_mapping:
+  ONCHAIN_METRIC_VERIFY_GENERAL:
+    endpoint: /api/miner/onchain-metric
+    input:
+      address:
+        from: address
+        how: "Account address, 0x-prefixed."
+      block:
+        from: block
+        how: "Block number, digits only."
+      chain:
+        from: chain
+        how: "Chain name, lower case."
+      metric:
+        from: metric
+        how: "balance or tx_count."
+    output:
+      balance_gwei:
+        path: "balance_gwei"
+      address:
+        path: "address"
+      block:
+        path: "block_number"
+      chain:
+        path: "chain"
+      tx_count:
+        path: "tx_count"
+        how: "Present when metric is tx_count."
+
+semantics:
+  signal_mapping:
+    confidence_field: confidence
+    label_field: verdict
+    reason_field: reason
+  supported_intents:
+    - ONCHAIN_METRIC_VERIFY_GENERAL

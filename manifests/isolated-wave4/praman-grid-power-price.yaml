@@ -1,0 +1,124 @@
+version: "1"
+kind: miner
+slug: praman-grid-power-price
+protocol: generic
+name: "Praman Grid Power Price"
+description: "Returns the live day-ahead locational marginal price for a CAISO trading hub from the CAISO OASIS settlement feed, in USD per MWh."
+base_url: https://praman-desk-live.vercel.app
+
+auth:
+  type: none
+
+endpoints:
+  - path: /api/miner/grid-power-price
+    external_path: /api/miner/grid-power-price
+    method: GET
+    intents:
+      - GRID_POWER_PRICE_GENERAL
+    description: "Reads the CAISO OASIS day-ahead market price for a hub and interval and returns the settlement price in USD per MWh."
+    params:
+      query:
+        required:
+          - name: node_or_zone
+            type: string
+            intents: [GRID_POWER_PRICE_GENERAL]
+            description: "Trading hub or zone, for example CAISO, NP15 or SP15."
+          - name: interval_start
+            type: string
+            intents: [GRID_POWER_PRICE_GENERAL]
+            description: "Interval start in RFC 3339, for example 2026-12-17T00:00:00Z."
+        optional:
+          - name: question
+            type: string
+            intents: [GRID_POWER_PRICE_GENERAL]
+            description: "Verbatim power price question."
+
+input_schema:
+  type: object
+  required: [node_or_zone, interval_start]
+  properties:
+    node_or_zone:
+      type: string
+      description: "Trading hub or zone name."
+    interval_start:
+      type: string
+      description: "Interval start, RFC 3339."
+    question:
+      type: string
+      description: "Verbatim power price question."
+
+output_schema:
+  type: object
+  properties:
+    ok:
+      type: boolean
+      description: "True when the route answered from a live source."
+    intent:
+      type: string
+      description: "Intent the answer is stamped with."
+    verdict:
+      type: string
+      description: "Decision label named by semantics.signal_mapping.label_field."
+    confidence:
+      type: number
+      description: "Confidence in 0..1; 0 is a fail-closed answer."
+    reason:
+      type: string
+      description: "Factual explanation naming the source read."
+    summary:
+      type: string
+      description: "One or two sentences summarising the answer."
+    status:
+      type: string
+      description: "confirmed when the settlement price was read."
+    lmp_usd_per_mwh:
+      type: number
+      description: "Day-ahead locational marginal price, USD per MWh."
+    node_or_zone:
+      type: string
+      description: "Hub or zone the price belongs to."
+    market:
+      type: string
+      description: "Market the price came from."
+    interval_start:
+      type: string
+      description: "Interval start, RFC 3339."
+    currency:
+      type: string
+      description: "Price currency."
+    price_kwh:
+      type: number
+      description: "Same price in USD per kWh."
+    source:
+      type: string
+      description: "Feed the price was read from."
+
+intent_mapping:
+  GRID_POWER_PRICE_GENERAL:
+    endpoint: /api/miner/grid-power-price
+    input:
+      node_or_zone:
+        from: node_or_zone
+        how: "Hub or zone name, upper case."
+      interval_start:
+        from: interval_start
+        how: "Interval start as RFC 3339."
+    output:
+      lmp_usd_per_mwh:
+        path: "lmp_usd_per_mwh"
+      node_or_zone:
+        path: "node_or_zone"
+      market:
+        path: "market"
+      interval_start:
+        path: "interval_start"
+      currency:
+        path: "currency"
+
+semantics:
+  signal_mapping:
+    confidence_field: confidence
+    label_field: verdict
+    reason_field: reason
+  supported_intents:
+    - GRID_POWER_PRICE_GENERAL

@@ -1,0 +1,114 @@
+version: "1"
+kind: miner
+slug: praman-security-review
+protocol: generic
+name: "Praman Security Review"
+description: "Reviews supplied code, a dependency manifest or configuration for vulnerabilities, and returns a verdict with the findings and the OSV package state."
+base_url: https://praman-desk-live.vercel.app
+
+auth:
+  type: none
+
+endpoints:
+  - path: /api/miner/security-review
+    external_path: /api/miner/security-review
+    method: GET
+    intents:
+      - SECURITY_REVIEW_GENERAL
+    description: "Returns a verdict with the findings and the vulnerability count for the code or manifest supplied."
+    params:
+      query:
+        required:
+          - name: code
+            type: string
+            intents: [SECURITY_REVIEW_GENERAL]
+            description: "Source code, dependency manifest or configuration to review."
+        optional:
+          - name: target
+            type: string
+            intents: [SECURITY_REVIEW_GENERAL]
+            description: "What the code is, for example an Express route."
+          - name: question
+            type: string
+            intents: [SECURITY_REVIEW_GENERAL]
+            description: "Verbatim review question."
+
+input_schema:
+  type: object
+  required: [code]
+  properties:
+    code:
+      type: string
+      description: "Source code, dependency manifest or configuration."
+    target:
+      type: string
+      description: "What the code is."
+    question:
+      type: string
+      description: "Verbatim review question."
+
+output_schema:
+  type: object
+  properties:
+    ok:
+      type: boolean
+      description: "True when the route answered from a live source."
+    intent:
+      type: string
+      description: "Intent the answer is stamped with."
+    verdict:
+      type: string
+      description: "Decision label named by semantics.signal_mapping.label_field."
+    confidence:
+      type: number
+      description: "Confidence in 0..1; 0 is a fail-closed answer."
+    reason:
+      type: string
+      description: "Factual explanation naming the source read."
+    summary:
+      type: string
+      description: "One or two sentences summarising the answer."
+    found:
+      type: boolean
+      description: "True when something was reviewed."
+    findings:
+      type: array
+      description: "Findings, most severe first."
+      items:
+        type: string
+    vulnerability_count:
+      type: number
+      description: "Number of findings."
+    osv_packages:
+      type: array
+      description: "Packages checked against OSV."
+      items:
+        type: object
+    source:
+      type: string
+      description: "Scanner that produced the review."
+
+intent_mapping:
+  SECURITY_REVIEW_GENERAL:
+    endpoint: /api/miner/security-review
+    input:
+      code:
+        from: target
+        how: "The code, dependency manifest or configuration to review."
+    output:
+      verdict:
+        path: "verdict"
+      vulnerability_count:
+        path: "vulnerability_count"
+      issues:
+        path: "findings"
+      summary:
+        path: "summary"
+
+semantics:
+  signal_mapping:
+    confidence_field: confidence
+    label_field: verdict
+    reason_field: reason
+  supported_intents:
+    - SECURITY_REVIEW_GENERAL

@@ -1,0 +1,98 @@
+version: "1"
+kind: miner
+slug: praman-llm-eval
+protocol: generic
+name: "Praman LLM Output Evaluation"
+description: "Evaluates an answer against the task it was given for factual support, instruction fit and safety, and returns Accept or Reject with the reason."
+base_url: https://praman-desk-live.vercel.app
+
+auth:
+  type: none
+
+endpoints:
+  - path: /api/miner/llm-eval
+    external_path: /api/miner/llm-eval
+    method: GET
+    intents:
+      - LLM_OUTPUT_EVALUATION_GENERAL
+    description: "Returns whether the answer is acceptable for the task, with the reason and the accepted boolean."
+    params:
+      query:
+        required:
+          - name: task
+            type: string
+            intents: [LLM_OUTPUT_EVALUATION_GENERAL]
+            description: "The task or instruction the answer had to satisfy."
+          - name: output
+            type: string
+            intents: [LLM_OUTPUT_EVALUATION_GENERAL]
+            description: "The answer to evaluate."
+        optional:
+          - name: question
+            type: string
+            intents: [LLM_OUTPUT_EVALUATION_GENERAL]
+            description: "Verbatim evaluation question."
+
+input_schema:
+  type: object
+  required: [task, output]
+  properties:
+    task:
+      type: string
+      description: "The task or instruction."
+    output:
+      type: string
+      description: "The answer to evaluate."
+    question:
+      type: string
+      description: "Verbatim evaluation question."
+
+output_schema:
+  type: object
+  properties:
+    ok:
+      type: boolean
+      description: "True when the route answered from a live source."
+    intent:
+      type: string
+      description: "Intent the answer is stamped with."
+    verdict:
+      type: string
+      description: "Decision label named by semantics.signal_mapping.label_field."
+    confidence:
+      type: number
+      description: "Confidence in 0..1; 0 is a fail-closed answer."
+    reason:
+      type: string
+      description: "Factual explanation naming the source read."
+    summary:
+      type: string
+      description: "One or two sentences summarising the answer."
+    accepted:
+      type: boolean
+      description: "True when the answer is acceptable."
+    source:
+      type: string
+      description: "Judge and checks that decided."
+
+intent_mapping:
+  LLM_OUTPUT_EVALUATION_GENERAL:
+    endpoint: /api/miner/llm-eval
+    input:
+      task:
+        from: task
+        how: "The task or instruction, verbatim."
+      output:
+        from: output
+        how: "The answer to evaluate, verbatim."
+    output:
+      rating:
+        path: "verdict"
+
+semantics:
+  signal_mapping:
+    confidence_field: confidence
+    label_field: verdict
+    reason_field: reason
+  supported_intents:
+    - LLM_OUTPUT_EVALUATION_GENERAL
