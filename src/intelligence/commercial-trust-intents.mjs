@@ -255,6 +255,7 @@ export async function enrichB2BIdentity(params = {}, { lookupCorporateRegistry }
     entity_status: finalGleif?.entity_status || (gleifFound ? 'ACTIVE' : 'UNVERIFIED'),
     hq_address: hqAddress,
     jurisdiction,
+    employee_count: null,
     headcount: null,
     tax_id: null,
     executives: null,

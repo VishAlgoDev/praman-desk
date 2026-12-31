@@ -485,6 +485,18 @@ export async function detectWashTrading(params = {}) {
     signals.push('INSUFFICIENT_ACTIVITY');
   }
   const detected = verdict === 'wash_trading' || verdict === 'likely_wash_trading';
+  // wash_volume_pct is the scored field ("share of the volume judged to be wash trading"), a number
+  // in 0-100. A measured ledger share wins; a described loop covers all of the described volume; a
+  // detected graph reports its measured round-trip share; and an organic or thin-market reading
+  // judged no volume as wash, which is 0. Only a detected case with no measured share, and an
+  // unresolved subject, report null, because no share was measured there.
+  const washShare = makerLedger
+    ? makerLedger.artificial_share_pct
+    : described.cycle
+      ? 100
+      : detected
+        ? (graph?.ok && Number.isFinite(graph.stats.eoa_round_trip_volume_share_pct) ? graph.stats.eoa_round_trip_volume_share_pct : null)
+        : 0;
   const onlyPool = layers.length === 1 && layers[0] === 'live_dex_pools';
   const confidence = verdict === 'inconclusive' ? 0.35 : Number((layers.includes('live_onchain_transfer_graph') ? 0.85 : layers.includes('prompt_transfer_graph') ? 0.85 : onlyPool ? 0.65 : 0.75).toFixed(2));
 
@@ -526,7 +538,7 @@ export async function detectWashTrading(params = {}) {
     wash_trading_detected: detected,
     is_wash_trading: detected,
     risk_score: riskScore,
-    wash_volume_pct: makerLedger ? makerLedger.artificial_share_pct : null,
+    wash_volume_pct: washShare,
     confidence,
     volume_24h_usd: telemetry?.metrics.volume_24h_usd ?? stated.volume_24h_usd ?? null,
     liquidity_usd: telemetry?.metrics.liquidity_usd ?? stated.liquidity_usd ?? null,
