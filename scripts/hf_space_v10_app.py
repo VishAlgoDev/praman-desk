@@ -38,7 +38,7 @@ PKG_DIR = WORK / "packages"
 PKG_DIR.mkdir(parents=True, exist_ok=True)
 
 FOUNDATION_HASH = "ec915083f2861de46875bfafee1a9c93070d81d71a91cb22689a4adb4705b726"
-ENGINE_HASH = "7927d9c857e575ac21b3f2a7b6d5b2fa0d1af8f2c8dd68ef75078ff56ef9a5e8"
+ENGINE_HASH = "95436331aebd81ba5db9c21aa77fdf338cafbe270d574dd1299ab98a82f369bf"
 TOKENIZER_HASH = "8bfb874b90f3b3ea9481289bf351eef77462f0935f526ea107f53789708cc5d4"
 HF_REPO = "karadakash1/praman-minicheck-v10"
 DS_BASE = f"https://huggingface.co/{HF_REPO}/resolve/main/datasets"
@@ -128,9 +128,10 @@ def ensure_setup():
         DATA_DIR.mkdir(parents=True, exist_ok=True)
 
         STATE["stage"] = "cloning_baseline"
+        # Pin to ABI 4 commit c619e4d matching foundation_engine.wasm 95436331...
         if not (BASELINE / "float_runtime" / "train_adapter.py").exists():
             subprocess.run(
-                "rm -rf baseline && git clone --depth 1 https://github.com/telegraphprotocol/telegraph-wasm-baseline.git baseline",
+                "rm -rf baseline && git clone --depth 1 https://github.com/telegraphprotocol/telegraph-wasm-baseline.git baseline && git -C baseline fetch --depth 1 origin c619e4d && git -C baseline checkout c619e4d",
                 shell=True, cwd=str(WORK), check=True,
             )
 
