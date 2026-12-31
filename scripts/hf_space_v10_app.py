@@ -128,10 +128,10 @@ def ensure_setup():
         DATA_DIR.mkdir(parents=True, exist_ok=True)
 
         STATE["stage"] = "cloning_baseline"
-        # Pin to ABI 4 commit c619e4d matching foundation_engine.wasm 95436331...
+        # Pin to ABI 4 commit c619e4d49aad648ab1a51b5ae41526a9d86cb23b matching foundation_engine.wasm 95436331...
         if not (BASELINE / "float_runtime" / "train_adapter.py").exists():
             subprocess.run(
-                "rm -rf baseline && git clone --depth 1 https://github.com/telegraphprotocol/telegraph-wasm-baseline.git baseline && git -C baseline fetch --depth 1 origin c619e4d && git -C baseline checkout c619e4d",
+                "rm -rf baseline && git clone --depth 1 https://github.com/telegraphprotocol/telegraph-wasm-baseline.git baseline && git -C baseline fetch --depth 1 origin c619e4d49aad648ab1a51b5ae41526a9d86cb23b && git -C baseline checkout c619e4d49aad648ab1a51b5ae41526a9d86cb23b",
                 shell=True, cwd=str(WORK), check=True,
             )
 
