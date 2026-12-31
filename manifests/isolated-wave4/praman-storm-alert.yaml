@@ -1,0 +1,120 @@
+version: "1"
+kind: miner
+slug: praman-storm-alert
+protocol: generic
+name: "Praman Storm Alert"
+description: "Reads the Open-Meteo forecast for a location and reports storm-force gusts, thunderstorm days and active alerts over a window, or No storm when none are forecast."
+base_url: https://praman-desk-live.vercel.app
+
+auth:
+  type: none
+
+endpoints:
+  - path: /api/miner/storm-alert
+    external_path: /api/miner/storm-alert
+    method: GET
+    intents:
+      - STORM_ALERT_GENERAL
+    description: "Returns the storm risk for a location over a window, with peak gust, alert state and the days that carry a storm signal."
+    params:
+      query:
+        required:
+          - name: location
+            type: string
+            intents: [STORM_ALERT_GENERAL]
+            description: "City or place name."
+        optional:
+          - name: window_hours
+            type: string
+            intents: [STORM_ALERT_GENERAL]
+            description: "Hours ahead to check, default 48."
+
+input_schema:
+  type: object
+  required: [location]
+  properties:
+    location:
+      type: string
+      description: "City or place name."
+    window_hours:
+      type: string
+      description: "Hours ahead to check."
+
+output_schema:
+  type: object
+  properties:
+    ok:
+      type: boolean
+      description: "True when the route answered from a live source."
+    intent:
+      type: string
+      description: "Intent the answer is stamped with."
+    verdict:
+      type: string
+      description: "Decision label named by semantics.signal_mapping.label_field."
+    confidence:
+      type: number
+      description: "Confidence in 0..1; 0 is a fail-closed answer."
+    reason:
+      type: string
+      description: "Factual explanation naming the source read."
+    summary:
+      type: string
+      description: "One or two sentences summarising the answer."
+    location:
+      type: string
+      description: "Place the forecast belongs to."
+    country_code:
+      type: string
+      description: "ISO country code."
+    storm_risk:
+      type: boolean
+      description: "True when a storm signal is in the window."
+    active_alert:
+      type: boolean
+      description: "True when an alert is active."
+    max_gust_kmh:
+      type: number
+      description: "Peak gust in the window, km/h."
+    max_gust_date:
+      type: string
+      description: "Date of the peak gust."
+    storm_days:
+      type: array
+      description: "Days carrying a storm signal."
+      items:
+        type: string
+    thunderstorm_days:
+      type: array
+      description: "Days carrying thunderstorms."
+      items:
+        type: string
+    source:
+      type: string
+      description: "Forecast feed used."
+
+intent_mapping:
+  STORM_ALERT_GENERAL:
+    endpoint: /api/miner/storm-alert
+    input:
+      location:
+        from: location
+        how: "City or place name."
+      window_hours:
+        from: window_hours
+        how: "Whole hours ahead."
+    output:
+      location:
+        path: "location"
+      risk_level:
+        path: "verdict"
+      peak_gust_kmh:
+        path: "max_gust_kmh"
+
+semantics:
+  signal_mapping:
+    confidence_field: confidence
+    label_field: verdict
+    reason_field: reason
+  supported_intents:
+    - STORM_ALERT_GENERAL

@@ -1,0 +1,106 @@
+version: "1"
+kind: miner
+slug: praman-loan-rate
+protocol: generic
+name: "Praman Loan Rate"
+description: "Quotes a published lending rate: Freddie Mac PMMS for US mortgages, US Treasury averages for sovereign yields and a DeFi borrow APY, with the monthly payment."
+base_url: https://praman-desk-live.vercel.app
+
+auth:
+  type: none
+
+endpoints:
+  - path: /api/miner/loan-rate
+    external_path: /api/miner/loan-rate
+    method: GET
+    intents:
+      - LOAN_INTEREST_RATE_QUOTE_GENERAL
+    description: "Returns the published rate for the named loan product as a percentage, with the series, publisher and date behind it."
+    params:
+      query:
+        required:
+          - name: question
+            type: string
+            intents: [LOAN_INTEREST_RATE_QUOTE_GENERAL]
+            description: "Verbatim rate question naming the loan product."
+        optional:
+          - name: rate
+            type: string
+            intents: [LOAN_INTEREST_RATE_QUOTE_GENERAL]
+            description: "Loan product name, for example 30-year fixed mortgage."
+
+input_schema:
+  type: object
+  required: [question]
+  properties:
+    question:
+      type: string
+      description: "Verbatim rate question, for example What is the 30-year fixed mortgage rate?"
+    rate:
+      type: string
+      description: "Loan product or rate name."
+
+output_schema:
+  type: object
+  properties:
+    ok:
+      type: boolean
+      description: "True when the route answered from a live source."
+    intent:
+      type: string
+      description: "Intent the answer is stamped with."
+    verdict:
+      type: string
+      description: "Decision label named by semantics.signal_mapping.label_field."
+    confidence:
+      type: number
+      description: "Confidence in 0..1; 0 is a fail-closed answer."
+    reason:
+      type: string
+      description: "Factual explanation naming the source read."
+    summary:
+      type: string
+      description: "One or two sentences summarising the answer."
+    found:
+      type: boolean
+      description: "True when a published rate was read."
+    rate_name:
+      type: string
+      description: "Rate that was quoted."
+    rate_pct:
+      type: number
+      description: "Rate as a percentage."
+    fred_series_id:
+      type: string
+      description: "FRED series read."
+    fred_date:
+      type: string
+      description: "Date of the published rate."
+    publisher:
+      type: string
+      description: "Publisher of the rate."
+    monthly_payment_usd:
+      type: number
+      description: "Monthly payment on the standard loan, USD."
+    source:
+      type: string
+      description: "Feeds used."
+
+intent_mapping:
+  LOAN_INTEREST_RATE_QUOTE_GENERAL:
+    endpoint: /api/miner/loan-rate
+    input:
+      question:
+        from: rate
+        how: "The loan product or rate name, phrased as a question."
+    output:
+      rate_pct:
+        path: "rate_pct"
+
+semantics:
+  signal_mapping:
+    confidence_field: confidence
+    label_field: verdict
+    reason_field: reason
+  supported_intents:
+    - LOAN_INTEREST_RATE_QUOTE_GENERAL

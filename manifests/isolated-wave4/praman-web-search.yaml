@@ -1,0 +1,108 @@
+version: "1"
+kind: miner
+slug: praman-web-search
+protocol: generic
+name: "Praman Web Search"
+description: "Answers a question from Wikipedia REST, Google News RSS and DuckDuckGo Instant Answers, and returns the source URLs beside an 80-character brief."
+base_url: https://praman-desk-live.vercel.app
+
+auth:
+  type: none
+
+endpoints:
+  - path: /api/miner/web-search
+    external_path: /api/miner/web-search
+    method: GET
+    intents:
+      - WEB_SEARCH_GENERAL
+    description: "Returns a sourced answer, the source URLs and a short brief for a search question, or found false when no source answered."
+    params:
+      query:
+        required:
+          - name: query
+            type: string
+            intents: [WEB_SEARCH_GENERAL]
+            description: "What to search for."
+        optional:
+          - name: question
+            type: string
+            intents: [WEB_SEARCH_GENERAL]
+            description: "Verbatim question alias for query."
+
+input_schema:
+  type: object
+  required: [query]
+  properties:
+    query:
+      type: string
+      description: "Search question or keywords."
+    question:
+      type: string
+      description: "Verbatim question alias for query."
+
+output_schema:
+  type: object
+  properties:
+    ok:
+      type: boolean
+      description: "True when the route answered from a live source."
+    intent:
+      type: string
+      description: "Intent the answer is stamped with."
+    verdict:
+      type: string
+      description: "Decision label named by semantics.signal_mapping.label_field."
+    confidence:
+      type: number
+      description: "Confidence in 0..1; 0 is a fail-closed answer."
+    reason:
+      type: string
+      description: "Factual explanation naming the source read."
+    summary:
+      type: string
+      description: "One or two sentences summarising the answer."
+    found:
+      type: boolean
+      description: "True when a source answered."
+    answer:
+      type: string
+      description: "Sourced answer text."
+    sources:
+      type: array
+      description: "Source URLs."
+      items:
+        type: string
+    brief:
+      type: string
+      description: "Answer shortened to 80 characters."
+    status:
+      type: string
+      description: "ok or not_found."
+    source_details:
+      type: array
+      description: "Source titles and URLs."
+      items:
+        type: object
+
+intent_mapping:
+  WEB_SEARCH_GENERAL:
+    endpoint: /api/miner/web-search
+    input:
+      query:
+        from: query
+        how: "Search question, verbatim."
+    output:
+      answer:
+        path: "answer"
+      sources:
+        path: "sources"
+      brief:
+        path: "brief"
+
+semantics:
+  signal_mapping:
+    confidence_field: confidence
+    label_field: verdict
+    reason_field: reason
+  supported_intents:
+    - WEB_SEARCH_GENERAL

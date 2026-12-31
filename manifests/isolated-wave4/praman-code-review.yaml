@@ -1,0 +1,94 @@
+version: "1"
+kind: miner
+slug: praman-code-review
+protocol: generic
+name: "Praman Code Review"
+description: "Reviews a code change for correctness and security and returns Approve, Request changes or Comment with the findings behind the verdict."
+base_url: https://praman-desk-live.vercel.app
+
+auth:
+  type: none
+
+endpoints:
+  - path: /api/miner/code-review
+    external_path: /api/miner/code-review
+    method: GET
+    intents:
+      - CODE_REVIEW_GENERAL
+    description: "Returns a review verdict and the findings for the code or diff supplied."
+    params:
+      query:
+        required:
+          - name: code
+            type: string
+            intents: [CODE_REVIEW_GENERAL]
+            description: "Code or diff to review."
+        optional:
+          - name: question
+            type: string
+            intents: [CODE_REVIEW_GENERAL]
+            description: "Verbatim review question."
+
+input_schema:
+  type: object
+  required: [code]
+  properties:
+    code:
+      type: string
+      description: "Code or diff to review."
+    question:
+      type: string
+      description: "Verbatim review question."
+
+output_schema:
+  type: object
+  properties:
+    ok:
+      type: boolean
+      description: "True when the route answered from a live source."
+    intent:
+      type: string
+      description: "Intent the answer is stamped with."
+    verdict:
+      type: string
+      description: "Decision label named by semantics.signal_mapping.label_field."
+    confidence:
+      type: number
+      description: "Confidence in 0..1; 0 is a fail-closed answer."
+    reason:
+      type: string
+      description: "Factual explanation naming the source read."
+    summary:
+      type: string
+      description: "One or two sentences summarising the answer."
+    findings:
+      type: array
+      description: "Review findings."
+      items:
+        type: string
+    lines:
+      type: number
+      description: "Lines reviewed."
+
+intent_mapping:
+  CODE_REVIEW_GENERAL:
+    endpoint: /api/miner/code-review
+    input:
+      code:
+        from: code
+        how: "The code or diff, verbatim."
+    output:
+      verdict:
+        path: "verdict"
+      findings:
+        path: "findings"
+      summary:
+        path: "summary"
+
+semantics:
+  signal_mapping:
+    confidence_field: confidence
+    label_field: verdict
+    reason_field: reason
+  supported_intents:
+    - CODE_REVIEW_GENERAL

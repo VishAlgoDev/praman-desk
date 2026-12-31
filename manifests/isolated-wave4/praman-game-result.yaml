@@ -1,0 +1,129 @@
+version: "1"
+kind: miner
+slug: praman-game-result
+protocol: generic
+name: "Praman Game Result"
+description: "Returns the final score and winner of a completed fixture from OpenLigaDB and public sports feeds. A fixture that has not finished returns No result found instead of a score."
+base_url: https://praman-desk-live.vercel.app
+
+auth:
+  type: none
+
+endpoints:
+  - path: /api/miner/game-result
+    external_path: /api/miner/game-result
+    method: GET
+    intents:
+      - GAME_RESULT_GENERAL
+    description: "Returns winner, both teams, both scores and the date for a completed fixture, or No result found when no completed result exists."
+    params:
+      query:
+        required:
+          - name: question
+            type: string
+            intents: [GAME_RESULT_GENERAL]
+            description: "Verbatim fixture question with both team names and the date, or OpenLigaDB match <id>."
+        optional:
+          - name: team
+            type: string
+            intents: [GAME_RESULT_GENERAL]
+            description: "One team in the fixture."
+          - name: opponent
+            type: string
+            intents: [GAME_RESULT_GENERAL]
+            description: "The other team in the fixture."
+
+input_schema:
+  type: object
+  required: [question]
+  properties:
+    question:
+      type: string
+      description: "Verbatim fixture question, for example Who won Borussia Dortmund vs Borussia Moenchengladbach on 2025-12-19?"
+    team:
+      type: string
+      description: "One team in the fixture."
+    opponent:
+      type: string
+      description: "The other team in the fixture."
+
+output_schema:
+  type: object
+  properties:
+    ok:
+      type: boolean
+      description: "True when the route answered from a live source."
+    intent:
+      type: string
+      description: "Intent the answer is stamped with."
+    verdict:
+      type: string
+      description: "Decision label named by semantics.signal_mapping.label_field."
+    confidence:
+      type: number
+      description: "Confidence in 0..1; 0 is a fail-closed answer."
+    reason:
+      type: string
+      description: "Factual explanation naming the source read."
+    summary:
+      type: string
+      description: "One or two sentences summarising the answer."
+    winner:
+      type: string
+      description: "Winning team name."
+    loser:
+      type: string
+      description: "Losing team name."
+    draw:
+      type: boolean
+      description: "True when the fixture finished level."
+    home_team:
+      type: string
+      description: "Home team name."
+    away_team:
+      type: string
+      description: "Away team name."
+    home_score:
+      type: number
+      description: "Home goals or points."
+    away_score:
+      type: number
+      description: "Away goals or points."
+    date:
+      type: string
+      description: "Match date, YYYY-MM-DD."
+    competition:
+      type: string
+      description: "Competition name."
+    source:
+      type: string
+      description: "Source the score was read from."
+
+intent_mapping:
+  GAME_RESULT_GENERAL:
+    endpoint: /api/miner/game-result
+    input:
+      question:
+        from: game
+        how: "Verbatim fixture question carrying both team names and the date."
+    output:
+      winner:
+        path: "winner"
+      home_team:
+        path: "home_team"
+      away_team:
+        path: "away_team"
+      home_score:
+        path: "home_score"
+      away_score:
+        path: "away_score"
+      date:
+        path: "date"
+
+semantics:
+  signal_mapping:
+    confidence_field: confidence
+    label_field: verdict
+    reason_field: reason
+  supported_intents:
+    - GAME_RESULT_GENERAL

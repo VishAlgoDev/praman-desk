@@ -1,0 +1,97 @@
+version: "1"
+kind: miner
+slug: praman-token-supply
+protocol: generic
+name: "Praman Token Supply"
+description: "Reads ERC-20 totalSupply for a token on Ethereum, Base or another EVM chain and returns the supply in raw units, exact decimals and formatted form."
+base_url: https://praman-desk-live.vercel.app
+
+auth:
+  type: none
+
+endpoints:
+  - path: /api/miner/token-supply
+    external_path: /api/miner/token-supply
+    method: GET
+    intents:
+      - TOKEN_TOTAL_SUPPLY_VERIFY_GENERAL
+    description: "Calls totalSupply on the token contract and returns the supply with the contract address, decimals and block tag it was read at."
+    params:
+      query:
+        required:
+          - name: token
+            type: string
+            intents: [TOKEN_TOTAL_SUPPLY_VERIFY_GENERAL]
+            description: "Token symbol or contract address, for example USDC."
+        optional:
+          - name: chain
+            type: string
+            intents: [TOKEN_TOTAL_SUPPLY_VERIFY_GENERAL]
+            description: "Chain name, for example ethereum or base."
+
+input_schema:
+  type: object
+  required: [token]
+  properties:
+    token:
+      type: string
+      description: "Token symbol or contract address."
+    chain:
+      type: string
+      description: "Chain name, default ethereum."
+
+output_schema:
+  type: object
+  properties:
+    status:
+      type: string
+      description: "confirmed when the contract answered."
+    token_address:
+      type: string
+      description: "Contract address the supply was read from."
+    symbol:
+      type: string
+      description: "Token symbol."
+    name:
+      type: string
+      description: "Token name."
+    chain:
+      type: string
+      description: "Chain read."
+    decimals:
+      type: number
+      description: "Token decimals."
+    total_supply_raw:
+      type: string
+      description: "Supply in raw integer units."
+    total_supply:
+      type: number
+      description: "Supply as a number."
+    total_supply_formatted:
+      type: string
+      description: "Supply with thousands separators."
+    confidence:
+      type: number
+      description: "Confidence in 0..1."
+    summary:
+      type: string
+      description: "Sentence stating the supply and block."
+
+intent_mapping:
+  TOKEN_TOTAL_SUPPLY_VERIFY_GENERAL:
+    endpoint: /api/miner/token-supply
+    input:
+      token:
+        from: token
+        how: "Token symbol or contract address."
+    output:
+      total_supply:
+        path: "total_supply"
+
+semantics:
+  signal_mapping:
+    confidence_field: confidence
+    label_field: status
+    reason_field: summary
+  supported_intents:
+    - TOKEN_TOTAL_SUPPLY_VERIFY_GENERAL

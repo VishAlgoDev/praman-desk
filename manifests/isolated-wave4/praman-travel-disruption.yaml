@@ -1,0 +1,107 @@
+version: "1"
+kind: miner
+slug: praman-travel-disruption
+protocol: generic
+name: "Praman Travel Disruption"
+description: "Reports whether a flight or route is disrupted, from live flight status and airport weather, and says No reported disruption when the flight is operating normally."
+base_url: https://praman-desk-live.vercel.app
+
+auth:
+  type: none
+
+endpoints:
+  - path: /api/miner/travel-disruption
+    external_path: /api/miner/travel-disruption
+    method: GET
+    intents:
+      - TRAVEL_DISRUPTION_GENERAL
+    description: "Returns the flight, whether it is disrupted and the reason, or states that no disruption was reported."
+    params:
+      query:
+        required:
+          - name: route_or_flight
+            type: string
+            intents: [TRAVEL_DISRUPTION_GENERAL]
+            description: "Flight number or route, for example BA117."
+        optional:
+          - name: question
+            type: string
+            intents: [TRAVEL_DISRUPTION_GENERAL]
+            description: "Verbatim disruption question."
+
+input_schema:
+  type: object
+  required: [route_or_flight]
+  properties:
+    route_or_flight:
+      type: string
+      description: "Flight number or route."
+    question:
+      type: string
+      description: "Verbatim disruption question."
+
+output_schema:
+  type: object
+  properties:
+    ok:
+      type: boolean
+      description: "True when the route answered from a live source."
+    intent:
+      type: string
+      description: "Intent the answer is stamped with."
+    verdict:
+      type: string
+      description: "Decision label named by semantics.signal_mapping.label_field."
+    confidence:
+      type: number
+      description: "Confidence in 0..1; 0 is a fail-closed answer."
+    reason:
+      type: string
+      description: "Factual explanation naming the source read."
+    summary:
+      type: string
+      description: "One or two sentences summarising the answer."
+    flight:
+      type: string
+      description: "Flight number that was checked."
+    airline:
+      type: string
+      description: "Airline name."
+    origin:
+      type: string
+      description: "Origin airport."
+    destination:
+      type: string
+      description: "Destination airport."
+    disrupted:
+      type: boolean
+      description: "True when a disruption was reported."
+    live_flight_status_available:
+      type: boolean
+      description: "True when live flight status answered."
+    source:
+      type: string
+      description: "Sources read."
+
+intent_mapping:
+  TRAVEL_DISRUPTION_GENERAL:
+    endpoint: /api/miner/travel-disruption
+    input:
+      route_or_flight:
+        from: route_or_flight
+        how: "Flight number or route, verbatim."
+    output:
+      route_or_flight:
+        path: "flight"
+      disrupted:
+        path: "disrupted"
+      reason:
+        path: "reason"
+
+semantics:
+  signal_mapping:
+    confidence_field: confidence
+    label_field: verdict
+    reason_field: reason
+  supported_intents:
+    - TRAVEL_DISRUPTION_GENERAL

@@ -1,0 +1,96 @@
+version: "1"
+kind: miner
+slug: praman-keyword-extraction
+protocol: generic
+name: "Praman Keyword Extraction"
+description: "Extracts ranked keywords from a passage with a deterministic extractor and returns the keywords with their scores and the method used."
+base_url: https://praman-desk-live.vercel.app
+
+auth:
+  type: none
+
+endpoints:
+  - path: /api/miner/keyword-extraction
+    external_path: /api/miner/keyword-extraction
+    method: GET
+    intents:
+      - KEYWORD_EXTRACTION_GENERAL
+    description: "Returns ranked keywords for the supplied passage, with scores and the extraction method."
+    params:
+      query:
+        required:
+          - name: text
+            type: string
+            intents: [KEYWORD_EXTRACTION_GENERAL]
+            description: "Passage to extract keywords from."
+        optional:
+          - name: max_keywords
+            type: string
+            intents: [KEYWORD_EXTRACTION_GENERAL]
+            description: "Number of keywords to return, default 10."
+
+input_schema:
+  type: object
+  required: [text]
+  properties:
+    text:
+      type: string
+      description: "Passage to extract keywords from."
+    max_keywords:
+      type: string
+      description: "How many keywords to return."
+
+output_schema:
+  type: object
+  description: "This intent publishes no request or response block on the devnode, so the mapping declares only the endpoint and the question that fills it."
+  properties:
+    ok:
+      type: boolean
+      description: "True when the route answered from a live source."
+    intent:
+      type: string
+      description: "Intent the answer is stamped with."
+    verdict:
+      type: string
+      description: "Decision label named by semantics.signal_mapping.label_field."
+    confidence:
+      type: number
+      description: "Confidence in 0..1; 0 is a fail-closed answer."
+    reason:
+      type: string
+      description: "Factual explanation naming the source read."
+    summary:
+      type: string
+      description: "One or two sentences summarising the answer."
+    keywords:
+      type: array
+      description: "Ranked keywords."
+      items:
+        type: string
+    keyword_scores:
+      type: array
+      description: "Keyword and score pairs."
+      items:
+        type: object
+    method:
+      type: string
+      description: "Extraction method used."
+    source:
+      type: string
+      description: "Extractor that produced the list."
+
+intent_mapping:
+  KEYWORD_EXTRACTION_GENERAL:
+    endpoint: /api/miner/keyword-extraction
+    input:
+      text:
+        from: question
+        how: "The passage, verbatim, taken from the question."
+
+semantics:
+  signal_mapping:
+    confidence_field: confidence
+    label_field: verdict
+    reason_field: reason
+  supported_intents:
+    - KEYWORD_EXTRACTION_GENERAL

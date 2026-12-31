@@ -1,0 +1,115 @@
+version: "1"
+kind: miner
+slug: praman-code-patch
+protocol: generic
+name: "Praman Code Patch Verify"
+description: "Inspects a patch diff for hunks, test coverage and merge conflicts and reports whether it looks correct, with the conclusion mapped to the pipeline vocabulary."
+base_url: https://praman-desk-live.vercel.app
+
+auth:
+  type: none
+
+endpoints:
+  - path: /api/miner/code-patch
+    external_path: /api/miner/code-patch
+    method: GET
+    intents:
+      - CODE_PATCH_VERIFY_GENERAL
+    description: "Returns a conclusion of success, neutral or failure for a patch, with hunk counts and whether tests were included."
+    params:
+      query:
+        required:
+          - name: patch
+            type: string
+            intents: [CODE_PATCH_VERIFY_GENERAL]
+            description: "Patch or diff text."
+        optional:
+          - name: code
+            type: string
+            intents: [CODE_PATCH_VERIFY_GENERAL]
+            description: "Source the patch applies to."
+          - name: question
+            type: string
+            intents: [CODE_PATCH_VERIFY_GENERAL]
+            description: "Verbatim patch question."
+
+input_schema:
+  type: object
+  required: [patch]
+  properties:
+    patch:
+      type: string
+      description: "Patch or diff text."
+    code:
+      type: string
+      description: "Source the patch applies to."
+    question:
+      type: string
+      description: "Verbatim patch question."
+
+output_schema:
+  type: object
+  properties:
+    ok:
+      type: boolean
+      description: "True when the route answered from a live source."
+    intent:
+      type: string
+      description: "Intent the answer is stamped with."
+    verdict:
+      type: string
+      description: "Decision label named by semantics.signal_mapping.label_field."
+    confidence:
+      type: number
+      description: "Confidence in 0..1; 0 is a fail-closed answer."
+    reason:
+      type: string
+      description: "Factual explanation naming the source read."
+    summary:
+      type: string
+      description: "One or two sentences summarising the answer."
+    found:
+      type: boolean
+      description: "True when a diff was parsed."
+    valid:
+      type: boolean
+      description: "True when the diff parses."
+    passed:
+      type: boolean
+      description: "True when the patch looks correct."
+    conclusion:
+      type: string
+      description: "success, neutral or failure."
+    hunks:
+      type: number
+      description: "Hunks found."
+    added:
+      type: number
+      description: "Lines added."
+    removed:
+      type: number
+      description: "Lines removed."
+    has_tests:
+      type: boolean
+      description: "True when the diff touches tests."
+
+intent_mapping:
+  CODE_PATCH_VERIFY_GENERAL:
+    endpoint: /api/miner/code-patch
+    input:
+      patch:
+        from: patch
+        how: "The patch or diff, verbatim."
+    output:
+      conclusion:
+        path: "conclusion"
+      passed:
+        path: "passed"
+
+semantics:
+  signal_mapping:
+    confidence_field: confidence
+    label_field: verdict
+    reason_field: reason
+  supported_intents:
+    - CODE_PATCH_VERIFY_GENERAL

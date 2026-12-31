@@ -2,8 +2,8 @@ version: "1"
 kind: miner
 slug: praman-server-uptime
 protocol: generic
-name: Praman Server Uptime Probe
-description: "Probes a host over HTTP and reports Up with latency, or unavailable when the host cannot be reached. An unreachable host is never reported as up."
+name: "Praman Server Uptime"
+description: "Probes a host over HTTPS and reports whether it answered, the status code it returned and the latency, as a point-in-time single-vantage observation."
 base_url: https://praman-desk-live.vercel.app
 
 auth:
@@ -15,19 +15,80 @@ endpoints:
     method: GET
     intents:
       - SERVER_UPTIME_MONITOR_GENERAL
-    description: "Probes a host over HTTP and reports Up with latency, or unavailable when the host cannot be reached. An unreachable host is never reported as up."
+    description: "Returns Up or Down for a host, with the HTTP status code and the latency of the probe."
     params:
       query:
         optional:
           - name: host
             type: string
             intents: [SERVER_UPTIME_MONITOR_GENERAL]
-            description: "Hostname or URL to probe, for example github.com."
+            description: "Hostname or URL to probe; parsed from the question when omitted."
+          - name: question
+            type: string
+            intents: [SERVER_UPTIME_MONITOR_GENERAL]
+            description: "Verbatim uptime question naming the host."
+
+input_schema:
+  type: object
+  required: [host]
+  properties:
+    host:
+      type: string
+      description: "Hostname or URL to probe."
+    question:
+      type: string
+      description: "Verbatim uptime question."
+
+output_schema:
+  type: object
+  description: "This intent publishes no request or response block on the devnode, so the mapping declares only the endpoint and the question that fills it."
+  properties:
+    ok:
+      type: boolean
+      description: "True when the route answered from a live source."
+    intent:
+      type: string
+      description: "Intent the answer is stamped with."
+    verdict:
+      type: string
+      description: "Decision label named by semantics.signal_mapping.label_field."
+    confidence:
+      type: number
+      description: "Confidence in 0..1; 0 is a fail-closed answer."
+    reason:
+      type: string
+      description: "Factual explanation naming the source read."
+    summary:
+      type: string
+      description: "One or two sentences summarising the answer."
+    host:
+      type: string
+      description: "Host that was probed."
+    url:
+      type: string
+      description: "URL that was requested."
+    up:
+      type: boolean
+      description: "True when the host answered."
+    status_code:
+      type: number
+      description: "HTTP status code returned."
+    latency_ms:
+      type: number
+      description: "Round trip in milliseconds."
+
+intent_mapping:
+  SERVER_UPTIME_MONITOR_GENERAL:
+    endpoint: /api/miner/server-uptime
+    input:
+      question:
+        from: question
+        how: "Verbatim uptime question carrying the host or URL."
 
 semantics:
   signal_mapping:
     confidence_field: confidence
     label_field: verdict
-    reason_field: summary
+    reason_field: reason
   supported_intents:
     - SERVER_UPTIME_MONITOR_GENERAL

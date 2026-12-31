@@ -1,0 +1,101 @@
+version: "1"
+kind: miner
+slug: praman-mining-hashprice
+protocol: generic
+name: "Praman Mining Hashprice"
+description: "Computes the Bitcoin hashprice at a block height from the block subsidy, difficulty and live BTC price, in USD and sats per PH per day."
+base_url: https://praman-desk-live.vercel.app
+
+auth:
+  type: none
+
+endpoints:
+  - path: /api/miner/mining-hashprice
+    external_path: /api/miner/mining-hashprice
+    method: GET
+    intents:
+      - MINING_HASHPRICE_VERIFY_GENERAL
+    description: "Returns hashprice in USD and sats per PH per day, with the hashrate, difficulty and subsidy it was computed from."
+    params:
+      query:
+        required:
+          - name: block_height
+            type: string
+            intents: [MINING_HASHPRICE_VERIFY_GENERAL]
+            description: "Bitcoin block height, for example 920000."
+
+input_schema:
+  type: object
+  required: [block_height]
+  properties:
+    block_height:
+      type: string
+      description: "Bitcoin block height."
+
+output_schema:
+  type: object
+  properties:
+    ok:
+      type: boolean
+      description: "True when the route answered from a live source."
+    intent:
+      type: string
+      description: "Intent the answer is stamped with."
+    verdict:
+      type: string
+      description: "Decision label named by semantics.signal_mapping.label_field."
+    confidence:
+      type: number
+      description: "Confidence in 0..1; 0 is a fail-closed answer."
+    reason:
+      type: string
+      description: "Factual explanation naming the source read."
+    summary:
+      type: string
+      description: "One or two sentences summarising the answer."
+    btc_price_usd:
+      type: number
+      description: "BTC price used, USD."
+    hashrate_eh_s:
+      type: number
+      description: "Network hashrate, EH/s."
+    difficulty:
+      type: number
+      description: "Network difficulty."
+    block_height:
+      type: number
+      description: "Block height."
+    hashprice_sats_ph_day:
+      type: number
+      description: "Hashprice in sats per PH per day."
+    hashprice_usd_ph_day:
+      type: number
+      description: "Hashprice in USD per PH per day."
+    source:
+      type: string
+      description: "Feeds used."
+
+intent_mapping:
+  MINING_HASHPRICE_VERIFY_GENERAL:
+    endpoint: /api/miner/mining-hashprice
+    input:
+      block_height:
+        from: block_height
+        how: "Block height, digits only."
+    output:
+      hashprice_sats_per_ph_day:
+        path: "hashprice_sats_ph_day"
+      block_height:
+        path: "block_height"
+      hashrate_eh_s:
+        path: "hashrate_eh_s"
+      hashprice_usd_per_ph_day:
+        path: "hashprice_usd_ph_day"
+
+semantics:
+  signal_mapping:
+    confidence_field: confidence
+    label_field: verdict
+    reason_field: reason
+  supported_intents:
+    - MINING_HASHPRICE_VERIFY_GENERAL

@@ -1,0 +1,118 @@
+version: "1"
+kind: miner
+slug: praman-content-extract
+protocol: generic
+name: "Praman Content Extract"
+description: "Extracts named fields from a passage and returns them as a map, with the fields that were requested and any that were missing."
+base_url: https://praman-desk-live.vercel.app
+
+auth:
+  type: none
+
+endpoints:
+  - path: /api/miner/content-extract
+    external_path: /api/miner/content-extract
+    method: GET
+    intents:
+      - CONTENT_EXTRACTION_GENERAL
+    description: "Returns the requested fields extracted from the passage, plus amounts, dates, emails and URLs found."
+    params:
+      query:
+        required:
+          - name: content
+            type: string
+            intents: [CONTENT_EXTRACTION_GENERAL]
+            description: "Passage to extract from."
+          - name: fields
+            type: string
+            intents: [CONTENT_EXTRACTION_GENERAL]
+            description: "Comma separated field names, for example company,amount,date."
+        optional:
+          - name: question
+            type: string
+            intents: [CONTENT_EXTRACTION_GENERAL]
+            description: "Verbatim extraction question."
+
+input_schema:
+  type: object
+  required: [content, fields]
+  properties:
+    content:
+      type: string
+      description: "Passage to extract from."
+    fields:
+      type: string
+      description: "Comma separated field names."
+    question:
+      type: string
+      description: "Verbatim extraction question."
+
+output_schema:
+  type: object
+  properties:
+    ok:
+      type: boolean
+      description: "True when the route answered from a live source."
+    intent:
+      type: string
+      description: "Intent the answer is stamped with."
+    verdict:
+      type: string
+      description: "Decision label named by semantics.signal_mapping.label_field."
+    confidence:
+      type: number
+      description: "Confidence in 0..1; 0 is a fail-closed answer."
+    reason:
+      type: string
+      description: "Factual explanation naming the source read."
+    summary:
+      type: string
+      description: "One or two sentences summarising the answer."
+    extracted:
+      type: object
+      description: "Field name to value map."
+    value:
+      type: string
+      description: "First extracted value."
+    requested_fields:
+      type: array
+      description: "Fields that were asked for."
+      items:
+        type: string
+    missing_fields:
+      type: array
+      description: "Fields that were not found."
+      items:
+        type: string
+    amounts:
+      type: array
+      description: "Amounts found in the passage."
+      items:
+        type: string
+    dates:
+      type: array
+      description: "Dates found in the passage."
+      items:
+        type: string
+
+intent_mapping:
+  CONTENT_EXTRACTION_GENERAL:
+    endpoint: /api/miner/content-extract
+    input:
+      content:
+        from: content
+        how: "The passage, verbatim."
+      fields:
+        from: fields
+        how: "Comma separated field names."
+    output:
+      brief:
+        path: "summary"
+
+semantics:
+  signal_mapping:
+    confidence_field: confidence
+    label_field: verdict
+    reason_field: reason
+  supported_intents:
+    - CONTENT_EXTRACTION_GENERAL

@@ -194,7 +194,103 @@ const ONE_INTENT_SETS = [
       'praman-return-policy.yaml': ['RETURN_POLICY_VERIFY_GENERAL', '/api/miner/return-policy'],
     },
   },
+  {
+    // Wave 4: the approved #6314 intents that had no isolated miner of their own. Every route
+    // was probed live before its manifest was written and answered 200 with a verdict, so a
+    // route that starts refusing shows up here rather than at registration.
+    dir: join(DIR, 'isolated-wave4'),
+    tag: 'wave4',
+    requireSchema: true,
+    expected: {
+      'praman-game-result.yaml': ['GAME_RESULT_GENERAL', '/api/miner/game-result'],
+      'praman-product-authenticity.yaml': ['PRODUCT_AUTHENTICITY_GENERAL', '/api/miner/product-authenticity'],
+      'praman-grid-power-price.yaml': ['GRID_POWER_PRICE_GENERAL', '/api/miner/grid-power-price'],
+      'praman-web-search.yaml': ['WEB_SEARCH_GENERAL', '/api/miner/web-search'],
+      'praman-token-supply.yaml': ['TOKEN_TOTAL_SUPPLY_VERIFY_GENERAL', '/api/miner/token-supply'],
+      'praman-wallet-balance.yaml': ['WALLET_BALANCE_CHECK_GENERAL', '/api/miner/wallet-balance'],
+      'praman-fraud-risk.yaml': ['FRAUD_RISK_GENERAL', '/api/miner/fraud-risk'],
+      'praman-token-holders.yaml': ['TOKEN_HOLDER_COUNT_GENERAL', '/api/miner/token-holders'],
+      'praman-fx-now-cad.yaml': ['FX_NOW_CAD', '/api/miner/fx-now'],
+      'praman-fx-now-sek.yaml': ['FX_NOW_SEK', '/api/miner/fx-now'],
+      'praman-onchain-metric.yaml': ['ONCHAIN_METRIC_VERIFY_GENERAL', '/api/miner/onchain-metric'],
+      'praman-mining-hashprice.yaml': ['MINING_HASHPRICE_VERIFY_GENERAL', '/api/miner/mining-hashprice'],
+      'praman-threat-ip.yaml': ['THREAT_IP_REPUTATION_GENERAL', '/api/miner/threat-ip'],
+      'praman-url-safe.yaml': ['URL_SAFE_GENERAL', '/api/miner/url-safe'],
+      'praman-malware-hash.yaml': ['MALWARE_DETECTION_HASH', '/api/miner/malware-hash'],
+      'praman-vuln-triage.yaml': ['VULNERABILITY_TRIAGE_GENERAL', '/api/miner/vuln-triage'],
+      'praman-weather-forecast-verify.yaml': ['WEATHER_FORECAST_VERIFY_GENERAL', '/api/miner/weather-forecast-verify'],
+      'praman-loan-rate.yaml': ['LOAN_INTEREST_RATE_QUOTE_GENERAL', '/api/miner/loan-rate'],
+      'praman-keyword-extraction.yaml': ['KEYWORD_EXTRACTION_GENERAL', '/api/miner/keyword-extraction'],
+      'praman-storm-alert.yaml': ['STORM_ALERT_GENERAL', '/api/miner/storm-alert'],
+      'praman-smart-contract-audit.yaml': ['SMART_CONTRACT_AUDIT_GENERAL', '/api/miner/smart-contract-audit'],
+      'praman-security-review.yaml': ['SECURITY_REVIEW_GENERAL', '/api/miner/security-review'],
+      'praman-travel-disruption.yaml': ['TRAVEL_DISRUPTION_GENERAL', '/api/miner/travel-disruption'],
+      'praman-code-review.yaml': ['CODE_REVIEW_GENERAL', '/api/miner/code-review'],
+      'praman-code-patch.yaml': ['CODE_PATCH_VERIFY_GENERAL', '/api/miner/code-patch'],
+      'praman-content-extract.yaml': ['CONTENT_EXTRACTION_GENERAL', '/api/miner/content-extract'],
+      'praman-content-moderate.yaml': ['CONTENT_MODERATION_GENERAL', '/api/miner/content-moderate'],
+      'praman-llm-eval.yaml': ['LLM_OUTPUT_EVALUATION_GENERAL', '/api/miner/llm-eval'],
+    },
+  },
 ];
+
+// The three manifests Anjoman rejected on input_schema, output_schema and intent_mapping.
+// They sit in sets that predate the requirement, so they are named here rather than moved.
+const REQUIRED_SCHEMA_FILES = new Set([
+  'isolated/praman-contract-audit.yaml',
+  'wave2/praman-server-uptime.yaml',
+  'wave3/praman-regulatory-filing.yaml',
+]);
+
+// Anjoman requires the three schema blocks at the top level, not under an endpoint, and reads
+// intent_mapping to build the request and to find each answer field. A block that names a field
+// the answer does not carry is worse than no block, so the mapped paths are checked against the
+// declared output_schema here.
+function schemaBlocks(doc, file, tag) {
+  const label = `${tag} ${file}`;
+  const input = doc?.input_schema;
+  const output = doc?.output_schema;
+  const mapping = doc?.intent_mapping;
+
+  record(Boolean(input) && typeof input === 'object' && input.type === 'object', `${label} declares a top-level input_schema object`);
+  record(Boolean(input?.properties) && Object.keys(input.properties).length > 0, `${label} input_schema declares properties`);
+  record(Boolean(output) && typeof output === 'object' && output.type === 'object', `${label} declares a top-level output_schema object`);
+  record(Boolean(output?.properties) && Object.keys(output.properties).length > 0, `${label} output_schema declares properties`);
+  record(Boolean(mapping) && typeof mapping === 'object' && Object.keys(mapping).length > 0, `${label} declares a top-level intent_mapping`);
+
+  const ep = (Array.isArray(doc?.endpoints) ? doc.endpoints : [])[0] || {};
+  const route = String(ep.path || '');
+  const query = ep?.params?.query || {};
+  const declared = new Set();
+  for (const group of ['required', 'optional']) {
+    for (const p of Array.isArray(query[group]) ? query[group] : []) declared.add(String(p.name));
+  }
+  const required = (Array.isArray(query.required) ? query.required : []).map((p) => String(p.name));
+
+  for (const intent of Array.isArray(doc?.semantics?.supported_intents) ? doc.semantics.supported_intents : []) {
+    const entry = mapping?.[intent];
+    record(Boolean(entry), `${label} intent_mapping covers ${intent}`);
+    if (!entry) continue;
+    record(String(entry.endpoint || '') === route, `${label} ${intent} maps the declared endpoint`, String(entry.endpoint));
+
+    const inputs = entry.input && typeof entry.input === 'object' ? entry.input : {};
+    record(Object.keys(inputs).length > 0, `${label} ${intent} maps at least one request param`);
+    for (const [name, spec] of Object.entries(inputs)) {
+      record(declared.has(name), `${label} ${intent} maps the declared param "${name}"`);
+      record(Boolean(spec?.from), `${label} ${intent} param "${name}" declares from`);
+    }
+    for (const name of required) {
+      record(Boolean(inputs[name]), `${label} ${intent} maps required param "${name}"`);
+    }
+
+    const outputs = entry.output && typeof entry.output === 'object' ? entry.output : {};
+    for (const [field, spec] of Object.entries(outputs)) {
+      const root = String(spec?.path || '').split('.')[0].split('[')[0];
+      record(Boolean(root), `${label} ${intent} output "${field}" declares a path`);
+      record(Boolean(output?.properties?.[root]), `${label} ${intent} output "${field}" starts at a declared field`, root);
+    }
+  }
+}
 
 const oneIntentDocs = [];
 for (const set of ONE_INTENT_SETS) {
@@ -241,6 +337,9 @@ for (const set of ONE_INTENT_SETS) {
     record(routeSource.includes(`'${String(ep.path || '')}'`), `${set.tag} ${file} route exists in the source`, String(ep.path));
 
     strictAnjoman(doc, file, set.tag);
+    if (set.requireSchema || REQUIRED_SCHEMA_FILES.has(`${set.tag}/${file}`)) {
+      schemaBlocks(doc, file, set.tag);
+    }
 
     if (epIntents[0]) {
       record(!seen.has(epIntents[0]), `${epIntents[0]} is claimed by one one-intent manifest only`);
@@ -313,7 +412,10 @@ if (LIVE_SIGNALS) {
   for (const { file, doc } of oneIntentDocs) {
     const ep = (doc.endpoints || [])[0] || {};
     const route = String(ep.path || '');
-    const sample = samples[route];
+    // Three FX manifests share /api/miner/fx-now, and each needs its own currency, so a sample
+    // may be keyed route#intent. The plain route key stays the fallback.
+    const intent = (doc.semantics?.supported_intents || [])[0] || '';
+    const sample = samples[`${route}#${intent}`] || samples[route];
     if (!sample) {
       tally.no_sample += 1;
       console.log(`SKIP  ${file} has no live sample for ${route}`);

@@ -1,0 +1,82 @@
+version: "1"
+kind: miner
+slug: praman-vuln-triage
+protocol: generic
+name: "Praman Vulnerability Triage"
+description: "Ranks a CVE by CVSS, CISA KEV membership and EPSS, and returns a triage priority with the CVSS base score read from the record."
+base_url: https://praman-desk-live.vercel.app
+
+auth:
+  type: none
+
+endpoints:
+  - path: /api/miner/vuln-triage
+    external_path: /api/miner/vuln-triage
+    method: GET
+    intents:
+      - VULNERABILITY_TRIAGE_GENERAL
+    description: "Returns a triage priority such as P0_CRITICAL for a CVE, with the CVSS base score and KEV state behind it."
+    params:
+      query:
+        required:
+          - name: cve_id
+            type: string
+            intents: [VULNERABILITY_TRIAGE_GENERAL]
+            description: "CVE identifier, for example CVE-2021-44228."
+
+input_schema:
+  type: object
+  required: [cve_id]
+  properties:
+    cve_id:
+      type: string
+      description: "CVE identifier, CVE-YYYY-NNNN."
+
+output_schema:
+  type: object
+  properties:
+    ok:
+      type: boolean
+      description: "True when the route answered from a live source."
+    intent:
+      type: string
+      description: "Intent the answer is stamped with."
+    verdict:
+      type: string
+      description: "Decision label named by semantics.signal_mapping.label_field."
+    confidence:
+      type: number
+      description: "Confidence in 0..1; 0 is a fail-closed answer."
+    reason:
+      type: string
+      description: "Factual explanation naming the source read."
+    summary:
+      type: string
+      description: "One or two sentences summarising the answer."
+    triage_priority:
+      type: string
+      description: "Triage priority, for example P0_CRITICAL."
+    ranked_findings:
+      type: array
+      description: "Ranked CVE records with cvss, severity, cisa_kev and epss."
+      items:
+        type: object
+
+intent_mapping:
+  VULNERABILITY_TRIAGE_GENERAL:
+    endpoint: /api/miner/vuln-triage
+    input:
+      cve_id:
+        from: cve_id
+        how: "CVE identifier, upper case."
+    output:
+      cvss_base_score:
+        path: "ranked_findings.0.cvss"
+
+semantics:
+  signal_mapping:
+    confidence_field: confidence
+    label_field: verdict
+    reason_field: reason
+  supported_intents:
+    - VULNERABILITY_TRIAGE_GENERAL
