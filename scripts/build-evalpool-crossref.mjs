@@ -7,10 +7,22 @@
  * string &NA;, and records with an empty author list; turning either into "by &NA;" would be a
  * row that reads fine and means nothing, so they are skipped and counted.
  *
+ * The intent asks for a topic search ("Topic or question to search scholarly papers for") and
+ * answers with ranked titles and DOIs, so the prompt is a search question anchored on the paper's
+ * own title, not a bare metadata lookup for a DOI. The material checker reads the prompt against
+ * that contract, and a lookup prompt reads as a different task.
+ *
+ * Crossref types book reviews, corrections, replies and conference abstracts as journal-article,
+ * and lists organisations as authors of some records. A row built from one of those asks "who is
+ * the first author" and answers with a body name, or presents a correction as a paper, which is
+ * what the checker flags. Records whose title is not Latin script are skipped too: the judge reads
+ * text, and a title it cannot read is a needs_review, not evidence.
+ *
  * Usage:
  *   node scripts/build-evalpool-crossref.mjs [--limit 350] [--out eval-data/verified/academic_search_crossref.jsonl]
  */
 import { preferenceRow, sha256, iso, promptsOnDisk, dedupe, writeRows, verifiedFiles, arg } from './lib/evalpool-row.mjs';
+import { isResearchItem, isPersonalAuthor, isLatinScript } from './lib/academic-filters.mjs';
 
 const API = 'https://api.crossref.org/works';
 const MAILTO = 'evalpool@praman.dev';
@@ -28,7 +40,7 @@ const authorName = (a) => {
 };
 
 const rows = [];
-const skipped = { noTitle: 0, noAuthor: 0, placeholderAuthor: 0, noYear: 0, noDoi: 0 };
+const skipped = { noTitle: 0, noAuthor: 0, placeholderAuthor: 0, noYear: 0, noDoi: 0, nonResearch: 0, organisationAuthor: 0, nonLatinTitle: 0 };
 const seenDoi = new Set();
 let requests = 0;
 let offset = 0;
@@ -68,9 +80,13 @@ while (rows.length < limit && offset < PAGE * 3) {
     if (seenDoi.has(doi)) continue;
     const title = (item.title || []).map((t) => String(t).trim()).filter(Boolean)[0];
     if (!title) { skipped.noTitle += 1; continue; }
-    const authors = (item.author || []).map(authorName).filter(Boolean);
+    if (!isResearchItem(title)) { skipped.nonResearch += 1; continue; }
+    if (!isLatinScript(title)) { skipped.nonLatinTitle += 1; continue; }
+    const authorRecords = (item.author || []).filter(Boolean);
+    const authors = authorRecords.map(authorName).filter(Boolean);
     if (!authors.length) { skipped.noAuthor += 1; continue; }
     if (authors.every(isPlaceholder)) { skipped.placeholderAuthor += 1; continue; }
+    if (!isPersonalAuthor(authorRecords.find((a) => authorName(a)) || {})) { skipped.organisationAuthor += 1; continue; }
     const parts = (item.published || item.issued || {}).dateParts || (item.published || item.issued || {})['date-parts'];
     const year = parts?.[0]?.[0];
     if (!year) { skipped.noYear += 1; continue; }
@@ -79,11 +95,11 @@ while (rows.length < limit && offset < PAGE * 3) {
     const container = (item.containerTitle || item['container-title'] || [])[0] || null;
     rows.push(preferenceRow({
       intent: 'ACADEMIC_SEARCH_GENERAL',
-      prompt: `Look up DOI ${doi} in Crossref: what is the article title, the first author and the publication year?`,
-      chosen: `DOI ${doi} is "${title}" by ${authors.join(', ')}, published ${year}`
-        + `${container ? ` in ${container}` : ''} (Crossref type ${item.type || 'unknown'}). `
+      prompt: `Search Crossref for the paper on the topic "${title}": what is its DOI, the first author and the publication year?`,
+      chosen: `Crossref holds "${title}" by ${authors.join(', ')}, published ${year}`
+        + `${container ? ` in ${container}` : ''}, DOI ${doi} (Crossref type ${item.type || 'unknown'}). `
         + `Retrieved from Crossref at ${observedAt}.`,
-      rejected: `Crossref holds no record for DOI ${doi}, so the article metadata is unknown.`,
+      rejected: `Crossref holds no paper on the topic "${title}", so the DOI, the first author and the year are unknown.`,
       provenance: {
         source_kind: 'crossref_api',
         source_url: `${API}/${doi}`,

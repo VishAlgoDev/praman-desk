@@ -220,15 +220,24 @@ function shape(q, verdict, answer, sources, confidence, found) {
   };
 }
 
-export async function answerWebSearch(params = {}, baseFn = null) {
+// The route answers WEB_SEARCH_GENERAL whatever source produced the answer. A delegated handler
+// stamps its own intent (telegraph-knowledge stamps TELEGRAPH_KNOWLEDGE_GENERAL), and an answer
+// the platform attributes to another intent cannot be scored against the question asked, so the
+// route re-stamps once here instead of trusting every branch to do it.
+export function asWebSearchAnswer(answer) {
+  return answer && typeof answer === 'object' ? { ...answer, intent: 'WEB_SEARCH_GENERAL' } : answer;
+}
+
+export async function answerWebSearch(params = {}, baseFn = null, deps = {}) {
+  const telegraphKnowledge = deps.answerTelegraphKnowledge || answerTelegraphKnowledge;
   const q = String(params.question || params.query || params.prompt || params.text || params.q || '').trim();
   if (!q) return baseFn ? baseFn(params) : shape('', 'No query', 'No search query was provided. Send the question as ?question= or ?query=.', [], 0, false);
 
   if (/\b(?:telegraph\s+protocol|anjoman\.ai|devnode\.telegraphprotocol)\b/i.test(q)) {
-    const tk = await answerTelegraphKnowledge({ question: q });
+    const tk = await telegraphKnowledge({ question: q });
     if (tk?.ok && tk.answer) {
       const srcs = (tk.sources || []).map(u => ({ title: new URL(u).hostname.replace(/^www\./, ''), url: u }));
-      return { ...tk, ...shape(q, 'Found', tk.answer, srcs, tk.confidence ?? 0.9, true), sources: tk.sources };
+      return asWebSearchAnswer({ ...tk, ...shape(q, 'Found', tk.answer, srcs, tk.confidence ?? 0.9, true), sources: tk.sources });
     }
   }
 

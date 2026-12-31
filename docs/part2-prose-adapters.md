@@ -18,7 +18,7 @@ verdict is less sensitive to a small logit shift.
 | `DOCUMENT_AUTHENTICITY` | `1.0000` | `0.500 → 0.600` (`+10.00 pp`) | `0.285 → 3.524` (`+1,135.25%`) | 3,162,936 B | `2f07b43004d7a1fd5439e9dc7a60c8410f6ec0271b9b7d73c1b7ce3d6375a452` | `0x70717b85a7770de752d55bbc3608bcda22173d2776099aab6bd9b4d4148dc094` |
 | `SANCTIONS_SCREENING_MATCH` | `1.0000` | `0.367 → 0.400` (`+3.33 pp`) | `-0.437 → +0.046` (`+110.58%`) | 3,162,944 B | `d7dddc281a3ab8797fb376acb94269a2faf59cce724168e572d1241f6e3582eb` | `0xcd49768e68638ed300d2bf7bfa22e742a9f5b54d5fba52d69c6c27ac6b749d1e` |
 | `CONTRACT_OBLIGATION_AUDIT` | `1.0000` | `0.717 → 0.700` (`-1.67 pp`) | `1.231 → 2.886` (`+134.52%`) | 3,162,944 B | `30e48466a75e422fae027d27fa350d5f6352f1120da61acb29c920e113e26418` | `0xc6ec33eb046d87addc24fcda3c3903f5e12b52c0d6a732b7d85d8d314794dab1` |
-| `INVOICE_LEDGER_RECONCILE` — **not served** | `0.8917` | `0.733 → 0.600` (`-13.33 pp`) | `0.987 → 0.618` (`-37.39%`) | 3,162,944 B | `f25b2d6b8c407e741c267b8e3e9f95738dd0a9718df04d8459ff587e2a30a634` | `0xc27a98c9929baab63a70f37366e565bffada6af744074804ea2f935becb8c330` |
+| `INVOICE_LEDGER_RECONCILE` **not served** | `0.8917` | `0.733 → 0.600` (`-13.33 pp`) | `0.987 → 0.618` (`-37.39%`) | 3,162,944 B | `f25b2d6b8c407e741c267b8e3e9f95738dd0a9718df04d8459ff587e2a30a634` | `0xc27a98c9929baab63a70f37366e565bffada6af744074804ea2f935becb8c330` |
 
 Two of the three served deltas move OOD accuracy slightly the wrong way (`CONTRACT_OBLIGATION_AUDIT`
 `-1.67 pp`) while widening the margin; the release keeps them because the margin gain is what the
@@ -88,7 +88,7 @@ python3 scripts/test_prose_v2_routes.py
 
 That check asserts the route contract (the seven v10 keys, filenames, hashes and ports unchanged, the
 three prose-v2 keys and URLs exact, the excluded delta absent) and probes each release asset with a
-ranged `GET` (`bytes=0-64`). A `206` there is a success — a ranged request answers `206 Partial
+ranged `GET` (`bytes=0-64`). A `206` there is a success: a ranged request answers `206 Partial
 Content`, so a `206` with bytes is a downloadable asset, and only a `404`/`403`/timeout is warned.
 
 ## Verifying a package by hand

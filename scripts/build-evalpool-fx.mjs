@@ -17,6 +17,7 @@ const BASE = 'USD';
 const QUOTES = ['EUR', 'CAD', 'SEK', 'GBP', 'JPY'];
 const limit = Number(arg('--limit', '400'));
 const months = Number(arg('--months', '6'));
+const offsetMonths = Number(arg('--offset-months', '0'));
 const out = arg('--out', 'eval-data/verified/fx_reference_rates.jsonl');
 
 // The three canonical single-currency intents, and the generic one for everything else.
@@ -27,7 +28,7 @@ const CONVERT_AMOUNT = 1000;
 const monthStarts = [];
 {
   const now = new Date();
-  for (let i = 1; i <= months; i += 1) {
+  for (let i = 1 + offsetMonths; i <= months + offsetMonths; i += 1) {
     const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i, 1));
     monthStarts.push({ label: d.toISOString().slice(0, 7), start: d.toISOString().slice(0, 10) });
   }

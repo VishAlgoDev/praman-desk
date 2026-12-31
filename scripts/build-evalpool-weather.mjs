@@ -11,12 +11,13 @@
  *   node scripts/build-evalpool-weather.mjs [--limit 300] [--out eval-data/verified/weather_archive_observations.jsonl]
  */
 import { preferenceRow, sha256, iso, promptsOnDisk, dedupe, writeRows, verifiedFiles, arg } from './lib/evalpool-row.mjs';
+import { wmoCondition } from './lib/wmo-weather-codes.mjs';
 
 const API = 'https://archive-api.open-meteo.com/v1/archive';
 const limit = Number(arg('--limit', '300'));
 const out = arg('--out', 'eval-data/verified/weather_archive_observations.jsonl');
-const START = '2025-06-01';
-const DAYS = 25;
+const START = arg('--start', '2025-06-01');
+const DAYS = Number(arg('--days', '25'));
 
 const CITIES = [
   { name: 'Berlin', lat: 52.52, lon: 13.41 },
@@ -47,7 +48,7 @@ let alternate = 0;
 for (const city of CITIES) {
   if (rows.length >= limit) break;
   const url = `${API}?latitude=${city.lat}&longitude=${city.lon}&start_date=${START}&end_date=${endDate}`
-    + '&daily=temperature_2m_max,temperature_2m_min&timezone=UTC';
+    + '&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,weather_code&timezone=UTC';
   let body;
   try {
     const res = await fetch(url, { signal: AbortSignal.timeout(60000) });
@@ -66,6 +67,8 @@ for (const city of CITIES) {
   const times = daily.time || [];
   const maxima = daily.temperature_2m_max || [];
   const minima = daily.temperature_2m_min || [];
+  const precipitation = daily.precipitation_sum || [];
+  const codes = daily.weather_code || [];
   const grid = `${body.latitude}, ${body.longitude}`;
   const elevation = body.elevation;
   const observedAt = iso();
@@ -76,6 +79,9 @@ for (const city of CITIES) {
     const tMax = maxima[i];
     const tMin = minima[i];
     if (tMax === null || tMax === undefined || tMin === null || tMin === undefined) continue;
+    const rain = precipitation[i] ?? null;
+    const code = codes[i] ?? null;
+    const condition = code === null ? 'not reported' : wmoCondition(code);
     alternate += 1;
     const askMax = alternate % 2 === 1;
     rows.push(preferenceRow({
@@ -83,7 +89,9 @@ for (const city of CITIES) {
       prompt: askMax
         ? `What was the observed daily maximum temperature in ${city.name} (${city.lat}, ${city.lon}) on ${date} according to the Open-Meteo historical archive?`
         : `Verify the recorded daily temperature range for ${city.name} (${city.lat}, ${city.lon}) on ${date} against the Open-Meteo historical archive.`,
-      chosen: `${city.name} on ${date} in the Open-Meteo historical archive: daily maximum ${tMax} °C, daily minimum ${tMin} °C `
+      chosen: `${city.name} on ${date} in the Open-Meteo historical archive: daily maximum ${tMax} °C, daily minimum ${tMin} °C, `
+        + `precipitation ${rain === null ? 'not reported' : `${rain} mm`}, condition ${condition}`
+        + `${code === null ? '' : ` (WMO weather code ${code})`} `
         + `(requested ${city.lat}, ${city.lon}; archive grid point ${grid}, elevation ${elevation} m). Read at ${observedAt}.`,
       rejected: `The Open-Meteo historical archive holds no temperature reading for ${city.name} on ${date}, so it is unknown.`,
       provenance: {
@@ -102,6 +110,9 @@ for (const city of CITIES) {
         date,
         temperature_2m_max: tMax,
         temperature_2m_min: tMin,
+        precipitation_mm: rain,
+        weather_code: code,
+        condition,
         unit: body.daily_units?.temperature_2m_max || '°C'
       }
     }));
