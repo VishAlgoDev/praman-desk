@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { buildPlan, messageFor, resolveSubmitter, splitByIntent } from './submit-verified-evalpool.mjs';
+import { buildPlan, messageFor, resolveSubmitter, splitByIntent, withTruth } from './submit-verified-evalpool.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.resolve(__dirname, '..');
@@ -46,6 +46,65 @@ check('rejects a row with no intent', () => {
     return 'threw on the missing intent';
   }
   throw new Error('a row without an intent was accepted');
+});
+
+check('defaults truth to the chosen answer on every uploaded row', () => {
+  const text = [
+    '{"intent":"A","prompt":"p1","chosen":"c1","rejected":"r1"}',
+    '{"intent":"A","prompt":"p2","chosen":"c2","rejected":"r2"}'
+  ].join('\n') + '\n';
+  const [group] = splitByIntent(text, 'fixture.jsonl');
+  const rows = group.body.toString('utf8').trim().split('\n').map(l => JSON.parse(l));
+  assert(rows.length === 2, `expected 2 rows, got ${rows.length}`);
+  for (const row of rows) {
+    assert(row.truth !== undefined, `a row reached the body without truth: ${JSON.stringify(row)}`);
+    assert(row.truth === row.chosen, `truth ${JSON.stringify(row.truth)} is not the chosen answer ${JSON.stringify(row.chosen)}`);
+    assert(row.prompt && row.rejected, 'the rest of the row must survive the rewrite');
+  }
+  assert(group.truthFromChosen === 2 && group.truthDeclared === 0, `unexpected truth counts ${group.truthDeclared}/${group.truthFromChosen}`);
+  return '2 rows carry truth = chosen';
+});
+
+check('keeps a truth the row already declares', () => {
+  const [group] = splitByIntent('{"intent":"A","prompt":"p","chosen":"c","truth":"t","rejected":"r"}\n', 'fixture.jsonl');
+  const row = JSON.parse(group.body.toString('utf8').trim());
+  assert(row.truth === 't', `declared truth was overwritten with ${JSON.stringify(row.truth)}`);
+  assert(group.truthDeclared === 1 && group.truthFromChosen === 0, `unexpected truth counts ${group.truthDeclared}/${group.truthFromChosen}`);
+  return 'declared truth kept';
+});
+
+check('refuses a row with neither truth nor chosen', () => {
+  for (const line of ['{"intent":"A","prompt":"p","rejected":"r"}', '{"intent":"A","prompt":"p","chosen":"   ","rejected":"r"}']) {
+    try {
+      splitByIntent(line + '\n', 'fixture.jsonl');
+    } catch (err) {
+      assert(/neither truth nor chosen/.test(err.message), `unexpected message: ${err.message}`);
+      continue;
+    }
+    throw new Error(`a row without truth was accepted: ${line}`);
+  }
+  try {
+    withTruth({ prompt: 'p' }, 'fixture.jsonl', 7);
+  } catch (err) {
+    assert(/line 7/.test(err.message), `the message must name the line: ${err.message}`);
+    return 'refused, line named';
+  }
+  throw new Error('withTruth accepted a row with no truth');
+});
+
+check('the whole verified corpus uploads truth on every row', () => {
+  const plan = buildPlan({ dir: verifiedDir });
+  assert(plan.rows === 2207, `expected 2207 rows, got ${plan.rows}`);
+  assert(plan.truthDeclared + plan.truthFromChosen === plan.rows, `truth covers ${plan.truthDeclared + plan.truthFromChosen} of ${plan.rows} rows`);
+  assert(plan.truthFromChosen === 2207, `expected all 2207 rows to default from chosen, got ${plan.truthFromChosen}`);
+  for (const group of plan.groups) {
+    for (const line of group.body.toString('utf8').trim().split('\n')) {
+      const row = JSON.parse(line);
+      assert(row.truth !== undefined && row.truth !== '', `${group.intentId} carries a row with no truth`);
+      assert(row.truth === row.chosen, `${group.intentId} truth differs from chosen`);
+    }
+  }
+  return `${plan.rows} rows, ${plan.groups.length} bodies, every row has truth`;
 });
 
 check('signs the documented eval-pool message', () => {

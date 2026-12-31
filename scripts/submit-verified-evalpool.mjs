@@ -24,23 +24,47 @@ export function messageFor({ intentId, bodySha256, nonce, chainId = CHAIN_ID }) 
   ].join('\n');
 }
 
+// Every row the devnode grades must carry the answer it is graded against. The corpus rows are
+// preference pairs, so the truth is the chosen answer; a row that already declares truth keeps
+// it, and a row with neither is refused rather than uploaded without a truth to grade.
+export function withTruth(row, fileName, lineNumber) {
+  const truth = row.truth ?? row.chosen;
+  const empty = truth === undefined || truth === null || (typeof truth === 'string' && !truth.trim());
+  if (empty) throw new Error(`${fileName} line ${lineNumber} has neither truth nor chosen, so it cannot be graded`);
+  return { ...row, truth };
+}
+
 // One POST carries one intent, so a file with several intents is split into one body per intent.
 // The bytes posted are the bytes hashed, which is what the signature covers.
 export function splitByIntent(fileText, fileName) {
   const groups = new Map();
+  let lineNumber = 0;
   for (const line of fileText.split('\n')) {
+    lineNumber += 1;
     if (!line.trim()) continue;
-    const row = JSON.parse(line);
-    const intentId = row.intent || row.intent_id;
+    const parsed = JSON.parse(line);
+    const intentId = parsed.intent || parsed.intent_id;
     if (!intentId) throw new Error(`${fileName}: a row has no intent field`);
-    if (!groups.has(intentId)) groups.set(intentId, []);
-    groups.get(intentId).push(line);
+    const declared = parsed.truth !== undefined;
+    const row = withTruth(parsed, fileName, lineNumber);
+    const entry = groups.get(intentId) || { lines: [], truthDeclared: 0, truthFromChosen: 0 };
+    if (declared) entry.truthDeclared += 1;
+    else entry.truthFromChosen += 1;
+    entry.lines.push(JSON.stringify(row));
+    groups.set(intentId, entry);
   }
   return [...groups.entries()]
     .sort(([a], [b]) => a.localeCompare(b))
-    .map(([intentId, lines]) => {
-      const body = Buffer.from(lines.join('\n') + '\n', 'utf8');
-      return { intentId, rows: lines.length, body, bodySha256: sha256(body) };
+    .map(([intentId, entry]) => {
+      const body = Buffer.from(entry.lines.join('\n') + '\n', 'utf8');
+      return {
+        intentId,
+        rows: entry.lines.length,
+        truthDeclared: entry.truthDeclared,
+        truthFromChosen: entry.truthFromChosen,
+        body,
+        bodySha256: sha256(body)
+      };
     });
 }
 
@@ -85,6 +109,8 @@ export function buildPlan({ dir = DEFAULT_DIR, liveRows = [], builtAt = corpusBu
         file: name,
         intentId: group.intentId,
         rows: group.rows,
+        truthDeclared: group.truthDeclared,
+        truthFromChosen: group.truthFromChosen,
         fileSha256,
         bodySha256: group.bodySha256,
         body: group.body,
@@ -102,6 +128,8 @@ export function buildPlan({ dir = DEFAULT_DIR, liveRows = [], builtAt = corpusBu
     files: files.length,
     groups,
     rows: groups.reduce((n, g) => n + g.rows, 0),
+    truthDeclared: groups.reduce((n, g) => n + g.truthDeclared, 0),
+    truthFromChosen: groups.reduce((n, g) => n + g.truthFromChosen, 0),
     liveEligible: groups.reduce((n, g) => n + g.liveEligible, 0),
     netNew: groups.reduce((n, g) => n + g.netNew, 0),
     overlapPossible: groups.some(g => g.overlapPossible)
@@ -174,7 +202,9 @@ function printPlan(plan, submitter) {
     console.log(`  rows ${group.rows} | file sha256 ${group.fileSha256.slice(0, 16)}… | body sha256 ${group.bodySha256.slice(0, 16)}…`);
     console.log(`  live eligible ${group.liveEligible} | net-new ${group.netNew} | ${overlap}`);
   }
-  console.log(`\nTOTAL rows ${plan.rows} | live eligible on these intents ${plan.liveEligible} | net-new ${plan.netNew}`);
+  console.log('');
+  console.log(`TOTAL rows ${plan.rows} | live eligible on these intents ${plan.liveEligible} | net-new ${plan.netNew}`);
+  console.log(`truth on every row: ${plan.truthDeclared} declared, ${plan.truthFromChosen} defaulted from chosen`);
   if (plan.overlapPossible) console.log('net-new is a lower bound: at least one live row is newer than the corpus');
 }
 

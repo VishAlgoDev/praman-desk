@@ -13,7 +13,7 @@
  * Usage:
  *   node scripts/build-evalpool-nvd.mjs [--limit 300] [--pages 3] [--out eval-data/verified/cve_lookup_cvss.jsonl]
  */
-import { preferenceRow, sha256, iso, promptsOnDisk, dedupe, writeRows, arg } from './lib/evalpool-row.mjs';
+import { preferenceRow, sha256, iso, promptsOnDisk, dedupe, writeRows, verifiedFiles, arg } from './lib/evalpool-row.mjs';
 
 const API = 'https://services.nvd.nist.gov/rest/json/cves/2.0';
 const PAGE_SIZE = 400;
@@ -21,8 +21,9 @@ const limit = Number(arg('--limit', '300'));
 const maxPages = Number(arg('--pages', '3'));
 const out = arg('--out', 'eval-data/verified/cve_lookup_cvss.jsonl');
 const windowDays = Number(arg('--window-days', '120'));
+const windowOffsetDays = Number(arg('--window-offset-days', '0'));
 
-const end = new Date();
+const end = new Date(Date.now() - windowOffsetDays * 86400000);
 const start = new Date(end.getTime() - windowDays * 86400000);
 const params = new URLSearchParams({
   pubStartDate: start.toISOString().replace(/\.\d{3}Z$/, '.000'),
@@ -112,7 +113,7 @@ for (let page = 0; page < maxPages && rows.length < limit; page += 1) {
   }
 }
 
-const seen = promptsOnDisk([out]);
+const seen = promptsOnDisk([...verifiedFiles(), out]);
 const { kept, dropped } = dedupe(rows, seen);
 writeRows(out, kept);
 

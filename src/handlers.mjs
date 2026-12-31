@@ -77,7 +77,7 @@ import { runEthereumCommerceSuite } from './intelligence/ethereum-commerce.mjs';
 import { runAlibabaLandedCost } from './intelligence/alibaba-landed-cost.mjs';
 import { answerLiquiditySnapshot } from './intelligence/liquidity-snapshot.mjs';
 import { reshapePaymentAnswer, answerApproveRisk } from './intelligence/final-f-payment.mjs';
-import { answerWebSearch } from './intelligence/final-f-websearch.mjs';
+import { answerWebSearch, asWebSearchAnswer } from './intelligence/final-f-websearch.mjs';
 import { answerOnchainTx } from './intelligence/final-f-onchain.mjs';
 import { enrichB2BDirect } from './intelligence/final-f-b2b.mjs';
 import { answerWalletBalance } from './intelligence/final-f-wallet.mjs';
@@ -11832,7 +11832,7 @@ export async function handleApiRequest(req, res) {
       // 10. GET / POST /api/miner/web-search (WEB_SEARCH_GENERAL)
       if (pathname === '/api/miner/web-search' || pathname === '/api/web-search') {
         const out = await answerWebSearch(merged, executeWebSearch).catch(() => executeWebSearch(merged));
-        return sendJson(res, 200, out);
+        return sendJson(res, 200, asWebSearchAnswer(out));
       }
 
       // 11. GET / POST /api/miner/onchain-tx (ONCHAIN_TX_LOOKUP_GENERAL)

@@ -27,8 +27,11 @@ const files = [];
     if (VALUE_FLAGS.has(argv[i])) { i += 1; continue; }
     if (!argv[i].startsWith('--')) files.push(argv[i]);
   }
-  if (!files.length && existsSync('eval-data/verified')) {
-    files.push(...readdirSync('eval-data/verified').filter((f) => f.endsWith('.jsonl')).sort().map((f) => `eval-data/verified/${f}`));
+  if (!files.length) {
+    for (const dir of ['eval-data/verified', 'eval-data/verified-wave2']) {
+      if (!existsSync(dir)) continue;
+      files.push(...readdirSync(dir).filter((f) => f.endsWith('.jsonl')).sort().map((f) => `${dir}/${f}`));
+    }
   }
 }
 

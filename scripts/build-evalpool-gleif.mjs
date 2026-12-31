@@ -9,12 +9,13 @@
  * Usage:
  *   node scripts/build-evalpool-gleif.mjs [--limit 150] [--pages 3] [--out eval-data/verified/corporate_registry_lookup_general.jsonl]
  */
-import { preferenceRow, sha256, iso, promptsOnDisk, dedupe, writeRows, arg } from './lib/evalpool-row.mjs';
+import { preferenceRow, sha256, iso, promptsOnDisk, dedupe, writeRows, verifiedFiles, arg } from './lib/evalpool-row.mjs';
 
 const API = 'https://api.gleif.org/api/v1/lei-records';
 const PAGE_SIZE = 200;
 const limit = Number(arg('--limit', '150'));
 const maxPages = Number(arg('--pages', '3'));
+const firstPage = Number(arg('--page-start', '1'));
 const out = arg('--out', 'eval-data/verified/corporate_registry_lookup_general.jsonl');
 
 const rows = [];
@@ -24,8 +25,8 @@ let requests = 0;
 let rateLimited = null;
 let totalResults = null;
 
-for (let page = 1; page <= maxPages && rows.length < limit; page += 1) {
-  if (page > 1) await new Promise((r) => setTimeout(r, 2000));
+for (let page = firstPage; page < firstPage + maxPages && rows.length < limit; page += 1) {
+  if (page > firstPage) await new Promise((r) => setTimeout(r, 2000));
   const url = `${API}?filter[entity.status]=ACTIVE&page[size]=${PAGE_SIZE}&page[number]=${page}`;
   let body;
   try {
@@ -79,7 +80,7 @@ for (let page = 1; page <= maxPages && rows.length < limit; page += 1) {
   }
 }
 
-const seen = promptsOnDisk([out]);
+const seen = promptsOnDisk([...verifiedFiles(), out]);
 const { kept, dropped } = dedupe(rows, seen);
 writeRows(out, kept);
 

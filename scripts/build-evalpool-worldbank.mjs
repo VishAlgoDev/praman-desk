@@ -20,13 +20,20 @@ import { preferenceRow, sha256, iso, promptsOnDisk, dedupe, writeRows, verifiedF
 
 const WB = 'https://api.worldbank.org/v2';
 const DBN = 'https://api.db.nomics.world/v22';
-const YEARS = '2015:2023';
+const YEARS = arg('--years', '2015:2023');
 const via = arg('--via', 'api');
 const limit = Number(arg('--limit', '300'));
 const out = arg('--out', 'eval-data/verified/macro_economic_indicator.jsonl');
 
-const COUNTRIES = ['USA', 'GBR', 'DEU', 'FRA', 'JPN', 'CHN', 'IND', 'BRA', 'CAN', 'AUS', 'ZAF', 'MEX'];
-const ISO2 = { USA: 'US', GBR: 'GB', DEU: 'DE', FRA: 'FR', JPN: 'JP', CHN: 'CN', IND: 'IN', BRA: 'BR', CAN: 'CA', AUS: 'AU', ZAF: 'ZA', MEX: 'MX' };
+const COUNTRY_SETS = {
+  primary: ['USA', 'GBR', 'DEU', 'FRA', 'JPN', 'CHN', 'IND', 'BRA', 'CAN', 'AUS', 'ZAF', 'MEX'],
+  extra: ['KOR', 'ITA', 'ESP', 'NLD', 'SWE', 'POL', 'TUR', 'IDN', 'SAU', 'ARG', 'NGA', 'EGY']
+};
+const COUNTRIES = COUNTRY_SETS[arg('--country-set', 'primary')] || COUNTRY_SETS.primary;
+const ISO2 = {
+  USA: 'US', GBR: 'GB', DEU: 'DE', FRA: 'FR', JPN: 'JP', CHN: 'CN', IND: 'IN', BRA: 'BR', CAN: 'CA', AUS: 'AU', ZAF: 'ZA', MEX: 'MX',
+  KOR: 'KR', ITA: 'IT', ESP: 'ES', NLD: 'NL', SWE: 'SE', POL: 'PL', TUR: 'TR', IDN: 'ID', SAU: 'SA', ARG: 'AR', NGA: 'NG', EGY: 'EG'
+};
 const INDICATORS = [
   { id: 'NY.GDP.MKTP.CD', label: 'GDP (current US$)' },
   { id: 'FP.CPI.TOTL.ZG', label: 'inflation, consumer prices (annual %)' },

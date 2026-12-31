@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Telegraph Cascade Desk — Praman</title>
+<title>Telegraph Cascade Desk | Praman</title>
 <style>
   :root {
     --obsidian: #08090c;
@@ -224,14 +224,14 @@
         <button class="act" id="runGraph">Infrastructure</button>
       </div>
       <label for="briefText" style="display:block;margin:12px 0 6px">Incident brief in one sentence</label>
-      <textarea id="briefText" rows="2" placeholder="Woolworths outage — what do dated public sources say?"></textarea>
+      <textarea id="briefText" rows="2" placeholder="Woolworths outage: what do dated public sources say?"></textarea>
       <div class="pills" aria-label="Example incident briefs">
         <button class="pill-example" data-entity="Woolworths Group" data-domain="woolworths.com.au"
-          data-text="Woolworths outage — what do dated public sources say?">Woolworths outage — what do dated sources say?</button>
+          data-text="Woolworths outage: what do dated public sources say?">Woolworths outage: what do dated sources say?</button>
         <button class="pill-example" data-entity="Yotpo" data-domain="yotpo.com"
-          data-text="Yotpo breach — is our storefront exposed?">Yotpo breach — is our storefront exposed?</button>
+          data-text="Yotpo breach: is our storefront exposed?">Yotpo breach: is our storefront exposed?</button>
         <button class="pill-example" data-entity="NAB" data-domain="nab.com.au"
-          data-text="NAB disruption — is the service status current?">NAB disruption — is the status current?</button>
+          data-text="NAB disruption: is the service status current?">NAB disruption: is the status current?</button>
       </div>
       <div class="small muted" style="margin-top:6px">A pill fills the brief and runs it against the live endpoint. Nothing on this page answers it locally.</div>
       <div id="liveOut" class="empty">Run a brief to read what dated public sources say. Nothing is shown until a source returns.</div>
@@ -519,7 +519,7 @@
       var newest = sources.reduce(function (m, s) { return s.published && s.published > m ? s.published : m; }, '');
       var rows = [
         ['endpoint', path],
-        ['answered by', 'this desk — ' + (b.intent || 'intent not stated')],
+        ['answered by', 'this desk: ' + (b.intent || 'intent not stated')],
         ['status', rec.status + ' (' + ms(rec.elapsed) + ')'],
         ['retrieved', rec.at],
         ['question asked', asked],

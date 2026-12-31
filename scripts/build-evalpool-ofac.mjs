@@ -19,6 +19,7 @@ import { preferenceRow, sha256, promptsOnDisk, dedupe, writeRows, verifiedFiles,
 const SNAPSHOT = 'data/sdn-snapshot.json';
 const CANONICAL = 'https://www.treasury.gov/ofac/downloads/sdn.csv';
 const limit = Number(arg('--limit', '320'));
+const offset = Number(arg('--offset', '0'));
 const out = arg('--out', 'eval-data/verified/sanctions_screening_match.jsonl');
 
 const LIST_LABEL = {
@@ -37,7 +38,7 @@ const seenName = new Set();
 let ambiguous = 0;
 
 for (const [uid, name, type, programs, aliases, listType] of entries) {
-  if (rows.length >= limit) break;
+  if (rows.length >= offset + limit) break;
   if (!uid || !name || !String(name).trim()) continue;
   // A name that appears twice in the list cannot be screened to one uid, so neither copy is used.
   if (seenName.has(name)) {
@@ -72,7 +73,7 @@ for (const [uid, name, type, programs, aliases, listType] of entries) {
 }
 
 const seen = promptsOnDisk(verifiedFiles().filter((f) => f !== out));
-const { kept, dropped } = dedupe(rows, seen);
+const { kept, dropped } = dedupe(rows.slice(offset), seen);
 writeRows(out, kept);
 
 const byList = kept.reduce((acc, r) => ({ ...acc, [r.provenance.list_type]: (acc[r.provenance.list_type] || 0) + 1 }), {});
