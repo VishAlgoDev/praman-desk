@@ -48,8 +48,31 @@
     cursor: pointer; border-radius: var(--radius); font-family: inherit;
   }
   nav button:hover { color: var(--ink); background: var(--panel); }
+  nav button:focus-visible { outline: 1px solid var(--gold); outline-offset: 1px; }
   nav button[aria-selected="true"] { color: var(--gold); border-color: var(--line); background: var(--panel); }
+  textarea {
+    width: 100%; min-height: 54px; resize: vertical;
+    font-family: inherit; font-size: 13px; color: var(--ink);
+    background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 8px 9px;
+  }
+  textarea:focus { outline: 1px solid var(--gold); }
+  .pills { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+  .pill-example {
+    background: var(--panel-2); border: 1px solid var(--line); color: var(--ink-dim);
+    border-radius: 999px; padding: 5px 12px; font-size: 12px; cursor: pointer;
+    font-family: inherit; text-align: left;
+  }
+  .pill-example:hover, .pill-example:focus-visible { border-color: var(--gold); color: var(--ink); outline: none; }
   main { max-width: 1180px; margin: 0 auto; padding: 22px; }
+  @media (max-width: 860px) {
+    header { padding: 12px 14px; gap: 10px; }
+    nav { margin-left: 0; width: 100%; flex-wrap: nowrap; overflow-x: auto; }
+    nav button { flex: 0 0 auto; white-space: nowrap; padding: 8px 10px; }
+    main { padding: 14px; }
+    .kv { grid-template-columns: 104px 1fr; }
+    .drawer { width: 100%; }
+  }
   .view { display: none; }
   .view.active { display: block; }
   .banner {
@@ -200,6 +223,17 @@
         <button class="act" id="runBrief">Brief</button>
         <button class="act" id="runGraph">Infrastructure</button>
       </div>
+      <label for="briefText" style="display:block;margin:12px 0 6px">Incident brief in one sentence</label>
+      <textarea id="briefText" rows="2" placeholder="Woolworths outage — what do dated public sources say?"></textarea>
+      <div class="pills" aria-label="Example incident briefs">
+        <button class="pill-example" data-entity="Woolworths Group" data-domain="woolworths.com.au"
+          data-text="Woolworths outage — what do dated public sources say?">Woolworths outage — what do dated sources say?</button>
+        <button class="pill-example" data-entity="Yotpo" data-domain="yotpo.com"
+          data-text="Yotpo breach — is our storefront exposed?">Yotpo breach — is our storefront exposed?</button>
+        <button class="pill-example" data-entity="NAB" data-domain="nab.com.au"
+          data-text="NAB disruption — is the service status current?">NAB disruption — is the status current?</button>
+      </div>
+      <div class="small muted" style="margin-top:6px">A pill fills the brief and runs it against the live endpoint. Nothing on this page answers it locally.</div>
       <div id="liveOut" class="empty">Run a brief to read what dated public sources say. Nothing is shown until a source returns.</div>
     </div>
 
@@ -448,8 +482,29 @@
     });
     var body = await res.json().catch(function () { return { error: 'response was not JSON' }; });
     var elapsed = performance.now() - t0;
-    state.last[path] = { at: new Date().toISOString(), status: res.status, elapsed: elapsed, body: body };
+    // The params are kept beside the body so the drawer can state the exact question asked.
+    state.last[path] = { at: new Date().toISOString(), status: res.status, elapsed: elapsed, body: body, params: params || {} };
     return { body: body, status: res.status, elapsed: elapsed };
+  }
+
+  function publisherTally(sources) {
+    var by = {};
+    (sources || []).forEach(function (s) {
+      var p = s.publisher || 'unknown publisher';
+      by[p] = (by[p] || 0) + 1;
+    });
+    return Object.keys(by)
+      .sort(function (a, b) { return by[b] - by[a] || (a < b ? -1 : 1); })
+      .map(function (p) { return p + ' (' + by[p] + ')'; });
+  }
+
+  function unresolvedFields(b) {
+    var out = [];
+    ['what_happened', 'affected_services', 'recovery_status'].forEach(function (k) {
+      var f = b[k];
+      if (f && typeof f === 'object' && f.value == null) out.push(k.replace(/_/g, ' ') + ': ' + (f.reason || 'no reason stated'));
+    });
+    return out;
   }
 
   function openProvenance(path) {
@@ -458,11 +513,16 @@
     if (!rec) { el('drawerBody').innerHTML = '<div class="empty">No call recorded yet.</div>'; }
     else {
       var b = rec.body || {};
+      var asked = rec.params && Object.keys(rec.params).length ? JSON.stringify(rec.params) : 'no parameters were sent';
+      var sources = b.sources || [];
+      var tally = publisherTally(sources);
+      var newest = sources.reduce(function (m, s) { return s.published && s.published > m ? s.published : m; }, '');
       var rows = [
         ['endpoint', path],
+        ['answered by', 'this desk — ' + (b.intent || 'intent not stated')],
         ['status', rec.status + ' (' + ms(rec.elapsed) + ')'],
         ['retrieved', rec.at],
-        ['intent', b.intent || '-'],
+        ['question asked', asked],
         ['verdict', b.verdict || '-'],
         ['epistemic class', b.epistemic_class || '-'],
         ['confidence', b.confidence == null ? '-' : b.confidence],
@@ -470,17 +530,78 @@
         ['persistence', b.persistence || '-']
       ];
       var html = '<dl class="kv">' + rows.map(function (r) {
-        return '<dt>' + esc(r[0]) + '</dt><dd>' + (r[0] === 'epistemic class' ? badge(b.epistemic_class) : esc(r[1])) + '</dd>';
+        return '<dt>' + esc(r[0]) + '</dt><dd>' + (r[0] === 'epistemic class' ? badge(b.epistemic_class) : esc(String(r[1]))) + '</dd>';
       }).join('') + '</dl>';
+
+      html += '<h3 class="small" style="margin:14px 0 6px;color:#9a9dab">Evidence returned</h3>';
+      html += sources.length
+        ? '<p class="small dim">' + sources.length + ' dated item(s) from ' + tally.length + ' publisher(s)' +
+          (newest ? ', newest ' + esc(String(newest).slice(0, 10)) : '') + '.</p>' +
+          '<p class="small muted">' + tally.slice(0, 8).map(esc).join(' · ') + (tally.length > 8 ? ' · +' + (tally.length - 8) + ' more' : '') + '</p>'
+        : '<p class="small muted">This response carries no source list, so no evidence is claimed.</p>';
+
+      html += '<h3 class="small" style="margin:14px 0 6px;color:#9a9dab">Agreement, disagreement and uncertainty</h3>';
+      html += '<p class="small dim">' + (sources.length > 1
+        ? 'All ' + sources.length + ' items came back from one endpoint, so this is one reading, not a second opinion.'
+        : 'No second provider answered, so agreement is not claimed.') + '</p>';
+      html += '<p class="small muted">No two returned statements describe the same field, so no disagreement is claimed here.</p>';
+      var unk = unresolvedFields(b);
+      html += unk.length
+        ? '<p class="small muted">Unresolved: ' + esc(unk.join('; ')) + '</p>'
+        : '<p class="small muted">No field in this response came back unresolved.</p>';
+      if (b.discrepancies && b.discrepancies.length) {
+        html += '<p class="small err">' + b.discrepancies.length + ' discrepancy(ies) reported by the endpoint.</p>';
+      }
+
+      html += '<h3 class="small" style="margin:14px 0 6px;color:#9a9dab">Which miner answered</h3>' +
+        '<p class="small muted">This desk answered through its own handler. Ask the network to compare, live:</p>' +
+        '<div class="row"><button class="act" id="compareMiners">Compare miners</button><span class="lat">GET /api/miner/arbitrate</span></div>' +
+        '<div id="compareOut" class="small"></div>';
+
       html += '<h3 class="small" style="margin:14px 0 6px;color:#9a9dab">Reliability is not probability</h3>' +
         '<p class="small muted">The confidence field states how well this endpoint could establish its answer. It is not the probability that any claim is true, and the two are never combined into one number here.</p>';
       if (b.limits) html += '<h3 class="small" style="margin:14px 0 6px;color:#9a9dab">Stated limits</h3><ul class="small muted">' +
         b.limits.map(function (l) { return '<li>' + esc(l) + '</li>'; }).join('') + '</ul>';
       html += '<h3 class="small" style="margin:14px 0 6px;color:#9a9dab">Raw response</h3><pre>' + esc(JSON.stringify(b, null, 2)) + '</pre>';
       el('drawerBody').innerHTML = html;
+      var cmp = el('compareMiners');
+      if (cmp) cmp.addEventListener('click', function () { compareMiners(path); });
     }
     el('drawer').classList.add('open');
     el('scrim').classList.add('on');
+  }
+
+  async function compareMiners(path) {
+    var rec = state.last[path] || {};
+    var b = rec.body || {};
+    var out = el('compareOut');
+    if (!out) return;
+    out.innerHTML = '<div class="empty">Asking peer miners through /api/miner/arbitrate&hellip;</div>';
+    var question = (rec.params && (rec.params.query || rec.params.entity)) || b.entity || '';
+    try {
+      var r = await call('/api/miner/arbitrate', { query: question, intent: b.intent || '' });
+      var a = r.body || {};
+      var providers = a.providers_checked || [];
+      var html = '<p class="small dim">' + esc(a.verdict || 'no verdict') + ' &middot; ' + providers.length + ' provider(s) &middot; quorum ' +
+        (a.quorum_met ? 'met' : 'not met') + ' &middot; receipt <span class="mono">' + esc(String(a.sha256_receipt || '').slice(0, 18)) + '&hellip;</span></p>';
+      html += '<table><thead><tr><th>Miner</th><th>Provider</th></tr></thead><tbody>' +
+        providers.map(function (p) {
+          return '<tr><td class="mono">' + esc(String(p.miner_id || '-')) + '</td><td>' + esc(p.provider || '-') + '</td></tr>';
+        }).join('') + '</tbody></table>';
+      html += a.quorum_met
+        ? '<p class="small muted">' + (a.consensus ? 'The providers agree on every compared field.' : 'The providers disagree on a compared field.') + '</p>'
+        : '<p class="small muted">Only ' + providers.length + ' provider answered, so neither agreement nor disagreement is claimed.</p>';
+      if (a.discrepancies && a.discrepancies.length) {
+        html += '<ul class="small muted">' + a.discrepancies.map(function (d) {
+          return '<li>' + esc(d.type || 'discrepancy') + ' on ' + esc(d.field || 'field') + ': ' +
+            esc((d.provider_a || 'a') + ' ' + JSON.stringify(d.verdict_a != null ? d.verdict_a : d.value_a)) + ' vs ' +
+            esc((d.provider_b || 'b') + ' ' + JSON.stringify(d.verdict_b != null ? d.verdict_b : d.value_b)) + '</li>';
+        }).join('') + '</ul>';
+      }
+      out.innerHTML = html;
+    } catch (e) {
+      out.innerHTML = '<div class="err">' + esc(e.message) + '</div>';
+    }
   }
   function closeDrawer() { el('drawer').classList.remove('open'); el('scrim').classList.remove('on'); }
   el('closeDrawer').addEventListener('click', closeDrawer);
@@ -510,15 +631,38 @@
     });
   });
 
-  // live brief
-  el('runBrief').addEventListener('click', async function () {
-    var free = el('entFree').value.trim();
-    var entity = free || el('ent').value;
+  // A brief is free text; the endpoint takes an entity and a domain. The parse is deterministic
+  // and the drawer prints the exact parameters sent, so a wrong parse is visible, not hidden.
+  function parseIncidentBrief(text, fallbackEntity) {
+    var raw = String(text || '').trim();
+    var domainMatch = raw.match(/\b((?:[a-z0-9-]+\.)+[a-z]{2,})\b/i);
+    var domain = domainMatch ? domainMatch[1].toLowerCase() : '';
+    var cves = (raw.match(/CVE-\d{4}-\d{4,7}/gi) || []).map(function (c) { return c.toUpperCase(); });
+    var withoutDomain = domain ? raw.split(domain).join(' ') : raw;
+    var head = withoutDomain
+      .replace(/\([^)]*\)/g, ' ')
+      .split(/[—–:;]|\s-\s|\b(?:outage|breach|incident|disruption|attack|exposure|hit|affected|impacted|compromised|down|CVE-\d{4}-\d{4,7})\b/i)[0] || '';
+    var entity = head
+      .replace(/[^A-Za-z0-9&.'’\-\s]/g, ' ')
+      .replace(/\b(what|is|are|was|were|do|does|did|the|our|any|now|current|status|say|by|of|to|on|in)\b/gi, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .split(' ')
+      .slice(0, 5)
+      .join(' ');
+    if (!entity) entity = String(fallbackEntity || '').trim();
+    return { text: raw, entity: entity, domain: domain, cves: cves };
+  }
+
+  async function runBrief(text, explicitEntity, explicitDomain) {
+    var parsed = parseIncidentBrief(text, el('entFree').value.trim() || el('ent').value);
+    var entity = explicitEntity || parsed.entity || el('entFree').value.trim() || el('ent').value;
+    var domain = explicitDomain || parsed.domain || el('dom').value.trim();
     var out = el('liveOut');
     out.className = '';
     out.innerHTML = '<div class="empty">Reading dated public sources&hellip;</div>';
     try {
-      var r = await call('/api/miner/cyber-incident-brief', { entity: entity, domain: el('dom').value.trim() });
+      var r = await call('/api/miner/cyber-incident-brief', { entity: entity, domain: domain, query: parsed.text || entity });
       var b = r.body;
       if (!b.ok) throw new Error(b.error || 'brief failed');
       var html = '<div class="row" style="justify-content:space-between">' +
@@ -597,6 +741,17 @@
     } catch (e) {
       out.innerHTML = '<div class="err">' + esc(e.message) + '</div>';
     }
+  }
+
+  el('runBrief').addEventListener('click', function () { runBrief(el('briefText').value); });
+  el('briefText').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) runBrief(el('briefText').value);
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('.pill-example'), function (p) {
+    p.addEventListener('click', function () {
+      el('briefText').value = p.getAttribute('data-text');
+      runBrief(p.getAttribute('data-text'), p.getAttribute('data-entity'), p.getAttribute('data-domain'));
+    });
   });
 
   // infrastructure

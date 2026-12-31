@@ -31,7 +31,14 @@ const TEST_QUERIES = [
   { intent: 'LIQUIDITY_DEPTH_SOL_USDC', path: '/api/miner/liquidity-depth?pair=SOL%2FUSDC', check: j => j.ok === true && Number(j.liquidity_usd) > 100000 },
   { intent: 'WALLET_BALANCE_SOLANA_SPL', path: '/api/miner/wallet-balance?address=3r428Z8YSgQFJpsyPcQyxmt1faQQBuNRpqz92m9ucbuL&chain=solana', check: j => j.status !== 'error' && j.chain === 'solana' && /SOL/i.test(String(j.answer || '')) },
   { intent: 'TOKEN_TOTAL_SUPPLY_SOLANA', path: '/api/miner/token-supply?token=EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v&chain=solana', check: j => j.status !== 'error' && Number(j.total_supply) > 1000000 },
-  { intent: 'ONCHAIN_TX_SOLANA', path: '/api/miner/onchain-tx?tx=mGGrojDg7cBeNpcWz9Vb9p3qkEpJm6iETVwR4AxtE56WkdMVjEkUbFHQDX4XR3SpSo4wRcKzvrP2TcMNSfMepNa&chain=solana', check: j => j.status === 'confirmed' && Number(j.slot) > 0 },
+  // Solana prunes transaction history, so a fixed signature ages into not_found. The fixture is
+  // resolved at run time instead; the not_found case is asserted separately with a well-formed
+  // signature that cannot exist, so that path stays covered without a stale fixture.
+  { intent: 'ONCHAIN_TX_SOLANA', resolve: async () => {
+      const fixture = await resolveSolanaSignature();
+      return fixture && { path: `/api/miner/onchain-tx?tx=${fixture.signature}&chain=solana` };
+    }, check: j => j.status === 'confirmed' && Number(j.slot) > 0 },
+  { intent: 'ONCHAIN_TX_SOLANA_NOT_FOUND', path: '/api/miner/onchain-tx?tx=1111111111111111111111111111111111111111111111111111111111111111&chain=solana', check: j => j.status === 'not_found' && j.confidence === 0 },
   { intent: 'TOKEN_TOTAL_SUPPLY_PARENS_ONDO', path: '/api/miner/token-supply?token=Ondo%20Finance%20(ONDO)%20on%20Ethereum', check: j => j.status === 'confirmed' && Number(j.total_supply) > 1000000000 },
   { intent: 'FRAUD_RISK_PHISHING_DOMAIN', path: '/api/miner/fraud-risk?subject=unisvvap.org%20unlimited%20approval', check: j => j.ok === true && Number(j.risk_score) >= 0.7 && (j.risk_level === 'HIGH' || j.risk_level === 'CRITICAL') },
   { intent: 'LIQUIDITY_DEPTH_FEE_TIER_30BPS', path: '/api/miner/liquidity-depth?pool=Uniswap%20v3%20ETH%2FUSDC%200.3%25&chain=ethereum', check: j => j.ok === true && /0\.30%/i.test(String(j.dex || '')) && Number(j.liquidity_usd) > 1000000 },
@@ -56,6 +63,36 @@ const TEST_QUERIES = [
   { intent: 'WEATHER_CHECK_TEMPERATURE', path: '/api/miner/weather-check?query=Current%20temperature%20in%20London', check: j => j.ok === true && typeof j.temperature_c === 'number' && /London/i.test(String(j.location || '')) }
 ];
 
+const SOLANA_RPC = process.env.SOLANA_RPC_URL || 'https://api.mainnet-beta.solana.com';
+// Constant burn traffic, so a recent signature always exists to anchor the live check.
+const SOLANA_SIGNATURE_SOURCE = '1nc1nerator11111111111111111111111111111111';
+
+async function solanaRpc(method, params) {
+  try {
+    const res = await fetch(SOLANA_RPC, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+      signal: AbortSignal.timeout(8000)
+    });
+    if (!res.ok) return null;
+    const json = await res.json();
+    return json?.result ?? null;
+  } catch {
+    return null;
+  }
+}
+
+async function resolveSolanaSignature() {
+  const signatures = await solanaRpc('getSignaturesForAddress', [SOLANA_SIGNATURE_SOURCE, { limit: 10 }]);
+  if (!Array.isArray(signatures)) return null;
+  for (const { signature } of signatures) {
+    const tx = await solanaRpc('getTransaction', [signature, { encoding: 'jsonParsed', maxSupportedTransactionVersion: 1, commitment: 'finalized' }]);
+    if (tx && typeof tx.slot === 'number') return { signature, slot: tx.slot };
+  }
+  return null;
+}
+
 async function main() {
   const server = http.createServer((req, res) => handleApiRequest(req, res));
   await new Promise(r => server.listen(3496, '127.0.0.1', r));
@@ -63,10 +100,21 @@ async function main() {
 
   let passed = 0;
   let failed = 0;
+  let skipped = 0;
 
   for (const item of TEST_QUERIES) {
     try {
-      const url = `http://127.0.0.1:3496${item.path}`;
+      let path = item.path;
+      if (item.resolve) {
+        const resolved = await item.resolve();
+        if (!resolved) {
+          console.log(`⏭️  SKIP ${item.intent} - no current fixture could be resolved, the check is not asserted`);
+          skipped++;
+          continue;
+        }
+        path = resolved.path;
+      }
+      const url = `http://127.0.0.1:3496${path}`;
       const res = await fetch(url);
       const json = await res.json().catch(() => ({}));
 
@@ -76,7 +124,7 @@ async function main() {
 
       if (res.status === 200 && hasSummary && json.status !== 'error' && semanticOk) {
         console.log(`✅ [${res.status}] ${item.intent}`);
-        console.log(`   Path: ${item.path}`);
+        console.log(`   Path: ${path}`);
         console.log(`   Summary: ${textSummary.slice(0, 100)}...`);
         console.log(`   Confidence: ${json.confidence ?? 'N/A'}`);
         passed++;
@@ -94,7 +142,7 @@ async function main() {
   server.close();
 
   console.log(`\n============================================================`);
-  console.log(`VERIFICATION SUMMARY: ${passed} passed, ${failed} failed (${TEST_QUERIES.length} total)`);
+  console.log(`VERIFICATION SUMMARY: ${passed} passed, ${failed} failed, ${skipped} skipped (${TEST_QUERIES.length} total)`);
   if (failed > 0) process.exit(1);
 }
 

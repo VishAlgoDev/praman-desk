@@ -188,23 +188,23 @@ def asset_reachable(url):
 
 
 def probe_release_assets():
-    """Warned, never passed: the routes are wired, but the release itself must carry the files.
+    """Passed per asset when the release serves bytes, warned when it does not.
 
     A missing asset makes the intent answer 503, so a green run here would be a lie about
-    deployability. It is reported as WARN: the code is correct and the file is not there.
+    deployability. 206 is a success: the probe asks for bytes=0-64, so a ranged response is
+    exactly what a downloadable asset returns.
     """
     missing = []
     for key, url in PROSE_V2_EXPECTED.items():
         status, size = asset_reachable(url)
-        ok = status in (200, 206) and size > 0
-        if not ok:
-            missing.append(f"{key} (HTTP {status})")
-            _warns.append(f"{key} HTTP {status}")
-        print(f"WARN {key} -> {'HTTP ' + str(status)}: asset not downloadable, the route answers 503 until it is uploaded")
-    if not missing:
-        print("PASS release assets downloadable -> 3/3 serve bytes from the release")
-    else:
-        print(f"     0 of {len(PROSE_V2_EXPECTED)} prose-v2 assets downloadable; upload them to {RELEASE}")
+        if status in (200, 206) and size > 0:
+            print(f"PASS {key} -> HTTP {status}, {size} bytes from the release")
+            continue
+        missing.append(f"{key} (HTTP {status})")
+        _warns.append(f"{key} HTTP {status}")
+        print(f"WARN {key} -> HTTP {status}: asset not downloadable, the route answers 503 until it is uploaded")
+    if missing:
+        print(f"     {len(missing)} of {len(PROSE_V2_EXPECTED)} prose-v2 assets downloadable; upload them to {RELEASE}")
 
 
 check("app compiles", compiles)
