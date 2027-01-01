@@ -24,7 +24,7 @@ Praman Desk, Part 2 final state. One team, three wallets, all three disclosed be
 is either live at a URL or reproducible with one command in the repo.
 
 Live: https://praman-desk-live.vercel.app
-  commit c4e87ea29031e4f82b1d4770b54b2d07304751ea, deployment dpl_HTfSvKM8XcPC5BhJr7xV9ZTt5bxY
+  commit 032b85abcb9dd79c1144a81ebffea56bc04cd41d, deployment dpl_EYNxuGeQFFa4fwcTDKDPLRYc7jHS
 Repo: https://github.com/VishAlgoDev/praman-desk
 Runbook: https://github.com/VishAlgoDev/praman-desk/blob/main/JUDGE.md
 Facts and sources: https://github.com/VishAlgoDev/praman-desk/blob/main/docs/part2-submission-facts.md
@@ -42,8 +42,10 @@ ledger and the escrow receipts reconcile.
   Anjoman embedded wallet. 91 active submitted miners. It registered the 9 wave-5, 28 wave-4, 14
   wave-6 and 6 wave-7 isolated miners, made 3 schema updates (#6782, #6797, #6873), re-submitted
   #6831, #7909 and #7928, re-submitted the 2 wave-6 rejections #7950 and #7952, registered the
-  wave-8 event-outcome miner, re-submitted #6797 against 50592de, and re-submitted #7965 against
-  c4e87ea. #7931 and #7940 are still queued.
+  wave-8 event-outcome miner, re-submitted #6797 against 50592de, re-submitted #7965 against
+  c4e87ea, and registered the wave-8 miner against 032b85a. Four miners are still queued: #7940 at
+  position 4, #7931 at position 8, #7953 at position 16 and #7954 at position 17, all four with zero
+  manifest warnings.
 0x497FF1bE8cc0C95A7a14165A4999768C47fc0109
   Secondary EvalPool identity: 22 eligible rows, and the seller counterparty in the escrow receipts.
 
@@ -51,8 +53,9 @@ ledger and the escrow receipts reconcile.
 91 active miners submitted in total, which is 18 more than the 73 active
 miners boowenchen holds. Wave 6 was approved 12 of 12 and wave 7 5 of 6: #7962 at 4 of 5, #7963 at
 5 of 5, #7964 at 5 of 5, #7966 at 3 of 5 and #7967 at 5 of 5. #7965 was graded 1 of 5 on the
-regression route, its fix merged as c4e87ea, and it was re-submitted at $0 gas. #7968, the wave-8
-event-outcome miner, was graded 1 of 5; its fix is in PR #70 and waits on the deploy that carries it.
+regression route, its fix merged as c4e87ea, and it was re-submitted at $0 gas and re-graded 1 of 5
+at 11:41:18Z. #7968, the wave-8 event-outcome miner, was graded 1 of 5, fixed in PR #70, deployed as
+032b85a, re-submitted, and re-graded 1 of 5 at 12:18:57Z. Both grades are reported as they came back.
 #6314 praman-compliance-miner is active on Devnode with 94 supported intents and is submitted:
 https://devnode.telegraphprotocol.com/api/miners/6314
 It is not warning free. The miner page reports 4 warnings of the form "route has no field for required
@@ -75,6 +78,15 @@ and rejected again:
   #7942 praman-optimal-route, 2 of 3, submitted HTTP 201
   #7909 praman-code-patch, graded 2 of 5 on the c9027b4 deploy at 08:16:23Z and stays rejected,
     manifest SHA-256 0x4ec4a1b806f78299d0cc2f709548f6ae0e1e2ce40bff61622e6c35220dd307bd
+Every re-submission at $0 gas and every grade that came back, in one place:
+  #7909 CODE_PATCH_VERIFY_GENERAL 2 of 5, graded 08:16:23Z, fix deployed as c9027b4
+  #6797 SERVER_UPTIME_MONITOR_GENERAL 2 of 5, graded 11:21:01Z, fix deployed as 50592de
+  #7965 REGRESSION_VERIFY_GENERAL 1 of 5, graded 11:41:18Z, fix deployed as c4e87ea
+  #7968 EVENT_OUTCOME_RESOLUTION_GENERAL 1 of 5, graded 12:18:57Z, fix deployed as 032b85a
+Every one answered 5 of 5 questions; activation needs 3 of 5 graded answers scoring at least halfway
+from the known-bad to the known-good answer, and the five prompts and the reference answers are not
+published. No further blind retry is planned for any of the four. The only thing that can still raise
+the active count is the queue, and that depends on grading throughput, not on code.
 Devnode still answers pending for #7939 and #7942, so the strict devnode count sits below the 91 the
 dashboard reports, and that is stated rather than rounded up.
 
@@ -142,7 +154,7 @@ settlement. One call on 2027-01-01 went through the official client
   e. curl -s https://devnode.telegraphprotocol.com/api/miners/6314
      expectation: active, 94 supported intents, 4 warnings
   f. git clone https://github.com/VishAlgoDev/praman-desk && cd praman-desk && npm install && npm test
-     expectation: exit 0, including 111/111 test manifest checks, 3532/3532 manifest checks,
+     expectation: exit 0, including 111/111 test manifest checks, 3524/3524 manifest checks,
      16871/16871 rows sound, 45/45 code patch contract, 21 graded intent shape checks,
      10/10 contract param routes, 16/16 wave 3 honesty guards, 34/34 honesty control guards,
      21/21 regression verify checks, 19/19 event outcome checks, 6/6 FX diversity, 6/6 doc claim
@@ -153,8 +165,10 @@ No score, no rank, no rejection-free record. The 185 rejections and the 16,133 q
 named above. #7909 was graded 2 of 5 after the c9027b4 deploy and stays rejected. #6797 was graded 2
 of 5 on the server-uptime route, re-submitted after its fix deployed, and re-graded on 50592de at
 11:21:01Z at 2 of 5; it is reported as it stands and no further cycles are spent on it. #7965 was
-graded 1 of 5 on the regression route, fixed and re-submitted on c4e87ea. #7968 was graded 1 of 5 on
-the event outcome route, and its fix is in PR #70. The live pool counts, the miner counts, the upload
+graded 1 of 5 on the regression route, fixed, re-submitted on c4e87ea and re-graded 1 of 5 at
+11:41:18Z. #7968 was graded 1 of 5 on the event outcome route, fixed in PR #70, deployed as 032b85a,
+re-submitted and re-graded 1 of 5 at 12:18:57Z. Four miners are queued and ungraded, so they are not
+counted as active: #7940, #7931, #7953 and #7954. The live pool counts, the miner counts, the upload
 receipts, the deployment id and the paid MCP receipt are operator-held snapshots, not values a judge
 can re-derive from the repo. The four miner warnings stay
 open until miner.yaml declares the four contract params. Nine routes with a declared contract answered
@@ -162,9 +176,12 @@ a control request badly and are named, with the request, in docs/part2-submissio
 them is claimed in wave 6. Seven of the nine are fixed in code in PR #66 and pinned by
 scripts/test-honesty-controls.mjs; a route fix counts when it is deployed, so six of them are claimed
 in wave 7 on the bb10c08 deploy and the seventh is claimed by the wave-8 manifest, which was
-registered against 50592de after the enum spelling deployed. That claim was graded 1 of 5, so the
-route behind it is being answered again rather than counted as settled: PR #70 fixes the enum, the
-winner and the sources, and settles a price threshold from the published daily close.
+registered against 50592de after the enum spelling deployed. That claim was graded 1 of 5 twice: once
+as registered, and once after PR #70 fixed the enum, the winner, the sources and the price path from
+the published daily close. The route answers correctly on 032b85a when read by hand, and the grade did
+not move, so the claim is reported at 1 of 5 rather than argued with. The manifests for #7965 and
+#7968 now declare only the fields their intents publish; Devnode had warned that both declared extra
+output fields that the intent does not define, and those warnings are cleared in PR #71.
 
 Wallets again, so nothing is buried: 0x9802...4466, 0x42e2...e5f1, 0x497F...0109. One team.
 ```
