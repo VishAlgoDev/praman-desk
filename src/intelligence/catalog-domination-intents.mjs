@@ -21,6 +21,7 @@ import { looksLikeFactualClaim, checkFactualClaim, composeClaimAnswer, analyzeDe
 import { normalizeShipment, compareToWindow } from '../integrations/carrier-edi.mjs';
 import { oEventOutcome, oCodePatch, oContentVerify } from './final-o-intents.mjs';
 import { extractPatchText, classifyPatchEvidence, firstSentence } from './code-patch-evidence.mjs';
+import { isConclusion } from './ci-evidence.mjs';
 
 const UA = { 'User-Agent': 'PramanDesk/2.0 (+https://praman-desk-live.vercel.app)' };
 const FETCH_MS = 4500;
@@ -177,7 +178,22 @@ export async function reviewCode(params = {}) {
 }
 
 // 3. CODE_PATCH_VERIFY_GENERAL
+// The intent contract names four answer fields, and every path below has to carry all four: a
+// conclusion from the seven allowed values, a passed flag that is true only for success, and the
+// commit and pipeline that were read.
 export async function verifyCodePatch(params = {}) {
+  const answer = await verifyCodePatchAnswer(params);
+  const conclusion = isConclusion(answer.conclusion) ? answer.conclusion : 'neutral';
+  return {
+    ...answer,
+    conclusion,
+    passed: conclusion === 'success',
+    commit: String(answer.commit || ''),
+    pipeline: String(answer.pipeline || '')
+  };
+}
+
+async function verifyCodePatchAnswer(params = {}) {
   try {
     const o = await oCodePatch(params);
     if (o) return o;

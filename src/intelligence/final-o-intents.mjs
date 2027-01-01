@@ -8,6 +8,7 @@
  */
 import { handleFinalD } from './final-d-intents.mjs';
 import { llmAsk, parseKeyed, clean } from './final-l1-llm.mjs';
+import { parsePatchTarget, fetchCiEvidence, describeEvidence, normalizeConclusion, isConclusion, hasRecordRef } from './ci-evidence.mjs';
 
 const UA = { 'User-Agent': 'PramanDesk/2.0 (+https://praman-desk-live.vercel.app)' };
 
@@ -240,21 +241,22 @@ export async function oEventOutcome(params = {}) {
 // CODE PATCH (CI evidence)
 // ---------------------------------------------------------------------------------------------
 const PATCH = 'CODE_PATCH_VERIFY_GENERAL';
-const GH_CACHE = new Map();
 
-async function ghGet(path) {
-  if (GH_CACHE.has(path)) return GH_CACHE.get(path);
-  const headers = { ...UA, Accept: 'application/vnd.github+json' };
-  if (process.env.GITHUB_TOKEN) headers.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
-  const v = await getJson(`https://api.github.com${path}`, 4000, headers);
-  if (v && !v.__status) GH_CACHE.set(path, v);
-  return v;
-}
-
+// The intent's own vocabulary, so every answer carries one of the seven allowed conclusions and a
+// passed flag that is true only for success.
 function patchResult(verdict, text, extra = {}) {
-  const passed = verdict === 'Passed';
-  const conclusion = passed ? 'success' : verdict === 'Failed' ? 'failure' : 'neutral';
-  return pack(PATCH, verdict, text, { found: true, valid: passed, passed, conclusion, status: passed ? 'valid' : verdict === 'Failed' ? 'invalid' : 'unverified', ...extra });
+  const conclusion = isConclusion(extra.conclusion) ? extra.conclusion : 'neutral';
+  const passed = conclusion === 'success';
+  return pack(PATCH, verdict, text, {
+    found: extra.found !== false,
+    valid: passed,
+    passed,
+    conclusion,
+    commit: String(extra.commit || ''),
+    pipeline: String(extra.pipeline || ''),
+    status: passed ? 'valid' : conclusion === 'failure' ? 'invalid' : 'unverified',
+    ...extra
+  });
 }
 
 function statedEvidence(text) {
@@ -265,93 +267,89 @@ function statedEvidence(text) {
   const concl = text.match(/conclusion\s*(?:of|is|:|=)?\s*["']?(success|failure|failed|cancelled|canceled|timed_out|neutral|skipped|action_required|startup_failure)\b/i);
   if (concl) {
     const c = concl[1].toLowerCase();
-    const ok = c === 'success';
     const check = text.match(/([A-Z][\w .-]*\([\w .-]+\))\s+(?:completed|finished|concluded)/);
-    return { kind: ok ? 'success' : (c === 'neutral' || c === 'skipped' ? 'neutral' : 'failure'), detail: `conclusion ${c}`, check: check ? check[1].trim() : '' };
+    return { kind: normalizeConclusion(c), detail: `conclusion ${c}`, check: check ? check[1].trim() : '' };
   }
   const pipe = text.match(/\b(?:pipeline|check\s*run|check|job|build|workflow)\s*(?:#?\d+)?\s*(?:status\s*)?[:=-]?\s*(success(?:ful)?|passed|green|failed|failure|errored|cancel+ed)\b/i);
   if (pipe) {
     const w = pipe[1].toLowerCase();
-    const ok = /^(success|passed|green)/.test(w);
     const jobs = text.match(/(\d+)\s+jobs?,\s*(\d+)\s+success(?:ful)?(?:,\s*(\d+)\s+manual)?/i);
-    return { kind: ok ? 'success' : 'failure', detail: pipe[0].trim(), jobs: jobs ? { total: +jobs[1], success: +jobs[2], manual: jobs[3] ? +jobs[3] : 0 } : null };
+    return { kind: normalizeConclusion(w), detail: pipe[0].trim(), jobs: jobs ? { total: +jobs[1], success: +jobs[2], manual: jobs[3] ? +jobs[3] : 0 } : null };
   }
   return null;
 }
 
-function parseRepo(text) {
-  let m = text.match(/github\.com\/([\w.-]+)\/([\w.-]+?)(?:\.git)?(?=[\/\s,.:;)]|$)/i);
-  if (m) return { owner: m[1], repo: m[2].replace(/\.git$/, '') };
-  m = text.match(/\b([\w.-]+)\/([\w.-]+)@[0-9a-f]{7,40}\b/i);
-  if (m) return { owner: m[1], repo: m[2] };
-  m = text.match(/\bfrom\s+([\w.-]+)\/([\w.-]+)\s*\(/i);
-  if (m) return { owner: m[1], repo: m[2] };
-  m = text.match(/\b(?:in|repo(?:sitory)?|of)\s+([\w.-]+)\/([\w.-]+)\b/i);
-  if (m && !/^(?:and|or|the)$/i.test(m[1])) return { owner: m[1], repo: m[2] };
-  return null;
+function verdictFor(conclusion, target) {
+  const where = target ? (target.host === 'gitlab' ? target.project : `${target.owner}/${target.repo}`) : '';
+  if (conclusion === 'success') return 'Passed';
+  if (conclusion === 'failure') return 'Failed';
+  if (conclusion === 'pending') return 'Not verified (pending)';
+  if (conclusion === 'cancelled') return 'Not verified (cancelled)';
+  if (conclusion === 'timed_out') return 'Failed (timed out)';
+  if (conclusion === 'skipped') return 'Not verified (skipped)';
+  return where ? 'Not verified' : 'Not verified';
 }
 
 export async function oCodePatch(params = {}) {
   const text = clean([params.patch, params.query, params.question, params.prompt, params.code, params.text].filter(Boolean).join(' ')).replace(/\\n/g, ' ');
   if (!text) return null;
-  if (/diff --git|^@@ |\s@@\s*-\d+/m.test(text)) return null; // real diff supplied: existing static path
-  const ev = statedEvidence(text);
-  if (ev) {
-    if (ev.kind === 'pending') {
-      return patchResult('Not verified (pending)', `Not verified: the check run is still ${ev.detail} and has no conclusion yet, so the patch cannot be called verified until it completes.`, { confidence: 0.92 });
+  if (/diff --git|^@@ |\s@@\s*-\d+/m.test(text)) return null; // real diff supplied: the static path reads it
+
+  const target = parsePatchTarget(text);
+
+  // A named CI record beats prose about one: read the record, and only fall back to what the text
+  // claims when the read itself failed.
+  if (target && hasRecordRef(target)) {
+    const ev = await fetchCiEvidence(target);
+    const unreachable = ev.conclusion === 'neutral' && Boolean(ev.http_status);
+    if (!unreachable) {
+      return patchResult(verdictFor(ev.conclusion, target), describeEvidence(ev, target), {
+        conclusion: ev.conclusion,
+        commit: ev.commit,
+        pipeline: ev.pipeline,
+        source: ev.source,
+        evidence: 'ci',
+        http_status: ev.http_status || undefined,
+        confidence: ev.http_status ? 0.6 : 0.95
+      });
     }
-    if (ev.kind === 'success') {
-      const manual = ev.jobs && ev.jobs.manual ? ` Of ${ev.jobs.total} jobs, ${ev.jobs.success} succeeded and ${ev.jobs.manual} are manual (not run), which are not failures.` : '';
-      const scope = ev.check ? ` This covers only the "${ev.check}" check, not the whole pipeline.` : '';
-      return patchResult('Passed', `Passed: the stated CI evidence reports success (${ev.detail}).${manual}${scope}`, { confidence: 0.93 });
-    }
-    if (ev.kind === 'failure') {
-      return patchResult('Failed', `Failed: the stated CI evidence reports a failure (${ev.detail}), so the patch is not verified.`, { confidence: 0.93 });
-    }
-    return patchResult('Not verified', `Not verified: the stated CI evidence (${ev.detail}) is neutral or skipped, which is not a pass.`, { confidence: 0.85 });
   }
-  const repo = parseRepo(text);
-  const runId = (text.match(/\bRun\s*ID\s*[:#]?\s*(\d{6,})/i) || text.match(/actions\/runs\/(\d+)/i) || [])[1];
-  const shaM = text.match(/\b([0-9a-f]{40})\b/i) || (repo ? text.match(new RegExp(`${repo.owner}/${repo.repo}\\s*@?\\s*([0-9a-f]{7,40})\\b`, 'i')) : null);
-  const sha = shaM ? shaM[1].toLowerCase() : '';
-  if (!repo || (!runId && !sha)) return null;
-  const base = `/repos/${repo.owner}/${repo.repo}`;
-  const slug = `${repo.owner}/${repo.repo}`;
-  const couldNot = (why) => patchResult('Not verified', `Not verified: CI evidence for ${slug}${sha ? ` at ${sha.slice(0, 12)}` : ''}${runId ? ` (run ${runId})` : ''} could not be fetched (${why}), so no pass or fail is claimed.`, { found: false, confidence: 0.5 });
-  if (runId) {
-    const r = await ghGet(`${base}/actions/runs/${runId}`);
-    if (r && !r.__status && r.id) {
-      const verdict = r.status !== 'completed' ? 'Not verified (pending)' : r.conclusion === 'success' ? 'Passed' : (r.conclusion === 'failure' || r.conclusion === 'timed_out' || r.conclusion === 'cancelled' || r.conclusion === 'startup_failure') ? 'Failed' : 'Not verified';
-      const rev = r.head_sha || sha;
-      const mismatch = sha && r.head_sha && !r.head_sha.startsWith(sha.slice(0, 7)) ? ` Note: the run's revision ${r.head_sha.slice(0, 12)} differs from the revision named in the request.` : '';
-      const t = r.status !== 'completed'
-        ? `Not verified: run ${runId} (${r.name}) of ${slug} is ${r.status} with no conclusion yet.`
-        : `${verdict}: GitHub Actions run ${runId} ("${r.name}", run #${r.run_number}) of ${slug} on revision ${String(rev).slice(0, 12)} completed with conclusion ${r.conclusion}.${mismatch}`;
-      return patchResult(verdict, t, { conclusion: r.conclusion || 'neutral', run_id: runId, workflow: r.name, tested_revision: rev, run_url: r.html_url, source: 'GitHub Actions API', confidence: 0.95 });
-    }
-    if (r && r.__status === 403) return couldNot('GitHub API rate limit reached, HTTP 403');
-    if (!sha) return couldNot(r?.__status ? `HTTP ${r.__status}` : 'GitHub API unreachable');
+
+  const stated = statedEvidence(text);
+  if (stated) {
+    const manual = stated.jobs && stated.jobs.manual ? ` Of ${stated.jobs.total} jobs, ${stated.jobs.success} succeeded and ${stated.jobs.manual} are manual (not run), which are not failures.` : '';
+    const scope = stated.check ? ` This covers only the "${stated.check}" check, not the whole pipeline.` : '';
+    const lead = stated.kind === 'success'
+      ? `Passed: the stated CI evidence reports success (${stated.detail}).`
+      : stated.kind === 'failure'
+        ? `Failed: the stated CI evidence reports a failure (${stated.detail}), so the patch is not verified.`
+        : stated.kind === 'pending'
+          ? `Not verified: the check run is still ${stated.detail} and has no conclusion yet, so the patch cannot be called verified until it completes.`
+          : `Not verified: the stated CI evidence (${stated.detail}) is ${stated.kind}, which is not a pass.`;
+    return patchResult(verdictFor(stated.kind, target), `${lead}${manual}${scope}`, {
+      conclusion: stated.kind,
+      commit: '',
+      pipeline: '',
+      source: 'stated in the request',
+      evidence: 'stated',
+      confidence: 0.9
+    });
   }
-  const c = await ghGet(`${base}/commits/${sha}/check-runs?per_page=100`);
-  if (c && !c.__status && Array.isArray(c.check_runs)) {
-    const runs = c.check_runs;
-    if (!runs.length) return patchResult('Not verified', `Not verified: GitHub reports no check runs for ${slug} at ${sha.slice(0, 12)}, so there is no CI evidence to confirm the patch.`, { source: 'GitHub check-runs API', tested_revision: sha, confidence: 0.8 });
-    const named = text.match(/([A-Z][\w .-]*\([\w .-]+\))/);
-    const pick = named ? runs.filter(x => x.name.toLowerCase() === named[1].toLowerCase()) : [];
-    const scope = pick.length ? pick : runs;
-    const bad = scope.filter(x => x.status === 'completed' && ['failure', 'timed_out', 'cancelled', 'action_required', 'startup_failure'].includes(x.conclusion));
-    const pending = scope.filter(x => x.status !== 'completed');
-    const okc = scope.filter(x => x.status === 'completed' && ['success', 'neutral', 'skipped'].includes(x.conclusion));
-    const verdict = bad.length ? 'Failed' : pending.length ? 'Not verified (pending)' : 'Passed';
-    const t = bad.length
-      ? `Failed: ${bad.length} of ${scope.length} check runs for ${slug} at ${sha.slice(0, 12)} did not succeed (${bad.slice(0, 3).map(x => `${x.name}: ${x.conclusion}`).join('; ')}).`
-      : pending.length
-        ? `Not verified: ${pending.length} of ${scope.length} check runs for ${slug} at ${sha.slice(0, 12)} have not completed yet.`
-        : `Passed: all ${okc.length} ${pick.length ? `"${named[1]}" ` : ''}check run(s) for ${slug} at ${sha.slice(0, 12)} completed with success, neutral or skipped conclusions.`;
-    return patchResult(verdict, t, { tested_revision: sha, check_runs: scope.length, source: 'GitHub check-runs API', confidence: 0.93 });
+
+  if (target) {
+    const ev = await fetchCiEvidence(target);
+    return patchResult(verdictFor(ev.conclusion, target), describeEvidence(ev, target), {
+      conclusion: ev.conclusion,
+      commit: ev.commit,
+      pipeline: ev.pipeline,
+      source: ev.source,
+      evidence: 'ci',
+      http_status: ev.http_status || undefined,
+      confidence: ev.http_status ? 0.55 : 0.85
+    });
   }
-  if (c && c.__status === 403) return couldNot('GitHub API rate limit reached, HTTP 403');
-  return couldNot(c?.__status ? `HTTP ${c.__status}` : 'GitHub API unreachable');
+
+  return null;
 }
 
 // ---------------------------------------------------------------------------------------------

@@ -61,7 +61,7 @@ export function writeRows(out, rows) {
   writeFileSync(out, rows.map((r) => JSON.stringify(r)).join('\n') + (rows.length ? '\n' : ''));
 }
 
-export const BATCH_DIRS = ['eval-data/verified', 'eval-data/verified-wave2', 'eval-data/verified-wave3', 'eval-data/verified-wave4'];
+export const BATCH_DIRS = ['eval-data/verified', 'eval-data/verified-wave2', 'eval-data/verified-wave3', 'eval-data/verified-wave4', 'eval-data/verified-wave5'];
 
 /** Every committed batch, so a builder can avoid a prompt that already exists anywhere. */
 export function verifiedFiles(dir = 'eval-data/verified') {
