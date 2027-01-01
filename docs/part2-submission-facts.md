@@ -44,7 +44,7 @@ All three are the same team. They are disclosed together everywhere the submissi
 | Wallet | Role | Evidence |
 | --- | --- | --- |
 | `0x98021b20Efdb7ae2C57366010a6E0fDE207b4466` | Primary. CLI and EvalPool uploads, evaluator adapters, miner `#6314`, the address on the live ledger, funded the bond top-ups below | live ledger |
-| `0x42e20141Fdd3218f94E708cE81BCbe24392EE5F1` | Anjoman embedded wallet. Registered 68 isolated miners (61 active, 5 pending, 2 rejected), then the 9 wave-5 isolated miners, bonded and registered the 28 wave-4 isolated miners, made 3 schema updates (`#6782`, `#6797`, `#6873`), and re-submitted `#7909` and `#7928` | operator-held |
+| `0x42e20141Fdd3218f94E708cE81BCbe24392EE5F1` | Anjoman embedded wallet. 77 isolated miners indexed: 61 active and submitted, 13 pending, 3 rejected. It registered the 9 wave-5 isolated miners, bonded and registered the 28 wave-4 isolated miners, made 3 schema updates (`#6782`, `#6797`, `#6873`), and re-submitted `#7909` and `#7928` | operator-held |
 | `0x497FF1bE8cc0C95A7a14165A4999768C47fc0109` | Secondary EvalPool identity, 22 eligible rows, and the seller counterparty in the escrow receipts | `evidence/aux-eval-submission-receipts.json`, `evidence/praman-escrow-receipts.json` |
 
 The `#7909` and `#7928` re-submissions were funded with `2.50` testUSDC from
@@ -67,8 +67,9 @@ one of them.
 | `0x9802...4466` | `#6314`, the three WASM prose-v2 adapters `#3508`, `#3509` and `#3510`, and 471 of 471 eligible EvalPool rows | operator-held |
 | `0x497F...0109` | 22 of 22 eligible EvalPool rows | operator-held |
 
-What the submission covered: 62 active miners, 3 WASM adapters and 493 eligible EvalPool rows. The
-nine wave-5 isolated miners were registered after this snapshot and are not part of the 61.
+What the submission covered: 61 active isolated miners plus `#6314`, the three WASM prose-v2 adapters
+`#3508` to `#3510`, and 493 eligible EvalPool rows (471 on `0x9802...4466` plus 22 on `0x497F...0109`).
+The nine wave-5 isolated miners were registered after the 61 and are counted inside the 77 indexed.
 
 ## CODE_PATCH_VERIFY_GENERAL and the real contract
 
@@ -217,11 +218,11 @@ would have drawn the same. The cause and the fix are measured in
 | Rows on `0x9802...4466` | 16,800 | operator-held, read at the snapshot time |
 | Rows on `0x497F...0109` | 22, all eligible | operator-held |
 | Rows across both wallets | 16,822 | operator-held |
-| Rows admitted | 35: 34 promoted to eligible (31 `CORPORATE_REGISTRY_LOOKUP_GENERAL`, 2 `CURRENCY_EXCHANGE_CONVERT`, 1 `ACADEMIC_SEARCH_GENERAL`) and 1 newly admitted CVE row | operator-held |
+| Rows admitted | 4 at the current snapshot, down from 35; the dashboard re-read the 31 promoted `CORPORATE_REGISTRY_LOOKUP_GENERAL` rows, 2 `CURRENCY_EXCHANGE_CONVERT` rows and 1 `ACADEMIC_SEARCH_GENERAL` row as rejected | operator-held |
 | Eligible rows on `0x9802...4466` | 471, up from 437: the 34 promoted rows plus the new CVE row | operator-held |
 | Eligible rows on `0x497F...0109` | 22 | operator-held |
 | Eligible rows across both wallets | 493 | operator-held |
-| Rows rejected | 104: 78 `ACADEMIC_SEARCH_GENERAL` `off_intent`, 26 `CURRENCY_EXCHANGE_CONVERT` `near_duplicate` | operator-held |
+| Rows rejected | 139, up from 104 at the previous snapshot; 78 are `ACADEMIC_SEARCH_GENERAL` `off_intent` and 26 are `CURRENCY_EXCHANGE_CONVERT` `near_duplicate` | operator-held |
 
 The 26 near-duplicate rejections are a wording problem, not a data problem. Every row is a distinct
 ECB observation, but the prompt was the same sentence with a different currency code and date, so the
@@ -252,11 +253,14 @@ again.
 
 | Fact | Value | How |
 | --- | --- | --- |
-| Isolated miners indexed | 68 on `0x42e2...e5f1`: 61 active, 5 pending, 2 rejected | operator-held |
+| Isolated miners indexed | 77 on `0x42e2...e5f1`: 61 active and submitted, 13 pending, 3 rejected | operator-held |
 | Wave-5 isolated miners registered | 9 of 9 on Sepolia: academic-search, commerce-purchase, crypto-yield, optimal-route, sentiment, sports-score, task-quality, text-classify, translate. HTTP 200 on every registration, no gas spent | operator-held |
-| Registered non-duplicate miners | 77: 62 active, 5 pending, 9 wave-5, plus `#7909` | operator-held |
+| Registered non-duplicate miners | 77 indexed: 61 active and submitted, 13 pending, 3 rejected | operator-held |
 | Live active miners | 62 (61 isolated plus `#6314`) | operator-held |
-| `#6314` praman-compliance-miner | active, 94 intents, 4 warnings, yaml pinned `dc0b237` | live |
+| `#6314` praman-compliance-miner | active and submitted, 94 intents, 4 warnings, yaml pinned `dc0b237` | live |
+| `#3508`, `#3509`, `#3510` WASM prose-v2 adapters | submitted | operator-held |
+| `#7909` praman-code-patch | moved from rejected to pending re-validation | operator-held |
+| `#7939`, `#7942` | being re-submitted once the production deploy of the current commit finishes | operator-held |
 | `#7928` praman-threat-ip | ACTIVE, re-submitted after `be4eeab` | operator-held |
 | `#6782`, `#6873` | ACTIVE | operator-held |
 | `#6797` | schema update | operator-held |

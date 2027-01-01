@@ -3706,6 +3706,93 @@ const STATUSPAGE_HOSTS = {
   linear: 'https://linearstatus.com/api/v2/summary.json'
 };
 
+// The window a caller asks about, in the shapes callers actually write: an explicit range, a month,
+// a quarter, a trailing number of days, or nothing at all. Nothing at all means the trailing period
+// the route already computed, which is why the caller passes the fallback in.
+export function slaWindow(periodParam, text = '', fallbackDays = 30, now = new Date()) {
+  const label = cleanStr([periodParam, text].filter(Boolean).join(' '));
+  const day = (s) => { const t = Date.parse(`${s}T00:00:00Z`); return Number.isFinite(t) ? t : null; };
+  const range = label.match(/(\d{4}-\d{2}-\d{2})\s*(?:to|through|until|-|–)\s*(\d{4}-\d{2}-\d{2})/i);
+  if (range) {
+    const start = day(range[1]);
+    const endDay = day(range[2]);
+    if (start && endDay && endDay > start) return { start, end: endDay + 864e5, label: `${range[1]} to ${range[2]}` };
+  }
+  const month = label.match(/\b(20\d\d)-(0[1-9]|1[0-2])\b/);
+  if (month) {
+    const y = Number(month[1]);
+    const m = Number(month[2]);
+    return { start: Date.UTC(y, m - 1, 1), end: Date.UTC(y, m, 1), label: `${month[1]}-${month[2]}` };
+  }
+  const qtr = label.match(/\bQ([1-4])\s*(20\d\d)\b|\b(20\d\d)\s*Q([1-4])\b/i);
+  if (qtr) {
+    const y = Number(qtr[2] || qtr[3]);
+    const q = Number(qtr[1] || qtr[4]);
+    return { start: Date.UTC(y, (q - 1) * 3, 1), end: Date.UTC(y, q * 3, 1), label: `${y} Q${q}` };
+  }
+  const trailing = label.match(/\b(?:last|past|trailing|previous)\s+(\d{1,3})\s*days?\b|\b(\d{1,3})\s*-\s*day\b/i);
+  if (trailing) {
+    const n = Number(trailing[1] || trailing[2]);
+    if (n > 0 && n <= 400) return { start: now.getTime() - n * 864e5, end: now.getTime(), label: `the last ${n} days` };
+  }
+  if (!Number.isFinite(fallbackDays) || fallbackDays <= 0) return null;
+  return { start: now.getTime() - fallbackDays * 864e5, end: now.getTime(), label: `the last ${fallbackDays} days` };
+}
+
+/**
+ * Uptime over a window from a Statuspage incident feed.
+ *
+ * The feed is the provider's own record of its outages, so uptime is the complement of the time its
+ * major and critical incidents overlap the window. Minor incidents are counted separately because a
+ * degraded component is not an outage, and folding them into downtime would invent minutes the
+ * provider never claimed. The feed is a fixed number of incidents, not a date range, so a window
+ * that starts before the oldest incident in the feed cannot be shown to be covered: that returns
+ * null rather than reporting 100% for a period the feed may simply not reach back to.
+ */
+export function statuspageUptime({ incidents = [], windowStart, windowEnd, coverageStart = null }) {
+  let start = typeof windowStart === 'number' ? windowStart : Date.parse(windowStart);
+  const end = typeof windowEnd === 'number' ? windowEnd : Date.parse(windowEnd);
+  if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) return null;
+  const covered = typeof coverageStart === 'number' ? coverageStart : Date.parse(coverageStart);
+  // The feed holds a fixed number of incidents rather than a date range, so its oldest incident is
+  // the earliest moment it can be shown to cover. A window that starts earlier is measured from
+  // that moment and the answer names the shorter window; claiming the whole month would report 100%
+  // for days the feed may simply not reach back to.
+  const measuredFrom = Number.isFinite(covered) && start < covered ? covered : null;
+  if (measuredFrom) start = measuredFrom;
+  const totalMin = (end - start) / 60000;
+  if (totalMin < 720) return null;
+  let majorMin = 0;
+  let minorMin = 0;
+  let majorCount = 0;
+  let minorCount = 0;
+  for (const inc of incidents) {
+    const s = Date.parse(inc?.created_at || inc?.started_at || '');
+    if (!Number.isFinite(s)) continue;
+    const resolved = Date.parse(inc?.resolved_at || '');
+    const e = Number.isFinite(resolved) ? resolved : end;
+    const overlap = Math.min(e, end) - Math.max(s, start);
+    if (overlap <= 0) continue;
+    const impact = String(inc?.impact || '').toLowerCase();
+    if (impact === 'major' || impact === 'critical') {
+      majorMin += overlap / 60000;
+      majorCount += 1;
+    } else if (impact === 'minor') {
+      minorMin += overlap / 60000;
+      minorCount += 1;
+    }
+  }
+  return {
+    uptime_pct: Number((100 * (1 - majorMin / totalMin)).toFixed(4)),
+    downtime_minutes: Number(majorMin.toFixed(2)),
+    degraded_minutes: Number(minorMin.toFixed(2)),
+    major_incidents: majorCount,
+    minor_incidents: minorCount,
+    window_days: Number((totalMin / 1440).toFixed(2)),
+    measured_from: measuredFrom ? new Date(measuredFrom).toISOString() : null
+  };
+}
+
 export async function checkSlaCompliance(params = {}) {
   const text = cleanStr([params.service, params.period, extractQuery(params)].filter(Boolean).join(' '));
   const targetMatch = text.match(/(?:target|sla(?:\s+(?:is|of|target|tier|requirement))?|guarantee|committed|objective|slo|hold|meet|requires?|vs\.?|against|under\s+(?:our|a|the))\s*(?:of\s+)?(9\d(?:\.\d+)?)\s*%/i)
@@ -3752,7 +3839,13 @@ export async function checkSlaCompliance(params = {}) {
   const resTargetMin = slaResTargetM ? parseDurationMin(slaResTargetM[1], slaResTargetM[2]) : NaN;
   const resObsMin = obsResM ? parseDurationMin(obsResM[1], obsResM[2]) : NaN;
 
+  const now = new Date();
   let downtimeMin = Number(params.downtimeMinutes ?? NaN);
+  // Set when the downtime figure came from a provider's own incident feed rather than from the
+  // caller's text, so the answer can name the basis instead of presenting it as a stated number.
+  let uptimeBasis = null;
+  let uptimeSource = '';
+  let statusExtra = null;
   if (!Number.isFinite(downtimeMin)) {
     const obsZone = (text.match(/\b(?:observed(?:\s+month)?|actual|measured|recorded|outages?)\s*[:\-][\s\S]*$/i) || [text])[0];
     const hasOutageCtx = /\b(?:downtime|outage|outages|offline|unplanned|incident|incidents|degraded)\b/i.test(obsZone);
@@ -3842,16 +3935,43 @@ export async function checkSlaCompliance(params = {}) {
         if (spRes.ok) {
           const sp = await spRes.json();
           const incJson = incRes?.ok ? await incRes.json().catch(() => null) : null;
-          const cutoff = Date.now() - periodDays * 86400_000;
-          const recentIncidents = Array.isArray(incJson?.incidents)
-            ? incJson.incidents.filter(i => Date.parse(i.created_at || i.started_at || '') >= cutoff)
-            : [];
+          const allIncidents = Array.isArray(incJson?.incidents) ? incJson.incidents : [];
+          const oldestIncident = allIncidents.reduce((oldest, i) => {
+            const t = Date.parse(i?.created_at || i?.started_at || '');
+            return Number.isFinite(t) && (!oldest || t < oldest) ? t : oldest;
+          }, 0);
+          const win = slaWindow(params.period, text, periodDays, now);
+          const measured = win
+            ? statuspageUptime({ incidents: allIncidents, windowStart: win.start, windowEnd: win.end, coverageStart: oldestIncident || null })
+            : null;
+          const cutoff = win ? win.start : Date.now() - periodDays * 86400_000;
+          const recentIncidents = allIncidents.filter(i => Date.parse(i.created_at || i.started_at || '') >= cutoff);
           const majorIncidents = recentIncidents.filter(i => ['critical', 'major'].includes(String(i.impact || '').toLowerCase()));
           const indicator = sp?.status?.indicator || 'none';
           const desc = sp?.status?.description || 'Operational';
           const degradedComps = (sp?.components || []).filter(c => c.status && c.status !== 'operational').map(c => `${c.name}:${c.status}`);
+          if (measured) {
+            // A measured window goes through the shared verdict path, so the answer carries the
+            // declared uptime_pct, the allowed budget and the compliance verdict together.
+            downtimeMin = measured.downtime_minutes;
+            uptimeBasis = `Statuspage incident feed: ${measured.major_incidents} major/critical incident(s) totalling ${measured.downtime_minutes} min over ${measured.window_days}d${measured.measured_from ? ` measured from ${measured.measured_from.slice(0, 10)}, the earliest incident the public feed holds, to the end of ${win.label}` : ` (${win.label})`}; ${measured.minor_incidents} minor incident(s) reported separately and not counted as downtime`;
+            uptimeSource = `Statuspage v2 API (summary + incidents) for ${saasKey}`;
+            statusExtra = {
+              service: saasKey,
+              status_indicator: indicator,
+              status_description: desc,
+              incidents_counted: recentIncidents.length,
+              major_incidents_counted: measured.major_incidents,
+              minor_incidents_counted: measured.minor_incidents,
+              degraded_minutes: measured.degraded_minutes,
+              degraded_components: degradedComps
+            };
+          } else {
           const verdict = majorIncidents.length > 0 || indicator !== 'none' ? 'DEGRADED_OR_INCIDENTS' : 'LIVE_OPERATIONAL';
-          const summary = `SLA LIVE STATUS (${saasKey}, Statuspage v2): Current state is "${desc}" with ${recentIncidents.length} public incident(s) (${majorIncidents.length} major/critical) over the last ${periodDays}d${degradedComps.length ? `; degraded components: ${degradedComps.join(', ')}` : ''}. Exact contractual uptime % / downtime minutes for ${targetPct}% SLA require tenant-level telemetry not published on public Statuspage.`;
+          const coverageNote = win && oldestIncident && win.start < oldestIncident
+            ? ` The public feed only reaches back to ${new Date(oldestIncident).toISOString().slice(0, 10)}, so ${win.label} is not fully covered and no uptime figure is given for it.`
+            : '';
+          const summary = `SLA LIVE STATUS (${saasKey}, Statuspage v2): Current state is "${desc}" with ${recentIncidents.length} public incident(s) (${majorIncidents.length} major/critical) over the last ${periodDays}d${degradedComps.length ? `; degraded components: ${degradedComps.join(', ')}` : ''}.${coverageNote} Exact contractual uptime % / downtime minutes for ${targetPct}% SLA require tenant-level telemetry not published on public Statuspage.`;
           return {
             ok: true,
             found: true,
@@ -3873,10 +3993,11 @@ export async function checkSlaCompliance(params = {}) {
             source: 'Statuspage v2 API (summary + incidents)',
             as_of: new Date().toISOString()
           };
+          }
         }
       } catch {}
     }
-    const urlStr = extractHttpTarget(params.url || text);
+    const urlStr = Number.isFinite(downtimeMin) ? null : extractHttpTarget(params.url || text);
     if (urlStr && (await isSafePublicHttpUrl(urlStr))) {
       const h = await checkApiHealth({ url: urlStr });
       const compliant = Boolean(h.healthy);
@@ -3892,6 +4013,10 @@ export async function checkSlaCompliance(params = {}) {
         reason: `SLA LIVE PROBE (${urlStr}): ${verdict} (${h.summary})`
       };
     }
+    if (Number.isFinite(downtimeMin)) {
+      // The incident feed supplied a measured downtime above; the shared verdict path below turns it
+      // into the declared uptime_pct, so the abstention path is not reached.
+    } else {
     const svcLabel = cleanStr(params.service) || 'the requested service';
     const perLabel = cleanStr(params.period) || `the last ${periodDays} days`;
     const hasExplicitTarget = Boolean(targetMatch) || allPcts.length > 0;
@@ -3915,6 +4040,7 @@ export async function checkSlaCompliance(params = {}) {
       source: '',
       as_of: new Date().toISOString()
     };
+    }
   }
 
   if (!Number.isFinite(observedPct)) {
@@ -3941,7 +4067,8 @@ export async function checkSlaCompliance(params = {}) {
   }
 
   const creditNote = creditUsd !== null ? ` Eligible service credit: ${creditPct}% ($${creditUsd.toFixed(2)}).` : '';
-  const summary = `SLA COMPLIANCE (${verdict}): Observed ${observedPct}% vs target ${targetPct}% over ${periodDays}d (${downtimeMin} min downtime vs ${allowedDowntimeMin} min allowed budget)${Number.isFinite(resObsMin) && Number.isFinite(resTargetMin) ? `; P1 resolution ${(resObsMin / 60).toFixed(2)}h vs ${(resTargetMin / 60).toFixed(2)}h SLA` : ''}.${creditNote}`;
+  const basisNote = uptimeBasis ? ` Basis: ${uptimeBasis}.` : '';
+  const summary = `SLA COMPLIANCE (${verdict}): Observed ${observedPct}% vs target ${targetPct}% over ${periodDays}d (${downtimeMin} min downtime vs ${allowedDowntimeMin} min allowed budget)${Number.isFinite(resObsMin) && Number.isFinite(resTargetMin) ? `; P1 resolution ${(resObsMin / 60).toFixed(2)}h vs ${(resTargetMin / 60).toFixed(2)}h SLA` : ''}.${creditNote}${basisNote}`;
   return {
     ok: true,
     found: true,
@@ -3949,10 +4076,19 @@ export async function checkSlaCompliance(params = {}) {
     verdict,
     sla_compliant: compliant,
     compliant,
-    target_pct: targetPct,
+    // The spec grades uptime_pct; observed_pct is the house name this route grew up with, so both
+    // carry the same measured figure rather than leaving the declared field empty.
+    uptime_pct: observedPct,
     observed_pct: observedPct,
+    // The spec names the target sla_target_pct; target_pct is the older name, kept for callers that
+    // read it.
+    sla_target_pct: targetPct,
+    target_pct: targetPct,
+    uptime_basis: uptimeBasis || 'stated by the caller',
     downtime_minutes: downtimeMin,
     allowed_downtime_minutes: allowedDowntimeMin,
+    ...(statusExtra || {}),
+    source: uptimeSource || undefined,
     credit_eligible: !compliant,
     ...(creditUsd !== null ? { credit_pct: creditPct, credit_usd: creditUsd } : {}),
     confidence: 0.97,

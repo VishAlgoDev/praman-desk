@@ -80,7 +80,51 @@ curl -s "https://praman-desk-live.vercel.app/api/miner/gas-price?chain=ethereum"
 ```
 Expected: the current Ethereum base fee in gwei.
 
-## 3. On-chain records (2 minutes)
+## 3. Accuracy judge (1 minute)
+
+The judge checks every intent our manifests claim against the contract the Devnode publishes for it.
+
+```bash
+npm run verify:judge                                        # against the live app
+node scripts/verify-judge.mjs --live http://127.0.0.1:3402  # against a local server, mid-development
+```
+
+It sends each claimed route the parameters the spec declares, then reads the reply against the declared response fields. Six outcomes, and only one of them is a defect:
+
+| Outcome | Meaning |
+|---|---|
+| `PASS` | Every declared field is present and every scored field carries a value. |
+| `THIN` | The route answered but left a declared field out. |
+| `PARTIAL` | The route answered but a scored field is empty. |
+| `PENDING` | The probe could not complete here (no model key on this host, or a timeout). Not a pass. |
+| `FAIL` | The route is unreachable, answered with a non-200, fail-closed on input the spec already declares, or the manifest claims an intent id the catalogue does not have. |
+| `UNDECLARED` | The catalogue lists the intent but publishes no request or response field (`request: null`, `response: null`), so no probe can grade it. The gap is in the spec, not the route, and it is counted separately rather than passed or failed. |
+
+Current run, local server, 103 claimed-and-catalogued routes:
+
+| Result | Count |
+|---|---|
+| `PASS` | 88 |
+| `UNDECLARED` | 10 |
+| `PENDING` (no model key on this host) | 5 |
+| `FAIL` (all non-canonical intent ids, listed below) | 9 |
+| `THIN` / `PARTIAL` | 0 / 0 |
+
+Every one of the 88 answering routes carries all of its declared field names and every scored field. The nine failures are routes in `manifests/isolated-wave5/` whose intent ids (`WAREHOUSE_INVENTORY`, `SKU_IN_STOCK`, `MINING_INTELLIGENCE_GENERAL`, `MULTI_MINER_DISCREPANCY_ARBITRATION`, `AUSTRALIAN_SOCI_CONTEXT`, `CASCADE_IMPACT_MODEL`, `CYBER_INCIDENT_BRIEF`, `FORECAST_CALIBRATION`, `INFRA_DEPENDENCY_GRAPH`) are not in the catalogue, so no caller can grade them; the routes themselves answer.
+
+What this pass changed, all of it re-checked by `node scripts/test-judge-gap-routes.mjs`:
+
+| Route | Was | Now |
+|---|---|---|
+| `/api/miner/sla-compliance` | Answered a status line and withheld uptime as "tenant telemetry only", and named its measured value `observed_pct` rather than the declared `uptime_pct` | Reads the provider's own Statuspage incident feed, sums the major and critical incidents inside the requested window and reports `uptime_pct` plus `sla_target_pct`. Minor incidents are reported separately, never counted as downtime. A window the feed does not reach back to is measured from the oldest incident it holds and the answer says which sub-window it covers. |
+| `/api/miner/delivery-window` | `transit_days_min` and `transit_days_max` were always null | Reports the carrier's published service standard for the service level named (overnight 1, two-day 2, three-day 3, ground 1-5 domestic, 1-12 international) with `is_estimate: true` and `transit_days_basis`. No carrier named, no figure invented. |
+| `/api/miner/sports-score` | Searched only TheSportsDB's sampled event index, missing most fixtures | Reads the same ESPN scoreboard as `/api/miner/game-result` first and falls back to TheSportsDB. Resolves `Arsenal vs Chelsea 2025-03-16`, which the sampled index missed. |
+| `/api/miner/wash-trading` | Reported `wash_volume_pct: 0` and "does not look wash traded" for an address whose transfer window held no transfers | A verdict of organic now needs a measurement behind it. Thin evidence gives `inconclusive` with the share withheld, and the answer states which evidence was missing. Ambiguous contract addresses now resolve to the deepest readable chain instead of whichever pool the search listed first. |
+| `/api/miner/grid-power-price` | - | Unchanged: an unparseable interval already fell back to the latest published day-ahead interval. The judge was sending the literal string `sample` as a zone, which no feed can answer. |
+
+The judge's own probe map is part of this: a placeholder like `sample` measures the refusal path, not the route, so routes whose subject is a token, a CVE, a market zone, a month or a fixture are now probed with a real one, dated from the run so the probe does not age out.
+
+## 4. On-chain records (2 minutes)
 
 - Miner #6314 is active on the Sepolia Diamond [`0x72a70e949362670Bf8bceAd24eFC5b8f950aa08b`](https://sepolia.etherscan.io/address/0x72a70e949362670Bf8bceAd24eFC5b8f950aa08b). Latest pin: tx [`0xaa48078e…2d7c9b`](https://sepolia.etherscan.io/tx/0xaa48078ea4709058d69e1149a5eb5fae748323f1709030d6b543e909a12d7c9b), block 12294906, pointing at `miner.yaml` in commit `83f1323b` (current values: `evidence/miner-registration-live.json`). Status: <https://devnode.telegraphprotocol.com/api/miners/6314> (94 bonded intents).
 - PramanEscrowV2 (current, three-party) [`0x40959d8a…3564`](https://sepolia.etherscan.io/address/0x40959d8aaa644ea385d4fd4ab0da0258acce3564). Deal A settlement: [`0x1547c044…4cec`](https://sepolia.etherscan.io/tx/0x1547c044a7f5781c7e7a996819879bc7a131283d7df688faf3033d0b4d294cec). Receipts: `evidence/praman-escrow-v2-receipts.json`. The contract is unaudited.
@@ -88,13 +132,14 @@ Expected: the current Ethereum base fee in gwei.
 - Takar dispute resolutions signed by our contributor wallet: [`0x28d3ff9c…67ea`](https://sepolia.etherscan.io/tx/0x28d3ff9c941714af3f15ec1776dec0a218ba23f826359bea4636804035ea67de) (block 12200597) and [`0x976d78bb…7f13`](https://sepolia.etherscan.io/tx/0x976d78bb84e2f9ff131ae137646f3faa2640a81b7b77c7829feb222f1eb27f13) (block 12200598).
 - Solana Devnet spend-guarded settlement of 0.001 SOL: [`B4GkJP8Y…33Q`](https://solscan.io/tx/B4GkJP8YyZmLRwMv6iTTDiEAXekhm3YR2Dyarca3DeLkaH9G3nHe77fvnFYDdS2E2Vh9cYhYyurHvrc97BJA33Q?cluster=devnet).
 
-## 4. Run it locally (optional)
+## 5. Run it locally (optional)
 
 ```bash
 git clone https://github.com/VishAlgoDev/praman-desk.git
 cd praman-desk
 npm install
 npm test                  # full suite, no keys needed
+npm run verify:judge      # every claimed intent probed against its published contract
 npm run verify:claims     # every number in these docs re-derived from its artifact
 npm run verify:urls       # every vercel.app link in these docs answers
 npm run comparator:test   # 1,043 WASM test vectors

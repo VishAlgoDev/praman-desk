@@ -210,9 +210,28 @@ export async function resolvePools(subject) {
     } else {
       const asBase = pools.filter(p => String(p.baseToken?.address || '').toLowerCase() === lower);
       const asQuote = pools.filter(p => String(p.quoteToken?.address || '').toLowerCase() === lower);
-      pools = asBase.length ? asBase : asQuote;
-      const ref = pools[0];
-      const side = asBase.length ? ref?.baseToken : ref?.quoteToken;
+      // A token can be the base on one chain and the quote on another, so both sides are candidates
+      // when the caller named no chain; picking a side first hides the canonical deployment.
+      const candidates = [...new Map([...asBase, ...asQuote].map(p => [`${p.chainId}:${String(p.pairAddress).toLowerCase()}`, p])).values()];
+      const scoped = chain ? candidates.filter(p => p.chainId === chain) : candidates;
+      const baseSide = scoped.filter(p => String(p.baseToken?.address || '').toLowerCase() === lower);
+      pools = baseSide.length ? baseSide : scoped;
+      // A bridged token keeps its contract address on every chain it was copied to, so the first
+      // pool in a search sample can be a minor chain. With no chain named, the deepest liquidity
+      // picks the deployment the token actually trades on, and a chain the transfer-log reader can
+      // query wins over one it cannot, because a graph on an unreadable chain measures nothing.
+      const preferred = chain
+        ? pools.find(p => p.chainId === chain)
+        : [...new Set(pools.map(p => p.chainId))]
+            .map(cid => ({
+              cid,
+              readable: EVM_CHAINS.has(cid) ? 1 : 0,
+              liquidity: pools.filter(p => p.chainId === cid).reduce((sum, p) => sum + Number(p.liquidity?.usd || 0), 0)
+            }))
+            .sort((a, b) => (b.readable - a.readable) || (b.liquidity - a.liquidity))
+            .map(c => pools.find(p => p.chainId === c.cid))[0];
+      const ref = preferred || pools[0];
+      const side = ref && String(ref.baseToken?.address || '').toLowerCase() === lower ? ref.baseToken : ref?.quoteToken;
       token = ref ? { address: side?.address || address, symbol: side?.symbol, chain: ref.chainId } : { address, symbol: null, chain };
     }
     return { pools, mode, token };
@@ -442,6 +461,7 @@ export async function detectWashTrading(params = {}) {
   let isMajorAsset = false;
   let telemetry = null;
   let graph = null;
+  let graphSkip = null;
   if (!hypothetical && (subject.address || subject.base)) {
     pools = await resolvePools(subject);
     if (pools.pools.length) {
@@ -461,6 +481,8 @@ export async function detectWashTrading(params = {}) {
         score += g.points;
         signals.push(...g.signals);
       }
+    } else if (tokenAddr && /^0x/i.test(tokenAddr)) {
+      graphSkip = `no transfer-log reader for chain "${tokenChain}", so no on-chain graph was read`;
     }
   }
 
@@ -480,23 +502,28 @@ export async function detectWashTrading(params = {}) {
   // Too little live activity to call it either way, and nothing in the prompt to go on.
   const thinMarket = telemetry && telemetry.metrics.volume_24h_usd < 1000 && (telemetry.metrics.buys_24h + telemetry.metrics.sells_24h) < 20;
   const thinGraph = !graph?.ok || graph.stats.transfers_analyzed < 10;
-  if (verdict === 'organic' && thinMarket && thinGraph && !layers.some(l => l.startsWith('prompt_'))) {
+  // "Organic" is a measurement, so it needs a measurement behind it: either market telemetry or a
+  // transfer graph with enough transfers to judge. An address whose window held no transfers at all
+  // used to read as organic on 0% wash volume, which is a clean bill of health from no observations.
+  if (verdict === 'organic' && (thinMarket || thinGraph) && !layers.some(l => l.startsWith('prompt_'))) {
     verdict = 'inconclusive';
     signals.push('INSUFFICIENT_ACTIVITY');
   }
   const detected = verdict === 'wash_trading' || verdict === 'likely_wash_trading';
   // wash_volume_pct is the scored field ("share of the volume judged to be wash trading"), a number
   // in 0-100. A measured ledger share wins; a described loop covers all of the described volume; a
-  // detected graph reports its measured round-trip share; and an organic or thin-market reading
-  // judged no volume as wash, which is 0. Only a detected case with no measured share, and an
-  // unresolved subject, report null, because no share was measured there.
+  // detected graph reports its measured round-trip share; and a judged-organic reading that had
+  // enough activity behind it reports 0. An inconclusive verdict, a detected case with no measured
+  // share and an unresolved subject all report null, because no share was measured there.
   const washShare = makerLedger
     ? makerLedger.artificial_share_pct
     : described.cycle
       ? 100
       : detected
         ? (graph?.ok && Number.isFinite(graph.stats.eoa_round_trip_volume_share_pct) ? graph.stats.eoa_round_trip_volume_share_pct : null)
-        : 0;
+        : thinGraph
+          ? null
+          : 0;
   const onlyPool = layers.length === 1 && layers[0] === 'live_dex_pools';
   const confidence = verdict === 'inconclusive' ? 0.35 : Number((layers.includes('live_onchain_transfer_graph') ? 0.85 : layers.includes('prompt_transfer_graph') ? 0.85 : onlyPool ? 0.65 : 0.75).toFixed(2));
 
@@ -517,6 +544,8 @@ export async function detectWashTrading(params = {}) {
     parts.push(`On-chain: ${g.transfers_analyzed} ERC-20 Transfer events in blocks ${graph.from_block}-${graph.to_block} (${graph.rpc}); ${g.eoa_round_trip_pairs} wallet-to-wallet round-trip pairs carrying ${g.eoa_round_trip_volume_share_pct}% of transferred value, ${g.eoa_three_cycles} circular 3-hop loops between non-contract wallets, ${g.self_transfers} self-transfers. Round trips through pools/routers (${g.reciprocal_pairs - g.eoa_round_trip_pairs} pairs) are normal AMM flow and are not counted.${isMajorAsset ? ' For a major/payment asset, wallet-to-wallet reciprocity (exchange, custody and builder payments) is reported but not scored.' : ''}`);
   } else if (graph && !graph.ok) {
     parts.push(`On-chain transfer graph unavailable (${graph.reason}); verdict rests on the other evidence.`);
+  } else if (graphSkip) {
+    parts.push(`On-chain: ${graphSkip}.`);
   }
   if (telemetry) {
     const m = telemetry.metrics;
