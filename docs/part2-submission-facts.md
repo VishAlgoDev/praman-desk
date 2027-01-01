@@ -4,15 +4,14 @@ Single source of truth for the numbers we quote to judges. Every line names wher
 from and how to re-check it. When this file disagrees with another document, this file is current and
 the other document is out of date.
 
-Latest snapshot: **2027-01-01, after PR #70 merged as `032b85a` and deployed as
-`dpl_EYNxuGeQFFa4fwcTDKDPLRYc7jHS`, after 91 active submitted miners, which is 18 more than the 73
-`boowenchen` holds, after 12 of 12 wave-6 isolated miners were approved and 5 of 6 wave-7 isolated
-miners were approved (`#7962` 4/5, `#7963` 5/5, `#7964` 5/5, `#7966` 3/5, `#7967` 5/5), after
-`#7965` was re-submitted against `c4e87ea` and re-graded 1/5 at `11:41:18Z`, after `#7968` was
-re-submitted against `032b85a` and re-graded 1/5 at `12:18:57Z`, after `#6797` was re-graded on
-`50592de` at `11:21:01Z` and stayed 2/5, after 501 eligible EvalPool rows were submitted (479 on
-`0x9802...4466` plus 22 on `0x497F...0109`), and after `#6831` was approved 5/5, `#7939` 3/5 and
-`#7942` 2/3.**
+Latest snapshot: **2027-01-01 14:24 UTC, after PR #71 merged as `5e88e20` and deployed from it,
+after 91 active submitted miners, which is 18 more than the 73 `boowenchen` holds, after 12 of 12
+wave-6 isolated miners were approved and 5 of 6 wave-7 isolated miners were approved (`#7962` 4/5,
+`#7963` 5/5, `#7964` 5/5, `#7966` 3/5, `#7967` 5/5), after `#7965` was re-submitted against
+`c4e87ea` and re-graded 1/5 at `11:41:18Z`, after `#7968` was re-submitted against `032b85a` and
+re-graded 1/5 at `12:18:57Z`, after `#6797` was re-graded on `50592de` at `11:21:01Z` and stayed
+2/5, after 542 eligible EvalPool rows were submitted (520 on `0x9802...4466` plus 22 on
+`0x497F...0109`), and after `#6831` was approved 5/5, `#7939` 3/5 and `#7942` 2/3.**
 
 No further blind retry is planned for `#7909`, `#6797`, `#7965` or `#7968`. Each was fixed, deployed,
 re-submitted at `$0` gas and graded again, and the grades are reported as they came back. The four
@@ -38,14 +37,14 @@ Each fact is marked with how it can be checked:
 
 | Fact | Value | How |
 | --- | --- | --- |
-| Production commit | `032b85abcb9dd79c1144a81ebffea56bc04cd41d` (squash merge of PR #70) | repo |
-| Production deployment | `dpl_EYNxuGeQFFa4fwcTDKDPLRYc7jHS` on `praman-desk-live.vercel.app` | operator-held |
-| Workflows on that commit | `Deploy to Vercel Production` `completed/success` at `2027-01-01T12:05:58Z`; `Praman Daily Accuracy & Live Endpoint Verification` `completed/success` at `2027-01-01T12:08:13Z` | live, `actions/runs?head_sha=032b85abcb9dd79c1144a81ebffea56bc04cd41d` |
-| Previous production commits | `c4e87ea` (PR #69, deployed as `dpl_HTfSvKM8XcPC5BhJr7xV9ZTt5bxY`), `50592de` (PR #68, deployed as `dpl_6WSN7Wm4TCWaSaqPhPHqgxBNWvNs`), `59fb5ad` (PR #67, deployed as `dpl_GbyDzev2UnR7NuHN9KtCMXGVDoG3`), `bb10c087` (PR #66, the nine honest control answers), `9c2a0f6832286159277a2f250b1bc5656112c3a4` (PR #65, deployed as `dpl_6TKFi7ihsf2SKbp2bTBfg9YofV4k`), `2275d42a879c378558f0dd27f8c9618c81bb26cf` (PR #64, deployed as `dpl_2Lmda1qAa4m2gyWDGHzQhuHNz3q4`), `c9027b487c2cda5afa84841e7f12b82d61c20e1a` (PR #63, deployed as `dpl_DfLi9ifdDWZ5WFaDBTRiEip8JqLW`), `ae1331bcf0fe537a236f222af9c080f696c7ac78` (PR #59), `95a858c` (PR #58), `18c1d128839029b3ce2874914b63bf652173242b` (PR #57), `96c40c60da4791b4157736258a6c812c17f4f9cc` (PR #56), `edf3fbc4ac75f8483f4b7c0b28bc9362dd951bab` (PR #55), `be4eeabe4db244e42e369efa6ae9206dd7623f8f` (PR #54) | repo |
+| Production commit | `5e88e20e45c0357d9c6ccb4c426e6111fdb67a3e` (squash merge of PR #71) | repo |
+| Production deployment | `dpl_EvNeLWb4Dqt4qaRj37RwS5DmNMVk`, built from `5e88e20` with the local Vercel CLI as `praman-desk-live-qzt60bvna-praman4.vercel.app`, READY, aliased to `praman-desk-live.vercel.app` | operator-held |
+| Workflows on that commit | `verify-praman-accuracy` run `53142522849` `completed/success`, after one re-run for a transient `mempool.space` outage. `Deploy to Vercel Production` runs green but does not deploy, because the repo has no `VERCEL_TOKEN` secret, so the deployment above is the local CLI build and the live check is the verification workflow itself | live, `actions/runs/53142522849` |
+| Previous production commits | `032b85a` (PR #70, deployed as `dpl_EYNxuGeQFFa4fwcTDKDPLRYc7jHS`), `c4e87ea` (PR #69, deployed as `dpl_HTfSvKM8XcPC5BhJr7xV9ZTt5bxY`), `50592de` (PR #68, deployed as `dpl_6WSN7Wm4TCWaSaqPhPHqgxBNWvNs`), `59fb5ad` (PR #67, deployed as `dpl_GbyDzev2UnR7NuHN9KtCMXGVDoG3`), `bb10c087` (PR #66, the nine honest control answers), `9c2a0f6832286159277a2f250b1bc5656112c3a4` (PR #65, deployed as `dpl_6TKFi7ihsf2SKbp2bTBfg9YofV4k`), `2275d42a879c378558f0dd27f8c9618c81bb26cf` (PR #64, deployed as `dpl_2Lmda1qAa4m2gyWDGHzQhuHNz3q4`), `c9027b487c2cda5afa84841e7f12b82d61c20e1a` (PR #63, deployed as `dpl_DfLi9ifdDWZ5WFaDBTRiEip8JqLW`), `ae1331bcf0fe537a236f222af9c080f696c7ac78` (PR #59), `95a858c` (PR #58), `18c1d128839029b3ce2874914b63bf652173242b` (PR #57), `96c40c60da4791b4157736258a6c812c17f4f9cc` (PR #56), `edf3fbc4ac75f8483f4b7c0b28bc9362dd951bab` (PR #55), `be4eeabe4db244e42e369efa6ae9206dd7623f8f` (PR #54) | repo |
 | Live host | `praman-desk-live.vercel.app` | live |
 | Evaluator Space | `https://karadakash1-praman-sanctions-evaluator.hf.space` | live |
 
-### Live answers re-read on 2027-01-01, on `032b85a`
+### Live answers re-read on 2027-01-01, on the `032b85a` build, which `5e88e20` serves with the app code unchanged
 
 | Route | Request | Answer |
 | --- | --- | --- |
@@ -89,11 +88,11 @@ one of them.
 | Wallet | Submitted | How |
 | --- | --- | --- |
 | `0x42e2...e5f1` | 91 active submitted miners, including the 6 wave-7 registrations, the wave-8 registration and the `#6797` re-submission | operator-held |
-| `0x9802...4466` | `#6314`, the three WASM prose-v2 adapters `#3508`, `#3509` and `#3510`, and 479 of 479 eligible EvalPool rows | operator-held |
+| `0x9802...4466` | `#6314`, the three WASM prose-v2 adapters `#3508`, `#3509` and `#3510`, and 520 of 520 eligible EvalPool rows | operator-held |
 | `0x497F...0109` | 22 of 22 eligible EvalPool rows | operator-held |
 
 What the submission covered: 91 active submitted miners, the three WASM prose-v2 adapters `#3508` to
-`#3510`, and 501 eligible EvalPool rows (479 on `0x9802...4466` plus 22 on `0x497F...0109`). The 91 is
+`#3510`, and 542 eligible EvalPool rows (520 on `0x9802...4466` plus 22 on `0x497F...0109`). The 91 is
 the operator's dashboard count and is quoted as reported; the per-wave registration receipts are not
 added to it, because the dashboard is the only place their overlap is recorded. `#7931` and `#7940`
 are still queued, and neither is counted as submitted.
@@ -688,19 +687,21 @@ would have drawn the same. The cause and the fix are measured in
 | Rows on `0x9802...4466` | 16,800 | operator-held, read at the snapshot time |
 | Rows on `0x497F...0109` | 22, all eligible | operator-held |
 | Rows across both wallets | 16,822 | operator-held |
-| Eligible rows on `0x9802...4466` | 479 | operator-held |
+| Eligible rows on `0x9802...4466` | 520 | operator-held |
 | Eligible rows on `0x497F...0109` | 22 | operator-held |
-| Eligible rows across both wallets | 501, all officially submitted | operator-held |
-| Admitted rows | 1 | operator-held |
+| Eligible rows across both wallets | 542, all officially submitted | operator-held |
+| Admitted rows | 60 | operator-held |
 | Superseded rows | 2 | operator-held |
-| Rows in quarantine | 16,133 | operator-held |
-| Rows rejected | 185 | operator-held |
+| Rows in quarantine | 15,952 | operator-held |
+| Rows rejected | 266 | operator-held |
 
-The five statuses add back to the row count: 479 eligible plus 1 admitted plus 2 superseded plus
-16,133 in quarantine plus 185 rejected is 16,800 on `0x9802...4466`. Quarantine is the dashboard's own holding state for a
-row it has not graded, so it is counted as neither eligible nor rejected. The two largest rejection
-classes at the previous snapshot were 78 `ACADEMIC_SEARCH_GENERAL` `off_intent` rows and 26
-`CURRENCY_EXCHANGE_CONVERT` `near_duplicate` rows; the 185 total is the current reading, and the split
+The five statuses add back to the row count: 520 eligible plus 60 admitted plus 2 superseded plus
+15,952 in quarantine plus 266 rejected is 16,800 on `0x9802...4466`. Quarantine is the dashboard's own
+holding state for a row it has not graded, so it is counted as neither eligible nor rejected. Between
+the previous snapshot and this one, 181 rows left quarantine: 41 became eligible, 59 became admitted
+and 81 were rejected, which is why the submitted total moved from 501 to 542. The two largest
+rejection classes were 78 `ACADEMIC_SEARCH_GENERAL` `off_intent` rows and 26
+`CURRENCY_EXCHANGE_CONVERT` `near_duplicate` rows; the 266 total is the current reading, and the split
 inside it is the dashboard's, not ours.
 
 The 26 near-duplicate rejections are a wording problem, not a data problem. Every row is a distinct
@@ -872,13 +873,14 @@ the four routes needed code changes to read their contract param.
 
 It does not claim a rejection-free record for `ACADEMIC_SEARCH_GENERAL` or for
 `CURRENCY_EXCHANGE_CONVERT`. Those two intents held 78 and 26 of the rejections at the previous
-snapshot, and the current total is 185.
+snapshot, and the current total is 266.
 
-It does not claim that `#6831` or `#7909` has been scored again after the `c9027b4` re-submission. The
-hashes of what was re-submitted are in the table above; the scores are not in yet.
+It does not claim that the re-submissions all went well. `#6831` was scored 5 of 5 after the
+`c9027b4` re-submission and `#7909` was scored 2 of 5 at `08:16:23Z`; the hashes of what was
+re-submitted are in the table above, and the grades are in the grading ledger.
 
-It does not claim that a quarantined EvalPool row was graded. 16,133 rows sit in the dashboard's
-quarantine state and are counted separately from the 479 eligible, the 1 admitted and the 185
+It does not claim that a quarantined EvalPool row was graded. 15,952 rows sit in the dashboard's
+quarantine state and are counted separately from the 520 eligible, the 60 admitted and the 266
 rejected.
 
 It does not claim that no wallet bonded or registered anything. `0x42e2...e5f1` did both, and the

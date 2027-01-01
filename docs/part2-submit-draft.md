@@ -13,8 +13,9 @@ Rules this file follows:
 * All three related wallets are disclosed together, as one team, in every draft.
 * Nothing here has been posted.
 
-Live state these drafts describe: `main` at `032b85a` (squash merge of PR #70), production deployment
-`dpl_EYNxuGeQFFa4fwcTDKDPLRYc7jHS` on `praman-desk-live.vercel.app`.
+Live state these drafts describe: `main` at `5e88e20` (squash merge of PR #71), production deployment
+`dpl_EvNeLWb4Dqt4qaRj37RwS5DmNMVk` built from it with the local Vercel CLI at
+`praman-desk-live-qzt60bvna-praman4.vercel.app` and aliased to `praman-desk-live.vercel.app`.
 
 ---
 
@@ -72,10 +73,11 @@ the params, which is queued and disclosed rather than papered over.
 3. EvalPool
 16,871 verified rows across six batches, zero duplicate prompts, truth equal to the chosen side and
 full provenance on every row. Periods and pages never overlap between batches. Live on 0x9802...4466:
-16,800 rows, which is 479 eligible, 1 admitted, 2 superseded, 16,133 in quarantine and 185 rejected.
-Live on 0x497F...0109: 22 rows, all eligible. Submitted: 501 eligible rows across the two wallets
-(dashboard figures, operator-held).
-185 rejected, of which the two largest classes were 78 ACADEMIC_SEARCH_GENERAL off_intent rows and 26
+16,800 rows, which is 520 eligible, 60 admitted, 2 superseded, 15,952 in quarantine and 266 rejected.
+Live on 0x497F...0109: 22 rows, all eligible. Submitted: 542 eligible rows across the two wallets
+(dashboard figures, operator-held). The 181 rows that left quarantine since the last snapshot became
+41 eligible, 59 admitted and 81 rejected.
+266 rejected, of which the two largest classes were 78 ACADEMIC_SEARCH_GENERAL off_intent rows and 26
 CURRENCY_EXCHANGE_CONVERT near_duplicate rows.
 Those 26 came from sending one prompt sentence with a different date on it. The measurement and the
 fix are in the repo: 12 conversion phrasings with varying amounts drop the share of near-identical
@@ -119,7 +121,7 @@ All three addresses are mine, they are one team, and they are listed here so the
 and the escrow receipts reconcile against one operator.
 
 7. What is not claimed
-No score, no rank, and no rejection-free record. The 185 rejections and the 16,133 quarantined rows are
+No score, no rank, and no rejection-free record. The 266 rejections and the 15,952 quarantined rows are
 named above. #7939 and #7942 were graded but devnode still answers pending for both, so the strict
 devnode count sits below the 91 the dashboard reports for submitted miners. The live pool counts, the
 miner counts, the upload receipts, the deployment id and the paid MCP receipt are operator-held
@@ -138,7 +140,7 @@ edit the old post to point at it.
 ```
 Part 2 update, Praman Desk. Replaces the Nov 22 Part 1 post.
 
-Live: https://praman-desk-live.vercel.app (032b85a)
+Live: https://praman-desk-live.vercel.app (5e88e20)
 Repo: https://github.com/VishAlgoDev/praman-desk
 Space: https://karadakash1-praman-sanctions-evaluator.hf.space (10/10 warm)
 
@@ -157,7 +159,7 @@ aggregator redirects.
 /api/ledger -> 32 paid calls, $0.30 spent. One call went through the official telegraph-protocol MCP
 client to another operator's miner (6597) for FX_NOW_EUR at rate 0.94473.
 
-EvalPool: 501 eligible rows (479 on 0x9802, 22 on 0x497F) out of 16,871 verified on disk.
+EvalPool: 542 eligible rows (520 on 0x9802, 22 on 0x497F) out of 16,871 verified on disk.
 
 Miners: 91 active submitted, 18 more than the 73 boowenchen holds. Wave 6 approved 12 of 12, wave 7 5
 of 6. #6314: 94 intents, 58 approved, 25 rejected, 11 inconclusive, 4 warnings. Grades came back as
@@ -178,11 +180,13 @@ Questions and bug reports welcome. [DISCORD_HANDLE]
 ## 4. Three minute demo, shot list
 
 Screen recording, 1080p, no voice-over required if the captions carry the text. Every URL below was
-read on 2027-01-01 against `032b85a` and returned what the caption says.
+read on 2027-01-01 against the production app and returned what the caption says. Production is
+`5e88e20`, which differs from the `032b85a` build these were read on only in docs and manifests, so a
+recording made now shows the same answers.
 
 | Time | Shot | URL or action | Caption |
 | --- | --- | --- | --- |
-| 0:00 | Title card | none | "Praman Desk. Pre-payment verification for agents. 032b85a, live on Vercel." |
+| 0:00 | Title card | none | "Praman Desk. Pre-payment verification for agents. 5e88e20, live on Vercel." |
 | 0:08 | Live code-patch, pull request in prose | `https://praman-desk-live.vercel.app/api/miner/code-patch?question=Check%20PR%20%2360%20in%20VishAlgoDev/praman-desk` | "The intent asks for a repository and commit, pull request or CI run. The route reads the real GitHub Actions checks for that pull request." |
 | 0:28 | Same answer, fields highlighted | same page, highlight `conclusion`, `passed`, `commit`, `pipeline` | "conclusion success, passed true, commit f0c60fa, pipeline URL. The 256 byte request field means the input is a reference, never a diff." |
 | 0:45 | Failure honesty | `...?patch=https%3A%2F%2Fgithub.com%2FVishAlgoDev%2Fpraman-desk%2Fcommit%2F0000000000000000000000000000000000000000` | "A commit that does not exist answers neutral with passed false and names HTTP 404. It never guesses a pass." |
@@ -206,7 +210,23 @@ Recording notes:
   honesty claim in the close look staged.
 * Do not put a wallet address on screen without the other two. They are disclosed as a set.
 
-## 5. Things to check before posting anything
+## 5. Video slot for the rendered Part 2 recording
+
+The 3 minute recording from section 4 is not rendered yet, so no URL is claimed anywhere. Three slots
+are held for it, and each one already says the link is pending rather than showing a placeholder that
+looks like a link:
+
+| Slot | Where | What goes there once the file renders |
+| --- | --- | --- |
+| README front door | the line that begins `Part 2 walkthrough:` | the public URL of the rendered file, then delete the sentence that says no URL is claimed yet |
+| JUDGE.md header | the line that begins `Part 2 walkthrough:` | the same URL |
+| `/submit` comment | a new line directly under the `Adapters release` line in the fenced block | `Walkthrough: <URL>` |
+| Discord post | a new line directly under `Space:` in the fenced block, re-measured against the 2,000 character limit | `Walkthrough: <URL>` |
+
+Do not invent a URL, and do not point at the two Part 1 recordings: the README labels those as Part 1,
+and they predate the miner, the evaluator and the EvalPool work this submission is about.
+
+## 6. Things to check before posting anything
 
 1. `[DISCORD_HANDLE]` is filled in.
 2. The `#266` comment goes on the issue, not on a PR, and the account posting it is the operator's.

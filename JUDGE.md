@@ -1,6 +1,8 @@
 # Judge runbook (10 minutes, no wallet, no API key)
 
 Live site: https://praman-desk-live.vercel.app. Repo: https://github.com/VishAlgoDev/praman-desk.
+Production commit `5e88e20`, deployment `dpl_EvNeLWb4Dqt4qaRj37RwS5DmNMVk`, built with the local Vercel CLI because the repo has no `VERCEL_TOKEN` secret.
+Part 2 walkthrough: a 3 minute recording, and its URL lands here when the file renders. No URL is claimed before then.
 
 Commands use `curl` in a bash-style shell. On Windows PowerShell, call `curl.exe` and read JSON bodies from a file: `curl.exe -s -X POST <url> -H "Content-Type: application/json" --data-binary "@body.json"`.
 
@@ -24,7 +26,7 @@ Each command below was run against the live site on 2026-12-03 and returned the 
 ```bash
 curl -s https://praman-desk-live.vercel.app/api/health
 ```
-Expected: `"ok": true`, `"minerId": 6314`, `"wasmLoaded": true`, `sdnEntriesLoaded` above 20,000.
+Expected: `"ok": true`, `"minerId": 6314`, `"wasmLoaded": true`, `"sdnEntriesLoaded": 20028`, `"sdnEvmAddressesLoaded": 127`. The loaded count moves by a few records a day as OFAC republishes lists, so read it as above 20,000.
 
 **Trade assurance, delivery matches (dry run, no funds move)**
 ```bash
@@ -100,7 +102,7 @@ It sends each claimed route the parameters the spec declares, then reads the rep
 | `FAIL` | The route is unreachable, answered with a non-200, fail-closed on input the spec already declares, or the manifest claims an intent id the catalogue does not have. |
 | `UNDECLARED` | The catalogue lists the intent but publishes no request or response field (`request: null`, `response: null`), so no probe can grade it. The gap is in the spec, not the route, and it is counted separately rather than passed or failed. |
 
-Current run, against https://praman-desk-live.vercel.app on `2027-01-01T12:45Z`, on production commit `032b85a`. The script reports 112 claimed routes, 103 of which have a published spec and 9 of which claim an intent id the catalogue does not define:
+Current run, against https://praman-desk-live.vercel.app on `2027-01-01T12:45Z`. Production is `5e88e20`; PR #71 changed docs and manifests only, so the routes it graded are the ones production serves. The script reports 112 claimed routes, 103 of which have a published spec and 9 of which claim an intent id the catalogue does not define:
 
 | Result | Count |
 |---|---|
@@ -140,11 +142,11 @@ The prompt shapes are pinned by `node scripts/test-graded-intent-shapes.mjs`, wh
 
 ## 4. On-chain records (2 minutes)
 
-- Miner #6314 is active on the Sepolia Diamond [`0x72a70e949362670Bf8bceAd24eFC5b8f950aa08b`](https://sepolia.etherscan.io/address/0x72a70e949362670Bf8bceAd24eFC5b8f950aa08b). Registration evidence: tx [`0xaa48078e…2d7c9b`](https://sepolia.etherscan.io/tx/0xaa48078ea4709058d69e1149a5eb5fae748323f1709030d6b543e909a12d7c9b), block 12294906, pointing at `miner.yaml` in commit `83f1323b` (current values: `evidence/miner-registration-live.json`). Status: <https://devnode.telegraphprotocol.com/api/miners/6314> (94 bonded intents, 58 approved, 25 rejected, 11 inconclusive and 4 open warnings, read against the `miner.yaml` copy at `dc0b237`).
-- PramanEscrowV2 (current, three-party) [`0x40959d8a…3564`](https://sepolia.etherscan.io/address/0x40959d8aaa644ea385d4fd4ab0da0258acce3564). Deal A settlement: [`0x1547c044…4cec`](https://sepolia.etherscan.io/tx/0x1547c044a7f5781c7e7a996819879bc7a131283d7df688faf3033d0b4d294cec). Receipts: `evidence/praman-escrow-v2-receipts.json`. The contract is unaudited.
-- PramanEscrow v1 (superseded). The PO-ALI-9021 split (0.80 to the seller, 0.20 refunded): [`0xbfc22464…6e99`](https://sepolia.etherscan.io/tx/0xbfc224642b555cbeb957f3272740f0c8ff3830df2ff191f2c9513f09e50e6e99). The halt and refund: [`0xc69358c2…28e0`](https://sepolia.etherscan.io/tx/0xc69358c2763421436fb75e582e11220ccf0fad5662a1f5c7192bd935c7d428e0). Note that `/api/trade-assurance/audit` still reports the v1 contract address.
-- Takar dispute resolutions signed by our contributor wallet: [`0x28d3ff9c…67ea`](https://sepolia.etherscan.io/tx/0x28d3ff9c941714af3f15ec1776dec0a218ba23f826359bea4636804035ea67de) (block 12200597) and [`0x976d78bb…7f13`](https://sepolia.etherscan.io/tx/0x976d78bb84e2f9ff131ae137646f3faa2640a81b7b77c7829feb222f1eb27f13) (block 12200598).
-- Solana Devnet spend-guarded settlement of 0.001 SOL: [`B4GkJP8Y…33Q`](https://solscan.io/tx/B4GkJP8YyZmLRwMv6iTTDiEAXekhm3YR2Dyarca3DeLkaH9G3nHe77fvnFYDdS2E2Vh9cYhYyurHvrc97BJA33Q?cluster=devnet).
+- Miner #6314 is active on the Sepolia Diamond [`0x72a70e949362670Bf8bceAd24eFC5b8f950aa08b`](https://sepolia.etherscan.io/address/0x72a70e949362670Bf8bceAd24eFC5b8f950aa08b). Registration evidence: tx [`0xaa48078e...2d7c9b`](https://sepolia.etherscan.io/tx/0xaa48078ea4709058d69e1149a5eb5fae748323f1709030d6b543e909a12d7c9b), block 12294906, pointing at `miner.yaml` in commit `83f1323b` (current values: `evidence/miner-registration-live.json`). Status: <https://devnode.telegraphprotocol.com/api/miners/6314> (94 bonded intents, 58 approved, 25 rejected, 11 inconclusive and 4 open warnings, read against the `miner.yaml` copy at `dc0b237`).
+- PramanEscrowV2 (current, three-party) [`0x40959d8a...3564`](https://sepolia.etherscan.io/address/0x40959d8aaa644ea385d4fd4ab0da0258acce3564). Deal A settlement: [`0x1547c044...4cec`](https://sepolia.etherscan.io/tx/0x1547c044a7f5781c7e7a996819879bc7a131283d7df688faf3033d0b4d294cec). Receipts: `evidence/praman-escrow-v2-receipts.json`. The contract is unaudited.
+- PramanEscrow v1 (superseded). The PO-ALI-9021 split (0.80 to the seller, 0.20 refunded): [`0xbfc22464...6e99`](https://sepolia.etherscan.io/tx/0xbfc224642b555cbeb957f3272740f0c8ff3830df2ff191f2c9513f09e50e6e99). The halt and refund: [`0xc69358c2...28e0`](https://sepolia.etherscan.io/tx/0xc69358c2763421436fb75e582e11220ccf0fad5662a1f5c7192bd935c7d428e0). Note that `/api/trade-assurance/audit` still reports the v1 contract address.
+- Takar dispute resolutions signed by our contributor wallet: [`0x28d3ff9c...67ea`](https://sepolia.etherscan.io/tx/0x28d3ff9c941714af3f15ec1776dec0a218ba23f826359bea4636804035ea67de) (block 12200597) and [`0x976d78bb...7f13`](https://sepolia.etherscan.io/tx/0x976d78bb84e2f9ff131ae137646f3faa2640a81b7b77c7829feb222f1eb27f13) (block 12200598).
+- Solana Devnet spend-guarded settlement of 0.001 SOL: [`B4GkJP8Y...33Q`](https://solscan.io/tx/B4GkJP8YyZmLRwMv6iTTDiEAXekhm3YR2Dyarca3DeLkaH9G3nHe77fvnFYDdS2E2Vh9cYhYyurHvrc97BJA33Q?cluster=devnet).
 
 ## 5. Run it locally (optional)
 

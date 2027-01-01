@@ -15,6 +15,10 @@ Rules this comment follows:
 
 Post at https://github.com/telegraphprotocol/bounties/issues/266 as one comment.
 
+Where the Part 2 walkthrough link goes once it renders: one new line under `Adapters release` in the
+fenced block, written as `Walkthrough: <URL>`. No URL is claimed in this file today, and the two Part 1
+recordings are not a substitute for it.
+
 ---
 
 ```
@@ -24,7 +28,7 @@ Praman Desk, Part 2 final state. One team, three wallets, all three disclosed be
 is either live at a URL or reproducible with one command in the repo.
 
 Live: https://praman-desk-live.vercel.app
-  commit 032b85abcb9dd79c1144a81ebffea56bc04cd41d, deployment dpl_EYNxuGeQFFa4fwcTDKDPLRYc7jHS
+  commit 5e88e20e45c0357d9c6ccb4c426e6111fdb67a3e, deployment dpl_EvNeLWb4Dqt4qaRj37RwS5DmNMVk
 Repo: https://github.com/VishAlgoDev/praman-desk
 Runbook: https://github.com/VishAlgoDev/praman-desk/blob/main/JUDGE.md
 Facts and sources: https://github.com/VishAlgoDev/praman-desk/blob/main/docs/part2-submission-facts.md
@@ -93,9 +97,11 @@ dashboard reports, and that is stated rather than rounded up.
 3. EvalPool
 On disk in the repo: 16,871 verified rows across six batches, no duplicate prompts, truth equal to the
 chosen side and full provenance (source_kind, source_url, observed_at, response_sha256) on every row.
-Live on 0x9802...4466: 16,800 rows. The dashboard's five states add back to that number: 479
-eligible, 1 admitted, 2 superseded, 16,133 in quarantine, 185 rejected. Live on 0x497F...0109: 22
-rows, all eligible. Submitted: 501 eligible rows, 479 on 0x9802...4466 and 22 on 0x497F...0109.
+Live on 0x9802...4466: 16,800 rows. The dashboard's five states add back to that number: 520
+eligible, 60 admitted, 2 superseded, 15,952 in quarantine, 266 rejected. Live on 0x497F...0109: 22
+rows, all eligible. Submitted: 542 eligible rows, 520 on 0x9802...4466 and 22 on 0x497F...0109,
+which is 41 more than the previous snapshot because 181 rows left quarantine: 41 became eligible, 59
+were admitted and 81 were rejected.
 The two largest rejection classes were 78 ACADEMIC_SEARCH_GENERAL off_intent rows and 26
 CURRENCY_EXCHANGE_CONVERT near_duplicate rows. Those 26 came from sending one prompt sentence with a
 different date on it. The cause is measured and the fix is in the repo: 12 conversion phrasings with
@@ -161,7 +167,7 @@ settlement. One call on 2027-01-01 went through the official client
      checks
 
 8. What is not claimed
-No score, no rank, no rejection-free record. The 185 rejections and the 16,133 quarantined rows are
+No score, no rank, no rejection-free record. The 266 rejections and the 15,952 quarantined rows are
 named above. #7909 was graded 2 of 5 after the c9027b4 deploy and stays rejected. #6797 was graded 2
 of 5 on the server-uptime route, re-submitted after its fix deployed, and re-graded on 50592de at
 11:21:01Z at 2 of 5; it is reported as it stands and no further cycles are spent on it. #7965 was
