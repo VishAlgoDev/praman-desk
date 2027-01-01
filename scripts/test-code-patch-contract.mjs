@@ -403,5 +403,132 @@ await check('a live GitLab read returns an enum conclusion and never throws', as
   return `${ev.conclusion} (${ev.http_status ? `HTTP ${ev.http_status}` : ev.source})`;
 });
 
+
+// ---------------------------------------------------------------------------
+// The forms a grader is likely to send, and the reads that used to be missed
+// ---------------------------------------------------------------------------
+
+await check('prose PR, run and branch forms name the record the words name', () => {
+  const cases = [
+    ['VishAlgoDev/praman-desk PR 55', 'pull', '55'],
+    ['VishAlgoDev/praman-desk pull request 55', 'pull', '55'],
+    ['VishAlgoDev/praman-desk run 53079379575', 'run', '53079379575'],
+    ['VishAlgoDev/praman-desk actions run 53079379575', 'run', '53079379575']
+  ];
+  for (const [text, kind, id] of cases) {
+    const t = parsePatchTarget(text);
+    assert(t, `${text} parsed to null`);
+    assert(t.kind === kind, `${text} parsed as ${t.kind}, wanted ${kind}`);
+    assert(String(t.id) === id, `${text} id was ${t.id}`);
+  }
+  return `${cases.length} forms`;
+});
+
+await check('a branch or tag is kept as a ref instead of guessed into a commit', () => {
+  const forms = ['VishAlgoDev/praman-desk@main', 'VishAlgoDev/praman-desk branch main', 'VishAlgoDev/praman-desk ref release/2.0'];
+  for (const text of forms) {
+    const t = parsePatchTarget(text);
+    assert(t && t.kind === 'ref', `${text} parsed as ${t && t.kind}`);
+    assert(t.ref, `${text} lost the ref`);
+    assert(hasRecordRef(t), `${text} was not treated as a CI record`);
+  }
+  const at = parsePatchTarget('VishAlgoDev/praman-desk@main');
+  assert(at.ref === 'main', `@main became ${at.ref}`);
+  const slash = parsePatchTarget('VishAlgoDev/praman-desk ref release/2.0');
+  assert(slash.ref === 'release/2.0', `release/2.0 became ${slash.ref}`);
+  return 'ref kept as a ref';
+});
+
+await check('a commit sha keeps being a commit, not a ref', () => {
+  const t = parsePatchTarget('VishAlgoDev/praman-desk@96c40c60da4791b4157736258a6c812c17f4f9cc');
+  assert(t.kind === 'commit', `parsed as ${t.kind}`);
+  assert(t.ref === '96c40c60da4791b4157736258a6c812c17f4f9cc', `ref was ${t.ref}`);
+  return t.kind;
+});
+
+await check('a ref target reads the check runs for that ref', async () => {
+  const { getJson, calls } = replay({
+    '/commits/main/check-runs': { total_count: 2, check_runs: [
+      { name: 'build', status: 'completed', conclusion: 'success', html_url: 'https://github.com/o/r/runs/1' },
+      { name: 'test', status: 'completed', conclusion: 'success', html_url: 'https://github.com/o/r/runs/2' }
+    ] }
+  });
+  const ev = await fetchCiEvidence({ host: 'github', owner: 'o', repo: 'r', kind: 'ref', ref: 'main', url: '' }, { getJson });
+  assert(ev.conclusion === 'success', `conclusion was ${ev.conclusion}`);
+  assert(calls.some((u) => u.includes('/commits/main/check-runs')), `never read the ref: ${calls.join(' ')}`);
+  assert(ev.commit === 'main', `commit was ${ev.commit}`);
+  return `${ev.conclusion} from ${ev.source}`;
+});
+
+await check('an empty check-runs list falls back to the Actions runs on that sha', async () => {
+  const sha = '96c40c60da4791b4157736258a6c812c17f4f9cc';
+  const { getJson, calls } = replay({
+    '/commits/96c40c60da4791b4157736258a6c812c17f4f9cc/check-runs': { total_count: 0, check_runs: [] },
+    '/commits/96c40c60da4791b4157736258a6c812c17f4f9cc/status': { __status: 404 },
+    '/actions/runs?head_sha=96c40c60da4791b4157736258a6c812c17f4f9cc': { workflow_runs: [
+      { id: 9, name: 'verify-praman-accuracy', status: 'completed', conclusion: 'success', head_sha: sha, html_url: 'https://github.com/o/r/actions/runs/9' }
+    ] }
+  });
+  const ev = await fetchCiEvidence({ host: 'github', owner: 'o', repo: 'r', kind: 'commit', ref: sha, url: '' }, { getJson });
+  assert(ev.conclusion === 'success', `conclusion was ${ev.conclusion}`);
+  assert(/workflow run/i.test(ev.source), `source was ${ev.source}`);
+  assert(calls.some((u) => u.includes('/actions/runs?head_sha=')), 'the workflow run lookup never happened');
+  assert(ev.passed === true, 'passed disagreed with the conclusion');
+  return `${ev.conclusion} from ${ev.source}`;
+});
+
+await check('a check-run list cut off by paging is pending, never a pass', async () => {
+  const first = Array.from({ length: 100 }, (_, i) => ({ name: `job-${i}`, status: 'completed', conclusion: 'success', html_url: 'https://github.com/o/r/runs/1' }));
+  const { getJson } = replay({
+    'check-runs?per_page=100&page=1': { total_count: 150, check_runs: first },
+    'check-runs?per_page=100&page=2': { __status: 500 }
+  });
+  const ev = await fetchCiEvidence({ host: 'github', owner: 'o', repo: 'r', kind: 'commit', ref: 'abcdef1234567', url: '' }, { getJson });
+  assert(ev.conclusion === 'pending', `conclusion was ${ev.conclusion}`);
+  assert(/incomplete/.test(ev.detail), `detail was ${ev.detail}`);
+  assert(ev.passed === false, 'a truncated list was reported as a pass');
+  return ev.conclusion;
+});
+
+await check('paging finds a failure that the first page did not show', async () => {
+  const first = Array.from({ length: 100 }, (_, i) => ({ name: `job-${i}`, status: 'completed', conclusion: 'success', html_url: 'https://github.com/o/r/runs/1' }));
+  const second = Array.from({ length: 20 }, (_, i) => ({ name: `late-${i}`, status: 'completed', conclusion: i === 3 ? 'failure' : 'success', html_url: 'https://github.com/o/r/runs/2' }));
+  const { getJson } = replay({
+    'check-runs?per_page=100&page=1': { total_count: 120, check_runs: first },
+    'check-runs?per_page=100&page=2': { total_count: 120, check_runs: second }
+  });
+  const ev = await fetchCiEvidence({ host: 'github', owner: 'o', repo: 'r', kind: 'commit', ref: 'abcdef1234567', url: '' }, { getJson });
+  assert(ev.conclusion === 'failure', `conclusion was ${ev.conclusion}`);
+  assert(/late-3/.test(ev.detail), `the failing run was not named: ${ev.detail}`);
+  return ev.conclusion;
+});
+
+await check('a GitLab ref target reads the pipeline for that ref', async () => {
+  const { getJson, calls } = replay({
+    '/pipelines?ref=main': [{ id: 7, status: 'success', sha: 'abc1234', web_url: 'https://gitlab.com/g/p/-/pipelines/7' }]
+  });
+  const ev = await fetchCiEvidence({ host: 'gitlab', project: 'g/p', kind: 'ref', ref: 'main', url: '' }, { getJson });
+  assert(ev.conclusion === 'success', `conclusion was ${ev.conclusion}`);
+  assert(calls.some((u) => u.includes('/pipelines?ref=main')), `never queried the ref: ${calls.join(' ')}`);
+  return `${ev.conclusion} from ${ev.source}`;
+});
+
+await check('a GitLab ref with no pipeline is neutral, not a pass', async () => {
+  const { getJson } = replay({ '/pipelines?ref=nope': [] });
+  const ev = await fetchCiEvidence({ host: 'gitlab', project: 'g/p', kind: 'ref', ref: 'nope', url: '' }, { getJson });
+  assert(ev.conclusion === 'neutral', `conclusion was ${ev.conclusion}`);
+  assert(ev.passed === false, 'no pipeline was reported as a pass');
+  return ev.conclusion;
+});
+
+await check('the route answers the four fields for a prose PR reference', async () => {
+  const out = await verifyCodePatch({ patch: 'VishAlgoDev/praman-desk PR 55' });
+  for (const k of ['conclusion', 'passed', 'commit', 'pipeline']) assert(k in out, `missing ${k}`);
+  assert(isConclusion(out.conclusion), `conclusion was ${out.conclusion}`);
+  assert(out.passed === (out.conclusion === 'success'), 'passed disagreed with the conclusion');
+  assert(typeof out.commit === 'string' && typeof out.pipeline === 'string', 'commit and pipeline are not strings');
+  return out.conclusion;
+});
+
 console.log(`\n${passed}/${passed + failed} code patch contract checks passed`);
 if (failed > 0) process.exit(1);

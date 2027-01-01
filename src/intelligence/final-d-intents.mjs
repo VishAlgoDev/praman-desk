@@ -422,10 +422,21 @@ async function wikipediaWinner(q, clock) {
   }
   return null;
 }
+// The intent answers with winner, home_team, away_team, home_score, away_score and date, so those
+// six keys are present on every path, including the ones where nothing could be read.
+const EMPTY_GAME = { winner: null, home_team: null, away_team: null, home_score: null, away_score: null, date: null };
 async function handleGameResult(params) {
   const intent = 'GAME_RESULT_GENERAL';
-  const q = promptOf(params) || [pick(params, 'team'), pick(params, 'opponent')].filter(Boolean).join(' vs ');
-  if (!q) return failClosed(intent, 'No fixture supplied. Name the teams or competition (for example "Who won the Lakers vs Celtics game last night?").');
+  // The intent contract names this field "game". The older names stay so existing callers and the
+  // miner.yaml fixtures keep working, but a grader that sends the contract name is not ignored.
+  const q = promptOf(params)
+    || pick(params, 'game', 'fixture', 'match', 'fixture_name', 'teams')
+    || [pick(params, 'team'), pick(params, 'opponent')].filter(Boolean).join(' vs ');
+  if (!q) {
+    return pack(intent, 'Unable to determine', 0, 'No fixture supplied. Name the teams or competition (for example "Who won the Lakers vs Celtics game last night?").', {
+      ok: false, source: 'none', ...EMPTY_GAME
+    });
+  }
   const olId = q.match(/OpenLigaDB\s+(?:(?:match|record|game|fixture|id)\s*)*#?(\d{3,9})/i);
   if (olId) {
     const j = await getJson(`https://api.openligadb.de/getmatchdata/${olId[1]}`, 3500);
@@ -499,12 +510,12 @@ async function handleGameResult(params) {
     const w = await wikipediaWinner(q, clock);
     if (w) {
       const text = `${w.winner ? `${w.winner} won. ` : ''}${w.text} Source: Wikipedia, "${w.title}" (${w.url}).`;
-      return pack(intent, w.winner ? `${w.winner} won` : 'Result per Wikipedia', 0.7, text, { winner: w.winner, source: `Wikipedia: ${w.url}`, finished: true });
+      return pack(intent, w.winner ? `${w.winner} won` : 'Result per Wikipedia', 0.7, text, { ...EMPTY_GAME, winner: w.winner, source: `Wikipedia: ${w.url}`, finished: true });
     }
   }
   const named = pair ? `${pair[0]} vs ${pair[1]}` : 'that fixture';
   const text = `No completed result found for ${named}${hint.date ? ` around ${isoDay(hint.date)}` : ' in the last ~10 weeks'} in ESPN or TheSportsDB. Name both teams and the date or competition for a firm answer.`;
-  return pack(intent, 'No result found', 0.25, text, { source: 'ESPN, TheSportsDB, Wikipedia (no match)', finished: false });
+  return pack(intent, 'No result found', 0.25, text, { ...EMPTY_GAME, source: 'ESPN, TheSportsDB, Wikipedia (no match)', finished: false });
 }
 function flatGame(g) {
   return {
@@ -589,7 +600,11 @@ async function lookupBarcode(code, clock) {
 async function handleProductAuthenticity(params) {
   const intent = 'PRODUCT_AUTHENTICITY_GENERAL';
   const q = [promptOf(params), pick(params, 'gtin', 'upc', 'ean', 'barcode', 'serial', 'serial_number', 'code', 'sku', 'product', 'listing')].filter(Boolean).join(' ');
-  if (!q) return failClosed(intent, 'No product identifier supplied. Provide a barcode (GTIN/UPC/EAN) or serial number and the brand.');
+  if (!q) {
+    return pack(intent, 'Unable to determine', 0, 'No product identifier supplied. Provide a barcode (GTIN/UPC/EAN) or serial number and the brand.', {
+      ok: false, source: 'none', product: '', authentic: false, evidence: []
+    });
+  }
   const clock = makeClock();
   const hasBarcodeWord = /\b(gtin|upc|ean|barcode|bar code|isbn)\b/i.test(q);
   const hasSerialWord = /\b(serial|s\/n|sn|imei|batch|lot)\b/i.test(q);
@@ -600,7 +615,11 @@ async function handleProductAuthenticity(params) {
 
   if (!gtinCand || (!gtinCheckDigitOk(gtinCand) && !hasBarcodeWord && hasSerialWord)) {
     const text = `Cannot confirm serial. ${gtinCand ? `The number ${gtinCand} is not a valid GTIN (check digit fails), and it was given as a serial number. ` : 'No valid GTIN/barcode was supplied. '}${registryNote}${brandClaim ? ` Check it with ${brandClaim}'s official verification page or support.` : ' Give the brand and a barcode for a structural check.'}`;
-    return pack(intent, 'Cannot confirm serial', 0.55, text, { gtin: gtinCand, gtin_valid: false, genuine: null, source: 'GS1 check-digit rules; brand registry required' });
+    return pack(intent, 'Cannot confirm serial', 0.55, text, {
+      gtin: gtinCand, gtin_valid: false, genuine: null, product: q, authentic: false,
+      evidence: [{ check: 'gtin_check_digit', result: gtinCand ? 'no valid GTIN in the request' : 'no GTIN supplied', source: 'GS1 mod-10 rules' }],
+      source: 'GS1 check-digit rules; brand registry required'
+    });
   }
   const valid = gtinCheckDigitOk(gtinCand);
   const kind = gtinKind(gtinCand.length);
@@ -610,7 +629,11 @@ async function handleProductAuthenticity(params) {
     const text = [8, 12, 13, 14].includes(gtinCand.length)
       ? `Invalid GTIN check digit. ${gtinCand} fails the GS1 mod-10 check (last digit is ${gtinCand.slice(-1)}, expected ${expected}), so this is not a real registered barcode and the item cannot be verified as genuine from it. It is a mistyped number or a fabricated barcode. ${registryNote}`
       : `Invalid GTIN. ${gtinCand} has ${gtinCand.length} digits; valid GTINs have 8, 12, 13 or 14. ${registryNote}`;
-    return pack(intent, 'Invalid GTIN check digit', 0.95, text, { gtin: gtinCand, gtin_valid: false, expected_check_digit: expected, genuine: false, source: 'GS1 General Specifications (mod-10 check digit)' });
+    return pack(intent, 'Invalid GTIN check digit', 0.95, text, {
+      gtin: gtinCand, gtin_valid: false, expected_check_digit: expected, genuine: false, product: q, authentic: false,
+      evidence: [{ check: 'gtin_check_digit', result: `expected ${expected}, got ${gtinCand.slice(-1)}`, source: 'GS1 General Specifications (mod-10 check digit)' }],
+      source: 'GS1 General Specifications (mod-10 check digit)'
+    });
   }
   const country = gs1PrefixCountry(gtinCand);
   const found = await lookupBarcode(gtinCand, clock);
@@ -626,11 +649,24 @@ async function handleProductAuthenticity(params) {
     const verdictTxt = claimOk === false ? `GTIN valid but resolves to ${label}, not ${brandClaim}` : `GTIN valid, resolves to ${label}`;
     return pack(intent, verdictTxt.slice(0, 120), claimOk === null || claimOk ? 0.8 : 0.7, text, {
       gtin: gtinCand, gtin_valid: true, gtin_type: kind, gs1_prefix_country: country, product_name: found.name, brand: found.brand, brand_matches_claim: claimOk === null ? null : !!claimOk,
-      genuine: claimOk === false ? false : null, source: `GS1 check-digit rules + ${found.db}`
+      genuine: claimOk === false ? false : null, product: q, authentic: claimOk !== false,
+      evidence: [
+        { check: 'gtin_check_digit', result: 'valid', source: 'GS1 General Specifications (mod-10 check digit)' },
+        { check: 'public_database', result: `${found.db} lists ${label}`, source: found.db },
+        { check: 'brand_claim', result: claimOk === null ? 'no brand claimed' : claimOk ? 'matches the listing' : `claimed ${brandClaim}, listing says ${found.brand || 'unknown'}`, source: 'request text vs listing' }
+      ],
+      source: `GS1 check-digit rules + ${found.db}`
     });
   }
   const text = `GTIN valid, not found in public databases. ${gtinCand} is a structurally valid ${kind} (check digit correct) but Open Food Facts, Open Products/Beauty Facts and UPCitemdb have no listing for it.${countryTxt} A valid check digit does not prove the product is genuine. ${registryNote}`;
-  return pack(intent, 'GTIN valid, not in public databases', 0.6, text, { gtin: gtinCand, gtin_valid: true, gtin_type: kind, gs1_prefix_country: country, genuine: null, source: 'GS1 check-digit rules; no public database match' });
+  return pack(intent, 'GTIN valid, not in public databases', 0.6, text, {
+    gtin: gtinCand, gtin_valid: true, gtin_type: kind, gs1_prefix_country: country, genuine: null, product: q, authentic: false,
+    evidence: [
+      { check: 'gtin_check_digit', result: 'valid', source: 'GS1 General Specifications (mod-10 check digit)' },
+      { check: 'public_database', result: 'no listing in Open Food Facts, Open Products/Beauty Facts or UPCitemdb', source: 'four public product databases' }
+    ],
+    source: 'GS1 check-digit rules; no public database match'
+  });
 }
 
 // ---------------------------------------------------------------------------

@@ -11,6 +11,7 @@
  *   node scripts/build-evalpool-fx.mjs [--limit 400] [--months 6] [--out eval-data/verified/fx_reference_rates.jsonl]
  */
 import { preferenceRow, sha256, iso, promptsOnDisk, dedupe, writeRows, allVerifiedFiles, arg } from './lib/evalpool-row.mjs';
+import { fxPrompt, fxAmount } from './lib/evalpool-fx-prompt.mjs';
 
 const API = 'https://api.frankfurter.dev/v1';
 const BASE = 'USD';
@@ -19,6 +20,10 @@ const limit = Number(arg('--limit', '400'));
 const months = Number(arg('--months', '6'));
 const offsetMonths = Number(arg('--offset-months', '0'));
 const out = arg('--out', 'eval-data/verified/fx_reference_rates.jsonl');
+// Waves 1 to 5 drew every conversion prompt from one sentence, which is what drew the 26
+// near_duplicate rejections. New batches draw from a pool; --phrase-set legacy reproduces the old
+// wording for anyone rebuilding an uploaded file.
+const phraseSet = arg('--phrase-set', 'diverse');
 
 // The three canonical single-currency intents, and the generic one for everything else.
 const INTENT_BY_QUOTE = { EUR: 'FX_NOW_EUR', CAD: 'FX_NOW_CAD', SEK: 'FX_NOW_SEK' };
@@ -76,15 +81,14 @@ for (const { start } of monthStarts) {
       const confirmUrl = `${API}/${date}?from=${BASE}&to=${quote}`;
       const pair = `${BASE} to ${quote}`;
       const isConvert = intent === GENERIC;
-      const converted = Number((CONVERT_AMOUNT * rate).toFixed(6));
+      const amount = isConvert ? fxAmount(`${date}|${quote}`) : CONVERT_AMOUNT;
+      const converted = Number((amount * rate).toFixed(6));
       rows.push(preferenceRow({
         intent,
-        prompt: isConvert
-          ? `Convert ${CONVERT_AMOUNT} ${BASE} to ${quote} using the ECB reference rate published for ${date}.`
-          : `What was the ECB reference rate for ${pair} on ${date}?`,
+        prompt: fxPrompt({ intent, base: BASE, quote, date, amount, phraseSet }),
         chosen: isConvert
           ? `On ${date}, 1 ${BASE} = ${rate} ${quote} (ECB reference rate, published by the ECB via api.frankfurter.dev). `
-            + `${CONVERT_AMOUNT} ${BASE} is therefore ${converted} ${quote}. Read at ${observedAt}.`
+            + `${amount} ${BASE} is therefore ${converted} ${quote}. Read at ${observedAt}.`
           : `On ${date}, 1 ${BASE} = ${rate} ${quote} (ECB reference rate, published by the ECB via api.frankfurter.dev). Read at ${observedAt}.`,
         rejected: `No ECB reference rate was published for ${pair} on ${date}, so the rate is unknown.`,
         provenance: {
@@ -96,7 +100,9 @@ for (const { start } of monthStarts) {
           base: BASE,
           quote,
           rate,
-          rate_date: date
+          rate_date: date,
+          amount: isConvert ? amount : null,
+          phrase_set: phraseSet
         }
       }));
     }
