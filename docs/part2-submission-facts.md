@@ -4,13 +4,13 @@ Single source of truth for the numbers we quote to judges. Every line names wher
 from and how to re-check it. When this file disagrees with another document, this file is current and
 the other document is out of date.
 
-Latest snapshot: **2027-01-01 14:24 UTC, after PR #71 merged as `5e88e20` and deployed from it,
-after 91 active submitted miners, which is 18 more than the 73 `boowenchen` holds, after 12 of 12
+Latest snapshot: **2027-01-01 18:26 UTC, after PR #72 merged as `87ffa8a` and deployed from it,
+after 90 active miners on Devnode (89 isolated one-intent miners plus `#6314`), after 12 of 12
 wave-6 isolated miners were approved and 5 of 6 wave-7 isolated miners were approved (`#7962` 4/5,
 `#7963` 5/5, `#7964` 5/5, `#7966` 3/5, `#7967` 5/5), after `#7965` was re-submitted against
 `c4e87ea` and re-graded 1/5 at `11:41:18Z`, after `#7968` was re-submitted against `032b85a` and
 re-graded 1/5 at `12:18:57Z`, after `#6797` was re-graded on `50592de` at `11:21:01Z` and stayed
-2/5, after 542 eligible EvalPool rows were submitted (520 on `0x9802...4466` plus 22 on
+2/5, after 759 eligible EvalPool rows were submitted (737 on `0x9802...4466` plus 22 on
 `0x497F...0109`), and after `#6831` was approved 5/5, `#7939` 3/5 and `#7942` 2/3.**
 
 No further blind retry is planned for `#7909`, `#6797`, `#7965` or `#7968`. Each was fixed, deployed,
@@ -37,14 +37,16 @@ Each fact is marked with how it can be checked:
 
 | Fact | Value | How |
 | --- | --- | --- |
-| Production commit | `5e88e20e45c0357d9c6ccb4c426e6111fdb67a3e` (squash merge of PR #71) | repo |
-| Production deployment | `dpl_EvNeLWb4Dqt4qaRj37RwS5DmNMVk`, built from `5e88e20` with the local Vercel CLI as `praman-desk-live-qzt60bvna-praman4.vercel.app`, READY, aliased to `praman-desk-live.vercel.app` | operator-held |
-| Workflows on that commit | `verify-praman-accuracy` run `53142522849` `completed/success`, after one re-run for a transient `mempool.space` outage. `Deploy to Vercel Production` runs green but does not deploy, because the repo has no `VERCEL_TOKEN` secret, so the deployment above is the local CLI build and the live check is the verification workflow itself | live, `actions/runs/53142522849` |
+| Production commit | `87ffa8a547e8bc114c60d3c6f7a65a1646e5fbe8` (squash merge of PR #72) | repo |
+| Production deployment | `dpl_FU33rySdMZ5L3hMjTpBzYuzxSMKP`, built with the local Vercel CLI from a local tree at `87ffa8a` plus the demo asset, READY, aliased to `praman-desk-live.vercel.app` | operator-held |
+| Demo video | `part2-demo-v1` release asset, `praman-s2-part2.mp4`, 71,605,186 bytes, 3m 00s, with `s2-part2.en.vtt` captions, 2,989 bytes | live, `releases/tag/part2-demo-v1` |
+| Capability dossier | 24 distinct intents at or above a 0.70 epoch score, one live route each, read live at `18:52Z` | `docs/part2-capability-dossier.md`, `scripts/build-capability-dossier.mjs` |
+| Workflows on that commit | PR #72 run `53153280622` `completed/success` before the squash merge; `verify-praman-accuracy` run `53142522849` on `5e88e20` `completed/success`, after one re-run for a transient `mempool.space` outage. `Deploy to Vercel Production` runs green but does not deploy, because the repo has no `VERCEL_TOKEN` secret, so the deployment above is the local CLI build and the live check is the verification workflow itself | live, `actions/runs/53142522849` |
 | Previous production commits | `032b85a` (PR #70, deployed as `dpl_EYNxuGeQFFa4fwcTDKDPLRYc7jHS`), `c4e87ea` (PR #69, deployed as `dpl_HTfSvKM8XcPC5BhJr7xV9ZTt5bxY`), `50592de` (PR #68, deployed as `dpl_6WSN7Wm4TCWaSaqPhPHqgxBNWvNs`), `59fb5ad` (PR #67, deployed as `dpl_GbyDzev2UnR7NuHN9KtCMXGVDoG3`), `bb10c087` (PR #66, the nine honest control answers), `9c2a0f6832286159277a2f250b1bc5656112c3a4` (PR #65, deployed as `dpl_6TKFi7ihsf2SKbp2bTBfg9YofV4k`), `2275d42a879c378558f0dd27f8c9618c81bb26cf` (PR #64, deployed as `dpl_2Lmda1qAa4m2gyWDGHzQhuHNz3q4`), `c9027b487c2cda5afa84841e7f12b82d61c20e1a` (PR #63, deployed as `dpl_DfLi9ifdDWZ5WFaDBTRiEip8JqLW`), `ae1331bcf0fe537a236f222af9c080f696c7ac78` (PR #59), `95a858c` (PR #58), `18c1d128839029b3ce2874914b63bf652173242b` (PR #57), `96c40c60da4791b4157736258a6c812c17f4f9cc` (PR #56), `edf3fbc4ac75f8483f4b7c0b28bc9362dd951bab` (PR #55), `be4eeabe4db244e42e369efa6ae9206dd7623f8f` (PR #54) | repo |
 | Live host | `praman-desk-live.vercel.app` | live |
 | Evaluator Space | `https://karadakash1-praman-sanctions-evaluator.hf.space` | live |
 
-### Live answers re-read on 2027-01-01, on the `032b85a` build, which `5e88e20` serves with the app code unchanged
+### Live answers re-read on 2027-01-01, on the `032b85a` build, which `5e88e20` and `87ffa8a` serve with the app code unchanged
 
 | Route | Request | Answer |
 | --- | --- | --- |
@@ -56,7 +58,7 @@ Each fact is marked with how it can be checked:
 | `/api/miner/web-search` | `?query=telegraph protocol hackathon` | `Found`, `2027-01-01 23:59 UTC`, four tracks, `$3,000` |
 | `/api/ledger` | none | `totalPaidCalls: 32`, `totalSpentUsd: 0.30`, wallet `0x98021b20Efdb7ae2C57366010a6E0fDE207b4466` |
 | `devnode.../api/miners/6314` | none | active, `94` supported intents, `min_price_usdc: 10000`, yaml pinned `dc0b237`, `4` warnings |
-| Space `/health` | none | `ok: true`, `stage: ready`, 7 v10 intents warm, 3 prose-v2 intents warm, 10 of 10 warm, `foundation_hash: ec915083f2861de46875bfafee1a9c93070d81d71a91cb22689a4adb4705b726` |
+| Space `/health` | none | `ok: true`, `stage: ready`, `warm_intents` 7 of 7 true, `prose_v2_warm_intents` 3 of 3 true, `prose_v2_errors: {}`, `foundation_hash: ec915083f2861de46875bfafee1a9c93070d81d71a91cb22689a4adb4705b726` |
 | `anjoman.ai/dashboard/apps` | none | HTTP 200 |
 
 ## The three related wallets, one team
@@ -66,7 +68,7 @@ All three are the same team. They are disclosed together everywhere the submissi
 | Wallet | Role | Evidence |
 | --- | --- | --- |
 | `0x98021b20Efdb7ae2C57366010a6E0fDE207b4466` | Primary. CLI and EvalPool uploads, evaluator adapters, miner `#6314`, the address on the live ledger, funded the bond top-ups below | live ledger |
-| `0x42e20141Fdd3218f94E708cE81BCbe24392EE5F1` | Anjoman embedded wallet. 91 active submitted miners. It registered the 9 wave-5, 28 wave-4, 14 wave-6 and 6 wave-7 isolated miners, made 3 schema updates (`#6782`, `#6797`, `#6873`), re-submitted `#6831`, `#7909` and `#7928`, re-submitted the 2 wave-6 rejections `#7950` and `#7952`, registered the wave-8 miner, re-submitted `#6797` against `50592de`, re-submitted `#7965` against `c4e87ea`, and registered `#7968` against `032b85a` | operator-held |
+| `0x42e20141Fdd3218f94E708cE81BCbe24392EE5F1` | Anjoman embedded wallet. 89 active isolated miners on Devnode. It registered the 9 wave-5, 28 wave-4, 14 wave-6 and 6 wave-7 isolated miners, made 3 schema updates (`#6782`, `#6797`, `#6873`), re-submitted `#6831`, `#7909` and `#7928`, re-submitted the 2 wave-6 rejections `#7950` and `#7952`, registered the wave-8 miner, re-submitted `#6797` against `50592de`, re-submitted `#7965` against `c4e87ea`, and registered `#7968` against `032b85a` | operator-held |
 | `0x497FF1bE8cc0C95A7a14165A4999768C47fc0109` | Secondary EvalPool identity, 22 eligible rows, and the seller counterparty in the escrow receipts | `evidence/aux-eval-submission-receipts.json`, `evidence/praman-escrow-receipts.json` |
 
 The `#7928` re-submission was funded with `2.50` testUSDC from `0x9802...4466`, transaction
@@ -87,15 +89,17 @@ one of them.
 
 | Wallet | Submitted | How |
 | --- | --- | --- |
-| `0x42e2...e5f1` | 91 active submitted miners, including the 6 wave-7 registrations, the wave-8 registration and the `#6797` re-submission | operator-held |
-| `0x9802...4466` | `#6314`, the three WASM prose-v2 adapters `#3508`, `#3509` and `#3510`, and 520 of 520 eligible EvalPool rows | operator-held |
+| `0x42e2...e5f1` | 89 active isolated miners on Devnode, including the 6 wave-7 registrations, the wave-8 registration and the `#6797` re-submission. The dashboard entry filed for this wallet lists 90 miner submissions | operator-held, Devnode |
+| `0x9802...4466` | `#6314`, the three WASM prose-v2 adapters `#3508`, `#3509` and `#3510`, and 737 of 737 eligible EvalPool rows | operator-held |
 | `0x497F...0109` | 22 of 22 eligible EvalPool rows | operator-held |
 
-What the submission covered: 91 active submitted miners, the three WASM prose-v2 adapters `#3508` to
-`#3510`, and 542 eligible EvalPool rows (520 on `0x9802...4466` plus 22 on `0x497F...0109`). The 91 is
-the operator's dashboard count and is quoted as reported; the per-wave registration receipts are not
-added to it, because the dashboard is the only place their overlap is recorded. `#7931` and `#7940`
-are still queued, and neither is counted as submitted.
+What the submission covered: 90 active miners on Devnode (89 isolated one-intent miners on
+`0x42e2...e5f1` plus `#6314` on `0x9802...4466`), the three WASM prose-v2 adapters `#3508` to
+`#3510`, and 759 eligible EvalPool rows (737 on `0x9802...4466` plus 22 on `0x497F...0109`). The
+dashboard entry filed for `0x42e2...e5f1` lists 90 miner submissions, which is one more than the 89
+Devnode shows active on that wallet; both numbers are reported and neither is reconciled by hand.
+Four miners were graded and rejected (`#6797`, `#7909`, `#7965`, `#7968`) and four are queued
+(`#7931`, `#7940`, `#7953`, `#7954`), so neither group is counted in the 90.
 
 ### The last four isolated miners on `0x42e2...e5f1`
 
@@ -106,12 +110,12 @@ the activation column is what devnode answers for that miner id.
 | Miner | Intent | Graded | Devnode on 2027-01-01 | How |
 | --- | --- | --- | --- | --- |
 | `#6831` | `NEWS_SEARCH_GENERAL` | 5/5, submitted HTTP 201 | `active` | live, `devnode.../api/miners/6831` |
-| `#7939` | `ACADEMIC_SEARCH_GENERAL` | 3/5, submitted HTTP 201 | `pending` | live, `devnode.../api/miners/7939` |
-| `#7942` | `OPTIMAL_EXECUTION_ROUTE_GENERAL` | 2/3, submitted HTTP 201 | `pending` | live, `devnode.../api/miners/7942` |
+| `#7939` | `ACADEMIC_SEARCH_GENERAL` | 3/5, submitted HTTP 201 | `active` | live, `devnode.../api/miners/7939` |
+| `#7942` | `OPTIMAL_EXECUTION_ROUTE_GENERAL` | 2/3, submitted HTTP 201 | `active` | live, `devnode.../api/miners/7942` |
 | `#7909` | `CODE_PATCH_VERIFY_GENERAL` | rejected 2/5, re-graded on `c9027b4` at `08:16:23Z` | `rejected` | live, `devnode.../api/miners/7909` |
 
-`#7939` and `#7942` are counted in the 91 because their submissions were accepted; devnode had not
-flipped either to `active` when this file was written.
+`#7939` and `#7942` are counted in the 90 because Devnode reports both `active` with an approved
+intent: `#7939` for `ACADEMIC_SEARCH_GENERAL` and `#7942` for `OPTIMAL_EXECUTION_ROUTE_GENERAL`.
 
 The queue after the wave-8 registration and the `#6797` re-submission holds four rows, read at
 `2027-01-01T12:40Z`: `#7940` at position 4, `#7931` at position 8, `#7953` at position 16 and `#7954`
@@ -684,24 +688,24 @@ would have drawn the same. The cause and the fix are measured in
 
 | Fact | Value | How |
 | --- | ---: | --- |
-| Rows on `0x9802...4466` | 16,800 | operator-held, read at the snapshot time |
+| Rows on `0x9802...4466` | 16,800 | operator-held, read at `2027-01-01 18:26 UTC` |
 | Rows on `0x497F...0109` | 22, all eligible | operator-held |
 | Rows across both wallets | 16,822 | operator-held |
-| Eligible rows on `0x9802...4466` | 520 | operator-held |
+| Eligible rows on `0x9802...4466` | 737 | operator-held |
 | Eligible rows on `0x497F...0109` | 22 | operator-held |
-| Eligible rows across both wallets | 542, all officially submitted | operator-held |
-| Admitted rows | 60 | operator-held |
+| Eligible rows across both wallets | 759, all officially submitted | operator-held |
+| Admitted rows | 65 | operator-held |
 | Superseded rows | 2 | operator-held |
-| Rows in quarantine | 15,952 | operator-held |
-| Rows rejected | 266 | operator-held |
+| Rows in quarantine | 15,668 | operator-held |
+| Rows rejected | 328 | operator-held |
 
-The five statuses add back to the row count: 520 eligible plus 60 admitted plus 2 superseded plus
-15,952 in quarantine plus 266 rejected is 16,800 on `0x9802...4466`. Quarantine is the dashboard's own
+The five statuses add back to the row count: 737 eligible plus 65 admitted plus 2 superseded plus
+15,668 in quarantine plus 328 rejected is 16,800 on `0x9802...4466`. Quarantine is the dashboard's own
 holding state for a row it has not graded, so it is counted as neither eligible nor rejected. Between
-the previous snapshot and this one, 181 rows left quarantine: 41 became eligible, 59 became admitted
-and 81 were rejected, which is why the submitted total moved from 501 to 542. The two largest
-rejection classes were 78 `ACADEMIC_SEARCH_GENERAL` `off_intent` rows and 26
-`CURRENCY_EXCHANGE_CONVERT` `near_duplicate` rows; the 266 total is the current reading, and the split
+the 14:24 snapshot and this one, 284 rows left quarantine: 217 became eligible, 5 became admitted and
+62 were rejected, which is why the submitted total moved from 542 to 759. The two largest rejection
+classes were 78 `ACADEMIC_SEARCH_GENERAL` `off_intent` rows and 26
+`CURRENCY_EXCHANGE_CONVERT` `near_duplicate` rows; the 328 total is the current reading, and the split
 inside it is the dashboard's, not ours.
 
 The 26 near-duplicate rejections are a wording problem, not a data problem. Every row is a distinct
@@ -733,18 +737,18 @@ again.
 
 | Fact | Value | How |
 | --- | --- | --- |
-| Active submitted miners | 91, which is 18 more than the 73 `boowenchen` holds | operator-held |
+| Active miners on Devnode | 90: 89 isolated one-intent miners on `0x42e2...e5f1` plus `#6314` on `0x9802...4466` | live, `devnode.../api/miners?limit=5000` |
 | Wave-5 isolated miners registered | 9 of 9 on Sepolia: academic-search, commerce-purchase, crypto-yield, optimal-route, sentiment, sports-score, task-quality, text-classify, translate. HTTP 200 on every registration, no gas spent | operator-held |
 | Wave-7 isolated miners registered | 6 of 6: content-verify, cross-chain-state, news-headlines, regression-verify, research-synthesis, ticket-resolution. HTTP 200 on every registration, `$0` gas, receipts in `evidence/wave7-miner-registrations.json` | operator-held |
 | Wave-7 isolated miners approved | 5 of 6 on the first grading pass: `#7962` 4/5, `#7963` 5/5, `#7964` 5/5, `#7966` 3/5, `#7967` 5/5. `#7965` rejected 1/5 | operator-held |
 | Wave-6 isolated miners approved | 12 of 12 | operator-held |
 | Wave-8 miner registered | `praman-event-outcome` for `EVENT_OUTCOME_RESOLUTION_GENERAL`, `$0` gas, tx `0x57f95a90174d7d572740c37e59f09561ceb658d20db76b528ccd05ec39245406` | operator-held |
-| Live active miners submitted | 91 | operator-held |
+| Miner submissions on the dashboard entry | 90 for `0x42e2...e5f1`, filed in the Part 2 submission form | operator-held |
 | `#6314` praman-compliance-miner | active and submitted, 94 intents, 4 warnings, yaml pinned `dc0b237` | live |
-| `#3508`, `#3509`, `#3510` WASM prose-v2 adapters | submitted, and all three warm on the Space, which reports 10 of 10 intents warm | operator-held, live `/health` |
+| `#3508`, `#3509`, `#3510` WASM prose-v2 adapters | submitted, and all three warm on the Space, which reports 7 v10 intents warm and 3 prose-v2 intents warm | operator-held, live `/health` |
 | `#6831` praman-news-search | rejected once, re-submitted against `c9027b4` at `$0` gas, manifest SHA-256 `0x4f15daae6d3aba39e9df81594f31570834202e7f3c5c900568c79bb2a5359870`, tx `0x81754e4dc6bfd22117d9d64c96c8264693a4dbd8963a4794356acd55bbd26472` | operator-held, hash repo |
 | `#7909` praman-code-patch | rejected, re-submitted against `c9027b4`, manifest SHA-256 `0x4ec4a1b806f78299d0cc2f709548f6ae0e1e2ce40bff61622e6c35220dd307bd`, re-graded 2 of 5 on `c9027b4` at `08:16:23Z` | operator-held, hash repo |
-| `#7939`, `#7942` | submitted HTTP 201, graded 3/5 and 2/3, devnode still `pending` activation | operator-held, live `devnode.../api/miners/7939` |
+| `#7939`, `#7942` | submitted HTTP 201, graded 3/5 and 2/3, both `active` on Devnode with an approved intent | live, `devnode.../api/miners/7939` |
 | `#7928` praman-threat-ip | ACTIVE, re-submitted after `be4eeab` | operator-held |
 | `#6782`, `#6873` | ACTIVE | operator-held |
 | `#6797` | schema update, graded rejected 2/5 on `SERVER_UPTIME_MONITOR_GENERAL`; fixed in PR #68, deployed as `50592de`, re-submitted at `$0` gas, tx `0x3f3925529764f52e5d756472931d98df0a476d3d8a4e786c86b8345cd1fe7619`, and re-graded on `50592de` at `11:21:01Z` at 2/5 | operator-held |
@@ -847,9 +851,10 @@ are the only thing that can still raise the active miner count, and they depend 
 
 ## What this file does not claim
 
-It does not claim that `#7939` and `#7942` are active on devnode. Their submissions were accepted and
-graded 3/5 and 2/3, and devnode still answers `pending` for both, so the strict devnode count is below
-the 91 the dashboard reports for submitted miners.
+It does not claim that the dashboard count and the Devnode count are the same measurement. Devnode
+reports 90 active miners across the three wallets and the dashboard entry for `0x42e2...e5f1` reports
+90 miner submissions; the two agree on the number and not on the composition, and both are quoted
+rather than blended into one figure.
 
 It does not claim that every canonical intent with a live route is claimable. Nine routes answered a
 control request badly and are named above with the request that failed them; 34 canonical intents have
@@ -873,14 +878,14 @@ the four routes needed code changes to read their contract param.
 
 It does not claim a rejection-free record for `ACADEMIC_SEARCH_GENERAL` or for
 `CURRENCY_EXCHANGE_CONVERT`. Those two intents held 78 and 26 of the rejections at the previous
-snapshot, and the current total is 266.
+snapshot, and the current total is 328.
 
 It does not claim that the re-submissions all went well. `#6831` was scored 5 of 5 after the
 `c9027b4` re-submission and `#7909` was scored 2 of 5 at `08:16:23Z`; the hashes of what was
 re-submitted are in the table above, and the grades are in the grading ledger.
 
-It does not claim that a quarantined EvalPool row was graded. 15,952 rows sit in the dashboard's
-quarantine state and are counted separately from the 520 eligible, the 60 admitted and the 266
+It does not claim that a quarantined EvalPool row was graded. 15,668 rows sit in the dashboard's
+quarantine state and are counted separately from the 737 eligible, the 65 admitted and the 328
 rejected.
 
 It does not claim that no wallet bonded or registered anything. `0x42e2...e5f1` did both, and the

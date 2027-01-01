@@ -13,9 +13,10 @@ Rules this file follows:
 * All three related wallets are disclosed together, as one team, in every draft.
 * Nothing here has been posted.
 
-Live state these drafts describe: `main` at `5e88e20` (squash merge of PR #71), production deployment
-`dpl_EvNeLWb4Dqt4qaRj37RwS5DmNMVk` built from it with the local Vercel CLI at
-`praman-desk-live-qzt60bvna-praman4.vercel.app` and aliased to `praman-desk-live.vercel.app`.
+Live state these drafts describe: `main` at `87ffa8a` (squash merge of PR #72), production deployment
+`dpl_FU33rySdMZ5L3hMjTpBzYuzxSMKP` built with the local Vercel CLI and aliased to
+`praman-desk-live.vercel.app`. The Part 2 recording and its captions are published as the
+`part2-demo-v1` release, so the link survives a redeploy.
 
 ---
 
@@ -59,7 +60,7 @@ Evaluator Space: https://karadakash1-praman-sanctions-evaluator.hf.space
 - https://praman-desk-live.vercel.app/api/ledger
   shows 32 paid calls and $0.30 spent, with the miner id and settlement for each call.
 - https://karadakash1-praman-sanctions-evaluator.hf.space/health
-  shows 10 of 10 intents warm, 7 v10 and 3 prose-v2, with the foundation hash.
+  shows 7 v10 intents warm and 3 prose-v2 intents warm, with the foundation hash.
 
 2. Miner
 #6314 praman-compliance-miner is active on Devnode with 94 supported intents and is submitted.
@@ -73,11 +74,11 @@ the params, which is queued and disclosed rather than papered over.
 3. EvalPool
 16,871 verified rows across six batches, zero duplicate prompts, truth equal to the chosen side and
 full provenance on every row. Periods and pages never overlap between batches. Live on 0x9802...4466:
-16,800 rows, which is 520 eligible, 60 admitted, 2 superseded, 15,952 in quarantine and 266 rejected.
-Live on 0x497F...0109: 22 rows, all eligible. Submitted: 542 eligible rows across the two wallets
-(dashboard figures, operator-held). The 181 rows that left quarantine since the last snapshot became
-41 eligible, 59 admitted and 81 rejected.
-266 rejected, of which the two largest classes were 78 ACADEMIC_SEARCH_GENERAL off_intent rows and 26
+16,800 rows, which is 737 eligible, 65 admitted, 2 superseded, 15,668 in quarantine and 328 rejected.
+Live on 0x497F...0109: 22 rows, all eligible. Submitted: 759 eligible rows across the two wallets
+(dashboard figures, operator-held, read at 18:26 UTC). The 284 rows that left quarantine since the
+14:24 snapshot became 217 eligible, 5 admitted and 62 rejected.
+328 rejected, of which the two largest classes were 78 ACADEMIC_SEARCH_GENERAL off_intent rows and 26
 CURRENCY_EXCHANGE_CONVERT near_duplicate rows.
 Those 26 came from sending one prompt sentence with a different date on it. The measurement and the
 fix are in the repo: 12 conversion phrasings with varying amounts drop the share of near-identical
@@ -102,8 +103,8 @@ hardest to fake well, so the receipt is quoted with its hashes.
 6. Wallets, declared as one team
 0x98021b20Efdb7ae2C57366010a6E0fDE207b4466 is the primary: CLI, EvalPool uploads, evaluator adapters,
 miner #6314, and the address on the live ledger.
-0x42e20141Fdd3218f94E708cE81BCbe24392EE5F1 is the Anjoman embedded wallet. 91 active submitted
-miners sit on it. It registered the 9 wave-5, 28 wave-4, 14 wave-6 and 6 wave-7 isolated miners, made
+0x42e20141Fdd3218f94E708cE81BCbe24392EE5F1 is the Anjoman embedded wallet. 89 active isolated
+miners sit on it on Devnode, and the dashboard entry filed for it lists 90 miner submissions. It registered the 9 wave-5, 28 wave-4, 14 wave-6 and 6 wave-7 isolated miners, made
 3 schema updates (#6782, #6797, #6873), re-submitted #6831, #7909 and #7928, re-submitted the 2
 wave-6 rejections #7950 and #7952, registered the wave-8 event-outcome miner, re-submitted #6797
 against 50592de, re-submitted #7965 against c4e87ea, and registered the wave-8 miner against 032b85a.
@@ -121,9 +122,8 @@ All three addresses are mine, they are one team, and they are listed here so the
 and the escrow receipts reconcile against one operator.
 
 7. What is not claimed
-No score, no rank, and no rejection-free record. The 266 rejections and the 15,952 quarantined rows are
-named above. #7939 and #7942 were graded but devnode still answers pending for both, so the strict
-devnode count sits below the 91 the dashboard reports for submitted miners. The live pool counts, the
+No score, no rank, and no rejection-free record. The 328 rejections and the 15,668 quarantined rows are
+named above. #7939 and #7942 are active on Devnode with approved intents, so they are counted. The live pool counts, the
 miner counts, the upload receipts, the deployment id and the paid MCP receipt are operator-held
 snapshots, not values a judge can re-derive from the repo, and they are labelled that way in
 docs/part2-submission-facts.md.
@@ -134,15 +134,16 @@ docs/part2-submission-facts.md.
 ## 3. Discord `#showcase` update
 
 Refreshes the stale 2026-11-22 Part 1 post. Discord caps a message at 2,000 characters; this block is
-1798 including the fences. Post as a new message in the same thread so the correction is visible, then
+1940 including the fences. Post as a new message in the same thread so the correction is visible, then
 edit the old post to point at it.
 
 ```
 Part 2 update, Praman Desk. Replaces the Nov 22 Part 1 post.
 
-Live: https://praman-desk-live.vercel.app (5e88e20)
+Live: https://praman-desk-live.vercel.app (87ffa8a)
 Repo: https://github.com/VishAlgoDev/praman-desk
-Space: https://karadakash1-praman-sanctions-evaluator.hf.space (10/10 warm)
+Space: https://karadakash1-praman-sanctions-evaluator.hf.space (7 v10 + 3 prose-v2 warm)
+Video: https://github.com/VishAlgoDev/praman-desk/releases/download/part2-demo-v1/praman-s2-part2.mp4
 
 Three things to run now:
 
@@ -159,15 +160,15 @@ aggregator redirects.
 /api/ledger -> 32 paid calls, $0.30 spent. One call went through the official telegraph-protocol MCP
 client to another operator's miner (6597) for FX_NOW_EUR at rate 0.94473.
 
-EvalPool: 542 eligible rows (520 on 0x9802, 22 on 0x497F) out of 16,871 verified on disk.
+EvalPool: 759 eligible rows (737 on 0x9802, 22 on 0x497F) out of 16,871 verified on disk.
 
-Miners: 91 active submitted, 18 more than the 73 boowenchen holds. Wave 6 approved 12 of 12, wave 7 5
-of 6. #6314: 94 intents, 58 approved, 25 rejected, 11 inconclusive, 4 warnings. Grades came back as
+Miners: 90 active on Devnode (89 isolated plus #6314), 4 rejected and 4 queued, neither counted. Wave 6
+approved 12 of 12, wave 7 5 of 6. #6314: 94 intents, 58 approved, 25 rejected, 11 inconclusive, 4 warnings. Grades came back as
 they came back: #7909 2 of 5, #6797 2 of 5, #7965 1 of 5, #7968 1 of 5 after its fix deployed. No
 further blind retries. Four queued and ungraded: #7940, #7931, #7953, #7954.
 
 Wallets, one team: 0x9802...4466 primary (CLI, EvalPool, adapters, #6314, ledger), 0x42e2...e5f1
-Anjoman embedded (the 91 submitted miners), 0x497F...0109 secondary EvalPool (22 eligible rows).
+Anjoman embedded (the 89 active miners), 0x497F...0109 secondary EvalPool (22 eligible rows).
 
 npm test exits 0: 111/111 test manifest, 3524/3524 manifest, 16871/16871 rows, 45/45 code patch,
 34/34 honesty guards, 21/21 regression verify, 19/19 event outcome.
@@ -210,21 +211,21 @@ Recording notes:
   honesty claim in the close look staged.
 * Do not put a wallet address on screen without the other two. They are disclosed as a set.
 
-## 5. Video slot for the rendered Part 2 recording
+## 5. The Part 2 recording, published
 
-The 3 minute recording from section 4 is not rendered yet, so no URL is claimed anywhere. Three slots
-are held for it, and each one already says the link is pending rather than showing a placeholder that
-looks like a link:
+The 3 minute recording from section 4 is published as the `part2-demo-v1` release asset, and every
+place that used to hold a slot now links it:
 
-| Slot | Where | What goes there once the file renders |
+| Slot | Where | What it links |
 | --- | --- | --- |
-| README front door | the line that begins `Part 2 walkthrough:` | the public URL of the rendered file, then delete the sentence that says no URL is claimed yet |
-| JUDGE.md header | the line that begins `Part 2 walkthrough:` | the same URL |
-| `/submit` comment | a new line directly under the `Adapters release` line in the fenced block | `Walkthrough: <URL>` |
-| Discord post | a new line directly under `Space:` in the fenced block, re-measured against the 2,000 character limit | `Walkthrough: <URL>` |
+| README front door | the line that begins `Part 2 walkthrough:` | the release asset, with its byte count and the caption file |
+| JUDGE.md header | the line that begins `Part 2 walkthrough:` | the same asset and captions |
+| `/submit` comment | the `Demo video` and `Captions` lines in the fenced block | the same asset and captions |
+| facts file | the `Demo video` row in the production table | the same asset and captions |
+| Discord post | the `Video:` line in the fenced block | the same asset, re-measured against the 2,000 character limit |
 
-Do not invent a URL, and do not point at the two Part 1 recordings: the README labels those as Part 1,
-and they predate the miner, the evaluator and the EvalPool work this submission is about.
+It is a release asset rather than a file in the deployment, so a redeploy does not take it down. The
+two Part 1 recordings are labelled as Part 1 and are not offered as this walkthrough.
 
 ## 6. Things to check before posting anything
 
