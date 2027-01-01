@@ -212,6 +212,10 @@ export async function answerCorporateRegistry(params = {}, baseFn = null) {
     jurisdiction, active: activeFlag,
     entity_status: ge?.status || (prhC ? (activeFlag ? 'ACTIVE' : 'INACTIVE') : null),
     registration_status: gl?.registration?.status || null,
+    // The registered office and creation date are on the GLEIF record and were only ever printed
+    // into the summary; the answer declares them as fields.
+    registered_address: ge?.legalAddress ? addr(ge.legalAddress) : null,
+    incorporated: fmtDate(ge?.creationDate) || null,
     source: prhC ? 'PRH Finnish Trade Register (avoindata.prh.fi) + GLEIF' : 'GLEIF Global LEI Index (api.gleif.org)',
     results
   });

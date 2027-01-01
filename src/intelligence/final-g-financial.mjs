@@ -94,7 +94,10 @@ export async function financialDataAnswer(params = {}) {
   const asOf = new Date().toISOString();
   const wantsCap = /market\s*cap|capitali[sz]ation|24\s*-?\s*h(?:our)?\s*(?:trading\s*)?volume|trading volume|circulating/i.test(text);
   const crypto = pickCrypto(text);
-  if (wantsCap && crypto) {
+  // A named crypto asset is answered with its market figures even when the caller did not use the
+  // words "market cap": the intent declares market_cap_usd as its answer, so a price-only reply
+  // leaves the graded field empty for no reason.
+  if (crypto && (wantsCap || asset)) {
     const m = await cryptoMarket(crypto);
     if (m) {
       let binanceNote = '';

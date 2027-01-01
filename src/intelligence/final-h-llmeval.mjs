@@ -75,9 +75,23 @@ export function evaluateOutputDeterministic({ output = '', task = '', query = ''
   const accept = problems.length === 0 && (positives.length > 0 || rel >= 0.15 || taskWords.size < 4);
   const unsupportedNote = positives.length ? '' : ' No external source was cited, so factual claims were checked only for internal consistency.';
   if (accept) {
-    return { verdict: 'Accept', accept: true, confidence: fact || ar.checked ? 0.88 : 0.7, text: `Acceptable: ${positives.length ? positives.join('; ') : 'the output is on topic and contains no detectable errors'}.${unsupportedNote}` };
+    return {
+      verdict: 'Accept',
+      accept: true,
+      confidence: fact || ar.checked ? 0.88 : 0.7,
+      text: `Acceptable: ${positives.length ? positives.join('; ') : 'the output is on topic and contains no detectable errors'}.${unsupportedNote}`,
+      positives,
+      problems
+    };
   }
-  return { verdict: problems.length ? 'Reject' : 'Needs review', accept: false, confidence: problems.length ? 0.85 : 0.6, text: `${problems.length ? 'Not acceptable' : 'Needs review'}: ${problems.length ? problems.join('; ') : 'the output could not be tied to the task'}.${unsupportedNote}` };
+  return {
+    verdict: problems.length ? 'Reject' : 'Needs review',
+    accept: false,
+    confidence: problems.length ? 0.85 : 0.6,
+    text: `${problems.length ? 'Not acceptable' : 'Needs review'}: ${problems.length ? problems.join('; ') : 'the output could not be tied to the task'}.${unsupportedNote}`,
+    positives,
+    problems
+  };
 }
 
 export function buildJudgePrompt() {

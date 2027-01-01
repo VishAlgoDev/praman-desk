@@ -4,8 +4,9 @@ Single source of truth for the numbers we quote to judges. Every line names wher
 from and how to re-check it. When this file disagrees with another document, this file is current and
 the other document is out of date.
 
-Latest snapshot: **2027-01-01, after PR #57 merged as `18c1d12`, after the wave 6 upload, and after
-the three related wallets were identified.**
+Latest snapshot: **2027-01-01, after PR #59 merged as `ae1331bc` and deployed as
+`dpl_GUMmMNYHqisDKgU1CBQ5tD9UDJD8`, after the nine wave-5 isolated miners were registered, after the
+official Part 2 submissions from all three wallets, and after the wave 6 upload.**
 
 Each fact is marked with how it can be checked:
 
@@ -18,8 +19,9 @@ Each fact is marked with how it can be checked:
 
 | Fact | Value | How |
 | --- | --- | --- |
-| Production commit | `18c1d128839029b3ce2874914b63bf652173242b` (squash merge of PR #57) | repo |
-| Previous production commits | `96c40c60da4791b4157736258a6c812c17f4f9cc` (PR #56), `edf3fbc4ac75f8483f4b7c0b28bc9362dd951bab` (PR #55), `be4eeabe4db244e42e369efa6ae9206dd7623f8f` (PR #54) | repo |
+| Production commit | `ae1331bcf0fe537a236f222af9c080f696c7ac78` (squash merge of PR #59) | repo |
+| Production deployment | `dpl_GUMmMNYHqisDKgU1CBQ5tD9UDJD8` on `praman-desk-live.vercel.app` | operator-held |
+| Previous production commits | `95a858c` (PR #58), `18c1d128839029b3ce2874914b63bf652173242b` (PR #57), `96c40c60da4791b4157736258a6c812c17f4f9cc` (PR #56), `edf3fbc4ac75f8483f4b7c0b28bc9362dd951bab` (PR #55), `be4eeabe4db244e42e369efa6ae9206dd7623f8f` (PR #54) | repo |
 | Live host | `praman-desk-live.vercel.app` | live |
 | Evaluator Space | `https://karadakash1-praman-sanctions-evaluator.hf.space` | live |
 
@@ -42,7 +44,7 @@ All three are the same team. They are disclosed together everywhere the submissi
 | Wallet | Role | Evidence |
 | --- | --- | --- |
 | `0x98021b20Efdb7ae2C57366010a6E0fDE207b4466` | Primary. CLI and EvalPool uploads, evaluator adapters, miner `#6314`, the address on the live ledger, funded the bond top-ups below | live ledger |
-| `0x42e20141Fdd3218f94E708cE81BCbe24392EE5F1` | Anjoman embedded wallet. Registered 68 isolated miners (61 active, 5 pending, 2 rejected), bonded and registered the 28 wave-4 isolated miners, made 3 schema updates (`#6782`, `#6797`, `#6873`), and re-submitted `#7909` and `#7928` | operator-held |
+| `0x42e20141Fdd3218f94E708cE81BCbe24392EE5F1` | Anjoman embedded wallet. Registered 68 isolated miners (61 active, 5 pending, 2 rejected), then the 9 wave-5 isolated miners, bonded and registered the 28 wave-4 isolated miners, made 3 schema updates (`#6782`, `#6797`, `#6873`), and re-submitted `#7909` and `#7928` | operator-held |
 | `0x497FF1bE8cc0C95A7a14165A4999768C47fc0109` | Secondary EvalPool identity, 22 eligible rows, and the seller counterparty in the escrow receipts | `evidence/aux-eval-submission-receipts.json`, `evidence/praman-escrow-receipts.json` |
 
 The `#7909` and `#7928` re-submissions were funded with `2.50` testUSDC from
@@ -52,6 +54,21 @@ the receipt).
 What this corrects: an earlier draft of this file said no wallet had bonded, registered or moved
 anything. That was wrong. Registration and bonding did happen, on `0x42e2...e5f1`, and it is disclosed
 here rather than left out.
+
+## The official Part 2 submissions
+
+All three wallets were submitted through Anjoman Part 2 by signing in with Ethereum (SIWE). Each row
+below is one signed submission, and all three wallets are disclosed together wherever this file names
+one of them.
+
+| Wallet | Submitted | How |
+| --- | --- | --- |
+| `0x42e2...e5f1` | 61 of 61 active isolated miners | operator-held |
+| `0x9802...4466` | `#6314`, the three WASM prose-v2 adapters `#3508`, `#3509` and `#3510`, and 471 of 471 eligible EvalPool rows | operator-held |
+| `0x497F...0109` | 22 of 22 eligible EvalPool rows | operator-held |
+
+What the submission covered: 62 active miners, 3 WASM adapters and 493 eligible EvalPool rows. The
+nine wave-5 isolated miners were registered after this snapshot and are not part of the 61.
 
 ## CODE_PATCH_VERIFY_GENERAL and the real contract
 
@@ -80,9 +97,52 @@ request field and four answer fields:
 
 `node scripts/test-code-patch-contract.mjs` checks all of that offline, 44 of 44.
 
+The manifest behind `#7909` now documents those reads in its endpoint description, so the artefact it
+hashes is a new one: SHA-256 `0x4ec4a1b806f78299d0cc2f709548f6ae0e1e2ce40bff61622e6c35220dd307bd`,
+against `0xdfd5f87d...2075` for the version that was re-submitted. It has not been re-submitted yet.
+
 `#7909` scored 0 of 4 before the contract work, 1 of 4 after `be4eeab`, and 2 of 5 after PR #56. The
 hardening above targets the remaining forms rather than a known miss: the route could not read a
 branch, a prose PR number or a prose run number, and it stopped at the first page of check runs.
+
+## Field names in the intent vocabulary
+
+`npm run verify:judge` reads each claimed intent's devnode spec and probes the route with the fields
+that spec declares. Until PR #59 it reported most answers as `THIN`, which means the route answered
+but named its fields in a house vocabulary the spec does not use: `apy_pct` where the spec says
+`supply_apy`, `tvl` where it says `chain_tvl_usd`, `observed_max_c` where it says `temp_max_c`.
+
+`src/intelligence/contract-fields.mjs` copies each value onto the declared name and leaves the house
+name in place, so nothing that already reads the old shape breaks. A declared field the route genuinely
+cannot know is answered as `null` and the reason is written next to it in `CONTRACT_UNKNOWN_FIELDS`,
+so a grader can tell "this route does not read that" from "this route forgot the name". No field is
+filled with a guess.
+
+Both columns below come from the same harness against the same spec cache, run on the code at `main`
+and on the code in this branch, so the difference is the change and not the measurement.
+
+| Measure | Before | After |
+| --- | ---: | ---: |
+| Claimed intents | 112 | 112 |
+| Probed | 103 | 103 |
+| Answered | 93 | 93 |
+| Declared names present | 61 | 93 |
+| Every scored field filled | 52 | 83 |
+| `THIN` (answered, wrong field names) | 32 | 0 |
+| `PARTIAL` (right names, a scored field empty) | 9 | 10 |
+| `FAIL` (no canonical id, or fail-closed) | 14 | 14 |
+| `PENDING` (no model key on this host) | 5 | 5 |
+
+The ten `PARTIAL` rows are data gaps, not naming gaps: `uptime_pct` when no uptime record exists,
+`home_score` before a fixture is played, `lmt_usd_per_mwh` when the ISO feed is down. They are listed
+by `npm run verify:judge`, and each needs a source, not an alias.
+
+The fourteen `FAIL` rows are unchanged by this work: nine routes claim intent ids the catalogue does
+not define, and five fail closed when the probe supplies no input.
+
+```bash
+npm run verify:judge
+```
 
 ## GAME_RESULT_GENERAL and PRODUCT_AUTHENTICITY_GENERAL
 
@@ -157,8 +217,10 @@ would have drawn the same. The cause and the fix are measured in
 | Rows on `0x9802...4466` | 16,800 | operator-held, read at the snapshot time |
 | Rows on `0x497F...0109` | 22, all eligible | operator-held |
 | Rows across both wallets | 16,822 | operator-held |
-| Rows admitted | 34: 31 `CORPORATE_REGISTRY_LOOKUP_GENERAL`, 2 `CURRENCY_EXCHANGE_CONVERT`, 1 `ACADEMIC_SEARCH_GENERAL` | operator-held |
-| Eligible rows | 437 | operator-held |
+| Rows admitted | 35: 34 promoted to eligible (31 `CORPORATE_REGISTRY_LOOKUP_GENERAL`, 2 `CURRENCY_EXCHANGE_CONVERT`, 1 `ACADEMIC_SEARCH_GENERAL`) and 1 newly admitted CVE row | operator-held |
+| Eligible rows on `0x9802...4466` | 471, up from 437: the 34 promoted rows plus the new CVE row | operator-held |
+| Eligible rows on `0x497F...0109` | 22 | operator-held |
+| Eligible rows across both wallets | 493 | operator-held |
 | Rows rejected | 104: 78 `ACADEMIC_SEARCH_GENERAL` `off_intent`, 26 `CURRENCY_EXCHANGE_CONVERT` `near_duplicate` | operator-held |
 
 The 26 near-duplicate rejections are a wording problem, not a data problem. Every row is a distinct
@@ -191,6 +253,8 @@ again.
 | Fact | Value | How |
 | --- | --- | --- |
 | Isolated miners indexed | 68 on `0x42e2...e5f1`: 61 active, 5 pending, 2 rejected | operator-held |
+| Wave-5 isolated miners registered | 9 of 9 on Sepolia: academic-search, commerce-purchase, crypto-yield, optimal-route, sentiment, sports-score, task-quality, text-classify, translate. HTTP 200 on every registration, no gas spent | operator-held |
+| Registered non-duplicate miners | 77: 62 active, 5 pending, 9 wave-5, plus `#7909` | operator-held |
 | Live active miners | 62 (61 isolated plus `#6314`) | operator-held |
 | `#6314` praman-compliance-miner | active, 94 intents, 4 warnings, yaml pinned `dc0b237` | live |
 | `#7928` praman-threat-ip | ACTIVE, re-submitted after `be4eeab` | operator-held |
