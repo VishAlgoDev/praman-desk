@@ -10,7 +10,7 @@
  * Usage:
  *   node scripts/build-evalpool-weather.mjs [--limit 300] [--out eval-data/verified/weather_archive_observations.jsonl]
  */
-import { preferenceRow, sha256, iso, promptsOnDisk, dedupe, writeRows, verifiedFiles, arg } from './lib/evalpool-row.mjs';
+import { preferenceRow, sha256, iso, promptsOnDisk, dedupe, writeRows, allVerifiedFiles, arg } from './lib/evalpool-row.mjs';
 import { wmoCondition } from './lib/wmo-weather-codes.mjs';
 
 const API = 'https://archive-api.open-meteo.com/v1/archive';
@@ -120,7 +120,7 @@ for (const city of CITIES) {
   await new Promise((r) => setTimeout(r, 400));
 }
 
-const seen = promptsOnDisk(verifiedFiles().filter((f) => f !== out));
+const seen = promptsOnDisk(allVerifiedFiles().filter((f) => f !== out));
 const { kept, dropped } = dedupe(rows, seen);
 writeRows(out, kept);
 

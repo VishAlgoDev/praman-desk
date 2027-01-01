@@ -10,7 +10,7 @@
  * Usage:
  *   node scripts/build-evalpool-fx.mjs [--limit 400] [--months 6] [--out eval-data/verified/fx_reference_rates.jsonl]
  */
-import { preferenceRow, sha256, iso, promptsOnDisk, dedupe, writeRows, verifiedFiles, arg } from './lib/evalpool-row.mjs';
+import { preferenceRow, sha256, iso, promptsOnDisk, dedupe, writeRows, allVerifiedFiles, arg } from './lib/evalpool-row.mjs';
 
 const API = 'https://api.frankfurter.dev/v1';
 const BASE = 'USD';
@@ -103,7 +103,7 @@ for (const { start } of monthStarts) {
   }
 }
 
-const seen = promptsOnDisk(verifiedFiles().filter((f) => f !== out));
+const seen = promptsOnDisk(allVerifiedFiles().filter((f) => f !== out));
 const { kept, dropped } = dedupe(rows, seen);
 writeRows(out, kept);
 

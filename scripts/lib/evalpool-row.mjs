@@ -61,10 +61,17 @@ export function writeRows(out, rows) {
   writeFileSync(out, rows.map((r) => JSON.stringify(r)).join('\n') + (rows.length ? '\n' : ''));
 }
 
+export const BATCH_DIRS = ['eval-data/verified', 'eval-data/verified-wave2', 'eval-data/verified-wave3'];
+
 /** Every committed batch, so a builder can avoid a prompt that already exists anywhere. */
 export function verifiedFiles(dir = 'eval-data/verified') {
   if (!existsSync(dir)) return [];
   return readdirSync(dir).filter((f) => f.endsWith('.jsonl')).sort().map((f) => `${dir}/${f}`);
+}
+
+/** Rows from every batch on disk, which is what a new batch has to stay disjoint from. */
+export function allVerifiedFiles(dirs = BATCH_DIRS) {
+  return dirs.flatMap((dir) => verifiedFiles(dir));
 }
 
 export function arg(name, fallback) {

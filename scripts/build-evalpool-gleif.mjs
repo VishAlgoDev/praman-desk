@@ -9,7 +9,7 @@
  * Usage:
  *   node scripts/build-evalpool-gleif.mjs [--limit 150] [--pages 3] [--out eval-data/verified/corporate_registry_lookup_general.jsonl]
  */
-import { preferenceRow, sha256, iso, promptsOnDisk, dedupe, writeRows, verifiedFiles, arg } from './lib/evalpool-row.mjs';
+import { preferenceRow, sha256, iso, promptsOnDisk, dedupe, writeRows, allVerifiedFiles, arg } from './lib/evalpool-row.mjs';
 
 const API = 'https://api.gleif.org/api/v1/lei-records';
 const PAGE_SIZE = 200;
@@ -80,7 +80,7 @@ for (let page = firstPage; page < firstPage + maxPages && rows.length < limit; p
   }
 }
 
-const seen = promptsOnDisk([...verifiedFiles(), out]);
+const seen = promptsOnDisk(allVerifiedFiles().filter((f) => f !== out));
 const { kept, dropped } = dedupe(rows, seen);
 writeRows(out, kept);
 

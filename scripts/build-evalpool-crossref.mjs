@@ -21,7 +21,7 @@
  * Usage:
  *   node scripts/build-evalpool-crossref.mjs [--limit 350] [--out eval-data/verified/academic_search_crossref.jsonl]
  */
-import { preferenceRow, sha256, iso, promptsOnDisk, dedupe, writeRows, verifiedFiles, arg } from './lib/evalpool-row.mjs';
+import { preferenceRow, sha256, iso, promptsOnDisk, dedupe, writeRows, allVerifiedFiles, arg } from './lib/evalpool-row.mjs';
 import { isResearchItem, isPersonalAuthor, isLatinScript } from './lib/academic-filters.mjs';
 
 const API = 'https://api.crossref.org/works';
@@ -122,7 +122,7 @@ while (rows.length < limit && offset < PAGE * 3) {
   await new Promise((r) => setTimeout(r, 500));
 }
 
-const seen = promptsOnDisk(verifiedFiles().filter((f) => f !== out));
+const seen = promptsOnDisk(allVerifiedFiles().filter((f) => f !== out));
 const { kept, dropped } = dedupe(rows, seen);
 writeRows(out, kept);
 

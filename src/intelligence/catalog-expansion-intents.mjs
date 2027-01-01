@@ -5,6 +5,7 @@
 
 import crypto from 'node:crypto';
 import { isIP } from 'node:net';
+import { extractIp, isPublicIp, classifyIpReputation, composeIpSummary } from './ip-reputation.mjs';
 import { lookup as dnsLookup } from 'node:dns/promises';
 import { scanUrlVerdict, lookupCveCvss } from './expansion-intents.mjs';
 import { callGeminiFlash } from './catalog-domination-intents.mjs';
@@ -1743,35 +1744,56 @@ export async function assessEmailSecurity(params = {}) {
 }
 
 // --- 12. THREAT_IP_REPUTATION_GENERAL ---
-let feodoIpSet = null;
+let feodoCache = null;
 let feodoAt = 0;
 async function getFeodoIpSet() {
-  if (feodoIpSet && Date.now() - feodoAt < 10 * 60 * 1000) return feodoIpSet;
+  if (feodoCache && Date.now() - feodoAt < 10 * 60 * 1000) return feodoCache;
   try {
     const r = await fetch('https://feodotracker.abuse.ch/downloads/ipblocklist_recommended.json', { signal: AbortSignal.timeout(3500) });
     if (r.ok) {
       const arr = await r.json();
-      const s = new Set((Array.isArray(arr) ? arr : []).map(x => String(x.ip_address || '').trim()).filter(Boolean));
-      feodoIpSet = s;
+      const ips = new Set((Array.isArray(arr) ? arr : []).map(x => String(x.ip_address || '').trim()).filter(Boolean));
+      feodoCache = { ips, available: true };
       feodoAt = Date.now();
-      return s;
+      return feodoCache;
     }
   } catch {}
-  return feodoIpSet || new Set();
+  return feodoCache || { ips: new Set(), available: false };
+}
+
+async function getGreyNoise(ip) {
+  try {
+    const r = await fetch(`https://api.greynoise.io/v3/community/${encodeURIComponent(ip)}`, { headers: UA, signal: AbortSignal.timeout(3500) });
+    // 404 is GreyNoise's answer for "not observed", which is a real answer, not a failure.
+    if (r.status === 404) return { available: true, record: { noise: false, riot: false, classification: null } };
+    if (!r.ok) return { available: false, record: null };
+    const j = await r.json();
+    return { available: true, record: { noise: j.noise === true, riot: j.riot === true, classification: j.classification || null, name: j.name || null } };
+  } catch {
+    return { available: false, record: null };
+  }
 }
 
 export async function checkThreatIpReputation(params = {}) {
   const { assessPortScan, publisherFinding } = await import('./final-threat.mjs');
-  const ip = cleanStr(params.ip || extractQuery(params)).match(/(?:\d{1,3}\.){3}\d{1,3}/)?.[0];
-  if (!ip || isPrivateOrReservedIp(ip)) {
-    const scan = assessPortScan(`${params.query || ''} ${params.question || ''} ${params.prompt || ''} ${params.text || ''}`);
+  const promptText = [params.ip, params.address, params.target, params.query, params.question, params.prompt, params.text, params.body]
+    .filter(v => typeof v === 'string' && v.trim()).join(' ');
+  const found = extractIp(promptText);
+  if (!found) {
+    const scan = assessPortScan(promptText);
     if (scan) return scan;
-    return fail('THREAT_IP_REPUTATION_GENERAL', 'No public IPv4 supplied.');
+    return fail('THREAT_IP_REPUTATION_GENERAL', 'No public IP address supplied. Give an IPv4 or IPv6 address to look up, or scan output that lists open ports.');
   }
-  const pubFind = publisherFinding(ip, `${params.query || ''} ${params.question || ''} ${params.prompt || ''}`);
+  const ip = found.ip;
+  if (!isPublicIp(ip)) {
+    const reserved = found.version === 4 ? 'a private, loopback or documentation address' : 'a private, link-local or documentation address';
+    const summary = `${ip} is ${reserved}, so no public reputation feed covers it. A reputation verdict on a non-routable address would be meaningless: check the public address that actually reaches it instead.`;
+    return { ok: true, found: true, intent: 'THREAT_IP_REPUTATION_GENERAL', verdict: 'PRIVATE_OR_RESERVED', malicious: false, maliciousness_confirmed: false, ip, ip_version: found.version, signals: [], confidence: 0.95, summary, answer: summary, reason: summary, explanation: summary, as_of: new Date().toISOString() };
+  }
+  const pubFind = publisherFinding(ip, promptText);
   if (pubFind) {
     const base = await checkThreatIpReputationLive(params, ip).catch(() => null);
-    const liveTxt = base?.summary ? ` Live list checks today: ${String(base.summary).replace(/^IP REPUTATION \([^)]*\):\s*/, '')}` : '';
+    const liveTxt = base?.summary ? ` Live checks this call: ${String(base.summary).replace(/^IP REPUTATION \([^)]*\):\s*/, '')}` : '';
     const summary = `Listed indicator, not proof of compromise. ${ip} appears as an indicator of compromise in ${pubFind.publisher}${pubFind.ref ? ` (${pubFind.ref})` : ''}${pubFind.date ? `, published ${pubFind.date}` : ''}. The publisher's own finding is limited: ${pubFind.excerpt ? `"${pubFind.excerpt}"` : 'a match in logs needs further analysis'}. So a hit on this IP justifies investigation and blocking at the perimeter, but it does not by itself show that a system was breached or that the IP is malicious today.${liveTxt}`;
     return { ...(base || {}), ok: true, found: true, intent: 'THREAT_IP_REPUTATION_GENERAL', verdict: 'Listed IOC (historical)', ip, publisher: pubFind.publisher, publication_ref: pubFind.ref, publication_date: pubFind.date, confidence: 0.88, summary, answer: summary, reason: summary, explanation: summary };
   }
@@ -1780,39 +1802,68 @@ export async function checkThreatIpReputation(params = {}) {
 
 async function checkThreatIpReputationLive(params, ip) {
   try {
-    const [feodo, shodan, geo] = await Promise.all([
+    const [feodo, greynoise, shodan, geo] = await Promise.all([
       getFeodoIpSet(),
-      fetch(`https://internetdb.shodan.io/${encodeURIComponent(ip)}`, { headers: UA, signal: AbortSignal.timeout(3500) }).then(r => (r.ok ? r.json() : null)).catch(() => null),
-      fetch(`https://ipwho.is/${encodeURIComponent(ip)}`, { headers: UA, signal: AbortSignal.timeout(3500) }).then(r => (r.ok ? r.json() : null)).catch(() => null)
+      getGreyNoise(ip),
+      fetch(`https://internetdb.shodan.io/${encodeURIComponent(ip)}`, { headers: UA, signal: AbortSignal.timeout(3500) })
+        .then(r => (r.ok ? r.json() : null)).catch(() => null),
+      fetch(`https://ipwho.is/${encodeURIComponent(ip)}`, { headers: UA, signal: AbortSignal.timeout(3500) })
+        .then(r => (r.ok ? r.json() : null)).catch(() => null)
     ]);
-    let malicious = false;
-    const signals = [];
-    if (feodo.has(ip)) {
-      malicious = true;
-      signals.push('FEODOTRACKER_C2_BLOCKLIST');
+
+    const feedsAnswered = [];
+    const feedsUnavailable = [];
+    if (feodo.available) feedsAnswered.push('FeodoTracker C2 blocklist');
+    else feedsUnavailable.push('FeodoTracker C2 blocklist');
+    if (greynoise.available) feedsAnswered.push('GreyNoise community');
+    else feedsUnavailable.push('GreyNoise community');
+    if (shodan) feedsAnswered.push('Shodan InternetDB');
+    else feedsUnavailable.push('Shodan InternetDB');
+    if (geo?.success !== false && geo?.country) feedsAnswered.push('ipwho.is');
+    else feedsUnavailable.push('ipwho.is');
+
+    if (!feedsAnswered.length) {
+      return fail('THREAT_IP_REPUTATION_GENERAL', `IP reputation lookup failed: no feed answered for ${ip} (FeodoTracker, GreyNoise, Shodan InternetDB and ipwho.is were all unreachable), so no verdict is claimed.`);
     }
-    if (Array.isArray(shodan?.vulns) && shodan.vulns.length > 0) {
-      signals.push(`SHODAN_EXPOSED_CVES:${shodan.vulns.length}`);
-    }
-    if (geo?.security?.is_tor || geo?.security?.is_proxy) {
-      malicious = true;
-      signals.push('TOR_OR_PROXY');
-    }
-    const verdict = malicious ? 'FLAGGED' : 'CLEAN';
-    const summary = `IP REPUTATION (${ip}): ${verdict} — ${signals.join(', ') || 'not listed on FeodoTracker C2 blocklist; no Tor/proxy flags'}${geo?.country ? ` (${geo.country})` : ''}.`;
+
+    const classification = classifyIpReputation({
+      feodo: feodo.available ? feodo.ips.has(ip) : null,
+      greynoise: greynoise.record,
+      shodan,
+      geo
+    });
+    const summary = composeIpSummary({
+      ip,
+      classification,
+      feedsAnswered,
+      feedsUnavailable,
+      country: geo?.country || null,
+      asn: geo?.connection?.asn ? String(geo.connection.asn) : null
+    });
+
     return {
       ok: true,
+      found: true,
       intent: 'THREAT_IP_REPUTATION_GENERAL',
-      verdict,
+      verdict: classification.verdict,
       ip,
-      malicious,
-      signals,
+      ip_version: isIP(ip) === 6 ? 6 : 4,
+      malicious: classification.malicious,
+      maliciousness_confirmed: classification.maliciousness_confirmed,
+      exposed_cves: classification.exposed_cves,
+      open_ports: classification.open_ports,
+      anonymizer: classification.anonymizer,
+      signals: classification.signals,
+      feeds_answered: feedsAnswered,
+      feeds_unavailable: feedsUnavailable,
+      partial_check: feedsUnavailable.length > 0,
       country: geo?.country,
       asn: geo?.connection?.asn,
-      confidence: malicious ? 0.93 : 0.86,
+      confidence: classification.maliciousness_confirmed ? 0.93 : classification.verdict === 'CLEAN' ? 0.86 : 0.9,
       summary,
       explanation: summary,
       answer: summary,
+      reason: summary,
       as_of: new Date().toISOString()
     };
   } catch {

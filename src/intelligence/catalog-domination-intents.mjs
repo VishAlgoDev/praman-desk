@@ -20,6 +20,7 @@ import { l2SentimentLlm, deterministicSentiment, sentimentReasonFromHits, l2Mode
 import { looksLikeFactualClaim, checkFactualClaim, composeClaimAnswer, analyzeDeliveryWindow, composeDeliveryAnswer } from './final-h-verify.mjs';
 import { normalizeShipment, compareToWindow } from '../integrations/carrier-edi.mjs';
 import { oEventOutcome, oCodePatch, oContentVerify } from './final-o-intents.mjs';
+import { extractPatchText, classifyPatchEvidence, firstSentence } from './code-patch-evidence.mjs';
 
 const UA = { 'User-Agent': 'PramanDesk/2.0 (+https://praman-desk-live.vercel.app)' };
 const FETCH_MS = 4500;
@@ -181,20 +182,14 @@ export async function verifyCodePatch(params = {}) {
     const o = await oCodePatch(params);
     if (o) return o;
   } catch {}
-  const rawPatch = cleanStr(params.patch || params.diff || params.code || extractQuery(params));
+  const rawPatch = extractPatchText(params);
   if (!rawPatch) {
     const msg = 'No patch diff, source code, or sandbox test log was supplied to verify.';
     return okResp('CODE_PATCH_VERIFY_GENERAL', msg, { found: false, valid: false, passed: false, conclusion: 'neutral', verdict: 'insufficient_evidence', confidence: 0.6 });
   }
-  const patch = rawPatch.replace(/\\n/g, '\n');
-  const hasExplicitCodeOrDiff = /@@\s*-\d+(?:,\d+)?\s+\+\d+(?:,\d+)?\s*@@|^[-+][^-+\s]|diff --git|def\s+\w+\(|function\s+\w+\(|const\s+\w+\s*=|class\s+\w+|\s-\s+[^\n]+\s\+\s+[^\n]+/m.test(patch);
-  const testFailMatch = patch.match(/\b(\d+)\s+failed\b/i);
-  const testPassMatch = patch.match(/\b(\d+)\s+passed\b/i);
-  const explicitExitZero = /\bexited\s+(?:with\s+)?(?:code\s+)?0\b|\bexit\s+code\s+0\b|\b0\s+failed\b|\ball\s+\d+\s+tests?\s+passed\b/i.test(patch);
-  const explicitBuildFail = /\b(?:AssertionError|TypeError|SyntaxError|ReferenceError|BUILD\s+FAILED|COMPILATION\s+FAILED|exited\s+(?:with\s+)?(?:code\s+)?[1-9]|FAILED)\b/.test(patch) || (testFailMatch && Number(testFailMatch[1]) > 0);
-  const hasExecutionLog = Boolean(testFailMatch || testPassMatch || explicitExitZero || explicitBuildFail || /\b(?:pytest|jest|vitest|npm\s+test|cargo\s+test|go\s+test)\b.*(?:passed|failed|exit)/is.test(patch));
 
-  if (!hasExplicitCodeOrDiff && !hasExecutionLog) {
+  const ev = classifyPatchEvidence(rawPatch);
+  if (ev.kind === 'none') {
     const msg = 'No patch diff, commit contents, or build/test execution output was provided; cannot verify compilation, defect fix, or regressions without inspecting actual code or sandbox logs.';
     return okResp('CODE_PATCH_VERIFY_GENERAL', msg, {
       found: false,
@@ -205,45 +200,71 @@ export async function verifyCodePatch(params = {}) {
       hunks: 0,
       added: 0,
       removed: 0,
+      evidence_kind: 'none',
       confidence: 0.65
     });
   }
 
-  const hunks = (patch.match(/@@\s*-\d+(?:,\d+)?\s+\+\d+(?:,\d+)?\s*@@/gm) || []).length;
-  let added = (patch.match(/^\+[^+]/gm) || []).length;
-  let removed = (patch.match(/^-[^-]/gm) || []).length;
-  if (added === 0 && /\s\+\s{1,}\S/.test(patch)) added = (patch.match(/\s\+\s{1,}[^\n+]/g) || []).length;
-  if (removed === 0 && /\s-\s{1,}\S/.test(patch)) removed = (patch.match(/\s-\s{1,}[^\n-]/g) || []).length;
-  const hasTests = /\b(?:test|spec|assert|expect)\b/i.test(patch);
-  const hasConflict = /<{7}|={7}|>{7}/.test(patch);
-  const removesGuardOrAuth = /(?:^|\s)-[^\n]*(?:if\s*\(|require\s*\(|auth|verify|onlyOwner|return\s+null)/im.test(patch);
+  const scope = ev.kind === 'diff'
+    ? `Parsed ${ev.hunks || 1} hunk(s)`
+    : ev.kind === 'code'
+      ? 'Inspected the code shown (no diff markers)'
+      : ev.kind === 'log'
+        ? 'Read the execution output'
+        : 'Read the description of the change';
+  const editText = ev.kind === 'diff'
+    ? `${ev.added} added, ${ev.removed} removed`
+    : ev.changesDescribed
+      ? `${ev.changesDescribed} change(s) described`
+      : ev.added + ev.removed > 0
+        ? `${ev.added} added, ${ev.removed} removed lines`
+        : '';
 
-  if (hasConflict || explicitBuildFail) {
-    const reason = hasConflict
-      ? 'Patch is invalid: it contains unresolved merge conflict markers (<<<<<<< / ======= / >>>>>>>).'
-      : `Patch does not pass: the execution output reports build/test failures (${testFailMatch ? `${testFailMatch[1]} failed` : 'non-zero exit / exception'}).`;
-    return okResp('CODE_PATCH_VERIFY_GENERAL', reason, {
+  if (ev.mergeConflict) {
+    return okResp('CODE_PATCH_VERIFY_GENERAL', 'Patch is invalid: it contains unresolved merge conflict markers (<<<<<<< / ======= / >>>>>>>).', {
       found: true,
       valid: false,
       passed: false,
       conclusion: 'failure',
-      verdict: hasConflict ? 'Patch is invalid' : 'Patch fails tests',
+      verdict: 'Patch is invalid',
       status: 'invalid',
-      hunks,
-      added,
-      removed,
-      has_tests: hasTests,
-      merge_conflict: hasConflict,
+      hunks: ev.hunks,
+      added: ev.added,
+      removed: ev.removed,
+      has_tests: ev.hasTests,
+      merge_conflict: true,
+      evidence_kind: ev.kind,
       confidence: 0.94
     });
   }
 
+  if (ev.failure) {
+    const detail = ev.failure.kind === 'failed_tests' ? `${ev.failure.detail}` : `non-zero exit or exception (${ev.failure.detail})`;
+    return okResp('CODE_PATCH_VERIFY_GENERAL', `Patch does not pass: the execution output reports build/test failures (${detail}).`, {
+      found: true,
+      valid: false,
+      passed: false,
+      conclusion: 'failure',
+      verdict: 'Patch fails tests',
+      status: 'invalid',
+      hunks: ev.hunks,
+      added: ev.added,
+      removed: ev.removed,
+      has_tests: ev.hasTests,
+      merge_conflict: false,
+      evidence_kind: ev.kind,
+      failure_signal: ev.failure.kind,
+      confidence: 0.94
+    });
+  }
+
+  const hasExecutionLog = Boolean(ev.testSignal);
   let llmNote = null;
   let llmValid = null;
   if (!hasExecutionLog) {
     const rawLlm = await callGeminiFlash(
-      'You verify code patches strictly. Reply ONLY with JSON: {"valid":true|false,"reason":"one concise factual sentence ending with: Static inspection only; no build or test suite was executed."}. Do NOT treat flattened single-line diff markers ("- old + new") as syntax errors. Mark valid:false ONLY if the patch introduces a clear logic bug (e.g. a-b inside add), SQLi/XSS, or removes an essential guard.',
-      patch
+      'You verify code patches strictly. Reply ONLY with JSON: {"valid":true|false,"reason":"one concise factual sentence ending with: Static inspection only; no build or test suite was executed."}. Do NOT treat flattened single-line diff markers ("- old + new") as syntax errors, and do NOT treat a defect the patch is meant to fix (for example "the bug was a TypeError on empty input") as a test or build failure. Mark valid:false ONLY if the patch introduces a clear logic bug (e.g. a-b inside add), SQLi/XSS, or removes an essential guard.',
+      rawPatch
     );
     const jm = rawLlm?.match(/\{[\s\S]*\}/);
     if (jm) {
@@ -256,12 +277,28 @@ export async function verifyCodePatch(params = {}) {
       llmNote = rawLlm;
     }
   }
-  const verdict = removesGuardOrAuth ? 'needs_review' : (llmValid === false ? 'invalid' : 'valid');
-  const passed = verdict === 'valid' && (hasExecutionLog ? !explicitBuildFail : true);
-  const verdictLabel = verdict === 'valid' ? 'Patch looks correct' : verdict === 'invalid' ? 'Patch does not fix the bug' : 'Needs review';
-  const lead = verdict === 'valid' ? 'Patch looks correct.' : verdict === 'invalid' ? 'Patch does not fix the bug.' : 'Needs review: the patch removes a guard or auth check.';
-  const staticSummary = `${lead} `+ (llmNote
-    || `PATCH VERIFY (${verdict.toUpperCase()}): Parsed ${hunks} hunk(s) (+${added}/-${removed} edits)${removesGuardOrAuth ? ', warning: removes guard/auth check' : ''}. ${hasExecutionLog ? `Reported test signal: ${testPassMatch ? `${testPassMatch[1]} passed` : 'clean exit'}.` : 'Static inspection only; no build or test suite was executed in a sandbox.'}`);
+
+  const verdict = ev.guardRemoved ? 'needs_review' : (llmValid === false ? 'invalid' : 'valid');
+  const passed = verdict === 'valid';
+  const verdictLabel = verdict === 'valid'
+    ? (ev.kind === 'description' && !(ev.describedDefect && ev.describesChange) ? 'Patch described' : 'Patch looks correct')
+    : verdict === 'invalid' ? 'Patch does not fix the bug' : 'Needs review';
+  const lead = verdict === 'valid'
+    ? (ev.kind === 'description'
+      ? (ev.describedDefect && ev.describesChange ? 'The described change addresses the defect.' : 'The patch is described but not shown.')
+      : 'Patch looks correct.')
+    : verdict === 'invalid'
+      ? 'Patch does not fix the bug.'
+      : 'Needs review: the patch removes a guard or auth check.';
+  const defectNote = ev.describedDefect && ev.describesChange && ev.kind === 'description' ? ' The question names the defect this change is meant to fix, and the description of the change matches it.' : '';
+  const counts = editText ? ` (${editText})` : '';
+  const described = ev.kind === 'description' ? ` ${firstSentence(rawPatch)}` : '';
+  const basis = ev.kind === 'description'
+    ? 'No code was shown, so this is a description-level check, not a build result.'
+    : hasExecutionLog
+      ? `Reported test signal: ${ev.testSignal.detail}.`
+      : 'Static inspection only; no build or test suite was executed in a sandbox.';
+  const staticSummary = `${lead}${described} PATCH VERIFY (${verdict.toUpperCase()}): ${scope}${counts}${ev.guardRemoved ? ', warning: removes a guard or auth check with no replacement' : ''}. ${basis}${defectNote}${llmNote ? ` ${llmNote}` : ''}`;
 
   return okResp('CODE_PATCH_VERIFY_GENERAL', staticSummary, {
     found: true,
@@ -270,13 +307,16 @@ export async function verifyCodePatch(params = {}) {
     conclusion: passed ? 'success' : 'neutral',
     verdict: verdictLabel,
     status: verdict,
-    hunks,
-    added,
-    removed,
-    has_tests: hasTests,
+    hunks: ev.hunks,
+    added: ev.added,
+    removed: ev.removed,
+    changes_described: ev.changesDescribed,
+    has_tests: ev.hasTests,
     merge_conflict: false,
     tests_executed: hasExecutionLog,
-    confidence: hasExecutionLog ? 0.94 : 0.82
+    evidence_kind: ev.kind,
+    addressed_defect: ev.describedDefect,
+    confidence: hasExecutionLog ? 0.94 : ev.kind === 'description' ? 0.7 : 0.82
   });
 }
 

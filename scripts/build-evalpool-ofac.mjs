@@ -14,7 +14,7 @@
  *   node scripts/build-evalpool-ofac.mjs [--limit 320] [--out eval-data/verified/sanctions_screening_match.jsonl]
  */
 import { readFileSync } from 'node:fs';
-import { preferenceRow, sha256, promptsOnDisk, dedupe, writeRows, verifiedFiles, arg } from './lib/evalpool-row.mjs';
+import { preferenceRow, sha256, promptsOnDisk, dedupe, writeRows, allVerifiedFiles, arg } from './lib/evalpool-row.mjs';
 
 const SNAPSHOT = 'data/sdn-snapshot.json';
 const CANONICAL = 'https://www.treasury.gov/ofac/downloads/sdn.csv';
@@ -72,7 +72,7 @@ for (const [uid, name, type, programs, aliases, listType] of entries) {
   }));
 }
 
-const seen = promptsOnDisk(verifiedFiles().filter((f) => f !== out));
+const seen = promptsOnDisk(allVerifiedFiles().filter((f) => f !== out));
 const { kept, dropped } = dedupe(rows.slice(offset), seen);
 writeRows(out, kept);
 
