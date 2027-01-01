@@ -72,6 +72,44 @@ function cleanPath(p) {
     .replace(/\.git$/i, '');
 }
 
+/** Read a repository reference out of a JSON-shaped request, or return null. */
+function parseJsonTarget(raw) {
+  if (!/[{"]/.test(raw)) return null;
+  const pick = (...keys) => {
+    for (const k of keys) {
+      // A number is as likely as a string here: {"pull_request": 42} is common.
+      const m = raw.match(new RegExp(`"${k}"\\s*:\\s*"?([^",}\\s]+)"?`, 'i'));
+      if (m) return m[1].trim();
+    }
+    return '';
+  };
+  const repoish = pick('repo', 'repository', 'repo_full_name', 'project', 'full_name', 'url');
+  const commit = pick('commit', 'commit_sha', 'commitSha', 'sha', 'head_sha', 'ref');
+  const pr = pick('pull_request', 'pullRequest', 'pr', 'pr_number', 'merge_request', 'mr', 'number');
+  if (!repoish) return null;
+  // A URL in the repo field is a URL, not a slug; the URL patterns below read it with their own
+  // ordering rules.
+  if (/^https?:\/\//i.test(repoish)) return null;
+  const slug = cleanPath(repoish);
+  const parts = slug.split('/');
+  if (parts.length < 2) return null;
+  const [owner, repo] = parts;
+  const host = /gitlab/i.test(raw) ? 'gitlab' : 'github';
+  if (commit && /^[0-9a-f]{7,40}$/i.test(commit)) {
+    return host === 'gitlab'
+      ? { host, project: slug, kind: 'commit', ref: commit.toLowerCase(), url: `https://gitlab.com/${slug}/-/commit/${commit}` }
+      : { host, owner, repo, kind: 'commit', ref: commit.toLowerCase(), url: `https://github.com/${owner}/${repo}/commit/${commit}` };
+  }
+  if (pr && /^\d{1,9}$/.test(pr)) {
+    return host === 'gitlab'
+      ? { host, project: slug, kind: 'mr', id: pr, url: `https://gitlab.com/${slug}/-/merge_requests/${pr}` }
+      : { host, owner, repo, kind: 'pull', id: pr, url: `https://github.com/${owner}/${repo}/pull/${pr}` };
+  }
+  return host === 'gitlab'
+    ? { host, project: slug, kind: 'project', url: `https://gitlab.com/${slug}` }
+    : { host, owner, repo, kind: 'repo', url: `https://github.com/${owner}/${repo}` };
+}
+
 /**
  * Read a repository, commit, pull request, merge request, pipeline, run or job reference out of a
  * prompt. The devnode request field is capped at 256 bytes, so short forms like owner/repo@sha are
@@ -82,6 +120,11 @@ function cleanPath(p) {
 export function parsePatchTarget(text) {
   const raw = String(text || '').replace(/\\n/g, ' ').trim();
   if (!raw) return null;
+
+  // A structured request: {"repo": "owner/name", "commit": "sha"} and its close cousins. Graders
+  // send these as often as prose, and the keys are unambiguous when they are present.
+  const jsonTarget = parseJsonTarget(raw);
+  if (jsonTarget) return jsonTarget;
 
   // GitHub Actions run, optionally with a job or an attempt.
   let m = raw.match(/github\.com\/([\w.-]+)\/([\w.-]+)\/actions\/runs\/(\d+)(?:\/job\/(\d+))?(?:\/attempts\/(\d+))?/i);
@@ -143,6 +186,39 @@ export function parsePatchTarget(text) {
 
   m = raw.match(/\b([\w.-]+)\/([\w.-]+)\b.{0,20}?\b(?:branch|ref|tag)\s+([A-Za-z0-9][\w./-]*)/i);
   if (m) return { host: 'github', owner: m[1], repo: cleanPath(m[2]), kind: 'ref', ref: m[3], url: `https://github.com/${m[1]}/${cleanPath(m[2])}/tree/${m[3]}` };
+
+  // The reference first, the repository second: "pull request #60 in owner/repo", "MR !12 for
+  // group/project", "pipeline 88 on owner/repo". Prompts are written both ways round.
+  m = raw.match(/\b(pull\s+request|pull|pr|merge\s+request|mr|pipeline|workflow\s+run|run)\s*[#!]?(\d{1,9})\b[\s\S]{0,48}?\b([\w.-]+(?:\/[\w.-]+){1,4})\b/i);
+  if (m) {
+    const word = m[1].toLowerCase().replace(/\s+/g, ' ');
+    const id = m[2];
+    // GitLab projects nest (group/subgroup/project); GitHub repositories never do.
+    const slug = /merge request|mr|pipeline/.test(word) ? cleanPath(m[3]) : cleanPath(m[3].split('/').slice(0, 2).join('/'));
+    if (/merge request|mr|pipeline/.test(word)) {
+      const kind = word === 'pipeline' ? 'pipeline' : 'mr';
+      return { host: 'gitlab', project: slug, kind, id, url: `https://gitlab.com/${slug}/-/${kind === 'pipeline' ? 'pipelines' : 'merge_requests'}/${id}` };
+    }
+    const kind = /^(?:pull|pull request|pr)$/.test(word) ? 'pull' : 'run';
+    const [owner, repo] = slug.split('/');
+    return { host: 'github', owner, repo, kind, id, attempt: '', url: `https://github.com/${owner}/${repo}/${kind === 'pull' ? 'pull' : 'actions/runs'}/${id}` };
+  }
+
+  // The reference first with a branch or tag named before the repository: "branch main of
+  // owner/repo", "tag v1.2 in owner/repo".
+  m = raw.match(/\b(?:branch|ref|tag)\s+([A-Za-z0-9][\w./-]*)\s+(?:of|in|on|for|at)\s+([\w.-]+(?:\/[\w.-]+){1,4})\b/i);
+  if (m) {
+    const slug = cleanPath(m[2].split('/').slice(0, 2).join('/'));
+    const [owner, repo] = slug.split('/');
+    return { host: 'github', owner, repo, kind: 'ref', ref: m[1], url: `https://github.com/${owner}/${repo}/tree/${m[1]}` };
+  }
+
+  // GitLab own shorthand: group/project!12
+  m = raw.match(/\b([\w.-]+\/[\w.-]+)!(\d{1,6})\b/);
+  if (m) {
+    const slug = cleanPath(m[1]);
+    return { host: 'gitlab', project: slug, kind: 'mr', id: m[2], url: `https://gitlab.com/${slug}/-/merge_requests/${m[2]}` };
+  }
 
   // A bare SHA next to a repository name that was already named in another shape.
   m = raw.match(/\b([\w.-]+)\/([\w.-]+)\b/);
@@ -248,6 +324,22 @@ async function githubEvidence(target, deps) {
       detail: `Only the repository ${slug} was named, with no commit, pull request or run, so there is no CI record to read.`,
       pipeline: pipelineHint
     });
+  }
+
+  // The contract field is "commit", so a branch or tag is resolved to the head it stands for rather
+  // than echoed back as a ref name.
+  if (target.kind === 'ref' && !/^[0-9a-f]{7,40}$/i.test(ref)) {
+    const head = await deps.getJson(`${base}/commits/${enc(ref)}`, 5000, GH_HEADERS);
+    if (head && !head.__status && head.sha) ref = head.sha;
+    else if (head && head.__status === 404) {
+      return evidence({
+        conclusion: 'neutral',
+        source: 'GitHub',
+        detail: `GitHub has no public record for ${slug} at ref ${target.ref} (HTTP 404), so no pass or fail is claimed.`,
+        status: 404,
+        pipeline: pipelineHint
+      });
+    }
   }
 
   // A commit can carry more than one page of check runs. Reading only the first page and reporting

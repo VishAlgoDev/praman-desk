@@ -270,7 +270,10 @@ function statedEvidence(text) {
     const check = text.match(/([A-Z][\w .-]*\([\w .-]+\))\s+(?:completed|finished|concluded)/);
     return { kind: normalizeConclusion(c), detail: `conclusion ${c}`, check: check ? check[1].trim() : '' };
   }
-  const pipe = text.match(/\b(?:pipeline|check\s*run|check|job|build|workflow)\s*(?:#?\d+)?\s*(?:status\s*)?[:=-]?\s*(success(?:ful)?|passed|green|failed|failure|errored|cancel+ed)\b/i);
+  // "CI passed", "the build reported success", "all 3 checks are green", "the workflow returned
+  // failed". A reporting verb between the noun and the status is common and was being missed,
+  // which sent a stated pass down the insufficient-evidence path.
+  const pipe = text.match(/\b(?:ci|pipeline|check\s*run|checks?|tests?|test\s*suite|job|build|workflow)\s*(?:#?\d+)?\s*(?:status\s*)?(?:is|was|were|are|has|have|had|reported|reports|reporting|returned|returns|showed|shows|showing|said|says|came\s+back|went)?\s*[:=-]?\s*(success(?:ful)?|succeeded|pass(?:ed|ing)?|green|failed|failing|failure|errored|cancel+ed|broke|broken)\b/i);
   if (pipe) {
     const w = pipe[1].toLowerCase();
     const jobs = text.match(/(\d+)\s+jobs?,\s*(\d+)\s+success(?:ful)?(?:,\s*(\d+)\s+manual)?/i);

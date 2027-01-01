@@ -3,7 +3,7 @@ kind: miner
 slug: praman-news-search
 protocol: generic
 name: Praman News Search
-description: "Returns dated news items with publisher and link for a query. A query with no supporting coverage returns insufficient_evidence."
+description: "Searches a subject and answers with dated news items that carry the publisher's own article URL, plus a result count and a short brief. A query that names no subject, or that has no coverage, returns insufficient_evidence rather than an empty list presented as a result."
 base_url: https://praman-desk-live.vercel.app
 
 auth:
@@ -15,19 +15,84 @@ endpoints:
     method: GET
     intents:
       - NEWS_SEARCH_GENERAL
-    description: "Returns dated news items with publisher and link for a query. A query with no supporting coverage returns insufficient_evidence."
+    description: "Returns answer, result_count, sources and brief for a query. Each source carries title, url, publisher and published date; links are the publisher page, never an aggregator redirect. Items are deduplicated across feeds and ranked by query coverage, then recency."
     params:
       query:
-        optional:
+        required:
           - name: query
             type: string
             intents: [NEWS_SEARCH_GENERAL]
             description: "Search query, for example 'Australian cyber attack'."
 
+input_schema:
+  type: object
+  required: [query]
+  properties:
+    query:
+      type: string
+      description: "Subject to search for, for example 'Australian cyber attack'."
+
+output_schema:
+  type: object
+  properties:
+    ok:
+      type: boolean
+      description: "True when the route answered from a live feed."
+    intent:
+      type: string
+      description: "Intent the answer is stamped with."
+    verdict:
+      type: string
+      description: "Decision label named by semantics.signal_mapping.label_field."
+    confidence:
+      type: number
+      description: "Confidence in 0..1; low when the newest item is old."
+    reason:
+      type: string
+      description: "Factual explanation naming the feeds read."
+    summary:
+      type: string
+      description: "One or two sentences summarising the answer."
+    answer:
+      type: string
+      description: "The answer sentence, naming the newest item, its publisher and its timestamp."
+    result_count:
+      type: integer
+      description: "Number of deduplicated items returned; 0 when no coverage was found."
+    sources:
+      type: list
+      description: "Items with the publisher article URL: title, url, publisher and published date."
+    brief:
+      type: string
+      description: "Two or three sentences over the returned items, including how fresh the newest item is."
+    items:
+      type: list
+      description: "Every returned item, including the ones that carry only an aggregator link."
+    newest_age_hours:
+      type: number
+      description: "Age in hours of the newest dated item, null when nothing was dated."
+
+intent_mapping:
+  NEWS_SEARCH_GENERAL:
+    endpoint: /api/miner/news-search
+    input:
+      query:
+        from: query
+        how: "The subject to search for, verbatim."
+    output:
+      answer:
+        path: "answer"
+      result_count:
+        path: "result_count"
+      sources:
+        path: "sources"
+      brief:
+        path: "brief"
+
 semantics:
   signal_mapping:
     confidence_field: confidence
     label_field: verdict
-    reason_field: summary
+    reason_field: reason
   supported_intents:
     - NEWS_SEARCH_GENERAL

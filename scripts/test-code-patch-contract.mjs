@@ -446,18 +446,29 @@ await check('a commit sha keeps being a commit, not a ref', () => {
   return t.kind;
 });
 
-await check('a ref target reads the check runs for that ref', async () => {
+await check('a ref target resolves to its head commit and reads that commit check runs', async () => {
+  const head = 'ab'.repeat(20);
+  // The ref is resolved to its head commit first, and the check runs are then read for that commit.
   const { getJson, calls } = replay({
-    '/commits/main/check-runs': { total_count: 2, check_runs: [
-      { name: 'build', status: 'completed', conclusion: 'success', html_url: 'https://github.com/o/r/runs/1' },
-      { name: 'test', status: 'completed', conclusion: 'success', html_url: 'https://github.com/o/r/runs/2' }
-    ] }
+    [`/commits/${head}/check-runs`]: { total_count: 2, check_runs: [
+      { name: 'build', status: 'completed', conclusion: 'success', html_url: 'https://github.com/o/r/runs/1', head_sha: head },
+      { name: 'test', status: 'completed', conclusion: 'success', html_url: 'https://github.com/o/r/runs/2', head_sha: head }
+    ] },
+    '/commits/main': { sha: head }
   });
   const ev = await fetchCiEvidence({ host: 'github', owner: 'o', repo: 'r', kind: 'ref', ref: 'main', url: '' }, { getJson });
   assert(ev.conclusion === 'success', `conclusion was ${ev.conclusion}`);
-  assert(calls.some((u) => u.includes('/commits/main/check-runs')), `never read the ref: ${calls.join(' ')}`);
-  assert(ev.commit === 'main', `commit was ${ev.commit}`);
-  return `${ev.conclusion} from ${ev.source}`;
+  assert(calls.some((u) => u.includes('/commits/main')), `never resolved the ref: ${calls.join(' ')}`);
+  assert(ev.commit === head, `commit was ${ev.commit}; the contract field is a commit, not the ref`);
+  return `${ev.conclusion} from ${ev.source}, commit ${ev.commit.slice(0, 12)}`;
+});
+
+await check('a ref that does not exist is neutral, not a pass', async () => {
+  const { getJson } = replay({});
+  const ev = await fetchCiEvidence({ host: 'github', owner: 'o', repo: 'r', kind: 'ref', ref: 'no-such-branch', url: '' }, { getJson });
+  assert(ev.conclusion === 'neutral' && ev.passed === false, JSON.stringify(ev));
+  assert(/HTTP 404/.test(ev.detail), ev.detail);
+  return 'neutral, with the 404 named';
 });
 
 await check('an empty check-runs list falls back to the Actions runs on that sha', async () => {
