@@ -1,0 +1,84 @@
+version: "1"
+kind: miner
+slug: praman-event-outcome
+protocol: generic
+name: "Praman Event Outcome"
+description: "Resolves whether a named past event happened, reading settled Polymarket markets and Wikipedia records, and states unresolved when no record settles it."
+base_url: https://praman-desk-live.vercel.app
+
+auth:
+  type: none
+
+endpoints:
+  - path: /api/miner/event-outcome
+    external_path: /api/miner/event-outcome
+    method: GET
+    intents:
+      - EVENT_OUTCOME_RESOLUTION_GENERAL
+    description: "Returns outcome as the declared enum yes, no or unresolved, with resolved_yes following that outcome and an event_date_status that says whether the question carries a date that has passed."
+    params:
+      query:
+        required:
+          - name: event
+            type: string
+            intents: [EVENT_OUTCOME_RESOLUTION_GENERAL]
+            description: "The event or question to resolve, for example Did Argentina win the 2022 FIFA World Cup final?"
+
+input_schema:
+  type: object
+  required: [event]
+  properties:
+    event:
+      type: string
+      description: "The event or question to resolve, for example Did Argentina win the 2022 FIFA World Cup final?"
+
+output_schema:
+  type: object
+  properties:
+    event:
+      type: string
+      description: "The event or question being resolved."
+    outcome:
+      type: string
+      description: "Resolved outcome as one of yes, no or unresolved."
+    resolved_yes:
+      type: boolean
+      description: "Whether the event resolved yes, which is false for a settled no and for an unsettled event."
+    winner:
+      type: string
+      description: "The winner's name when the answer names one."
+    resolved_at:
+      type: string
+      description: "The date the outcome was settled, when a record states one."
+    sources:
+      type: array
+      description: "URLs or names of the sources the answer cites."
+
+intent_mapping:
+  EVENT_OUTCOME_RESOLUTION_GENERAL:
+    endpoint: /api/miner/event-outcome
+    input:
+      event:
+        from: event
+        how: "The event or question to resolve, for example Did Argentina win the 2022 FIFA World Cup final?"
+    output:
+      event:
+        path: "event"
+      outcome:
+        path: "outcome"
+      resolved_yes:
+        path: "resolved_yes"
+      winner:
+        path: "winner"
+      resolved_at:
+        path: "resolved_at"
+      sources:
+        path: "sources"
+
+semantics:
+  signal_mapping:
+    confidence_field: confidence
+    label_field: verdict
+    reason_field: reason
+  supported_intents:
+    - EVENT_OUTCOME_RESOLUTION_GENERAL

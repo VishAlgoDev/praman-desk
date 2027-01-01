@@ -296,6 +296,17 @@ const ONE_INTENT_SETS = [
       'praman-ticket-resolution.yaml': ['CUSTOMER_TICKET_RESOLUTION_GENERAL', '/api/miner/ticket-resolution'],
     },
   },
+  {
+    // Wave 8: the seventh control PR #66 fixed. It was held out of wave 7 because the deployed route
+    // answered a settled No with resolved_yes true. The alias now follows the stated outcome and the
+    // answer spells outcome as the spec's enum does, so the route is claimed here.
+    dir: join(DIR, 'isolated-wave8'),
+    tag: 'wave8',
+    requireSchema: true,
+    expected: {
+      'praman-event-outcome.yaml': ['EVENT_OUTCOME_RESOLUTION_GENERAL', '/api/miner/event-outcome'],
+    },
+  },
 ];
 
 // The three manifests Anjoman rejected on input_schema, output_schema and intent_mapping.

@@ -5,7 +5,7 @@
 // This pins each one, on recorded payloads where the arithmetic is checkable, and on the live route
 // where a public source is the only way to exercise it.
 import assert from 'node:assert';
-import { slaWindow, statuspageUptime, checkSlaCompliance } from '../src/intelligence/catalog-expansion-intents.mjs';
+import { slaWindow, statuspageUptime, checkSlaCompliance, statusPageFacts, monitorServerUptime } from '../src/intelligence/catalog-expansion-intents.mjs';
 import { publishedTransitDays, verifyDeliveryWindow, lookupSportsOutcome } from '../src/intelligence/catalog-domination-intents.mjs';
 import { detectWashTrading } from '../src/intelligence/wash-trading.mjs';
 
@@ -209,6 +209,84 @@ await check('a fixture with no result stays empty instead of guessing', async ()
   const r = await lookupSportsOutcome('SPORTS_SCORE_GENERAL', { game: 'Lakers vs Celtics 2099-01-01' });
   assert.equal(r.home_score, null);
   assert.equal(r.verdict, 'No result found');
+});
+
+// --- an uptime answer carries the provider's own view of its incidents ------
+const statusDoc = (description, indicator) => ({
+  status: { indicator, description },
+  page: { name: 'Example Cloud', updated_at: '2026-12-30T00:00:00Z' }
+});
+
+await check('a payload without a status page block is not read as one', () => {
+  assert.equal(statusPageFacts({ status: { status: null }, summary: {} }), null);
+  assert.equal(statusPageFacts({}), null);
+});
+
+await check('a status page with an empty feed reports the page and quotes no percentage', () => {
+  const facts = statusPageFacts({ status: statusDoc('All Systems Operational', 'none') });
+  assert.equal(facts.page, 'Example Cloud');
+  assert.equal(facts.indicator, 'none');
+  assert.equal(facts.uptime, null);
+});
+
+await check('the provider view counts unresolved incidents and the minutes the feed supports', () => {
+  const facts = statusPageFacts({
+    status: statusDoc('Partial System Outage', 'major'),
+    summary: {
+      incidents: [{ name: 'open', created_at: '2026-12-30T10:00:00Z' }, { name: 'closed', created_at: '2026-12-20T10:00:00Z', resolved_at: '2026-12-20T11:00:00Z' }],
+      components: [{ name: 'API', status: 'major_outage' }, { name: 'Docs', status: 'operational' }, { name: 'Group', status: 'partial_outage', group: true }]
+    },
+    incidents: { incidents: [{ impact: 'major', created_at: '2026-12-20T10:00:00Z', resolved_at: '2026-12-20T11:00:00Z' }] }
+  }, Date.parse('2026-12-31T00:00:00Z'));
+  assert.equal(facts.description, 'Partial System Outage');
+  assert.equal(facts.unresolved.length, 1);
+  assert.equal(facts.degraded.length, 1, 'a component group is not a component');
+  assert.equal(facts.uptime.downtime_minutes, 60);
+  // The feed reaches back only to its oldest record, so the window is the 10.58 days it covers and
+  // not the 30 days that were asked for.
+  assert.equal(facts.uptime.window_days, 10.58);
+  assert.equal(facts.uptime.uptime_pct, 99.6063);
+});
+
+await check('a host with no status page answers with the key set and the reason', async () => {
+  let r;
+  try {
+    r = await monitorServerUptime({ host: 'github.com' });
+  } catch {
+    throw new Error('OFFLINE');
+  }
+  if (!r || r.ok !== true) throw new Error('OFFLINE');
+  assert.equal(r.verdict, 'Up');
+  assert.equal(r.up, true);
+  assert.equal(r.dns_resolved, true);
+  assert.equal(typeof r.latency_ms, 'number');
+  assert.equal(r.uptime_pct, null);
+  assert.match(String(r.uptime_pct_basis), /no Statuspage incident feed/);
+});
+
+await check('a name that does not resolve is unavailable, not merely slow', async () => {
+  const r = await monitorServerUptime({ host: 'nxdomain12345.invalid' });
+  assert.equal(r.verdict, 'unavailable');
+  assert.equal(r.up, false);
+  assert.equal(r.dns_resolved, false);
+  assert.equal(r.status_code, undefined);
+  assert.equal(r.uptime_pct, null);
+});
+
+await check('a 503 target is down and a 404 target is degraded, both with the code', async () => {
+  let down;
+  let degraded;
+  try {
+    down = await monitorServerUptime({ url: 'https://httpbin.org/status/503' });
+    degraded = await monitorServerUptime({ url: 'https://httpbin.org/status/404' });
+  } catch {
+    throw new Error('OFFLINE');
+  }
+  if (!down?.ok || !degraded?.ok) throw new Error('OFFLINE');
+  assert.equal(down.verdict, 'Down');
+  assert.equal(down.status_code, 503);
+  assert.equal(degraded.verdict, 'Degraded');
+  assert.equal(degraded.status_code, 404);
 });
 
 console.log(`\n${pass} checks pass${skip.length ? `, ${skip.length} skipped (source offline)` : ''}`);

@@ -2277,6 +2277,78 @@ export async function checkApiHealth(params = {}) {
 }
 
 // --- 17. SERVER_UPTIME_MONITOR_GENERAL ---
+// A provider that publishes a status page states its own view of the last incidents. Reading that
+// view beside the probe is what turns "the status page answered 200" into "the provider reports all
+// systems operational, and its published incident record leaves 99.99% of the last 30 days outside
+// those incidents".
+export function statusPageFacts({ status, summary, incidents } = {}, now = Date.now()) {
+  if (!status?.status || !status?.page) return null;
+  const windowStart = new Date(now - 30 * 864e5).toISOString();
+  const windowEnd = new Date(now).toISOString();
+  const list = Array.isArray(incidents?.incidents) ? incidents.incidents : [];
+  // The feed holds a fixed number of incidents, so its oldest record is the earliest moment it can
+  // be shown to cover; statuspageUptime measures from there and reports the shorter window. A feed
+  // that answers with no incident at all proves no coverage, so it supports no percentage.
+  const oldest = list.map(i => Date.parse(i?.created_at || '')).filter(Number.isFinite).sort((a, b) => a - b)[0];
+  const uptime = list.length ? statuspageUptime({ incidents: list, windowStart, windowEnd, coverageStart: oldest }) : null;
+  const unresolved = Array.isArray(summary?.incidents) ? summary.incidents.filter(i => !i.resolved_at) : [];
+  const degraded = Array.isArray(summary?.components)
+    ? summary.components.filter(c => !c.group && c.status && c.status !== 'operational')
+    : [];
+  return {
+    page: cleanStr(status.page.name) || null,
+    indicator: cleanStr(status.status.indicator) || null,
+    description: cleanStr(status.status.description) || null,
+    updated_at: cleanStr(status.page.updated_at) || null,
+    unresolved,
+    degraded,
+    uptime
+  };
+}
+
+async function statusPageSnapshot(url) {
+  let u;
+  try { u = new URL(url); } catch { return null; }
+  // A probe of /api/health is not a status page, so only a root probe is read for one.
+  if (u.pathname !== '/') return null;
+  const base = `${u.protocol}//${u.host}`;
+  const read = async (path) => {
+    try {
+      const r = await fetch(base + path, { headers: UA, signal: AbortSignal.timeout(3000) });
+      if (!r.ok) return null;
+      return await r.json();
+    } catch { return null; }
+  };
+  const status = await read('/api/v2/status.json');
+  if (!status?.status || !status?.page) return null;
+  const [summary, incidents] = await Promise.all([read('/api/v2/summary.json'), read('/api/v2/incidents.json')]);
+  return statusPageFacts({ status, summary, incidents });
+}
+
+// Anjoman looks each mapped field up by name, so the status-page keys are present on every answer,
+// with a null and a stated reason where the host publishes no feed.
+function statusPageFields(snapshot, url) {
+  const page = snapshot ? snapshot.page : null;
+  const source = snapshot ? `${new URL(url).protocol}//${new URL(url).host}/api/v2/status.json` : null;
+  return {
+    provider_status: snapshot ? (snapshot.description || snapshot.indicator) : null,
+    provider_status_indicator: snapshot ? snapshot.indicator : null,
+    provider_status_page: page,
+    provider_status_source: source,
+    provider_status_updated_at: snapshot ? snapshot.updated_at : null,
+    active_incidents: snapshot ? snapshot.unresolved.length : null,
+    degraded_components: snapshot ? snapshot.degraded.length : null,
+    uptime_pct: snapshot?.uptime ? snapshot.uptime.uptime_pct : null,
+    uptime_pct_basis: snapshot
+      ? (snapshot.uptime
+        ? 'major and critical incident minutes in the provider\'s published Statuspage incident feed, measured against the window it covers'
+        : 'the published incident feed does not cover the window, so no percentage is quoted')
+      : 'the host publishes no Statuspage incident feed, so no percentage is quoted',
+    uptime_window_days: snapshot?.uptime ? snapshot.uptime.window_days : null,
+    uptime_downtime_minutes: snapshot?.uptime ? snapshot.uptime.downtime_minutes : null
+  };
+}
+
 export async function monitorServerUptime(params = {}) {
   const rawInput = cleanStr(params.host || params.url || extractQuery(params));
   const explicitUrl = (rawInput.match(/https?:\/\/[^\s"'<>)]+/i) || [])[0];
@@ -2290,15 +2362,17 @@ export async function monitorServerUptime(params = {}) {
   const target = await classifyHttpTarget(url);
   if (!target.ok) {
     if (target.reason === 'unresolvable') {
-      const summary = `${host} does not resolve in DNS, so it is not reachable and is not up. This is a point-in-time, single-vantage observation, not a historical uptime percentage.`;
+      const summary = `${host} does not resolve in DNS, so it is unreachable and is not up. A name that does not resolve is an unavailable host, not a slow one, and no probe of it can report a status code. This is a point-in-time, single-vantage observation, not a historical uptime percentage.`;
       return {
         ok: false,
         intent: 'SERVER_UPTIME_MONITOR_GENERAL',
-        verdict: 'unresolvable',
+        verdict: 'unavailable',
         host,
         url,
         up: false,
+        dns_resolved: false,
         confidence: 0.9,
+        ...statusPageFields(null, url),
         summary,
         explanation: summary,
         reason: summary,
@@ -2316,18 +2390,33 @@ export async function monitorServerUptime(params = {}) {
     const res = await fetch(url, { method: 'GET', headers: UA, signal: AbortSignal.timeout(FETCH_MS), redirect: 'manual' });
     const ms = Date.now() - t0;
     const up = res.status >= 200 && res.status < 400;
-    const verdict = up ? 'up' : res.status >= 500 ? 'down' : 'degraded';
     let shownUrl = url;
     try { shownUrl = new URL(url).href; } catch {}
     const loc = res.status >= 300 && res.status < 400 ? res.headers.get('location') : '';
-    const summary = `${shownUrl} answered HTTP ${res.status}${loc ? ` (redirect to ${loc})` : ''} in ${ms} ms${up ? '' : res.status >= 500 ? ', a server error, so it is not healthy right now' : ', so it is not serving the page normally'}. This is a point-in-time, single-vantage observation, not a historical uptime percentage.`;
-    return {
+    const probeSentence = `${shownUrl} answered HTTP ${res.status}${loc ? ` (redirect to ${loc})` : ''} in ${ms} ms${up ? '' : res.status >= 500 ? ', a server error, so it is not healthy right now' : ', so it is not serving the page normally'}.`;
+    const snapshot = await statusPageSnapshot(url).catch(() => null);
+    let statusSentence = '';
+    if (snapshot) {
+      const open = snapshot.unresolved.length;
+      const degradedCount = snapshot.degraded.length;
+      statusSentence = ` The provider's own status page (${snapshot.page || host}) reports "${snapshot.description || snapshot.indicator}"`
+        + `${open ? ` with ${open} unresolved incident${open === 1 ? '' : 's'}` : ' with no unresolved incident'}`
+        + `${degradedCount ? ` and ${degradedCount} component${degradedCount === 1 ? '' : 's'} not operational` : ''}.`;
+      if (snapshot.uptime) {
+        statusSentence += ` Over the last ${snapshot.uptime.window_days} days its published incident record lists ${snapshot.uptime.downtime_minutes} minutes of major or critical incidents, which leaves ${snapshot.uptime.uptime_pct}% of the window outside those incidents.`;
+      } else {
+        statusSentence += ' Its incident feed does not reach back far enough to support an uptime percentage, so none is quoted.';
+      }
+    }
+    const summary = `${probeSentence}${statusSentence} The probe is a point-in-time, single-vantage observation.`;
+    const answer = {
       ok: true,
       intent: 'SERVER_UPTIME_MONITOR_GENERAL',
       verdict: up ? 'Up' : res.status >= 500 ? 'Down' : 'Degraded',
       host,
       url,
       up,
+      dns_resolved: true,
       status_code: res.status,
       http_status: res.status,
       latency_ms: ms,
@@ -2338,6 +2427,8 @@ export async function monitorServerUptime(params = {}) {
       answer: summary,
       as_of: new Date().toISOString()
     };
+    Object.assign(answer, statusPageFields(snapshot, url));
+    return answer;
   } catch (e) {
     const ms = Date.now() - t0;
     const summary = `${url} did not answer: ${e.message || 'unreachable'} after ${ms} ms, so it is down from this vantage point. This is a point-in-time, single-vantage observation, not a historical uptime percentage.`;
@@ -2351,6 +2442,7 @@ export async function monitorServerUptime(params = {}) {
       http_status: null,
       latency_ms: ms,
       confidence: 0.88,
+      ...statusPageFields(null, url),
       summary,
       explanation: summary,
       reason: summary,
