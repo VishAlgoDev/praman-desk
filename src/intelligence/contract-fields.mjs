@@ -27,6 +27,22 @@
  *                           name". Nothing here is ever filled with a guess.
  */
 
+/** The first sentence, shortened to a title. A derivation of the answer, not a summary of it. */
+function titleFromText(text) {
+  const first = String(text || '').replace(/\s+/g, ' ').trim().split(/(?<=[.!?])\s/)[0] || '';
+  const words = first.replace(/^[#>*\-\s]+/, '').split(' ').slice(0, 14).join(' ');
+  const title = words.replace(/[\s.;:,]+$/, '');
+  return title || undefined;
+}
+
+/** Steps the answer already lists, in the order it lists them. Nothing is added to the list. */
+function numberedSteps(text) {
+  const steps = [...String(text || '').matchAll(/^\s*(?:\d+[.)]|[-*])\s+(.{4,200})$/gm)]
+    .map((m) => m[1].replace(/\*\*/g, '').trim())
+    .filter(Boolean);
+  return steps.length ? steps.slice(0, 12) : undefined;
+}
+
 /** intent -> { declaredField: (payload, request) => value } */
 export const CONTRACT_FIELD_ALIASES = {
   CRYPTO_YIELD_RATE_GENERAL: {
@@ -41,18 +57,21 @@ export const CONTRACT_FIELD_ALIASES = {
     total_matches: (p) => p.total_matches ?? p.result_count ?? (Array.isArray(p.results) ? p.results.length : undefined)
   },
   TEXT_GENERATION_GENERAL: {
-    text: (p) => p.text ?? p.answer ?? p.summary
+    text: (p) => p.text ?? p.answer ?? p.summary,
+    title: (p) => p.title ?? titleFromText(p.text ?? p.answer ?? p.summary)
   },
   LANGUAGE_GENERATION_GENERAL: {
     text: (p) => p.text ?? p.answer ?? p.summary
   },
   AGENT_TASK_GENERAL: {
     result: (p) => p.result ?? p.answer ?? p.summary,
-    status: (p) => p.status ?? (p.ok === false ? 'unresolved' : 'completed')
+    status: (p) => p.status ?? (p.ok === false ? 'unresolved' : 'completed'),
+    steps: (p) => p.steps ?? numberedSteps(p.text ?? p.answer ?? p.summary)
   },
   TASK_COMPLETION_GENERAL: {
     result: (p) => p.result ?? p.answer ?? p.summary,
-    status: (p) => p.status ?? (p.ok === false ? 'unresolved' : 'completed')
+    status: (p) => p.status ?? (p.ok === false ? 'unresolved' : 'completed'),
+    steps: (p) => p.steps ?? numberedSteps(p.text ?? p.answer ?? p.summary)
   },
   TEXT_SUMMARIZATION_GENERAL: {
     summary_text: (p) => p.summary_text ?? p.answer ?? p.summary
@@ -261,6 +280,9 @@ export const CONTRACT_UNKNOWN_FIELDS = {
   },
   NEWS_HEADLINES_GENERAL: {
     window: 'the headline feed returns the latest items with no stated time window'
+  },
+  AGENT_TASK_GENERAL: {
+    sources: 'the answer is one model call over the prompt, with no page or record read, so there is no source to cite'
   },
   TRAVEL_DISRUPTION_GENERAL: {
     delay_minutes: 'the route measures weather disruption at the location, not airline delay records'

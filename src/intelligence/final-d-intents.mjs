@@ -270,6 +270,58 @@ function seasonCandidates(hint, now) {
   years.add(d.getUTCFullYear() - 1);
   return [...years];
 }
+// A prompt can name a league and no team ("latest NBA score"). No team name means the fixture
+// resolver has nothing to pair, so the league's own scoreboard is read instead: the most recent
+// completed game in the last week, or the game in progress if there is one.
+const LEAGUE_ALIASES = {
+  nba: ['nba', 'basketball'],
+  nfl: ['nfl', 'pro football'],
+  mlb: ['mlb', 'major league baseball'],
+  nhl: ['nhl', 'ice hockey'],
+  wnba: ['wnba'],
+  'eng.1': ['epl', 'premier league', 'english premier league'],
+  'esp.1': ['la liga', 'laliga'],
+  'ger.1': ['bundesliga'],
+  'ita.1': ['serie a'],
+  'fra.1': ['ligue 1'],
+  'uefa.champions': ['champions league', 'ucl'],
+  'uefa.europa': ['europa league'],
+  'usa.1': ['mls', 'major league soccer'],
+  'fifa.world': ['world cup']
+};
+
+function namedLeagues(qLower) {
+  const words = ` ${qLower.replace(/[^a-z0-9.\s]/g, ' ').replace(/\s+/g, ' ')} `;
+  return ESPN_LEAGUES.filter(([, league, label]) => {
+    const keys = [...(LEAGUE_ALIASES[league] || []), label.toLowerCase()];
+    return keys.some((k) => words.includes(` ${k} `) || words.includes(` ${k}s `));
+  });
+}
+
+async function espnLeagueLatest(qLower, now, clock) {
+  const leagues = namedLeagues(qLower);
+  if (!leagues.length) return { leagues: [], game: null };
+  const days = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => new Date(now.getTime() - i * 864e5));
+  for (const [sport, league, label] of leagues.slice(0, 2)) {
+    const boards = await Promise.all(days.map(async (d) => {
+      const j = await getJson(`https://site.api.espn.com/apis/site/v2/sports/${sport}/${league}/scoreboard?dates=${ymd(d)}`, clock.slot(2600));
+      return (j?.events || []).map((ev) => ({ ev, label }));
+    }));
+    const all = boards.flat();
+    const completed = all.filter((x) => x.ev.competitions?.[0]?.status?.type?.completed || x.ev.status?.type?.completed);
+    if (completed.length) {
+      completed.sort((a, b) => new Date(b.ev.date) - new Date(a.ev.date));
+      return { leagues, game: completed[0], live: false };
+    }
+    const live = all.find((x) => {
+      const st = x.ev.status?.type?.state || x.ev.competitions?.[0]?.status?.type?.state;
+      return st === 'in';
+    });
+    if (live) return { leagues, game: live, live: true };
+  }
+  return { leagues, game: null };
+}
+
 async function espnSearch(qLower, hint, now, clock) {
   const lists = await loadEspnTeams(clock);
   const matches = [];
@@ -500,6 +552,23 @@ async function handleGameResult(params) {
         return pack(intent, 'Not finished', 0.8, text, { ...flatGame(g), source: 'ESPN public scoreboard (site.api.espn.com)', finished: false });
       }
     }
+    // No team was named, so there is no fixture to pair: read the league scoreboard when the prompt
+    // names a league, and say plainly when that league has nothing recent rather than guessing a game.
+    if (!pair && !found.length) {
+      const lg = await espnLeagueLatest(qLower, now, clock);
+      if (lg.game) {
+        const g = describeEspnEvent(lg.game.ev, lg.game.label);
+        const text = lg.live
+          ? `${g.home.team} ${g.home.score} - ${g.away.score} ${g.away.team}, in progress${g.detail ? ` (${g.detail})` : ''}. Latest ${g.league} game on the ESPN scoreboard. Source: ESPN public scoreboard (site.api.espn.com).`
+          : `Latest completed ${g.league} game: ${g.home.team} ${g.home.score} - ${g.away.score} ${g.away.team} on ${g.date}${g.winner ? `, ${g.winner.team} won` : ''}. Source: ESPN public scoreboard (site.api.espn.com).`;
+        return pack(intent, lg.live ? 'In progress' : (g.draw ? 'Draw' : `${g.winner?.team || g.home.team} won`), lg.live ? 0.8 : 0.9, text, { ...flatGame(g), source: 'ESPN public scoreboard (site.api.espn.com)', finished: !lg.live, league_only: true });
+      }
+      if (lg.leagues.length) {
+        const names = lg.leagues.map(([, , label]) => label).join(' or ');
+        return pack(intent, 'No result found', 0.3, `ESPN carries no ${names} game, completed or in progress, in the last 8 days, so no score is claimed. Name the two teams, or a date, for a fixture that is outside that window. Source: ESPN public scoreboard (site.api.espn.com).`, { ...EMPTY_GAME, source: 'ESPN public scoreboard (site.api.espn.com)', finished: false, league_only: true });
+      }
+    }
+
     const sdb = await sportsDbFallback(qLower, pair, clock);
     if (sdb) {
       const text = gameAnswer(sdb, 'TheSportsDB (thesportsdb.com)');

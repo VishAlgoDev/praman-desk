@@ -220,16 +220,26 @@ export async function analyzeTokenTransferGraph({ chain, token, deadlineMs = 600
         }
       }
       if (!Array.isArray(logs)) continue;
-      // Low-activity token: widen the window once so the sample is meaningful.
-      if (logs.length < 20 && Date.now() - started < deadlineMs / 2) {
-        const wider = span * 20;
-        try {
-          const more = await rpcCall(url, 'eth_getLogs', [{
-            address: token, topics: [TRANSFER_TOPIC],
-            fromBlock: `0x${(head - wider).toString(16)}`, toBlock: `0x${head.toString(16)}`
-          }], 4000);
-          if (Array.isArray(more) && more.length > logs.length) { logs = more; span = wider; }
-        } catch { /* keep the narrow sample */ }
+      // A quiet token needs a wider window or the sample says nothing: one Transfer event in six
+      // minutes cannot tell a wallet loop from normal flow. Widen in steps while the deadline
+      // allows, keeping the widest range that returned more events. A node that refuses the range
+      // leaves the previous sample in place rather than failing the whole read.
+      if (logs.length < 20) {
+        for (const mult of [20, 100, 400]) {
+          if (Date.now() - started > deadlineMs / 2) break;
+          const wider = (BLOCK_SPAN[chain] || 100) * mult;
+          try {
+            const more = await rpcCall(url, 'eth_getLogs', [{
+              address: token, topics: [TRANSFER_TOPIC],
+              fromBlock: `0x${(head - Math.round(wider)).toString(16)}`, toBlock: `0x${head.toString(16)}`
+            }], 4000);
+            if (Array.isArray(more) && more.length > logs.length) {
+              logs = more;
+              span = Math.round(wider);
+              if (logs.length >= 20) break;
+            }
+          } catch { /* the node refused this range: keep the sample we have */ }
+        }
       }
       const capped = logs.slice(-4000);
       const transfers = [];

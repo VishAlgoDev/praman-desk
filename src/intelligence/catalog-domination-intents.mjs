@@ -1589,6 +1589,23 @@ export async function lookupSportsOutcome(intent, params = {}) {
         confidence: 0.9
       });
     }
+    // The league scoreboard was read and the league has nothing in its window. That is an answer
+    // about the league, so the league's own words are kept instead of falling through to a team
+    // search that cannot apply.
+    if (espn && espn.league_only && espn.home_score == null) {
+      return okResp(intent, espn.summary, {
+        verdict: 'No result found',
+        home_team: null,
+        away_team: null,
+        home_score: null,
+        away_score: null,
+        status: null,
+        date: null,
+        league_only: true,
+        source: espn.source,
+        confidence: espn.confidence ?? 0.3
+      });
+    }
   } catch {}
   try {
     const cleanTeam = q.replace(/\b(?:what\s+was|score|result|winner|of|the|game|match|between|latest|final|last)\b/gi, ' ').replace(/\s+/g, ' ').trim();

@@ -25,6 +25,7 @@ import { financialDataAnswer } from './final-g-financial.mjs';
 import { smartContractPreAudit } from './final-g-audit.mjs';
 import { porRoundAnswer } from './final-g-reserve.mjs';
 import { topicFromQuery, googleNewsItems, googleNewsItemsRetry, newsSummary } from './final-g-news.mjs';
+import { parseBingNews, parseGoogleNews, rankNewsItems, sourcesOf, newsBrief, newestAgeHours, queryTerms } from './news-items.mjs';
 import { wikiEvidence as l1WikiEvidence, factVerdict as l1FactVerdict, buildFactAnswer as l1BuildFactAnswer, claimNumbersCovered as l1NumbersCovered } from './final-l1-fact.mjs';
 import { scenarioEmailAnswer as l1ScenarioEmail, dnsQuestionAnswer as l1DnsQuestion } from './final-l1-email.mjs';
 import { enrichGasAnswer as l1EnrichGas } from './final-l1-gas.mjs';
@@ -3279,70 +3280,124 @@ export async function runFactCheck(params = {}) {
 }
 
 // --- 26. NEWS_SEARCH_GENERAL ---
+// The contract declares answer, result_count, sources and brief, and `sources` is the only field a
+// reader can act on, so it has to carry the publisher URL. Bing News RSS wraps a real article URL in
+// a click shim that names it, Google News RSS only ever links to its own JavaScript redirect, so the
+// two feeds do different jobs here: Bing for links, Google for the freshness note.
+function newsInsufficient(summary, extra = {}) {
+  return {
+    ok: false,
+    found: false,
+    intent: 'NEWS_SEARCH_GENERAL',
+    verdict: 'insufficient_evidence',
+    confidence: 0.3,
+    summary,
+    explanation: summary,
+    reason: summary,
+    answer: summary,
+    result_count: 0,
+    sources: [],
+    brief: summary,
+    as_of: new Date().toISOString(),
+    ...extra
+  };
+}
+
 export async function searchNews(params = {}) {
-  const q = extractQuery(params);
-  if (!q) return fail('NEWS_SEARCH_GENERAL', 'No news query.');
-  try {
-    const topicItems = await googleNewsItemsRetry(topicFromQuery(q) || q);
-    if (topicItems.length) {
-      const summary = newsSummary(topicFromQuery(q) || q, topicItems, 'result');
-      return {
-        ok: true,
-        found: true,
-        intent: 'NEWS_SEARCH_GENERAL',
-        verdict: `${topicItems.length} results: ${topicItems[0].title.slice(0, 80)}`,
-        query: q,
-        headlines: topicItems.slice(0, 10).map(i => i.title),
-        items: topicItems.slice(0, 8),
-        confidence: 0.9,
-        summary,
-        explanation: summary,
-        reason: summary,
-        answer: summary,
-        source: 'Google News RSS',
-        as_of: new Date().toISOString()
-      };
-    }
-  } catch {}
-  try {
-    const res = await fetch(`https://news.google.com/rss/search?q=${encodeURIComponent(q)}&hl=en-US&gl=US&ceid=US:en`, {
-      headers: UA,
-      signal: AbortSignal.timeout(2800)
-    }).catch(() => null);
-    let titles = [];
-    let sourceLabel = 'Google News RSS';
-    if (res?.ok) {
-      const xml = await res.text();
-      titles = [...xml.matchAll(/<title>(?:<!\[CDATA\[)?([^\]<]+)/g)].map(m => m[1].trim()).filter(t => t && t !== 'Search results' && !/Google News/i.test(t));
-    }
-    if (!titles.length) {
-      const hnRes = await fetch(`https://hn.algolia.com/api/v1/search_by_date?query=${encodeURIComponent(q)}&tags=story&hitsPerPage=8`, {
-        headers: UA,
-        signal: AbortSignal.timeout(2500)
-      }).catch(() => null);
-      if (hnRes?.ok) {
-        const hj = await hnRes.json().catch(() => null);
-        titles = (hj?.hits || []).map(h => cleanStr(h.title)).filter(Boolean);
-        sourceLabel = 'Hacker News Algolia';
-      }
-    }
-    if (!titles.length) return fail('NEWS_SEARCH_GENERAL', 'News feeds unreachable.');
-    const summary = `NEWS SEARCH "${q}": ${titles.length} headlines - latest: ${titles[0]}.`;
-    return {
-      ok: true,
-      intent: 'NEWS_SEARCH_GENERAL',
-      query: q,
-      headlines: titles.slice(0, 10),
-      confidence: 0.88,
-      summary,
-      explanation: summary,
-      answer: summary,
-      source: sourceLabel,
-      as_of: new Date().toISOString()
-    };
-  } catch {
-    return fail('NEWS_SEARCH_GENERAL', 'News search failed.');
+  const rawQuery = extractQuery(params);
+  const q = topicFromQuery(rawQuery) || rawQuery;
+  if (!q) {
+    return newsInsufficient('No news query was sent, so nothing was searched. Name a subject, an organisation, a place or an event.', { query: '' });
   }
+  if (!queryTerms(q).length) {
+    return newsInsufficient(`"${q}" names no subject to search for, so no coverage is claimed. Name the thing the news should be about.`, { query: q });
+  }
+
+  const bingUrl = `https://www.bing.com/news/search?q=${encodeURIComponent(q)}&format=rss&qft=sortbydate%3d%221%22`;
+  const googleUrl = `https://news.google.com/rss/search?q=${encodeURIComponent(q)}&hl=en-US&gl=US&ceid=US:en`;
+  const readText = async (url, ms) => {
+    try {
+      const res = await fetch(url, { headers: UA, signal: AbortSignal.timeout(ms) });
+      if (!res?.ok) return '';
+      return await res.text();
+    } catch {
+      return '';
+    }
+  };
+  // Three feeds read together: Bing for the publisher URL, Google News for breadth of coverage, and
+  // Algolia for stories whose link is always the publisher page. One feed thinning out is then a
+  // gap in coverage rather than an answer with no link in it.
+  const readHn = async () => {
+    try {
+      const res = await fetch(`https://hn.algolia.com/api/v1/search_by_date?query=${encodeURIComponent(q)}&tags=story&hitsPerPage=12`, {
+        headers: UA,
+        signal: AbortSignal.timeout(2600)
+      });
+      if (!res?.ok) return [];
+      const hj = await res.json().catch(() => null);
+      return (hj?.hits || [])
+        .filter((h) => h.title && (h.url || h.story_url))
+        .map((h) => ({
+          title: cleanStr(h.title),
+          url: h.url || h.story_url || '',
+          publisher: h.url ? new URL(h.url).hostname.replace(/^www\./i, '') : 'Hacker News',
+          published: Date.parse(h.created_at) || null,
+          snippet: '',
+          source: 'Hacker News Algolia'
+        }));
+    } catch {
+      return [];
+    }
+  };
+  const [bingXml, googleXml, hnItems] = await Promise.all([readText(bingUrl, 3400), readText(googleUrl, 3000), readHn()]);
+  const bingItems = parseBingNews(bingXml);
+  const googleItems = parseGoogleNews(googleXml);
+  const items = [...bingItems, ...googleItems, ...hnItems];
+  const feedLabel = [
+    bingItems.length ? 'Bing News RSS' : '',
+    googleItems.length ? 'Google News RSS' : '',
+    hnItems.length ? 'Hacker News Algolia' : ''
+  ].filter(Boolean).join(', ') || 'Bing News, Google News and Hacker News';
+
+  const ranked = rankNewsItems(items, q, { limit: 8 });
+  if (!ranked.length) {
+    return newsInsufficient(`No dated news item for "${q}" came back from ${feedLabel} when this ran, so no coverage is claimed rather than an empty list presented as a result.`, { query: q });
+  }
+
+  const sources = sourcesOf(ranked);
+  const brief = newsBrief(q, ranked);
+  const age = newestAgeHours(ranked);
+  const top = ranked[0];
+  const when = top.published ? new Date(top.published).toISOString().slice(0, 16).replace('T', ' ') + ' UTC' : 'undated';
+  const summary = `NEWS SEARCH "${q}": ${ranked.length} item(s) from ${feedLabel}. Newest: "${top.title}" (${top.publisher || 'unknown publisher'}, ${when}). ${sources.length} carry a publisher article URL.`;
+
+  return {
+    ok: true,
+    found: true,
+    intent: 'NEWS_SEARCH_GENERAL',
+    verdict: `NEWS: ${top.title.slice(0, 90)}`,
+    query: q,
+    result_count: ranked.length,
+    sources,
+    brief,
+    answer: summary,
+    confidence: age != null && age <= 48 ? 0.9 : 0.8,
+    summary,
+    explanation: summary,
+    reason: summary,
+    headlines: ranked.map((i) => i.title),
+    items: ranked.map((i) => ({
+      title: i.title,
+      url: i.url || null,
+      publisher: i.publisher || null,
+      published: i.published ? new Date(i.published).toISOString() : null,
+      snippet: i.snippet || null,
+      source: i.source
+    })),
+    newest_age_hours: age,
+    source: feedLabel,
+    as_of: new Date().toISOString()
+  };
 }
 
 // --- 27. NEWS_HEADLINES_GENERAL ---
