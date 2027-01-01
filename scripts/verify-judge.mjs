@@ -433,8 +433,21 @@ async function main() {
     console.log(`live ${LIVE}${OFFLINE ? ' (offline: no probes)' : ` concurrency ${CONCURRENCY} timeout ${TIMEOUT_MS}ms`}\n`);
   }
 
+  // An id the catalogue does not define cannot be graded, and the fix is usually a rename rather
+  // than a route change: the catalogue almost always holds the same intent with a different suffix.
+  // Naming the spelling it does hold turns a dead end into a one-line edit.
+  const closestCanonical = (id) => {
+    const ids = Object.keys(specs.intents);
+    if (ids.includes(`${id}_GENERAL`)) return `${id}_GENERAL`;
+    if (id.endsWith('_GENERAL') && ids.includes(id.slice(0, -'_GENERAL'.length))) return id.slice(0, -'_GENERAL'.length);
+    return null;
+  };
   for (const c of unknownIntent) {
-    fail(c.intent, `not a canonical intent id in the catalogue (${c.path}); it can never be graded`);
+    const suggestion = closestCanonical(c.intent);
+    fail(
+      c.intent,
+      `not a canonical intent id in the catalogue (${c.path}); it can never be graded${suggestion ? `. The catalogue holds ${suggestion}; a rename is worth checking only if the route answers that spec's fields, which it otherwise cannot` : ''}`
+    );
   }
 
   let results = [];

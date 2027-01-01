@@ -172,9 +172,21 @@ function scoreWash(item, out) {
   return out.verdict !== 'inconclusive';
 }
 
+// The DEX pool feed occasionally answers with a handful of pools instead of a page, and the route
+// then declines to decide. Re-read before scoring so a thin read is not scored as a wrong answer; a
+// route that still cannot decide stays a fail.
+async function detectWashWithRetry(prompt) {
+  let out = await detectWashTrading({ question: prompt });
+  for (let i = 0; i < 2 && out.verdict === 'inconclusive' && (out.evidence_layers || []).includes('live_dex_pools'); i++) {
+    await new Promise((resolve) => setTimeout(resolve, 5000));
+    out = await detectWashTrading({ question: prompt });
+  }
+  return out;
+}
+
 console.log('\n=== WASH ===');
 for (const item of WASH) {
-  const out = await detectWashTrading({ question: item.prompt });
+  const out = await detectWashWithRetry(item.prompt);
   const pass = scoreWash(item, out);
   console.log(pass ? 'PASS' : 'FAIL', item.prompt.slice(0, 60), '→', out.verdict, out.risk_score, (out.evidence_layers || []).join(','));
   if (!pass) fails++;

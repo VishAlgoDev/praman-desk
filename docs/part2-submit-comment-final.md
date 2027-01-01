@@ -1,0 +1,147 @@
+# Final /submit comment for telegraphprotocol/bounties #266
+
+Drafted by an AI agent (OpenHands) for the operator to review and post. Nothing here has been posted.
+Every number in this file also appears in `docs/part2-submission-facts.md`, where each one is labelled
+repo-verifiable, live, or operator-held.
+
+Rules this comment follows:
+
+* ASCII only, no em dashes, no emoji.
+* No number that is not in the facts file.
+* All three wallets are disclosed together, as one team, in the same section.
+* Operator-held figures are named as operator-held, so a judge knows what can be re-read from a URL
+  and what cannot.
+* No score, no rank and no rejection-free claim.
+
+Post at https://github.com/telegraphprotocol/bounties/issues/266 as one comment.
+
+---
+
+```
+/submit
+
+Praman Desk, Part 2 final state. One team, three wallets, all three disclosed below. Every number here
+is either live at a URL or reproducible with one command in the repo.
+
+Live: https://praman-desk-live.vercel.app
+  commit c9027b487c2cda5afa84841e7f12b82d61c20e1a, deployment dpl_DfLi9ifdDWZ5WFaDBTRiEip8JqLW
+Repo: https://github.com/VishAlgoDev/praman-desk
+Runbook: https://github.com/VishAlgoDev/praman-desk/blob/main/JUDGE.md
+Facts and sources: https://github.com/VishAlgoDev/praman-desk/blob/main/docs/part2-submission-facts.md
+Evaluator Space: https://karadakash1-praman-sanctions-evaluator.hf.space/health
+Adapters release: https://github.com/VishAlgoDev/praman-desk/releases/tag/part2-prose-v1
+X post: https://x.com/vishal_karad/status/2138854859176837500
+
+1. Wallets, one team
+All three addresses belong to one operator (VishAlgoDev) and are listed together so the registry, the
+ledger and the escrow receipts reconcile.
+
+0x98021b20Efdb7ae2C57366010a6E0fDE207b4466
+  Primary. CLI, EvalPool uploads, evaluator adapters, miner #6314, and the address on the live ledger.
+0x42e20141Fdd3218f94E708cE81BCbe24392EE5F1
+  Anjoman embedded wallet. 77 isolated miners indexed: 70 active and submitted, 7 pending or
+  re-submitted. It registered the 9 wave-5 isolated miners, bonded and registered the 28 wave-4
+  isolated miners, made 3 schema updates (#6782, #6797, #6873), and re-submitted #6831, #7909 and
+  #7928.
+0x497FF1bE8cc0C95A7a14165A4999768C47fc0109
+  Secondary EvalPool identity: 22 eligible rows, and the seller counterparty in the escrow receipts.
+
+2. Miners
+71 active miners submitted in total: 70 isolated miners plus #6314.
+#6314 praman-compliance-miner is active on Devnode with 94 supported intents and is submitted:
+https://devnode.telegraphprotocol.com/api/miners/6314
+It is not warning free. The miner page reports 4 warnings of the form "route has no field for required
+param": GAME_RESULT_GENERAL, PRODUCT_AUTHENTICITY_GENERAL, MEDIA_AUTHENTICITY_CHECK_GENERAL and
+FARE_RULE_VERIFY_GENERAL. Two of those were real route defects and are fixed at the route level:
+game-result now reads ?game= instead of answering "No fixture supplied", and product-authenticity
+answers the product, verdict, authentic and evidence fields the intent names. The warnings clear only
+when miner.yaml declares those params, which is a separate change and is disclosed rather than hidden.
+
+#3508, #3509 and #3510 are the three WASM prose-v2 evaluator adapters. All three are submitted and all
+three are warm on the Space, which reports 10 of 10 intents warm, 7 in the v10 set and 3 in the
+prose-v2 set.
+
+Two rejected isolated miners were re-submitted after the c9027b4 deploy:
+  #6831 praman-news-search, 0 gas, tx
+    0x81754e4dc6bfd22117d9d64c96c8264693a4dbd8963a4794356acd55bbd26472,
+    manifest SHA-256 0x4f15daae6d3aba39e9df81594f31570834202e7f3c5c900568c79bb2a5359870
+  #7909 praman-code-patch, sponsored transaction, still in flight at the time of writing,
+    manifest SHA-256 0x4ec4a1b806f78299d0cc2f709548f6ae0e1e2ce40bff61622e6c35220dd307bd
+
+3. EvalPool
+On disk in the repo: 16,871 verified rows across six batches, no duplicate prompts, truth equal to the
+chosen side and full provenance (source_kind, source_url, observed_at, response_sha256) on every row.
+Live on 0x9802...4466: 16,800 rows. The dashboard's four states add back to that number: 475 eligible,
+2 superseded, 16,162 in quarantine, 161 rejected. Live on 0x497F...0109: 22 rows, all eligible.
+Submitted: 497 eligible rows, 475 on 0x9802...4466 and 22 on 0x497F...0109.
+The two largest rejection classes were 78 ACADEMIC_SEARCH_GENERAL off_intent rows and 26
+CURRENCY_EXCHANGE_CONVERT near_duplicate rows. Those 26 came from sending one prompt sentence with a
+different date on it. The cause is measured and the fix is in the repo: 12 conversion phrasings with
+varying amounts drop the share of near-identical pairs from 16.4 percent to 1.42 percent.
+
+4. The graded intents
+CODE_PATCH_VERIFY_GENERAL
+  /api/miner/code-patch?question=Check%20PR%20%2360%20in%20VishAlgoDev/praman-desk
+  returns conclusion success, passed true, commit f0c60fa28469343cddd56555db05690f4280ee26 and the
+  live pipeline URL .../actions/runs/53097343740/job/164422212475. The route reads GitHub and GitLab
+  records by reference: Actions runs, jobs, pull requests, commits, branches, tags, merge requests and
+  pipelines, including a pull request or branch named before the repository. Check runs are read page
+  by page and a truncated list is reported pending, never passed. A 404 answers neutral with passed
+  false, and 401, 403 and 429 answer neutral and name the status.
+NEWS_SEARCH_GENERAL
+  /api/miner/news-search?question=ethereum%20mainnet%20upgrade
+  returns answer, result_count 8, sources 4 and brief. Every source in sources is the publisher's own
+  article URL with a publisher and a date, not an aggregator redirect. Bing, Google News and Hacker
+  News feeds are read together and deduplicated, so one feed thinning out is a coverage gap rather
+  than an answer with no link in it. A query that names no subject returns insufficient_evidence with
+  result_count 0 rather than an empty list presented as a result.
+GAME_RESULT_GENERAL and SPORTS_SCORE_GENERAL
+  /api/miner/sports-score?question=latest%20NBA%20score reads that league's own ESPN scoreboard and
+  returns Phoenix Suns 121, New York Knicks 102, 2027-01-01. A league query with no team in it is now
+  answered from the scoreboard; a league with nothing in the window says so instead of naming a game.
+  /api/miner/sports-score?game=Arsenal%20vs%20Chelsea%202025-03-16 returns Arsenal 1 - 0 Chelsea.
+
+5. Judge run, live
+node scripts/verify-judge.mjs --live https://praman-desk-live.vercel.app
+  112 claimed intents, 103 probed against a canonical spec, 93 answered
+  93 carry the declared field names, 93 carry every scored field
+  0 THIN, 0 PARTIAL, 0 PENDING
+  9 FAIL, all one cause: nine routes claim intent ids the catalogue does not define, so no caller can
+    grade them (WAREHOUSE_INVENTORY, SKU_IN_STOCK, MINING_INTELLIGENCE_GENERAL,
+    MULTI_MINER_DISCREPANCY_ARBITRATION, AUSTRALIAN_SOCI_CONTEXT, CASCADE_IMPACT_MODEL,
+    CYBER_INCIDENT_BRIEF, FORECAST_CALIBRATION, INFRA_DEPENDENCY_GRAPH)
+  10 UNDECLARED, all catalogue entries that publish no request or response field
+
+6. Buyer side of the market
+/api/ledger reports 32 paid calls and $0.30 spent from 0x9802...4466, each with the miner id and the
+settlement. One call on 2027-01-01 went through the official client
+@telegraphprotocol/telegraph-protocol-mcp@2.4.5 to another operator's miner, 6597
+(bc-s2p2-fx-frankfurter), for FX_NOW_EUR at rate 0.94473, cost_usd 0.01, receipt
+0x531e8222a56bd6f6e648ba42feea7a82a47a7d4dd0d509a162e4e280c3cdeebe and signal
+0x0100d29a9a766c6de4ba44be3888c544444b51ea51fc3731936a1c1b80ca53fc (operator-held).
+
+7. Verify this in 60 seconds
+  a. curl -s "https://praman-desk-live.vercel.app/api/miner/code-patch?question=Check%20PR%20%2360%20in%20VishAlgoDev/praman-desk"
+     expectation: conclusion success, passed true, a commit sha and a pipeline URL
+  b. curl -s "https://praman-desk-live.vercel.app/api/miner/news-search?question=ethereum%20mainnet%20upgrade"
+     expectation: result_count 8, sources with publisher article URLs, brief present
+  c. curl -s "https://praman-desk-live.vercel.app/api/miner/sports-score?question=latest%20NBA%20score"
+     expectation: verdict final, two teams, two scores, a date
+  d. curl -s https://karadakash1-praman-sanctions-evaluator.hf.space/health
+     expectation: ok true, stage ready, 10 of 10 intents warm
+  e. curl -s https://devnode.telegraphprotocol.com/api/miners/6314
+     expectation: active, 94 supported intents, 4 warnings
+  f. git clone https://github.com/VishAlgoDev/praman-desk && cd praman-desk && npm install && npm test
+     expectation: exit 0, including 105/105 test manifest checks, 2685/2685 manifest checks,
+     16871/16871 rows sound, 45/45 code patch contract, 21 graded intent shape checks,
+     10/10 contract param routes, 6/6 FX diversity, 6/6 doc claim checks
+
+8. What is not claimed
+No score, no rank, no rejection-free record. The 161 rejections and the 16,162 quarantined rows are
+named above. #6831 and #7909 were re-submitted after c9027b4 and have not been scored again yet. The
+live pool counts, the miner counts, the upload receipts, the deployment id and the paid MCP receipt are
+operator-held snapshots, not values a judge can re-derive from the repo. The four miner warnings stay
+open until miner.yaml declares the four contract params.
+
+Wallets again, so nothing is buried: 0x9802...4466, 0x42e2...e5f1, 0x497F...0109. One team.
+```
