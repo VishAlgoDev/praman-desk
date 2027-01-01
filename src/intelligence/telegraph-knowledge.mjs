@@ -96,7 +96,7 @@ const TOPICS = [
   {
     id: 'hackathon',
     re: /\bhackathon\b|\bseason\s*(?:ii|2)\b|\bmissions?\b|\bbount(?:y|ies)\b|\btracks?\b|\bh2\b/i,
-    answer: 'The Telegraph Hackathon Season II runs on the Sepolia testnet with three tracks: Apps & Agents (products that consume Telegraph), Providers/Miners (supply ranked per Intent) and Evaluators (measurement standards and truth sources). Work is organised around partner missions and Intent bounties in the public telegraphprotocol/bounties repository, and submissions go through Anjoman. The submission freeze is 2026-12-03 23:59:59 UTC.',
+    answer: 'The Telegraph Hackathon Season II runs on the Sepolia testnet. Part 2 is the open round, and the submission freeze is 2027-01-01 23:59 UTC. Part 2 has four tracks and a $3,000 prize pool: Miners (6 prizes of $250), Evaluator Adapters (3 prizes of $250), EvalPool Material (3 prizes of $200) and Smart Contract Security (1 prize of $150). Work is organised around partner missions and Intent bounties in the public telegraphprotocol/bounties repository, and submissions go through Anjoman.',
     sources: [SRC.bounties, SRC.anjoman]
   },
   {

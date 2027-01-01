@@ -13,7 +13,7 @@
  * Usage:
  *   node scripts/build-evalpool-nvd.mjs [--limit 300] [--pages 3] [--out eval-data/verified/cve_lookup_cvss.jsonl]
  */
-import { preferenceRow, sha256, iso, promptsOnDisk, dedupe, writeRows, verifiedFiles, arg } from './lib/evalpool-row.mjs';
+import { preferenceRow, sha256, iso, promptsOnDisk, dedupe, writeRows, allVerifiedFiles, arg } from './lib/evalpool-row.mjs';
 
 const API = 'https://services.nvd.nist.gov/rest/json/cves/2.0';
 const PAGE_SIZE = 400;
@@ -23,13 +23,29 @@ const out = arg('--out', 'eval-data/verified/cve_lookup_cvss.jsonl');
 const windowDays = Number(arg('--window-days', '120'));
 const windowOffsetDays = Number(arg('--window-offset-days', '0'));
 
-const end = new Date(Date.now() - windowOffsetDays * 86400000);
-const start = new Date(end.getTime() - windowDays * 86400000);
-const params = new URLSearchParams({
-  pubStartDate: start.toISOString().replace(/\.\d{3}Z$/, '.000'),
-  pubEndDate: end.toISOString().replace(/\.\d{3}Z$/, '.000'),
-  resultsPerPage: String(PAGE_SIZE)
-});
+// The NVD refuses a publication range longer than 120 days with HTTP 404, so a deeper window is
+// asked for as several ranges: --windows 250:120,370:30 covers days 250 to 400 back.
+const windowSpecs = (() => {
+  const spec = arg('--windows', '');
+  if (spec) {
+    const parsed = spec.split(',').map((part) => {
+      const [offset, days] = part.split(':').map(Number);
+      return { offset, days };
+    }).filter((w) => Number.isFinite(w.offset) && Number.isFinite(w.days) && w.days > 0 && w.days <= 120);
+    if (parsed.length) return parsed;
+  }
+  return [{ offset: windowOffsetDays, days: windowDays }];
+})();
+
+function windowParams({ offset, days }) {
+  const end = new Date(Date.now() - offset * 86400000);
+  const start = new Date(end.getTime() - days * 86400000);
+  return new URLSearchParams({
+    pubStartDate: start.toISOString().replace(/\.\d{3}Z$/, '.000'),
+    pubEndDate: end.toISOString().replace(/\.\d{3}Z$/, '.000'),
+    resultsPerPage: String(PAGE_SIZE)
+  });
+}
 
 // Prefer v3.1, which is what the intent name refers to, then the newer 4.0, then 3.0, then 2.0.
 const FAMILIES = [
@@ -59,8 +75,12 @@ let requests = 0;
 let rateLimited = null;
 let totalResults = null;
 
-for (let page = 0; page < maxPages && rows.length < limit; page += 1) {
-  if (page > 0) await new Promise((r) => setTimeout(r, 6500));
+let firstRequest = true;
+for (const win of windowSpecs) {
+  const params = windowParams(win);
+  for (let page = 0; page < maxPages && rows.length < limit; page += 1) {
+  if (!firstRequest) await new Promise((r) => setTimeout(r, 6500));
+  firstRequest = false;
   const url = `${API}?${params}&startIndex=${page * PAGE_SIZE}`;
   let body;
   try {
@@ -111,19 +131,21 @@ for (let page = 0; page < maxPages && rows.length < limit; page += 1) {
       }
     }));
   }
+  }
+  if (rows.length >= limit) break;
 }
 
-const seen = promptsOnDisk([...verifiedFiles(), out]);
+const seen = promptsOnDisk(allVerifiedFiles().filter((f) => f !== out));
 const { kept, dropped } = dedupe(rows, seen);
 writeRows(out, kept);
 
 console.log(`wrote ${kept.length} rows to ${out}`);
-console.log(`requests: ${requests} | NVD totalResults in window: ${totalResults ?? 'unknown'}`);
+console.log(`requests: ${requests} | windows: ${windowSpecs.map((w) => `${w.offset}:${w.days}`).join(',')} | NVD totalResults in window: ${totalResults ?? 'unknown'}`);
 if (dropped.length) console.log(`dropped ${dropped.length} rows whose prompt already existed (${dropped[0].duplicateOf})`);
 if (skipped.length) {
   console.log(`skipped ${skipped.length} CVEs without a usable metric, e.g. ${skipped.slice(0, 3).join('; ')}`);
 }
-if (rateLimited) console.log(`RATE LIMITED: ${rateLimited} — rerun later or set an NVD API key`);
+if (rateLimited) console.log(`RATE LIMITED: ${rateLimited}; rerun later or set an NVD API key`);
 if (!kept.length) {
   console.error('no row was built: nothing here can be submitted as attested');
   process.exitCode = 1;

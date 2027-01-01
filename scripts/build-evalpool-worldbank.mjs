@@ -16,7 +16,7 @@
  * Usage:
  *   node scripts/build-evalpool-worldbank.mjs [--via dbnomics|api] [--limit 300]
  */
-import { preferenceRow, sha256, iso, promptsOnDisk, dedupe, writeRows, verifiedFiles, arg } from './lib/evalpool-row.mjs';
+import { preferenceRow, sha256, iso, promptsOnDisk, dedupe, writeRows, allVerifiedFiles, arg } from './lib/evalpool-row.mjs';
 
 const WB = 'https://api.worldbank.org/v2';
 const DBN = 'https://api.db.nomics.world/v22';
@@ -34,13 +34,24 @@ const ISO2 = {
   USA: 'US', GBR: 'GB', DEU: 'DE', FRA: 'FR', JPN: 'JP', CHN: 'CN', IND: 'IN', BRA: 'BR', CAN: 'CA', AUS: 'AU', ZAF: 'ZA', MEX: 'MX',
   KOR: 'KR', ITA: 'IT', ESP: 'ES', NLD: 'NL', SWE: 'SE', POL: 'PL', TUR: 'TR', IDN: 'ID', SAU: 'SA', ARG: 'AR', NGA: 'NG', EGY: 'EG'
 };
-const INDICATORS = [
-  { id: 'NY.GDP.MKTP.CD', label: 'GDP (current US$)' },
-  { id: 'FP.CPI.TOTL.ZG', label: 'inflation, consumer prices (annual %)' },
-  { id: 'SP.POP.TOTL', label: 'population, total' },
-  { id: 'SL.UEM.TOTL.ZS', label: 'unemployment, total (% of labour force, modelled ILO estimate)' },
-  { id: 'SP.DYN.LE00.IN', label: 'life expectancy at birth, total (years)' }
-];
+const INDICATOR_SETS = {
+  primary: [
+    { id: 'NY.GDP.MKTP.CD', label: 'GDP (current US$)' },
+    { id: 'FP.CPI.TOTL.ZG', label: 'inflation, consumer prices (annual %)' },
+    { id: 'SP.POP.TOTL', label: 'population, total' },
+    { id: 'SL.UEM.TOTL.ZS', label: 'unemployment, total (% of labour force, modelled ILO estimate)' },
+    { id: 'SP.DYN.LE00.IN', label: 'life expectancy at birth, total (years)' }
+  ],
+  // A second set, so a later batch asks about series the earlier batches never named.
+  extra: [
+    { id: 'NY.GDP.PCAP.CD', label: 'GDP per capita (current US$)' },
+    { id: 'NE.EXP.GNFS.ZS', label: 'exports of goods and services (% of GDP)' },
+    { id: 'SP.DYN.CBRT.IN', label: 'birth rate, crude (per 1,000 people)' },
+    { id: 'AG.LND.FRST.ZS', label: 'forest area (% of land area)' },
+    { id: 'EG.ELC.ACCS.ZS', label: 'access to electricity (% of population)' }
+  ]
+};
+const INDICATORS = INDICATOR_SETS[arg('--indicator-set', 'primary')] || INDICATOR_SETS.primary;
 const [FROM_YEAR, TO_YEAR] = YEARS.split(':').map(Number);
 
 const rows = [];
@@ -182,7 +193,7 @@ try {
   process.exitCode = 1;
 }
 
-const seen = promptsOnDisk(verifiedFiles().filter((f) => f !== out));
+const seen = promptsOnDisk(allVerifiedFiles().filter((f) => f !== out));
 const { kept, dropped } = dedupe(rows, seen);
 writeRows(out, kept);
 
