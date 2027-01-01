@@ -3,7 +3,7 @@ kind: miner
 slug: praman-regression-verify
 protocol: generic
 name: "Praman Regression Verify"
-description: "States whether a change description reports a regression: a suite line with zero failures answers no regression found, a line with failures answers a regression found, and a description with no test evidence answers unverified instead of a pass."
+description: "States whether a change introduced a regression, from whatever the change produced: a suite line or CI log, before and after metrics, a JSON baseline and current pair, a stack trace, or prose. Evidence with no failure signal answers no regression measured, and a description with no evidence answers unverified instead of a pass."
 base_url: https://praman-desk-live.vercel.app
 
 auth:
@@ -15,14 +15,14 @@ endpoints:
     method: GET
     intents:
       - REGRESSION_VERIFY_GENERAL
-    description: "Returns regression_found, verdict, summary and tests_executed for one change description. The flag is decided from the reported pass and fail counts, and a description with no counts is not called a pass."
+    description: "Returns regression_found, verdict, summary and failing_tests for one change report. A failing test, an error, a breaking change or a metric that moved in the worse direction answers a regression; a clean run, an improvement or a move inside the 10 percent band does not."
     params:
       query:
         required:
           - name: change
             type: string
             intents: [REGRESSION_VERIFY_GENERAL]
-            description: "The change description, including any reported test counts, for example 12 passed, 0 failed."
+            description: "The change report: test counts, a CI log, before and after metrics, a JSON baseline and current pair, or a prose claim."
 
 input_schema:
   type: object
@@ -30,23 +30,32 @@ input_schema:
   properties:
     change:
       type: string
-      description: "The change description, including any reported test counts."
+      description: "The change report, including whatever evidence the change produced."
 
 output_schema:
   type: object
   properties:
     regression_found:
       type: bool
-      description: "True when the description reports a failing test or a breaking change, false when it reports a clean run or carries no such evidence."
+      description: "True when the evidence carries a failure signal or a metric that moved worse, false when it carries a clean run, an improvement or no such evidence."
     verdict:
       type: string
-      description: "Short label, for example NO_REGRESSION_PASS, REGRESSION_DETECTED or UNVERIFIED_NO_TEST_EVIDENCE."
+      description: "One of REGRESSION_DETECTED, NO_REGRESSION_PASS, NO_REGRESSION_MEASURED, INCONCLUSIVE_METRIC_DIRECTION or UNVERIFIED_NO_TEST_EVIDENCE."
+    failing_tests:
+      type: array
+      description: "Tests the output names as failing, an empty list for a clean run, and null when failures are counted but not named."
     summary:
       type: string
-      description: "One or two sentences stating the counts read and the conclusion drawn from them."
+      description: "The evidence read, the counts or deltas found, and the conclusion drawn from them."
     tests_executed:
       type: bool
-      description: "True when the description reports test counts, false when it reports none."
+      description: "True only when the report carries a test run, which a metric pair or a stack trace is not."
+    evidence_kind:
+      type: string
+      description: "One of test-run, json-metrics, metric-delta, stack-trace, prose-claim or none."
+    metric_deltas:
+      type: array
+      description: "Each metric read, with baseline, current, change_pct, direction and outcome."
 
 intent_mapping:
   REGRESSION_VERIFY_GENERAL:
@@ -54,16 +63,22 @@ intent_mapping:
     input:
       change:
         from: change
-        how: "The change description, including any reported test counts."
+        how: "The change report, including whatever evidence the change produced."
     output:
       regression_found:
         path: "regression_found"
       verdict:
         path: "verdict"
+      failing_tests:
+        path: "failing_tests"
       summary:
         path: "summary"
       tests_executed:
         path: "tests_executed"
+      evidence_kind:
+        path: "evidence_kind"
+      metric_deltas:
+        path: "metric_deltas"
 
 semantics:
   signal_mapping:

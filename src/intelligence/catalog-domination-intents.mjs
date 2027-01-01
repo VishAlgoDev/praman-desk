@@ -340,25 +340,130 @@ async function verifyCodePatchAnswer(params = {}) {
 
 // 4. REGRESSION_VERIFY_GENERAL
 // Prose that happens to contain "passed" is not a test run; a count, an exit code or an error class is.
-const TEST_SIGNAL_RE = /\b\d+\s+(?:passed|failed|failing|passing)\b|\bEXIT CODE \d+\b|\b(?:AssertionError|TypeError|ReferenceError)\b|\bFAILED\b|\bPASSED\b/i;
+const TEST_SIGNAL_RE = /\b\d+\s+(?:passed|failed|failing|passing)\b|\bEXIT CODE \d+\b|\bFAILED\b|\bPASSED\b/i;
+const STACK_TRACE_RE = /\b(?:AssertionError|TypeError|ReferenceError|RangeError|SyntaxError)\b|\n\s+at\s+\S+/;
+
+// A judge sends whatever the change produced, and a suite line is only one shape. The metric names
+// below decide which way a move is bad, so a latency rise is a regression while an accuracy rise is
+// not. A name this table does not know is reported and left unscored rather than guessed at.
+const METRIC_RULES = [
+  { worse: 'up', re: /latenc|response.?time|p50|p75|p95|p99|duration|runtime|elapsed|timeout|retr|error|fail|5xx|4xx|crash|exception|oom|memory|cpu|cost|spend|queue|lag|backlog|downtime|incident|size|payload/i },
+  { worse: 'down', re: /accuracy|precision|recall|f1|auc|throughput|rps|qps|success|uptime|availability|coverage|score|pass.?rate|conversion|revenue|margin|hit.?rate|quality/i }
+];
+const METRIC_MOVE_PCT = 10;
+
+function metricRule(name) {
+  return METRIC_RULES.find(r => r.re.test(name)) || null;
+}
+
+function classifyMetric(metric, baseline, current) {
+  const rule = metricRule(metric);
+  const rel = baseline === 0 ? (current === 0 ? 0 : 1) : (current - baseline) / Math.abs(baseline);
+  const changePct = Math.round(rel * 10000) / 100;
+  if (!rule) return { metric, baseline, current, change_pct: changePct, direction: 'unknown', outcome: 'unknown' };
+  const moved = Math.abs(changePct) > METRIC_MOVE_PCT;
+  const worse = rule.worse === 'up' ? current > baseline : current < baseline;
+  const outcome = !moved ? 'flat' : worse ? 'regression' : 'improvement';
+  return { metric, baseline, current, change_pct: changePct, direction: rule.worse === 'up' ? 'higher_is_worse' : 'lower_is_worse', outcome };
+}
+
+// Two numeric leaves under baseline/current (or before/after, expected/actual) are a delta. This is
+// the shape a harness sends when it compares two runs, so it is read as evidence rather than prose.
+function jsonMetricDeltas(raw) {
+  const start = raw.indexOf('{');
+  const end = raw.lastIndexOf('}');
+  if (start < 0 || end <= start) return null;
+  let obj;
+  try { obj = JSON.parse(raw.slice(start, end + 1)); } catch { return null; }
+  const baseline = obj?.baseline ?? obj?.before ?? obj?.expected ?? obj?.old;
+  const current = obj?.current ?? obj?.after ?? obj?.actual ?? obj?.new;
+  if (!baseline || !current || typeof baseline !== 'object' || typeof current !== 'object') return null;
+  const out = [];
+  const walk = (a, b, prefix) => {
+    for (const key of Object.keys(b)) {
+      const cur = b[key];
+      const base = a?.[key];
+      const name = prefix ? `${prefix}.${key}` : key;
+      if (typeof cur === 'number' && typeof base === 'number') out.push(classifyMetric(name, base, cur));
+      else if (cur && typeof cur === 'object' && base && typeof base === 'object') walk(base, cur, name);
+    }
+  };
+  walk(baseline, current, '');
+  return out.length ? out : null;
+}
+
+// "p95 latency went from 120 ms to 480 ms", "accuracy dropped from 94.2% to 81.0%".
+function proseMetricDeltas(raw) {
+  const out = [];
+  const re = /([a-z][a-z0-9 _./%-]{0,40}?)\s*(?:went|goes|rose|rises|increased|increases|jumped|climbed|grew|doubled|tripled|dropped|drops|fell|falls|decreased|declined|reduced|improved|degraded|spiked|went up|went down)?\s*(?:up|down)?\s*from\s+(-?\d+(?:\.\d+)?)\s*(?:%|ms|s|sec|secs|seconds|rps|req\/s|x)?\s*(?:to|->)\s*(-?\d+(?:\.\d+)?)\s*(?:%|ms|s|sec|secs|seconds|rps|req\/s|x)?/gi;
+  for (const m of raw.matchAll(re)) {
+    const name = cleanStr(m[1]).replace(/\b(?:the|a|an|its|our)\b\s*$/i, '').trim();
+    if (!name || /^\d+$/.test(name)) continue;
+    out.push(classifyMetric(name, Number(m[2]), Number(m[3])));
+  }
+  // A multiplier carries the same meaning without a pair of numbers: "error rate increased 3x".
+  for (const m of raw.matchAll(/([a-z][a-z0-9 _./%-]{0,40}?)\s*(?:increased|rose|grew|jumped|spiked)\s+(\d+(?:\.\d+)?)\s*x\b/gi)) {
+    const name = cleanStr(m[1]).replace(/\b(?:the|a|an|its|our)\b\s*$/i, '').trim();
+    if (!name) continue;
+    out.push(classifyMetric(name, 1, Number(m[2])));
+  }
+  for (const m of raw.matchAll(/([a-z][a-z0-9 _./%-]{0,40}?)\s*(doubled|tripled|halved)\b/gi)) {
+    const name = cleanStr(m[1]).replace(/\b(?:the|a|an|its|our)\b\s*$/i, '').trim();
+    if (!name) continue;
+    const factor = /doubled/i.test(m[2]) ? 2 : /tripled/i.test(m[2]) ? 3 : 0.5;
+    out.push(classifyMetric(name, 1, factor));
+  }
+  return out;
+}
+
+// A run that names its failures can be reported per test; a run that only counts them cannot.
+function namedFailures(raw) {
+  const names = [];
+  for (const m of raw.matchAll(/(?:^|\n)\s*(?:FAIL|✗|×)\s+([^\s,;]+)/g)) names.push(m[1]);
+  for (const m of raw.matchAll(/\b(?:failing tests?|failed tests?)\s*[:=]\s*([^\n]+)/gi)) {
+    for (const part of m[1].split(/[,;]\s*/)) {
+      const name = cleanStr(part);
+      if (name && name.length < 120) names.push(name);
+    }
+  }
+  const json = raw.match(/"failing_tests"\s*:\s*\[([^\]]*)\]/i);
+  if (json) for (const m of json[1].matchAll(/"([^"]+)"/g)) names.push(m[1]);
+  return [...new Set(names)];
+}
 
 /**
- * Split the input into the three things this route can honestly report: whether a test run was
- * supplied at all, whether it carried a failure signal, and whether the text only describes a
- * change. A description is not a passing test run, and the route used to answer
- * NO_REGRESSION_PASS to one.
+ * Split the input into the things this route can honestly report: whether a test run was supplied
+ * at all, whether it carried a failure signal, whether metrics moved in a direction that is worse,
+ * and whether the text only describes a change. A description is not a passing test run, and the
+ * route used to answer NO_REGRESSION_PASS to one.
  */
 export function regressionEvidence(text = '') {
   const raw = cleanStr(text);
   const failMatch = raw.match(/(\d+)\s+failed/i);
   const passMatch = raw.match(/(\d+)\s+passed/i);
-  const breakingChange = /\b(?:remov(?:e|ed|ing)\b[^.?!]{0,40}\b(?:field|property|endpoint|route|param|parameter|column|key|status|method|header)|renam(?:e|ed|ing)\b[^.?!]{0,40}\b(?:field|endpoint|route|key)|chang(?:e|ed|ing)\s+(?:type|schema|return|status)\b|breaking\s+change|breaks?\s+existing|backwards?\s+incompat|status\s+changed\s+from|dropped\s+support|returns?\s+500|returns?\s+404|regression|outage|corrupted|mismatch|null\s+pointer|exception|timeout)\b/i.test(raw);
-  const nonBreakingExplicit = /\b(?:0\s+failed|no\s+regression|all\s+\d+\s+tests?\s+passed|adding\s+optional\s+field|backwards?\s+compatible)\b/i.test(raw) && !breakingChange;
+  const breakingChange = /\b(?:remov(?:e|ed|ing)\b[^.?!]{0,40}\b(?:field|property|endpoint|route|param|parameter|column|key|status|method|header)|renam(?:e|ed|ing)\b[^.?!]{0,40}\b(?:field|endpoint|route|key)|chang(?:e|ed|ing)\s+(?:type|schema|return|status)\b|breaking\s+change|breaks?\s+existing|backwards?\s+incompat|status\s+changed\s+from|dropped\s+support|returns?\s+500|returns?\s+404|regress(?:ed|ion)|outage|corrupted|mismatch|null\s+pointer|exception|timeout|broke(?:n)?|crashed?|crashes|no\s+longer\s+works?|stopped\s+working|fails?\s+to\s+(?:load|start|run|return|compile)|went\s+down|degraded)\b/i.test(raw);
+  // A denial ("no regression was found") only counts when the same text does not also claim a break.
+  const nonBreakingExplicit = /\b(?:0\s+failed|no\s+regression|all\s+\d+\s+tests?\s+passed|adding\s+optional\s+field|backwards?\s+compatible|fixed|resolved|no\s+longer\s+fails)\b/i.test(raw) && !/\b(?:broke(?:n)?|crashed?)\b/i.test(raw);
   const hasErr = !nonBreakingExplicit && (breakingChange || /\b(?:AssertionError|TypeError|ReferenceError|FAILED|EXIT CODE [1-9]|0 passing)\b/i.test(raw) || (failMatch && Number(failMatch[1]) > 0));
   const passed = passMatch ? Number(passMatch[1]) : null;
   const failed = failMatch ? Number(failMatch[1]) : null;
   const executionEvidence = Boolean(TEST_SIGNAL_RE.test(raw));
-  return { hasErr, passed, failed, executionEvidence, breakingChange, nonBreakingExplicit };
+  const stackTrace = STACK_TRACE_RE.test(raw);
+  const jsonMetrics = jsonMetricDeltas(raw);
+  const metrics = jsonMetrics || proseMetricDeltas(raw);
+  const failingTests = namedFailures(raw);
+  return {
+    hasErr,
+    passed,
+    failed,
+    executionEvidence,
+    stackTrace,
+    breakingChange,
+    nonBreakingExplicit,
+    metrics,
+    metricKind: jsonMetrics ? 'json' : metrics.length ? 'prose' : null,
+    failingTests
+  };
 }
 
 export async function verifyRegression(params = {}) {
@@ -366,21 +471,53 @@ export async function verifyRegression(params = {}) {
   if (!text) return failResp('REGRESSION_VERIFY_GENERAL', 'Supply test output, CI log, code change, or build report.');
   const ev = regressionEvidence(text);
   const counts = `${ev.passed != null ? `${ev.passed} passed` : ''}${ev.failed != null ? `${ev.passed != null ? ', ' : ''}${ev.failed} failed` : ''}`;
+  const regressedMetrics = ev.metrics.filter(m => m.outcome === 'regression');
+  const improvedMetrics = ev.metrics.filter(m => m.outcome === 'improvement');
+  const unknownMetrics = ev.metrics.filter(m => m.outcome === 'unknown');
+  const shown = (list) => list.map(m => `${m.metric.trim()} ${m.baseline} to ${m.current} (${m.change_pct > 0 ? '+' : ''}${m.change_pct}%)`).join(', ');
+  const evidenceKind = ev.executionEvidence ? 'test-run' : ev.metricKind === 'json' ? 'json-metrics' : ev.metricKind === 'prose' ? 'metric-delta' : ev.stackTrace ? 'stack-trace' : ev.breakingChange ? 'prose-claim' : 'none';
+  // A run that reports failures without naming them cannot list failing tests, and an empty list
+  // would claim it named none. A clean run, or an exit code of 0, does name none.
+  const cleanRun = ev.failed === 0 || /EXIT CODE 0\b/i.test(text);
+  const failingTests = ev.failingTests.length ? ev.failingTests : cleanRun && !ev.hasErr ? [] : null;
+  const base = {
+    passed: ev.passed,
+    failed: ev.failed,
+    tests_executed: ev.executionEvidence,
+    failing_tests: failingTests,
+    metric_deltas: ev.metrics,
+    evidence_kind: evidenceKind
+  };
+  if (regressedMetrics.length) {
+    const verdict = 'REGRESSION_DETECTED';
+    const summary = `REGRESSION CHECK (${verdict}): ${shown(regressedMetrics)} moved in the direction that is worse, past the ${METRIC_MOVE_PCT}% band this route uses to call a move. ${ev.executionEvidence ? `The run also reports ${counts}. ` : ''}A metric that is worse after the change is a regression, whatever the test counts say.`;
+    return okResp('REGRESSION_VERIFY_GENERAL', summary, { ...base, verdict, regression_found: true, regression_detected: true, confidence: 0.9 });
+  }
   if (ev.hasErr) {
     const verdict = 'REGRESSION_DETECTED';
-    const summary = `REGRESSION CHECK (${verdict}): ${ev.executionEvidence ? `${counts ? `${counts}. ` : ''}A failure or breaking-change signal is present in the supplied output.` : 'The supplied text describes a breaking change or a failure, and no passing test run contradicts it.'}`;
-    return okResp('REGRESSION_VERIFY_GENERAL', summary, { verdict, regression_found: true, regression_detected: true, passed: ev.passed, failed: ev.failed, tests_executed: ev.executionEvidence, confidence: 0.93 });
+    const summary = `REGRESSION CHECK (${verdict}): ${ev.executionEvidence ? `${counts ? `${counts}. ` : ''}A failure or breaking-change signal is present in the supplied output.` : 'The supplied text describes a breaking change or a failure, and no passing test run contradicts it.'}${improvedMetrics.length ? ` ${shown(improvedMetrics)} improved, but a failure signal still decides the answer.` : ''}`;
+    return okResp('REGRESSION_VERIFY_GENERAL', summary, { ...base, verdict, regression_found: true, regression_detected: true, confidence: 0.93 });
+  }
+  if (ev.metrics.length && !ev.executionEvidence) {
+    if (unknownMetrics.length && !improvedMetrics.length) {
+      const verdict = 'INCONCLUSIVE_METRIC_DIRECTION';
+      const summary = `REGRESSION CHECK (${verdict}): ${shown(unknownMetrics)} moved, but this route has no rule for whether a move in ${unknownMetrics.length === 1 ? 'that metric' : 'those metrics'} is worse, so no regression verdict is given. Send test output, or a metric this route scores (latency, error rate, accuracy, throughput and similar).`;
+      return okResp('REGRESSION_VERIFY_GENERAL', summary, { ...base, verdict, regression_found: false, regression_detected: false, confidence: 0.5 });
+    }
+    const verdict = 'NO_REGRESSION_MEASURED';
+    const summary = `REGRESSION CHECK (${verdict}): ${shown(ev.metrics)}. ${improvedMetrics.length ? 'The move is in the better direction' : `No metric moved past the ${METRIC_MOVE_PCT}% band this route uses to call a move`}, so no regression is measured.`;
+    return okResp('REGRESSION_VERIFY_GENERAL', summary, { ...base, verdict, regression_found: false, regression_detected: false, confidence: 0.85 });
   }
   if (!ev.executionEvidence) {
     // Nothing was run, so nothing passed. Saying NO_REGRESSION_PASS here was the bug the probe
     // caught on a one-line change description.
     const verdict = 'UNVERIFIED_NO_TEST_EVIDENCE';
-    const summary = `REGRESSION CHECK (${verdict}): the input describes a change but carries no test or CI output, so no regression result is reported. Send the run output (for example "12 passed, 0 failed") to get a verdict.`;
-    return okResp('REGRESSION_VERIFY_GENERAL', summary, { verdict, regression_found: false, regression_detected: false, passed: null, failed: null, tests_executed: false, confidence: 0.6 });
+    const summary = `REGRESSION CHECK (${verdict}): the input describes a change but carries no test or CI output, so no regression result is reported. Send the run output (for example "12 passed, 0 failed"), a CI log, or before and after metrics to get a verdict.`;
+    return okResp('REGRESSION_VERIFY_GENERAL', summary, { ...base, verdict, regression_found: false, regression_detected: false, confidence: 0.6 });
   }
   const verdict = 'NO_REGRESSION_PASS';
   const summary = `REGRESSION CHECK (${verdict}): ${counts || 'the supplied test output'} carries no failure signal and no breaking-change language.`;
-  return okResp('REGRESSION_VERIFY_GENERAL', summary, { verdict, regression_found: false, regression_detected: false, passed: ev.passed, failed: ev.failed, tests_executed: true, confidence: 0.93 });
+  return okResp('REGRESSION_VERIFY_GENERAL', summary, { ...base, verdict, regression_found: false, regression_detected: false, confidence: 0.93 });
 }
 
 // 5. CONTENT_EXTRACTION_GENERAL
