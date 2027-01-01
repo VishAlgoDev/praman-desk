@@ -1,0 +1,74 @@
+version: "1"
+kind: miner
+slug: praman-ticket-resolution
+protocol: generic
+name: "Praman Ticket Resolution"
+description: "Answers whether a support ticket has a recorded resolution, not whether its complaint sounds plausible; a bare complaint answers resolved false with no resolution invented, and a ticket carrying an agent turn reports that resolution."
+base_url: https://praman-desk-live.vercel.app
+
+auth:
+  type: none
+
+endpoints:
+  - path: /api/miner/ticket-resolution
+    external_path: /api/miner/ticket-resolution
+    method: GET
+    intents:
+      - CUSTOMER_TICKET_RESOLUTION_GENERAL
+    description: "Returns resolved, resolution, verdict and brief for one ticket body. The route reads the text it is given and states what is on record; it does not infer a fix that the text does not contain."
+    params:
+      query:
+        required:
+          - name: ticket
+            type: string
+            intents: [CUSTOMER_TICKET_RESOLUTION_GENERAL]
+            description: "The ticket text, including any agent reply, in prose."
+
+input_schema:
+  type: object
+  required: [ticket]
+  properties:
+    ticket:
+      type: string
+      description: "The ticket text, including any agent reply."
+
+output_schema:
+  type: object
+  properties:
+    resolved:
+      type: bool
+      description: "True when the ticket text records a resolution, false when it records only a complaint."
+    resolution:
+      type: string
+      description: "What the ticket records as the resolution, or why no resolution is on record."
+    verdict:
+      type: string
+      description: "Short label, for example RESOLVED or NO_RESOLUTION_ON_RECORD."
+    brief:
+      type: string
+      description: "One-sentence restatement of the answer."
+
+intent_mapping:
+  CUSTOMER_TICKET_RESOLUTION_GENERAL:
+    endpoint: /api/miner/ticket-resolution
+    input:
+      ticket:
+        from: ticket
+        how: "The ticket text, including any agent reply."
+    output:
+      resolved:
+        path: "resolved"
+      resolution:
+        path: "resolution"
+      verdict:
+        path: "verdict"
+      brief:
+        path: "brief"
+
+semantics:
+  signal_mapping:
+    confidence_field: confidence
+    label_field: verdict
+    reason_field: reason
+  supported_intents:
+    - CUSTOMER_TICKET_RESOLUTION_GENERAL

@@ -1,0 +1,74 @@
+version: "1"
+kind: miner
+slug: praman-research-synthesis
+protocol: generic
+name: "Praman Research Synthesis"
+description: "Answers a research question from a relation lookup and names the sources it used; a question with no recorded answer says so and reports zero sources instead of offering a page that does not settle it."
+base_url: https://praman-desk-live.vercel.app
+
+auth:
+  type: none
+
+endpoints:
+  - path: /api/miner/research-synthesis
+    external_path: /api/miner/research-synthesis
+    method: GET
+    intents:
+      - RESEARCH_SYNTHESIS_GENERAL
+    description: "Returns answer, brief, sources and source_count. The answer is written from the sources returned, and source_count is the number of those sources, so a refusal carries zero."
+    params:
+      query:
+        required:
+          - name: question
+            type: string
+            intents: [RESEARCH_SYNTHESIS_GENERAL]
+            description: "The research question, in prose."
+
+input_schema:
+  type: object
+  required: [question]
+  properties:
+    question:
+      type: string
+      description: "The research question, in prose."
+
+output_schema:
+  type: object
+  properties:
+    answer:
+      type: string
+      description: "The answer, including why no answer is given when none is recorded."
+    brief:
+      type: string
+      description: "One-sentence restatement of the answer."
+    sources:
+      type: list
+      description: "The sources used, one entry per source."
+    source_count:
+      type: integer
+      description: "How many sources the answer rests on."
+
+intent_mapping:
+  RESEARCH_SYNTHESIS_GENERAL:
+    endpoint: /api/miner/research-synthesis
+    input:
+      question:
+        from: question
+        how: "The research question, in prose."
+    output:
+      answer:
+        path: "answer"
+      brief:
+        path: "brief"
+      sources:
+        path: "sources"
+      source_count:
+        path: "source_count"
+
+semantics:
+  signal_mapping:
+    confidence_field: confidence
+    label_field: verdict
+    reason_field: reason
+  supported_intents:
+    - RESEARCH_SYNTHESIS_GENERAL

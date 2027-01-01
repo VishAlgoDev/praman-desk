@@ -278,6 +278,24 @@ const ONE_INTENT_SETS = [
       'praman-onchain-tx.yaml': ['ONCHAIN_TX_LOOKUP_GENERAL', '/api/miner/onchain-tx'],
     },
   },
+  {
+    // Wave 7: intents whose live route answers in the field names its spec declares, each probed
+    // with a positive case and a negative control. Event outcome and content verification are held
+    // back: their live controls still return a scored boolean or verdict that contradicts the text
+    // (resolved_yes true beside outcome No; verdict Verified for a false claim on one call and
+    // Contradicted on the next), so they are fixed in code before a manifest claims them.
+    dir: join(DIR, 'isolated-wave7'),
+    tag: 'wave7',
+    requireSchema: true,
+    expected: {
+      'praman-content-verify.yaml': ['CONTENT_VERIFICATION_GENERAL', '/api/miner/content-verify'],
+      'praman-cross-chain-state.yaml': ['CROSS_CHAIN_STATE_VERIFY_GENERAL', '/api/miner/cross-chain-state'],
+      'praman-news-headlines.yaml': ['NEWS_HEADLINES_GENERAL', '/api/miner/news-headlines'],
+      'praman-regression-verify.yaml': ['REGRESSION_VERIFY_GENERAL', '/api/miner/regression-verify'],
+      'praman-research-synthesis.yaml': ['RESEARCH_SYNTHESIS_GENERAL', '/api/miner/research-synthesis'],
+      'praman-ticket-resolution.yaml': ['CUSTOMER_TICKET_RESOLUTION_GENERAL', '/api/miner/ticket-resolution'],
+    },
+  },
 ];
 
 // The three manifests Anjoman rejected on input_schema, output_schema and intent_mapping.

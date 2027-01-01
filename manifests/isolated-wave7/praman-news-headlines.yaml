@@ -1,0 +1,79 @@
+version: "1"
+kind: miner
+slug: praman-news-headlines
+protocol: generic
+name: "Praman News Headlines"
+description: "Returns recent headlines for a topic with their source URLs and the window they were published in; a topic with no matching coverage answers found false with empty lists rather than a headline from somewhere else."
+base_url: https://praman-desk-live.vercel.app
+
+auth:
+  type: none
+
+endpoints:
+  - path: /api/miner/news-headlines
+    external_path: /api/miner/news-headlines
+    method: GET
+    intents:
+      - NEWS_HEADLINES_GENERAL
+    description: "Returns topic, headlines, urls, window and top_headline. Every headline is paired with its own URL by position, and the window states the publication span of the items returned."
+    params:
+      query:
+        required:
+          - name: topic
+            type: string
+            intents: [NEWS_HEADLINES_GENERAL]
+            description: "The topic to read headlines for, for example nba or artificial intelligence."
+
+input_schema:
+  type: object
+  required: [topic]
+  properties:
+    topic:
+      type: string
+      description: "The topic to read headlines for."
+
+output_schema:
+  type: object
+  properties:
+    topic:
+      type: string
+      description: "The topic that was read."
+    headlines:
+      type: list
+      description: "Headline strings, newest first."
+    urls:
+      type: list
+      description: "One URL per headline, in the same order."
+    window:
+      type: string
+      description: "Publication window of the items returned, as ISO timestamps, or null when nothing was found."
+    top_headline:
+      type: string
+      description: "The single most recent headline."
+
+intent_mapping:
+  NEWS_HEADLINES_GENERAL:
+    endpoint: /api/miner/news-headlines
+    input:
+      topic:
+        from: topic
+        how: "The topic to read headlines for."
+    output:
+      topic:
+        path: "topic"
+      headlines:
+        path: "headlines"
+      urls:
+        path: "urls"
+      window:
+        path: "window"
+      top_headline:
+        path: "top_headline"
+
+semantics:
+  signal_mapping:
+    confidence_field: confidence
+    label_field: verdict
+    reason_field: reason
+  supported_intents:
+    - NEWS_HEADLINES_GENERAL

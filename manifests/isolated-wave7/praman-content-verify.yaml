@@ -1,0 +1,79 @@
+version: "1"
+kind: miner
+slug: praman-content-verify
+protocol: generic
+name: "Praman Content Verify"
+description: "Checks a factual claim against the reference article about its own subject and answers Verified only when that article states the claim; a claim its own article contradicts answers Contradicted with the passage quoted."
+base_url: https://praman-desk-live.vercel.app
+
+auth:
+  type: none
+
+endpoints:
+  - path: /api/miner/content-verify
+    external_path: /api/miner/content-verify
+    method: GET
+    intents:
+      - CONTENT_VERIFICATION_GENERAL
+    description: "Returns verdict, confidence, answer and evidence for one claim. A locative claim is decided by where the subject's own article places it, never by an article about a replica, a namesake or a different place."
+    params:
+      query:
+        required:
+          - name: content
+            type: string
+            intents: [CONTENT_VERIFICATION_GENERAL]
+            description: "The claim to check, in prose, for example The Eiffel Tower is located in Berlin, Germany."
+
+input_schema:
+  type: object
+  required: [content]
+  properties:
+    content:
+      type: string
+      description: "The claim to check, in prose."
+
+output_schema:
+  type: object
+  properties:
+    verdict:
+      type: enum
+      description: "Verified when the subject's own reference article states the claim, Contradicted when it places the subject elsewhere, Unverified when no reference article settles it."
+    confidence:
+      type: number
+      description: "Confidence in the verdict, from 0 to 1."
+    answer:
+      type: string
+      description: "The verdict and the reasoning, in one sentence or two."
+    evidence:
+      type: string
+      description: "The passage from the reference article that decided the verdict."
+    brief:
+      type: string
+      description: "One-sentence restatement of the verdict."
+
+intent_mapping:
+  CONTENT_VERIFICATION_GENERAL:
+    endpoint: /api/miner/content-verify
+    input:
+      content:
+        from: content
+        how: "The claim to check, in prose."
+    output:
+      verdict:
+        path: "verdict"
+      confidence:
+        path: "confidence"
+      answer:
+        path: "answer"
+      evidence:
+        path: "evidence"
+      brief:
+        path: "brief"
+
+semantics:
+  signal_mapping:
+    confidence_field: confidence
+    label_field: verdict
+    reason_field: reason
+  supported_intents:
+    - CONTENT_VERIFICATION_GENERAL

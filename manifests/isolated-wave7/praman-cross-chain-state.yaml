@@ -1,0 +1,89 @@
+version: "1"
+kind: miner
+slug: praman-cross-chain-state
+protocol: generic
+name: "Praman Cross Chain State"
+description: "Reads the code and balance of an address on every chain asked about, and answers consistent true only when the reference is a deployed contract that all the queried chains agree on; a reference no chain returns answers false, never true."
+base_url: https://praman-desk-live.vercel.app
+
+auth:
+  type: none
+
+endpoints:
+  - path: /api/miner/cross-chain-state
+    external_path: /api/miner/cross-chain-state
+    method: GET
+    intents:
+      - CROSS_CHAIN_STATE_VERIFY_GENERAL
+    description: "Returns address, status, chains, consistent and summary. Each chain is read over its own JSON-RPC endpoint at the latest block, and the consistency flag is stated by the route rather than read out of the status text."
+    params:
+      query:
+        required:
+          - name: reference
+            type: string
+            intents: [CROSS_CHAIN_STATE_VERIFY_GENERAL]
+            description: "The address or transaction to check, hex encoded."
+          - name: chains
+            type: string
+            intents: [CROSS_CHAIN_STATE_VERIFY_GENERAL]
+            description: "Comma separated chain names, for example ethereum,base."
+
+input_schema:
+  type: object
+  required: [reference, chains]
+  properties:
+    reference:
+      type: string
+      description: "The address or transaction to check."
+    chains:
+      type: string
+      description: "Comma separated chain names to read."
+
+output_schema:
+  type: object
+  properties:
+    address:
+      type: string
+      description: "The reference that was checked."
+    status:
+      type: string
+      description: "What the chains returned, for example Found on chain or Not found."
+    chains:
+      type: list
+      description: "The chains that were read, in the order asked."
+    consistent:
+      type: bool
+      description: "True only when a chain reports the reference as a deployed contract; false when no chain returns it."
+    summary:
+      type: string
+      description: "One or two sentences naming what each chain returned."
+
+intent_mapping:
+  CROSS_CHAIN_STATE_VERIFY_GENERAL:
+    endpoint: /api/miner/cross-chain-state
+    input:
+      reference:
+        from: reference
+        how: "The address or transaction to check."
+      chains:
+        from: chains
+        how: "Comma separated chain names."
+    output:
+      address:
+        path: "address"
+      status:
+        path: "status"
+      chains:
+        path: "chains"
+      consistent:
+        path: "consistent"
+      summary:
+        path: "summary"
+
+semantics:
+  signal_mapping:
+    confidence_field: confidence
+    label_field: verdict
+    reason_field: reason
+  supported_intents:
+    - CROSS_CHAIN_STATE_VERIFY_GENERAL

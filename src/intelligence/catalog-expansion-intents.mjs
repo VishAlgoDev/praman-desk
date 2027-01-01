@@ -21,7 +21,7 @@ import {
 import { reviewPhpAdvisorySnapshot } from './final-g-advisories.mjs';
 import { ethValidatorAnswer } from './final-g-validator.mjs';
 import { shipRateAnswer, resolveShipWeight, invalidShipWeightAnswer } from './final-g-shipping.mjs';
-import { financialDataAnswer } from './final-g-financial.mjs';
+import { financialDataAnswer, equityDataAnswer } from './final-g-financial.mjs';
 import { smartContractPreAudit } from './final-g-audit.mjs';
 import { porRoundAnswer } from './final-g-reserve.mjs';
 import { topicFromQuery, googleNewsItems, googleNewsItemsRetry, newsSummary, newsWindow } from './final-g-news.mjs';
@@ -377,6 +377,7 @@ async function lookupSingleChainGas(chain) {
           chain: 'solana',
           verdict: level,
           unit: 'lamports',
+          gas_price_gwei: null,
           base_fee_lamports: baseFeeLamports,
           median_priority_fee_microlamports_cu: medianPriorityMicroLamports,
           p75_priority_fee_microlamports_cu: p75PriorityMicroLamports,
@@ -412,6 +413,7 @@ async function lookupSingleChainGas(chain) {
         chain: 'bitcoin',
         verdict: level,
         unit: 'sat/vB',
+        gas_price_gwei: null,
         fastest_fee_sat_vb: fast,
         half_hour_fee_sat_vb: halfHr,
         hour_fee_sat_vb: hour,
@@ -480,6 +482,7 @@ async function lookupSingleChainGas(chain) {
       chain_id: hostCfg.chainId,
       native_symbol: hostCfg.symbol,
       verdict: level,
+      unit: 'gwei',
       gas_gwei: gasGwei,
       gas_price_gwei: gasGwei,
       average_gwei: gasGwei,
@@ -503,6 +506,59 @@ async function lookupSingleChainGas(chain) {
   }
 }
 
+// Chains a caller might reasonably name that this desk holds no live gas RPC for. Named so the
+// refusal can repeat the chain the caller asked about instead of answering for Ethereum.
+const UNSUPPORTED_GAS_CHAINS = [
+  'fantom', 'ftm', 'cronos', 'sonic', 'berachain', 'mantle', 'blast', 'mode', 'taiko', 'zora',
+  'unichain', 'worldchain', 'moonbeam', 'moonriver', 'metis', 'kava', 'harmony', 'near', 'tron',
+  'aptos', 'sui', 'ton', 'starknet', 'manta', 'opbnb', 'zkevm', 'core', 'klaytn', 'hedera',
+  'injective', 'sei', 'celestia', 'flow', 'eos', 'litecoin', 'dogecoin', 'ripple', 'cardano',
+  'polkadot', 'cosmos', 'osmosis', 'filecoin', 'nova', 'boba', 'aurora', 'telos', 'evmos',
+  'canto', 'pulsechain', 'hyperliquid', 'monad'
+];
+const SUPPORTED_GAS_LIST = Object.keys(GAS_RPC_HOSTS).concat(['solana', 'bitcoin']).join(', ');
+
+function gasRefusal(chain, verdict, msg) {
+  return {
+    ok: true,
+    found: false,
+    intent: 'GAS_PRICE_GENERAL',
+    chain,
+    verdict,
+    gas_price_gwei: null,
+    transfer_fee_usd: null,
+    confidence: 0.7,
+    summary: msg,
+    explanation: msg,
+    reason: msg,
+    answer: msg,
+    as_of: new Date().toISOString()
+  };
+}
+
+function namedUnsupportedChain(text) {
+  const s = cleanStr(text).toLowerCase();
+  if (!s) return null;
+  return UNSUPPORTED_GAS_CHAINS.find(n => new RegExp(`\\b${n}\\b`).test(s)) || null;
+}
+
+function ambiguousLayerRefusal(text) {
+  return gasRefusal(null, 'ambiguous_chain',
+    `"${String(text).trim().slice(0, 80)}" names a layer, not a chain, and there is no single fee for a layer. `
+    + `Name the chain whose fee you want: ${SUPPORTED_GAS_LIST}.`);
+}
+
+const L2_CHAINS = new Set(['arbitrum', 'base', 'base-sepolia', 'optimism', 'linea', 'scroll', 'zksync']);
+
+// "Ethereum L2" is not a chain, and answering with L1 Ethereum gas would answer a different
+// question. A layer word that contradicts the resolved chain is refused, not substituted.
+function layerMismatch(text, chain) {
+  const wantsL2 = /\b(?:layer\s*2|l2|rollups?)\b/i.test(text);
+  const wantsL1 = /\b(?:layer\s*1|l1)\b/i.test(text);
+  if (!chain) return wantsL2 || wantsL1;
+  return (wantsL2 && !L2_CHAINS.has(chain)) || (wantsL1 && L2_CHAINS.has(chain));
+}
+
 export async function lookupGasPrice(params = {}) {
   return l1EnrichGas(await lookupGasPriceBase(params), extractQuery(params));
 }
@@ -511,28 +567,37 @@ async function lookupGasPriceBase(params = {}) {
   const q = extractQuery(params);
   const explicitChain = cleanStr(params.chain || params.network);
   if (explicitChain) {
-    return lookupSingleChainGas(extractChainFromText(explicitChain, explicitChain.toLowerCase()));
+    const resolved = extractChainFromText(explicitChain, '');
+    if (resolved) {
+      if (layerMismatch(explicitChain, resolved)) return ambiguousLayerRefusal(explicitChain);
+      return lookupSingleChainGas(resolved);
+    }
+    const unsupported = namedUnsupportedChain(explicitChain);
+    if (unsupported) {
+      return gasRefusal(unsupported, 'unsupported_chain',
+        `Chain "${unsupported}" has no configured live gas RPC on this desk, so no gwei figure is quoted for it. `
+        + `Chains with a live reading: ${SUPPORTED_GAS_LIST}.`);
+    }
+    if (layerMismatch(explicitChain, null)) return ambiguousLayerRefusal(explicitChain);
+    return lookupSingleChainGas(explicitChain.toLowerCase());
   }
   const chains = extractAllChainsFromText(q);
-  if (!chains.length && q && !/\b(?:gas|gwei|wei|mempool|sat\/vb|evm|l2|blockchain|network\s+fee|tx\s+fee|transaction\s+fee)\b/i.test(q)) {
-    const msg = 'No blockchain network was specified in the query to check gas or transaction fees.';
-    return {
-      ok: true,
-      found: false,
-      intent: 'GAS_PRICE_GENERAL',
-      chain: null,
-      verdict: 'insufficient_evidence',
-      gas_price_gwei: null,
-      confidence: 0.65,
-      summary: msg,
-      explanation: msg,
-      reason: msg,
-      answer: msg,
-      as_of: new Date().toISOString()
-    };
+  if (!chains.length) {
+    const unsupported = namedUnsupportedChain(q);
+    if (unsupported) {
+      return gasRefusal(unsupported, 'unsupported_chain',
+        `Chain "${unsupported}" has no configured live gas RPC on this desk, so no gwei figure is quoted for it. `
+        + `Chains with a live reading: ${SUPPORTED_GAS_LIST}.`);
+    }
+    if (layerMismatch(q, null)) return ambiguousLayerRefusal(q);
+    const msg = q && /\b(?:gas|gwei|wei|mempool|sat\/vb|evm|blockchain|network\s+fee|tx\s+fee|transaction\s+fee)\b/i.test(q)
+      ? `The question asks about fees but names no chain, and a fee without a chain has no single answer. Name the chain: ${SUPPORTED_GAS_LIST}.`
+      : 'No blockchain network was specified in the query to check gas or transaction fees.';
+    return gasRefusal(null, q ? 'insufficient_evidence' : 'insufficient_input', msg);
   }
-  const targetChains = chains.length ? chains.slice(0, 3) : ['ethereum'];
+  const targetChains = chains.slice(0, 3);
   if (targetChains.length === 1) {
+    if (layerMismatch(q, targetChains[0])) return ambiguousLayerRefusal(q);
     return lookupSingleChainGas(targetChains[0]);
   }
   const results = await Promise.all(targetChains.map(c => lookupSingleChainGas(c)));
@@ -2883,35 +2948,57 @@ export async function lookupFinancialData(params = {}) {
   const mappedName = Object.entries(nameMap).find(([k]) => new RegExp(`\\b${k}\\b`, 'i').test(rawSym))?.[1];
   const ticker = upperWords.find(w => !skip.has(w)) || mappedName || cleanStr(params.asset || params.ticker || params.symbol || params.company).toUpperCase();
   if (!ticker) return fail('FINANCIAL_DATA_GENERAL', 'No ticker symbol supplied.');
+  const equity = await equityDataAnswer(ticker).catch(() => null);
+  if (equity) return equity;
+  // Indices and FX pairs have a price on the chart feed but no share count, so they can be
+  // quoted without a market cap; the cap fields stay null rather than being guessed.
   try {
     const res = await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(ticker)}?range=1d&interval=1d`, {
       headers: UA,
       signal: AbortSignal.timeout(FETCH_MS)
     });
-    if (!res.ok) return fail('FINANCIAL_DATA_GENERAL', 'Yahoo Finance unreachable.');
-    const j = await res.json();
-    const meta = j?.chart?.result?.[0]?.meta;
+    const meta = res.ok ? (await res.json())?.chart?.result?.[0]?.meta : null;
     const price = Number(meta?.regularMarketPrice);
-    if (!Number.isFinite(price)) return fail('FINANCIAL_DATA_GENERAL', `No quote for ${ticker}.`);
-    const summary = `FINANCIAL DATA ${ticker}: $${price.toFixed(2)} ${meta?.currency || 'USD'} (${meta?.shortName || ticker}).`;
-    return {
-      ok: true,
-      intent: 'FINANCIAL_DATA_GENERAL',
-      verdict: 'found',
-      symbol: ticker,
-      price_usd: price,
-      currency: meta?.currency || 'USD',
-      confidence: 0.92,
-      summary,
-      explanation: summary,
-      reason: summary,
-      answer: summary,
-      source: 'Yahoo Finance',
-      as_of: new Date().toISOString()
-    };
-  } catch {
-    return fail('FINANCIAL_DATA_GENERAL', 'Financial data lookup failed.');
-  }
+    if (Number.isFinite(price)) {
+      const summary = `FINANCIAL DATA ${ticker}: last price $${price.toFixed(2)} ${meta?.currency || 'USD'} (${meta?.shortName || ticker}). No share count is published for this instrument, so no market capitalisation is reported.`;
+      return {
+        ok: true,
+        found: true,
+        intent: 'FINANCIAL_DATA_GENERAL',
+        verdict: 'quote only',
+        asset: ticker,
+        symbol: ticker,
+        market_cap_usd: null,
+        volume_24h_usd: null,
+        price_usd: price,
+        metrics: `price $${price.toFixed(2)} ${meta?.currency || 'USD'}`,
+        confidence: 0.85,
+        summary,
+        explanation: summary,
+        reason: summary,
+        answer: summary,
+        source: 'Yahoo Finance chart',
+        as_of: new Date().toISOString()
+      };
+    }
+  } catch {}
+  const noQuote = `No quote record was published for ${ticker} by the quote feeds, so no price, market capitalisation or volume is reported for it.`;
+  return {
+    ok: false,
+    found: false,
+    intent: 'FINANCIAL_DATA_GENERAL',
+    verdict: 'unavailable',
+    asset: ticker,
+    market_cap_usd: null,
+    volume_24h_usd: null,
+    metrics: null,
+    confidence: 0,
+    summary: noQuote,
+    explanation: noQuote,
+    reason: noQuote,
+    answer: noQuote,
+    as_of: new Date().toISOString()
+  };
 }
 
 // --- 23. LOAN_INTEREST_RATE_QUOTE_GENERAL ---
@@ -3436,6 +3523,9 @@ export async function fetchNewsHeadlines(params = {}) {
       const items = await googleNewsItemsRetry(qTopic, cleanStr(params.region || 'US') || 'US');
       if (items.length) {
         const summary = newsSummary(qTopic, items, 'headline');
+        // Headlines and urls are read by position, so the two lists are built from one ordered set
+        // with the linked items first: a filtered url list would pair the wrong page with a headline.
+        const paired = [...items].sort((a, b) => Boolean(b.url) - Boolean(a.url)).slice(0, 12);
         return {
           ok: true,
           found: true,
@@ -3443,9 +3533,9 @@ export async function fetchNewsHeadlines(params = {}) {
           verdict: `Latest: ${items[0].title.slice(0, 90)}`,
           topic: qTopic,
           region: cleanStr(params.region || 'US') || 'US',
-          headlines: items.slice(0, 12).map(i => i.title),
+          headlines: paired.map(i => i.title),
           top_headline: items[0].title,
-          urls: items.slice(0, 12).map(i => i.url).filter(Boolean),
+          urls: paired.map(i => i.url || ''),
           window: newsWindow(items),
           items: items.slice(0, 8),
           confidence: 0.9,

@@ -269,7 +269,17 @@ export const CONTRACT_FIELD_ALIASES = {
   },
   EVENT_OUTCOME_RESOLUTION_GENERAL: {
     event: (p, r) => p.event ?? r?.event,
-    resolved_yes: (p) => p.resolved_yes ?? p.resolved ?? (p.outcome === 'yes' ? true : p.outcome === 'no' ? false : undefined)
+    // "resolved" means an outcome was settled, which is true for a settled No as well. The field
+    // asks whether the event resolved YES, so a stated yes or no decides it and only a named
+    // winner falls back to settledness.
+    resolved_yes: (p) => {
+      if (typeof p.resolved_yes === 'boolean') return p.resolved_yes;
+      const o = String(p.outcome ?? '').trim().toLowerCase();
+      if (o === 'yes') return true;
+      if (o === 'no') return false;
+      if (o === 'unresolved' || !o) return false;
+      return p.resolved ?? undefined;
+    }
   },
   MEDIA_AUTHENTICITY_CHECK_GENERAL: {
     // Built from what the fetch actually observed: container format, whether a C2PA manifest and
@@ -316,9 +326,9 @@ export const CONTRACT_UNKNOWN_FIELDS = {
     condition: 'the archive call this route makes does not request a weather code'
   },
   FINANCIAL_DATA_GENERAL: {
-    metrics: 'the equity quote path returns a price, and no metrics string is assembled',
-    market_cap_usd: 'the equity quote path returns a price; market capitalisation is only read for crypto assets',
-    volume_24h_usd: 'the equity quote path returns a price; 24-hour volume is only read for crypto assets'
+    metrics: 'no metrics string was assembled for this instrument',
+    market_cap_usd: 'no share count is published for this instrument, so no market capitalisation is computed',
+    volume_24h_usd: 'the quote record for this instrument carries no share volume, so no traded value is computed'
   },
   ONCHAIN_METRIC_VERIFY_GENERAL: {
     tx_count: 'the stats path reported no transaction count for this answer'
