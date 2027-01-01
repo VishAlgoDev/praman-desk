@@ -65,7 +65,7 @@ export async function enrichGasAnswer(out, q = '') {
       if (px === null) return out;
       const costUsd = out.standard_transfer_sol * px;
       const lead = `A standard Solana transfer costs about ${fixed(out.standard_transfer_sol)} SOL (${usd(costUsd)} at SOL = $${px.toFixed(2)}).`;
-      return withLead(out, lead, { native_price_usd: px, standard_transfer_cost_usd: costUsd, average_fee_usd: costUsd });
+      return withLead(out, lead, { native_price_usd: px, standard_transfer_cost_usd: costUsd, transfer_fee_usd: costUsd, average_fee_usd: costUsd });
     }
     if (out.chain === 'bitcoin') {
       const px = await nativeUsd('BTC');
@@ -73,7 +73,7 @@ export async function enrichGasAnswer(out, q = '') {
       const sat = out.half_hour_fee_sat_vb * 140;
       const costUsd = (sat / 1e8) * px;
       const lead = `A typical ~140 vB Bitcoin transaction at the 30-minute fee (${out.half_hour_fee_sat_vb} sat/vB) costs about ${Math.round(sat).toLocaleString('en-US')} sats (${usd(costUsd)} at BTC = $${Math.round(px).toLocaleString('en-US')}).`;
-      return withLead(out, lead, { native_price_usd: px, typical_tx_cost_usd: costUsd, average_fee_usd: costUsd });
+      return withLead(out, lead, { native_price_usd: px, typical_tx_cost_usd: costUsd, transfer_fee_usd: costUsd, average_fee_usd: costUsd });
     }
     if (!out.gas_gwei || !out.native_symbol) return out;
 
@@ -89,6 +89,7 @@ export async function enrichGasAnswer(out, q = '') {
     const extra = {
       native_price_usd: px,
       transfer_cost_usd: toUsd(transfer),
+      transfer_fee_usd: toUsd(transfer),
       erc20_transfer_cost_usd: toUsd(erc20),
       swap_gas_assumed: SWAP_GAS,
       swap_cost_native: Number(swap.toFixed(12)),

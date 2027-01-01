@@ -4,12 +4,14 @@ Single source of truth for the numbers we quote to judges. Every line names wher
 from and how to re-check it. When this file disagrees with another document, this file is current and
 the other document is out of date.
 
-Latest snapshot: **2027-01-01, after PR #65 merged as `9c2a0f6` and deployed as
-`dpl_6TKFi7ihsf2SKbp2bTBfg9YofV4k`, after 73 isolated miners became active on `0x42e2...e5f1` and
+Latest snapshot: **2027-01-01, after PR #66 merged as `bb10c08` and deployed, after
+73 isolated miners became active on `0x42e2...e5f1` and
 74 active miners were submitted in total (the 73 plus `#6314`), after `#6831` was approved 5/5,
 `#7939` 3/5 and `#7942` 2/3, after `#7909` was rejected at 2/5 on the `c9027b4` deploy, after
 14 wave-6 isolated manifests were written for canonical intents that had no miner of their own, and
-after seven of the nine control failures below were fixed in PR #66.**
+after seven of the nine control failures below were fixed in PR #66, and after
+6 wave-7 isolated manifests were written for the controls that PR #66 fixed and the live deployment
+confirmed.**
 
 The three graded routes this snapshot covers, each re-read on the deployment above:
 
@@ -114,7 +116,8 @@ Three miners are still queued behind them: `#6797` at position 94, `#7931` at po
 
 The catalogue holds 137 canonical intents. Before this wave, 76 of them had a one-intent manifest in
 `manifests/isolated*/`, which is the artefact that registers as a single $0-gas miner. The other 61 did
-not. Wave 6 covers 14 of those 61, so 90 of 137 canonical intents now have an isolated manifest.
+not. Wave 6 covers 14 of those 61, so after wave 6, 90 of 137 canonical intents had an isolated
+manifest.
 
 The rule for writing one was the same for all 14: the route had to answer the devnode spec's declared
 fields on a real request, and a control request had to change the answer in the direction the route
@@ -213,6 +216,68 @@ node scripts/test-honesty-controls.mjs
 It prints `34 guards passed`. The locative, cross-chain, regression, ticket, date and news checks are
 pure or recorded, so they run without a network. The three live route checks skip when the public
 source does not answer.
+
+## Wave 7: six of the seven fixed controls, claimed after the deploy confirmed them
+
+The seven routes PR #66 fixed were left unclaimed in the wave-6 snapshot because their fixes were not
+deployed when that snapshot was written. The deploy carrying them is `bb10c08`, and it was re-probed
+route by route before any manifest was written. Six of the seven now answer a control request in the
+direction the route claims, so six manifests were written. The seventh is held, and the reason is in
+the table.
+
+`96 of 137` canonical intents now have a one-intent manifest: 90 from the earlier waves plus 6 here.
+
+| Manifest | Intent | Route | Live probe, and the control that changed it | Bytes | SHA-256 |
+| --- | --- | --- | --- | --- | --- |
+| `praman-content-verify.yaml` | `CONTENT_VERIFICATION_GENERAL` | `/api/miner/content-verify` | `?content=The Eiffel Tower is located in Berlin, Germany.` answers `Contradicted`, `confidence: 0.85`, and named Paris in the evidence on three calls in a row; `...in Paris, France.` answers `Verified`, `0.9` | 2437 | `0xec58867c2e6e106a384c39eb4d6c2e616531d0be57f87afa85e50ca16530f60b` |
+| `praman-cross-chain-state.yaml` | `CROSS_CHAIN_STATE_VERIFY_GENERAL` | `/api/miner/cross-chain-state` | `?reference=0xA0b8...eB48&chains=ethereum,base` answers `Found on chain`, `consistent: true` at eth block 26756706; `?reference=0x0000...0001&chains=ethereum,base` answers `Not found`, `consistent: false` | 2775 | `0xff476e97965258082cb870288a22b6b2991b1e22bcabcaee5db11abbc447121f` |
+| `praman-news-headlines.yaml` | `NEWS_HEADLINES_GENERAL` | `/api/miner/news-headlines` | `?topic=nba` answers 12 headlines with 12 urls and a window of `2026-11-09T...Z to 2027-01-01T...Z`; `?topic=zzzzunknowntopicqqq` answers `found: false`, no headlines, `window: null` | 2214 | `0xea09150254746bcc3930c175b46caffaeee4659722a9546e0e23d3cd51e7f463` |
+| `praman-regression-verify.yaml` | `REGRESSION_VERIFY_GENERAL` | `/api/miner/regression-verify` | `?change=PR #60: 12 passed, 0 failed` answers `NO_REGRESSION_PASS`, `regression_found: false`, `tests_executed: true`; `?change=PR #59: 5 passed, 3 failed in the payments suite` answers `REGRESSION_DETECTED`, `regression_found: true` | 2491 | `0x3b6a392437123fec8345b4d12aae646eb940155f0324259defaa80b31346a356` |
+| `praman-research-synthesis.yaml` | `RESEARCH_SYNTHESIS_GENERAL` | `/api/miner/research-synthesis` | `?question=What is the capital of France?` answers `The capital of France is Paris.` with `source_count: 1`; `?question=What is the capital of the Moon?` answers `not_found`, `source_count: 0`, no source substituted | 2081 | `0xe0da77db8f909e234c0a9dfb8f83b3c639cb2867a7bfaeb4024b38d592882f45` |
+| `praman-ticket-resolution.yaml` | `CUSTOMER_TICKET_RESOLUTION_GENERAL` | `/api/miner/ticket-resolution` | `?ticket=<complaint, no agent reply>` answers `NO_RESOLUTION_ON_RECORD`, `resolved: false`; the same ticket with an agent reply recording the refund answers `RESOLVED`, `resolved: true` | 2272 | `0x146833ea68c4ffcfc5c87ab44a70d2c14af983bf86512d92ad5fdafc973cac2c` |
+
+`EVENT_OUTCOME_RESOLUTION_GENERAL` is the seventh. Its control moves: a question about a settled event
+answers `Yes` or `No`, and a question with a future date answers `UNRESOLVED`. It is still held,
+because the deployed route answered `?event=Did India win the 2023 Cricket World Cup final?` with
+`outcome: "No"` beside `resolved_yes: true`. The field asks whether the event resolved yes, so a
+stated No has to answer false. The alias in `src/intelligence/contract-fields.mjs` now reads the yes
+or no outcome before it falls back to settledness, and the manifest waits for the deploy that carries
+that alias, because a scored boolean that contradicts its own answer is not a claim worth registering.
+
+Re-check wave 7:
+
+```bash
+node scripts/validate-manifests.mjs
+node scripts/validate-manifests.mjs --live-signals
+```
+
+The first prints `3460/3460 manifest checks passed (structural)`. The second prints one
+`wave7/<file> <route> returns its declared signals` line per wave-7 manifest.
+
+## What else this snapshot changed in code
+
+Four fixes landed with the wave-7 manifests. Each one answers a question that was previously answered
+with a substitute or with a guessed field.
+
+* `FINANCIAL_DATA_GENERAL` now reads a market capitalisation. The equity path used to return a price
+  only, so `market_cap_usd` was always empty. It now reads the CNBC quote record, which answers
+  keyless, and falls back to the Yahoo quote record when that fails. `?ticker=AAPL` answers `$4.902T`
+  with `market_cap_basis: market_cap_shares_x_price`, `?ticker=SPY` answers `$636.66B` labelled
+  `fund assets` rather than a market cap because an ETF has none, and `?ticker=bitcoin` still answers
+  `$996.20B` from the crypto path. A ticker no feed publishes now answers `unavailable` and names the
+  ticker instead of a bare `Yahoo Finance unreachable`. The Yahoo cookie and crumb handshake is
+  implemented and cached, because the quote endpoint rejects the crumb without the cookie.
+* `GAS_PRICE_GENERAL` no longer answers for Ethereum when another chain was named. `?chain=fantom`
+  used to answer Ethereum gas; it now answers `unsupported_chain` with the chain named and the list of
+  chains that have a live reading. `?chain=Ethereum L2` answers `ambiguous_chain`, because a layer is
+  not a chain. A request with no chain at all answers `insufficient_input` instead of defaulting to
+  Ethereum. `?chain=ethereum`, `?chain=Base L2`, `?query=gas price on Avalanche C-Chain today` and
+  `?query=What is the gas price on Solana?` all still answer with their own chain.
+* `EVENT_OUTCOME_RESOLUTION_GENERAL` derives `resolved_yes` from the stated outcome, as described
+  above.
+* `NEWS_HEADLINES_GENERAL` drops control characters from feed text, so a headline that arrived with a
+  `0x00` byte is quoted without it, and `headlines` and `urls` are built from one ordered set, so a
+  headline and its url always share a position.
 
 ## CODE_PATCH_VERIFY_GENERAL and the real contract
 

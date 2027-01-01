@@ -87,6 +87,197 @@ async function secQuarterValue(cik, concepts, fy, qtr) {
   return null;
 }
 
+// Yahoo rejects the quote endpoint without a session cookie and a matching crumb, and the crumb
+// alone answers "Invalid Cookie". The pair is cached for the lambda's lifetime so a burst of
+// questions costs one handshake, not two calls per question. Both hosts are tried because the
+// handshake is rate limited per host, and a 429 is retried once after a short wait.
+const YAHOO_HOSTS = ['query1.finance.yahoo.com', 'query2.finance.yahoo.com'];
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+let yahooSession = null;
+async function yahooAuth(force = false) {
+  if (!force && yahooSession && Date.now() - yahooSession.at < 20 * 60_000) return yahooSession;
+  for (const host of YAHOO_HOSTS) {
+    for (const wait of [0, 700]) {
+      if (wait) await sleep(wait);
+      try {
+        const c = await fetch('https://fc.yahoo.com', { headers: UA, signal: AbortSignal.timeout(3000) });
+        const raw = typeof c.headers.getSetCookie === 'function' ? c.headers.getSetCookie() : [c.headers.get('set-cookie') || ''];
+        const cookie = raw.map(v => String(v).split(';')[0]).filter(Boolean).join('; ');
+        if (!cookie) continue;
+        const r = await fetch(`https://${host}/v1/test/getcrumb`, { headers: { ...UA, cookie }, signal: AbortSignal.timeout(3000) });
+        if (r.status === 429) continue;
+        const crumb = (await r.text()).trim();
+        if (!r.ok || !crumb || crumb.length > 32 || /error|unauthor|too many/i.test(crumb)) continue;
+        yahooSession = { cookie, crumb, host, at: Date.now() };
+        return yahooSession;
+      } catch {}
+    }
+  }
+  return null;
+}
+
+async function yahooQuote(symbol) {
+  for (const force of [false, true]) {
+    const s = await yahooAuth(force);
+    if (!s) return null;
+    try {
+      const r = await fetch(`https://${s.host}/v7/finance/quote?symbols=${encodeURIComponent(symbol)}&crumb=${encodeURIComponent(s.crumb)}`, {
+        headers: { ...UA, cookie: s.cookie },
+        signal: AbortSignal.timeout(4000)
+      });
+      if (r.status === 401 || r.status === 403 || r.status === 429) {
+        yahooSession = null;
+        continue;
+      }
+      if (!r.ok) return null;
+      const q = (await r.json())?.quoteResponse?.result?.[0];
+      if (q && Number.isFinite(Number(q.regularMarketPrice))) return q;
+      return null;
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
+/**
+ * Market capitalisation for a listed company, and fund size for an ETF, from a keyless quote
+ * record. CNBC is tried first because its endpoint answers without a handshake and is not rate
+ * limited like Yahoo's crumb flow; Yahoo is kept as the exact-figure fallback. A market cap is
+ * shares outstanding times the last price, so when the feed gives shares and price but no cap,
+ * that product is reported and the basis is named instead of being passed off as a printed figure.
+ * An ETF has no market cap of its own, so its size is labelled fund size, never market cap.
+ */
+const suffixNumber = v => {
+  const m = String(v ?? '').replace(/,/g, '').match(/^(-?\d+(?:\.\d+)?)\s*([KMBT])?$/i);
+  if (!m) return null;
+  const mult = { K: 1e3, M: 1e6, B: 1e9, T: 1e12 }[String(m[2] || '').toUpperCase()] || 1;
+  const n = Number(m[1]) * mult;
+  return Number.isFinite(n) ? n : null;
+};
+
+async function cnbcQuote(symbol) {
+  try {
+    const s = String(symbol).replace(/[^A-Za-z0-9.\-]/g, '');
+    if (!s) return null;
+    const url = `https://quote.cnbc.com/quote-html-webservice/restQuote/symbolType/symbol?symbols=${encodeURIComponent(s)}&requestMethod=itv&noform=1&partnerId=2&fund=1&exthrs=1&output=json&events=1`;
+    const r = await fetch(url, { headers: UA, signal: AbortSignal.timeout(4000) });
+    if (!r.ok) return null;
+    const q = (await r.json().catch(() => null))?.FormattedQuoteResult?.FormattedQuote?.[0];
+    const price = suffixNumber(q?.last);
+    if (!q || price === null) return null;
+    return {
+      symbol: q.symbol || s,
+      name: q.name || q.shortName || s,
+      price,
+      currency: q.currencyCode || 'USD',
+      shares_outstanding: suffixNumber(q.sharesout),
+      shares_24h: suffixNumber(q.volume),
+      market_state: q.curmktstatus || null,
+      published_cap: suffixNumber(q.mktcapView),
+      is_fund: /exchange traded fund|etf|mutual fund/i.test(String(q.subType || '')),
+      quote_type: q.subType || q.type || null,
+      source: 'CNBC quote'
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function equityMarket(symbol) {
+  const cnbc = await cnbcQuote(symbol).catch(() => null);
+  const yahoo = cnbc ? null : await yahooQuote(symbol).catch(() => null);
+  if (!cnbc && !yahoo) return null;
+
+  if (yahoo) {
+    const price = Number(yahoo.regularMarketPrice);
+    const currency = yahoo.currency || 'USD';
+    const hasCap = Number.isFinite(Number(yahoo.marketCap));
+    const cap = hasCap ? Number(yahoo.marketCap) : Number.isFinite(Number(yahoo.netAssets)) ? Number(yahoo.netAssets) : null;
+    const shares24h = Number(yahoo.regularMarketVolume);
+    return {
+      symbol: yahoo.symbol || symbol,
+      name: yahoo.longName || yahoo.shortName || symbol,
+      quote_type: yahoo.quoteType || null,
+      price,
+      currency,
+      market_cap_usd: cap,
+      market_cap_basis: hasCap ? 'market_cap' : cap !== null ? 'fund_net_assets' : null,
+      volume_24h_usd: Number.isFinite(shares24h) && shares24h > 0 && currency === 'USD' ? shares24h * price : null,
+      shares_24h: Number.isFinite(shares24h) ? shares24h : null,
+      shares_outstanding: Number.isFinite(Number(yahoo.sharesOutstanding)) ? Number(yahoo.sharesOutstanding) : null,
+      market_state: yahoo.marketState || null,
+      as_of: yahoo.regularMarketTime ? new Date(Number(yahoo.regularMarketTime) * 1000).toISOString() : null,
+      is_fund: yahoo.quoteType === 'ETF' || yahoo.quoteType === 'MUTUALFUND',
+      source: 'Yahoo Finance quote'
+    };
+  }
+
+  const derived = cnbc.shares_outstanding ? cnbc.shares_outstanding * cnbc.price : null;
+  const cap = cnbc.published_cap ?? derived;
+  const basis = cap === null ? null : cnbc.is_fund ? 'fund_size_shares_x_price' : 'market_cap_shares_x_price';
+  return {
+    symbol: cnbc.symbol,
+    name: cnbc.name,
+    quote_type: cnbc.quote_type,
+    price: cnbc.price,
+    currency: cnbc.currency,
+    market_cap_usd: cap,
+    market_cap_basis: basis,
+    volume_24h_usd: cnbc.shares_24h ? cnbc.shares_24h * cnbc.price : null,
+    shares_24h: cnbc.shares_24h,
+    shares_outstanding: cnbc.shares_outstanding,
+    market_state: cnbc.market_state,
+    as_of: null,
+    is_fund: cnbc.is_fund,
+    source: cnbc.source
+  };
+}
+
+export async function equityDataAnswer(symbol) {
+  const equity = await equityMarket(symbol).catch(() => null);
+  if (!equity) return null;
+  const isFund = equity.market_cap_basis === 'fund_net_assets' || equity.market_cap_basis === 'fund_size_shares_x_price';
+  const derived = equity.market_cap_basis === 'market_cap_shares_x_price' || equity.market_cap_basis === 'fund_size_shares_x_price';
+  const basisNote = derived ? ' (shares outstanding times the last price)' : '';
+  const capText = equity.market_cap_usd === null
+    ? `no market capitalisation is published for ${equity.name} (${equity.quote_type || 'instrument'})`
+    : isFund
+      ? `${equity.name} (${equity.symbol}) holds ${short(equity.market_cap_usd)} in fund assets${basisNote}`
+      : `${equity.name} (${equity.symbol}) has a market capitalisation of ${money(equity.market_cap_usd)} (${short(equity.market_cap_usd)})${basisNote}`;
+  const volText = equity.volume_24h_usd === null ? '' : ` The last session traded about ${short(equity.volume_24h_usd)} of shares at the last price.`;
+  const asOf = equity.as_of || new Date().toISOString();
+  const summary = `FINANCIAL DATA: ${capText}, at a share price of $${equity.price.toFixed(2)} ${equity.currency} (${String(equity.market_state || 'market state not stated').toLowerCase()}).${volText} Source: ${equity.source}, read ${asOf}.`;
+  const metrics = [
+    `price $${equity.price.toFixed(2)} ${equity.currency}`,
+    equity.shares_outstanding ? `${short(equity.shares_outstanding).replace('$', '')} shares outstanding` : null,
+    equity.shares_24h ? `${short(equity.shares_24h).replace('$', '')} shares traded last session` : null,
+    equity.market_state ? `market ${String(equity.market_state).toLowerCase()}` : null
+  ].filter(Boolean).join('; ');
+  return {
+    ok: true,
+    found: equity.market_cap_usd !== null,
+    intent: 'FINANCIAL_DATA_GENERAL',
+    verdict: equity.market_cap_usd === null ? 'quote only' : `${short(equity.market_cap_usd)} ${isFund ? 'fund assets' : 'market cap'}`,
+    asset: equity.symbol,
+    symbol: equity.symbol,
+    market_cap_usd: equity.market_cap_usd,
+    market_cap_basis: equity.market_cap_basis,
+    volume_24h_usd: equity.volume_24h_usd,
+    volume_24h_basis: equity.volume_24h_usd === null ? null : 'shares_traded_x_last_price',
+    price_usd: equity.price,
+    metrics,
+    confidence: equity.market_cap_usd === null ? 0.7 : 0.92,
+    summary,
+    explanation: summary,
+    reason: summary,
+    answer: summary,
+    source: equity.source,
+    as_of: asOf
+  };
+}
+
 export async function financialDataAnswer(params = {}) {
   const q = String(params.query || params.q || params.question || params.prompt || params.text || '').trim();
   const asset = String(params.asset || params.ticker || params.symbol || params.company || '').trim();

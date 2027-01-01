@@ -1,0 +1,74 @@
+version: "1"
+kind: miner
+slug: praman-regression-verify
+protocol: generic
+name: "Praman Regression Verify"
+description: "States whether a change description reports a regression: a suite line with zero failures answers no regression found, a line with failures answers a regression found, and a description with no test evidence answers unverified instead of a pass."
+base_url: https://praman-desk-live.vercel.app
+
+auth:
+  type: none
+
+endpoints:
+  - path: /api/miner/regression-verify
+    external_path: /api/miner/regression-verify
+    method: GET
+    intents:
+      - REGRESSION_VERIFY_GENERAL
+    description: "Returns regression_found, verdict, summary and tests_executed for one change description. The flag is decided from the reported pass and fail counts, and a description with no counts is not called a pass."
+    params:
+      query:
+        required:
+          - name: change
+            type: string
+            intents: [REGRESSION_VERIFY_GENERAL]
+            description: "The change description, including any reported test counts, for example 12 passed, 0 failed."
+
+input_schema:
+  type: object
+  required: [change]
+  properties:
+    change:
+      type: string
+      description: "The change description, including any reported test counts."
+
+output_schema:
+  type: object
+  properties:
+    regression_found:
+      type: bool
+      description: "True when the description reports a failing test or a breaking change, false when it reports a clean run or carries no such evidence."
+    verdict:
+      type: string
+      description: "Short label, for example NO_REGRESSION_PASS, REGRESSION_DETECTED or UNVERIFIED_NO_TEST_EVIDENCE."
+    summary:
+      type: string
+      description: "One or two sentences stating the counts read and the conclusion drawn from them."
+    tests_executed:
+      type: bool
+      description: "True when the description reports test counts, false when it reports none."
+
+intent_mapping:
+  REGRESSION_VERIFY_GENERAL:
+    endpoint: /api/miner/regression-verify
+    input:
+      change:
+        from: change
+        how: "The change description, including any reported test counts."
+    output:
+      regression_found:
+        path: "regression_found"
+      verdict:
+        path: "verdict"
+      summary:
+        path: "summary"
+      tests_executed:
+        path: "tests_executed"
+
+semantics:
+  signal_mapping:
+    confidence_field: confidence
+    label_field: verdict
+    reason_field: reason
+  supported_intents:
+    - REGRESSION_VERIFY_GENERAL

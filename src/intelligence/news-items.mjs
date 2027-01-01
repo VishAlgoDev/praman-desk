@@ -19,6 +19,9 @@ export function decodeEntities(text) {
     .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)))
     .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCharCode(parseInt(n, 16)))
     .replace(/&([a-z]+);/gi, (m, name) => NAMED[name.toLowerCase()] ?? m)
+    // A feed that encodes a NUL or another control code leaves a character no renderer shows but
+    // every reader echoes back, and a headline carrying it cannot be quoted or matched.
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F\uFFFD]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
 }
