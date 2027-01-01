@@ -904,6 +904,27 @@ export async function executeResearchQuery({ query, question, q, prompt, text } 
     };
   }
 
+  // A relation question ("what is the capital of X") that Wikidata has no value for is not
+  // answered by a web page about X: the Moon article says nothing about a capital, and passing it
+  // on as a synthesis was the citation mismatch the probe caught.
+  const relation = parseFactualRelation(rawQuery);
+  if (relation) {
+    return {
+      status: 'not_found',
+      query: rawQuery,
+      verdict: 'not_found',
+      found: false,
+      answer: `No ${relation.noun} for "${relation.subject}" was returned by Wikidata (property ${relation.prop}). Either the relation is not recorded there or the lookup did not answer, and a web page about "${relation.subject}" cannot establish which ${relation.noun} it has, so no ${relation.noun} is reported.`,
+      summary: `No ${relation.noun} recorded for "${relation.subject}".`,
+      reason: 'The relation lookup returned no value, and no other source was substituted.',
+      key_findings: [],
+      sources: [],
+      citations: [],
+      evidence: [],
+      confidence: 0.5
+    };
+  }
+
   const topic = extractResearchKeywords(rawQuery) || rawQuery;
   const openAlexKeywords = topic
     .replace(/\b(?:the|of|in|for|and|or|to|a|an|with|about|into|on|zero-dependency)\b/gi, ' ')
@@ -980,7 +1001,9 @@ export async function executeResearchQuery({ query, question, q, prompt, text } 
   const isRelevantWork = (w) => {
     if (!topicTokens.size) return true;
     const hay = `${w.title || ''} ${w.abstract || ''}`.toLowerCase();
-    return [...topicTokens].some((t) => hay.includes(t));
+    // One shared word is not a subject match: 19th-century telegraph-copyright cases were being
+    // cited for a question about the Telegraph protocol.
+    return [...topicTokens].filter((t) => hay.includes(t)).length >= Math.min(2, topicTokens.size);
   };
   const relevantWorks = [...oaWorks, ...crWorks].filter(isRelevantWork);
 
@@ -1010,8 +1033,17 @@ export async function executeResearchQuery({ query, question, q, prompt, text } 
     });
   }
 
-  const webHasUsefulAnswer = searchRes?.answer
-    && !/No authoritative public index entry returned/i.test(searchRes.answer);
+  // The web answer has to be about the question. A Telegraph registration question was answered
+  // with a 2013 story about a Bitcoin hard drive in a landfill because nothing checked. The check
+  // reads the answer and not its appended search context, and one shared word is not enough: a
+  // newspaper called The Telegraph is not the Telegraph protocol.
+  const answerLead = String(searchRes?.answer || '').split('\n\nSearch Context:')[0];
+  const answerTokens = new Set(answerLead.toLowerCase().match(/[a-z0-9]{4,}/g) || []);
+  const sharedTokens = [...topicTokens].filter(t => answerTokens.has(t)).length;
+  const answerSharesTopic = !topicTokens.size || sharedTokens >= Math.min(2, topicTokens.size);
+  const webHasUsefulAnswer = Boolean(searchRes?.answer)
+    && !/No authoritative public index entry returned/i.test(searchRes.answer)
+    && answerSharesTopic;
 
   if (webHasUsefulAnswer) {
     for (const s of (searchRes.sources || [])) pushSource(s);

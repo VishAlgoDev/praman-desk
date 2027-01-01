@@ -93,7 +93,11 @@ export const CONTRACT_FIELD_ALIASES = {
     source_language: (p) => p.source_language ?? p.source_lang
   },
   REGRESSION_VERIFY_GENERAL: {
-    regression_found: (p) => p.regression_found ?? (typeof p.verdict === 'string' ? /regression|fail/i.test(p.verdict) : undefined),
+    // The verdict "NO_REGRESSION_PASS" contains the word regression, so a text match reported a
+    // regression beside a verdict that denied one. Only an explicit detection verdict is true.
+    regression_found: (p) => p.regression_found ?? (typeof p.verdict === 'string'
+      ? (/^REGRESSION_DETECTED$/i.test(p.verdict.trim()) ? true : /^NO_REGRESSION|^UNVERIFIED|^INCONCLUSIVE/i.test(p.verdict.trim()) ? false : undefined)
+      : undefined),
     failing_tests: (p) => p.failing_tests ?? p.tests
   },
   CUSTOMER_TICKET_RESOLUTION_GENERAL: {
@@ -125,7 +129,11 @@ export const CONTRACT_FIELD_ALIASES = {
   CROSS_CHAIN_STATE_VERIFY_GENERAL: {
     address: (p) => p.address ?? p.reference ?? p.subject,
     status: (p) => p.status ?? p.verdict,
-    consistent: (p) => p.consistent ?? (typeof p.verdict === 'string' ? /consistent|found/i.test(p.verdict) : undefined)
+    // "Not found" used to satisfy /found/ and answer consistent: true for a reference no chain
+    // returned. Only a verdict that states agreement can be read as agreement.
+    consistent: (p) => p.consistent ?? (typeof p.verdict === 'string'
+      ? (/^(?:consistent|verified)$/i.test(p.verdict.trim()) ? true : /failed|conflict|mismatch|tampered/i.test(p.verdict) ? false : null)
+      : undefined)
   },
   CORPORATE_REGISTRY_LOOKUP_GENERAL: {
     legal_name: (p) => p.legal_name ?? p.company,

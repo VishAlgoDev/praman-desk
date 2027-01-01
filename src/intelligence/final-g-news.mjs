@@ -33,7 +33,8 @@ export async function googleNewsItems(topic, region = 'US', ms = 3200) {
       const source = decode((blk.match(/<source[^>]*>([\s\S]*?)<\/source>/) || [])[1]);
       const title = source && full.endsWith(` - ${source}`) ? full.slice(0, -(source.length + 3)) : full;
       const date = decode((blk.match(/<pubDate>([\s\S]*?)<\/pubDate>/) || [])[1]);
-      if (title) items.push({ title, source, published: date });
+      const link = decode((blk.match(/<link>([\s\S]*?)<\/link>/) || [])[1]);
+      if (title) items.push({ title, source, published: date, url: link });
     }
     return items;
   } catch {
@@ -50,6 +51,17 @@ export async function googleNewsItemsRetry(topic, region = 'US') {
     }
   }
   return [];
+}
+
+/**
+ * The window a headline set covers, as the feed states its own publication times. Null when no item
+ * carries a parseable date, which is an answer too: the caller then says the window is unknown.
+ */
+export function newsWindow(items = []) {
+  const times = items.map(i => Date.parse(i?.published || '')).filter(t => Number.isFinite(t)).sort((a, b) => a - b);
+  if (!times.length) return null;
+  const iso = (t) => new Date(t).toISOString().replace('.000Z', 'Z');
+  return `${iso(times[0])} to ${iso(times[times.length - 1])}`;
 }
 
 export function newsSummary(topic, items, label = 'headline') {

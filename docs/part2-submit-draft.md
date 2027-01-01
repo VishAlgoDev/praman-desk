@@ -165,8 +165,8 @@ Wallets, one team, all three:
 #7939 and #7942 submitted, #7909 re-submitted)
 0x497F...0109 secondary EvalPool (22 eligible rows)
 
-npm test exits 0: 105/105 test manifest, 2685/2685 manifest, 16871/16871 rows sound, 45/45 code
-patch contract.
+npm test exits 0: 107/107 test manifest, 3219/3219 manifest, 16871/16871 rows sound, 45/45 code
+patch contract, 34/34 honesty control guards.
 
 Questions and bug reports welcome. [DISCORD_HANDLE]
 ```

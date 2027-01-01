@@ -138,9 +138,10 @@ settlement. One call on 2027-01-01 went through the official client
   e. curl -s https://devnode.telegraphprotocol.com/api/miners/6314
      expectation: active, 94 supported intents, 4 warnings
   f. git clone https://github.com/VishAlgoDev/praman-desk && cd praman-desk && npm install && npm test
-     expectation: exit 0, including 105/105 test manifest checks, 2685/2685 manifest checks,
+     expectation: exit 0, including 107/107 test manifest checks, 3219/3219 manifest checks,
      16871/16871 rows sound, 45/45 code patch contract, 21 graded intent shape checks,
-     10/10 contract param routes, 6/6 FX diversity, 6/6 doc claim checks
+     10/10 contract param routes, 16/16 wave 3 honesty guards, 34/34 honesty control guards,
+     6/6 FX diversity, 6/6 doc claim checks
 
 8. What is not claimed
 No score, no rank, no rejection-free record. The 161 rejections and the 16,162 quarantined rows are
@@ -149,7 +150,9 @@ counts, the miner counts, the upload receipts, the deployment id and the paid MC
 operator-held snapshots, not values a judge can re-derive from the repo. The four miner warnings stay
 open until miner.yaml declares the four contract params. Nine routes with a declared contract answered
 a control request badly and are named, with the request, in docs/part2-submission-facts.md; none of
-them is claimed.
+them is claimed. Seven of the nine are fixed in code in PR #66 and pinned by
+scripts/test-honesty-controls.mjs; a route fix counts when it is deployed, so those seven are still
+unclaimed in this submission.
 
 Wallets again, so nothing is buried: 0x9802...4466, 0x42e2...e5f1, 0x497F...0109. One team.
 ```
