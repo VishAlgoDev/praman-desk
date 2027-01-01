@@ -24,7 +24,7 @@ import { shipRateAnswer, resolveShipWeight, invalidShipWeightAnswer } from './fi
 import { financialDataAnswer } from './final-g-financial.mjs';
 import { smartContractPreAudit } from './final-g-audit.mjs';
 import { porRoundAnswer } from './final-g-reserve.mjs';
-import { topicFromQuery, googleNewsItems, googleNewsItemsRetry, newsSummary } from './final-g-news.mjs';
+import { topicFromQuery, googleNewsItems, googleNewsItemsRetry, newsSummary, newsWindow } from './final-g-news.mjs';
 import { parseBingNews, parseGoogleNews, rankNewsItems, sourcesOf, newsBrief, newestAgeHours, queryTerms } from './news-items.mjs';
 import { wikiEvidence as l1WikiEvidence, factVerdict as l1FactVerdict, buildFactAnswer as l1BuildFactAnswer, claimNumbersCovered as l1NumbersCovered } from './final-l1-fact.mjs';
 import { scenarioEmailAnswer as l1ScenarioEmail, dnsQuestionAnswer as l1DnsQuestion } from './final-l1-email.mjs';
@@ -1316,6 +1316,25 @@ export async function verifyValidatorPerformance(params = {}) {
 }
 
 // --- 8. CROSS_CHAIN_STATE_VERIFY_GENERAL ---
+/**
+ * "consistent" says whether the chain reads agree with each other, so a reference that no chain
+ * returned is false, not true: the field used to be derived from the verdict text, and the words
+ * "Not found" matched /found/.
+ */
+export function crossChainConsistency({ txHash = '', states = [] } = {}) {
+  const read = states.filter(Boolean);
+  if (!read.length) return { consistent: false, basis: 'no_chain_answered' };
+  if (txHash) {
+    const found = read.filter(st => st.found);
+    if (!found.length) return { consistent: false, basis: 'reference_not_found_on_any_checked_chain' };
+    if (found.some(st => st.status === 'failed')) return { consistent: false, basis: 'found_but_a_chain_reports_failure' };
+    return { consistent: true, basis: `found_on_${found.map(st => st.chain).join('_and_')}` };
+  }
+  const deployed = read.filter(st => st.status === 'contract_deployed');
+  if (!deployed.length) return { consistent: false, basis: 'no_contract_code_returned' };
+  return { consistent: true, basis: `contract_code_on_${deployed.map(st => st.chain).join('_and_')}` };
+}
+
 export async function verifyCrossChainState(params = {}) {
   const q = extractQuery(params);
   // Read the whole request (bridge + chains + reference + question), not just the first non-empty field.
@@ -1377,6 +1396,8 @@ export async function verifyCrossChainState(params = {}) {
           found: true,
           intent: 'CROSS_CHAIN_STATE_VERIFY_GENERAL',
           verdict: executed ? 'verified' : 'pending_or_unconfirmed',
+          consistent: executed,
+          consistent_basis: executed ? 'destination_message_delivered' : 'destination_message_not_delivered',
           executed,
           execution_ok: executed,
           bridge: 'LayerZero',
@@ -1401,11 +1422,14 @@ export async function verifyCrossChainState(params = {}) {
             : `Not found: transaction ${txHash} does not exist on ${valid.map(v => v.chain).join(', ')}, so the cross-chain message cannot be confirmed as sent or executed${/state\s*root/i.test(rawLc) ? ' and no state-root match can be established' : ''}.`)
           : `${addr} is ${valid.some(v => v.status === 'contract_deployed') ? `a deployed contract on ${valid.filter(v => v.status === 'contract_deployed').map(v => v.chain).join(', ')}` : 'not a contract on any checked chain'}.`;
         const summary = `${plainLead} CROSS-CHAIN RPC STATE (${txHash || addr}): ${valid.map(v => `${v.chain} blk=${v.block_number} (${v.status})`).join(' | ')}.`.replace(/\s+/g, ' ');
+        const consistency = crossChainConsistency({ txHash, states: valid });
         return {
           ok: true,
           found: anyFound,
           intent: 'CROSS_CHAIN_STATE_VERIFY_GENERAL',
           verdict: anyFound ? (txHash && !okChains.length ? 'Failed on chain' : 'Found on chain') : 'Not found',
+          consistent: consistency.consistent,
+          consistent_basis: consistency.basis,
           executed: txHash ? valid.some(v => v.status === 'success') : null,
           subject: txHash || addr,
           chain_states: valid,
@@ -1438,6 +1462,8 @@ export async function verifyCrossChainState(params = {}) {
         found: false,
         intent: 'CROSS_CHAIN_STATE_VERIFY_GENERAL',
         verdict: 'not_found',
+        consistent: false,
+        consistent_basis: 'no_message_reference_supplied',
         executed: null,
         execution_ok: null,
         chains: chainPair,
@@ -1475,6 +1501,8 @@ export async function verifyCrossChainState(params = {}) {
       found: true,
       intent: 'CROSS_CHAIN_STATE_VERIFY_GENERAL',
       verdict: 'verified',
+      consistent: false,
+      consistent_basis: 'bridge_telemetry_only_no_message_checked',
       chains: chainPair,
       bridge: /wormhole/i.test(rawLc) ? 'Wormhole' : /layerzero|stargate/i.test(rawLc) ? 'LayerZero/Stargate' : 'Across + Multi-Chain RPC',
       across_fill_sec: across?.estimatedFillTimeSec ?? null,
@@ -3416,6 +3444,9 @@ export async function fetchNewsHeadlines(params = {}) {
           topic: qTopic,
           region: cleanStr(params.region || 'US') || 'US',
           headlines: items.slice(0, 12).map(i => i.title),
+          top_headline: items[0].title,
+          urls: items.slice(0, 12).map(i => i.url).filter(Boolean),
+          window: newsWindow(items),
           items: items.slice(0, 8),
           confidence: 0.9,
           summary,
@@ -3453,6 +3484,28 @@ export async function fetchNewsHeadlines(params = {}) {
       }
     }
     if (titles.length < 2) return fail('NEWS_HEADLINES_GENERAL', 'Headlines feed unreachable.');
+    // A topic the feed could not answer must not be filled with the general front page: those
+    // headlines are real, but they are not headlines about the topic that was asked for.
+    if (topic) {
+      return {
+        ok: true,
+        found: false,
+        intent: 'NEWS_HEADLINES_GENERAL',
+        verdict: 'No headlines found for topic',
+        topic,
+        region,
+        headlines: [],
+        urls: [],
+        window: null,
+        top_headline: null,
+        confidence: 0.4,
+        summary: `No headlines found for "${topic}": the Google News topic feed did not answer for this topic, and the general front page was not substituted because it does not answer for "${topic}". Source: ${sourceLabel}, read ${new Date().toISOString()}.`,
+        explanation: 'The topic feed did not answer, so no topic headlines are reported.',
+        answer: `No headlines found for "${topic}".`,
+        source: sourceLabel,
+        as_of: new Date().toISOString()
+      };
+    }
     const list = titles.slice(0, 12);
     const summary = topic
       ? `HEADLINES (${topic}): ${list.slice(0, 4).join(' | ')}.`

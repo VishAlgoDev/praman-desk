@@ -52,6 +52,104 @@ function capitalSpans(text) {
   return spans.sort((a, b) => b.length - a.length);
 }
 
+// A claim that puts its subject at a place ("X is located in Y") is decided by the place the
+// subject's own article lead gives, not by word overlap: the Eiffel Tower article has a sentence
+// about a replica in Berlin, and overlap scoring read that sentence as proof that the tower is
+// in Berlin.
+const LOCATIVE_CLAIM_RE = /^(.{2,140}?)\s+(?:is|are|was|were)\s+(?:located|situated|found|based|built|standing)\s+(?:in|at|on|near)\s+(.{2,90})$/i;
+const PLACE_TOKEN = "(?:[A-Z][\\w'\u2019.-]*)";
+const PLACE_AFTER_PREP = new RegExp(`\\b(?:in|at|on|near)\\s+(${PLACE_TOKEN}(?:(?:\\s*,\\s*|\\s+(?:of|the|and|&)\\s+|\\s+)${PLACE_TOKEN})*)`, 'g');
+
+export function locativeClaim(text) {
+  const t = parseClaim(text).replace(/[.!?]+\s*$/, '').trim();
+  const m = t.match(LOCATIVE_CLAIM_RE);
+  if (!m) return null;
+  const subject = m[1].replace(/^(?:the|a|an)\s+/i, '').trim();
+  const place = m[2].replace(/[.!?]+\s*$/, '').trim();
+  if (!subject || !wordsOf(place).size) return null;
+  return { subject, place, subject_words: [...wordsOf(subject)], place_words: [...wordsOf(place)] };
+}
+
+/** Capitalised place names that follow a locative preposition: "in Paris, France", "on Liberty Island". */
+export function placePhrases(sentence) {
+  const out = new Set();
+  for (const m of String(sentence || '').matchAll(PLACE_AFTER_PREP)) out.add(m[1].replace(/[.,;:]+\s*$/, '').replace(/\s+/g, ' ').trim());
+  return [...out];
+}
+
+// A lead made of coordinate tables and captions says nothing about where the subject is, so a
+// sentence needs a few real words before it can answer a locative claim.
+const proseEnough = (s) => (s.match(/[A-Za-z]{3,}/g) || []).length >= 4;
+const sentencesOf = (text) => String(text || '').replace(/={2,}[^=\n]+={2,}/g, ' ').split(/(?<=[.!?])\s+/).map(s => s.replace(/\s+/g, ' ').trim()).filter(s => s.length > 20 && proseEnough(s));
+
+/** True when a sentence states the claim's subject at the claim's place. */
+export function locativeSentence(claim, text) {
+  if (!claim) return false;
+  const verb = /\b(?:is|are|was|were)\s+(?:located|situated|found|based|built|standing|lies?)\b|\bstands?\b|\blies\b/i;
+  for (const s of sentencesOf(text)) {
+    const placeWords = wordsOf(placePhrases(s).join(' '));
+    if (!claim.place_words.every(w => placeWords.has(w))) continue;
+    const vm = s.match(verb);
+    if (!vm) continue;
+    const head = s.slice(0, vm.index).toLowerCase();
+    if (claim.subject_words.every(w => head.includes(w))) return true;
+  }
+  return false;
+}
+
+/**
+ * Decide a locative claim against the page that belongs to its subject.
+ * Returns null when the pages cannot speak to the claim, so the caller keeps the generic scorer.
+ */
+export function locativeVerdict(text, pages = []) {
+  const claim = locativeClaim(text);
+  if (!claim) return null;
+  if (!claim.place_words.length) return null;
+  let best = null;
+  for (const p of pages) {
+    if (!p || !p.text) continue;
+    const tw = wordsOf(p.title || '');
+    const hit = claim.subject_words.filter(w => tw.has(w)).length;
+    // "Eiffel Tower replicas and derivatives" shares both subject words with "Eiffel Tower", so the
+    // untitled extra words decide: the page whose title is the subject exactly wins.
+    const exact = claim.subject_words.length > 0 && claim.subject_words.every(w => tw.has(w)) && tw.size === claim.subject_words.length;
+    const extra = tw.size - hit;
+    const rank = [exact ? 1 : 0, hit, -extra];
+    if (!best || rank[0] > best.rank[0] || (rank[0] === best.rank[0] && (rank[1] > best.rank[1] || (rank[1] === best.rank[1] && rank[2] > best.rank[2])))) {
+      best = { page: p, hit, rank };
+    }
+  }
+  if (!best || best.hit === 0) return null;
+  const page = best.page;
+  const lead = sentencesOf(page.text).slice(0, 2).join(' ');
+  const leadPlaces = placePhrases(lead);
+  const leadPlaceWords = wordsOf(leadPlaces.join(' '));
+  const inLead = claim.place_words.filter(w => leadPlaceWords.has(w));
+  const pagePlaces = placePhrases(sentencesOf(page.text).slice(0, 3).join(' '));
+  if (inLead.length) {
+    return {
+      status: 'supported',
+      evidence: lead,
+      source_title: page.title,
+      place_in_source: leadPlaces.join('; '),
+      notes: []
+    };
+  }
+  // A sentence that puts this subject at the claimed place would settle it. A replica in Berlin
+  // does not: the sentence has to carry the subject and the locative verb itself.
+  if (locativeSentence(claim, page.text)) return null;
+  if (leadPlaces.length) {
+    return {
+      status: 'contradicted',
+      evidence: lead,
+      source_title: page.title,
+      place_in_source: pagePlaces.join('; ') || leadPlaces.join('; '),
+      notes: []
+    };
+  }
+  return null;
+}
+
 async function wikiSearch(q, limit = 3) {
   const r = await fetch(`https://en.wikipedia.org/w/rest.php/v1/search/page?q=${encodeURIComponent(q.slice(0, 250))}&limit=${limit}`, { headers: UA, signal: AbortSignal.timeout(2500) });
   if (!r.ok) return [];
@@ -74,10 +172,22 @@ export function looksLikeFactualClaim(text) {
   return hasFact && capitalSpans(t).length > 0;
 }
 
+/**
+ * A sentence supports a claim only when it carries the claim's own distinctive words. Overlap used
+ * to count title words as hits, so every sentence in an article inherited the article's subject and
+ * "the Great Wall is located in Brazil" was supported by a sentence about Inner Mongolia.
+ */
+export function coversClaim(x) {
+  if (!x) return false;
+  if (!x.ownTotal) return x.overlap >= 0.7;
+  return x.own >= Math.min(2, x.ownTotal) && x.own / x.ownTotal >= 0.6;
+}
+
 export async function checkFactualClaim(text) {
   const claim = parseClaim(text);
   const spans = capitalSpans(claim);
-  const queries = [...new Set([spans[0], spans.slice(0, 2).join(' '), claim].filter(Boolean))].slice(0, 3);
+  const locative = locativeClaim(claim);
+  const queries = [...new Set([locative?.subject, spans[0], spans.slice(0, 2).join(' '), claim].filter(Boolean))].slice(0, 3);
   let titles = [];
   try {
     const lists = await Promise.all(queries.map(q => wikiSearch(q, 3).catch(() => [])));
@@ -87,6 +197,9 @@ export async function checkFactualClaim(text) {
   const pages = (await Promise.all(titles.map(t => wikiText(t).catch(() => null)))).filter(Boolean);
   if (!pages.length) return { status: 'no_source', claim };
 
+  const loc = locativeVerdict(claim, pages);
+  if (loc) return { claim, ...loc };
+
   const claimWords = wordsOf(claim);
   const claimDates = normDates(claim);
   const claimYears = yearsOf(claim);
@@ -94,7 +207,7 @@ export async function checkFactualClaim(text) {
   const scored = [];
   for (const p of pages) {
     const titleWords = wordsOf(p.title);
-    const sentences = p.text.replace(/={2,}[^=\n]+={2,}/g, ' ').split(/(?<=[.!?])\s+/).map(s => s.replace(/\s+/g, ' ').trim()).filter(s => s.length > 20);
+    const sentences = sentencesOf(p.text);
     for (const s of sentences) {
       const sw = wordsOf(s);
       let hit = 0, own = 0, ownTotal = 0;
@@ -151,7 +264,7 @@ export async function checkFactualClaim(text) {
     } else if (primary === 'date' && [...claimDates].some(d => allDates.has(d))) {
       result.status = 'partially_supported';
     }
-  } else if (top.length && top[0].overlap >= 0.7) {
+  } else if (top.length && coversClaim(top[0])) {
     result.status = 'supported';
     result.evidence = top[0].sentence;
     setSource(top[0].page);
@@ -168,7 +281,11 @@ export function composeClaimAnswer(r) {
     case 'partially_supported':
       return { verdict: 'Partially verified', confidence: 0.75, text: `Partially verified: the key dates in the claim "${r.claim}" match the reference record${r.notes.length ? `, but ${r.notes.join('; ')}` : ''}.${ev}${cite}` };
     case 'contradicted':
-      return { verdict: 'Contradicted', confidence: 0.85, text: `Not verified: the claim "${r.claim}" conflicts with the reference record.${ev}${cite}` };
+      return {
+        verdict: 'Contradicted',
+        confidence: 0.85,
+        text: `Contradicted: the claim "${r.claim}" conflicts with the reference record${r.place_in_source ? `, which puts it at ${r.place_in_source}` : ''}.${ev}${cite}`
+      };
     case 'no_source':
       return { verdict: 'Unverified', confidence: 0.4, text: `Unverified: no reference article could be retrieved to check the claim "${r.claim}".` };
     default:

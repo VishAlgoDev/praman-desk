@@ -4,11 +4,12 @@ Single source of truth for the numbers we quote to judges. Every line names wher
 from and how to re-check it. When this file disagrees with another document, this file is current and
 the other document is out of date.
 
-Latest snapshot: **2027-01-01, after PR #64 merged as `2275d42` and deployed as
-`dpl_2Lmda1qAa4m2gyWDGHzQhuHNz3q4`, after 73 isolated miners became active on `0x42e2...e5f1` and
+Latest snapshot: **2027-01-01, after PR #65 merged as `9c2a0f6` and deployed as
+`dpl_6TKFi7ihsf2SKbp2bTBfg9YofV4k`, after 73 isolated miners became active on `0x42e2...e5f1` and
 74 active miners were submitted in total (the 73 plus `#6314`), after `#6831` was approved 5/5,
-`#7939` 3/5 and `#7942` 2/3, after `#7909` was rejected at 2/5 on the `c9027b4` deploy, and after
-14 wave-6 isolated manifests were written for canonical intents that had no miner of their own.**
+`#7939` 3/5 and `#7942` 2/3, after `#7909` was rejected at 2/5 on the `c9027b4` deploy, after
+14 wave-6 isolated manifests were written for canonical intents that had no miner of their own, and
+after seven of the nine control failures below were fixed in PR #66.**
 
 The three graded routes this snapshot covers, each re-read on the deployment above:
 
@@ -29,14 +30,14 @@ Each fact is marked with how it can be checked:
 
 | Fact | Value | How |
 | --- | --- | --- |
-| Production commit | `2275d42a879c378558f0dd27f8c9618c81bb26cf` (squash merge of PR #64) | repo |
-| Production deployment | `dpl_2Lmda1qAa4m2gyWDGHzQhuHNz3q4` on `praman-desk-live.vercel.app` | operator-held |
-| Workflows on that commit | `Deploy to Vercel Production` `completed/success`; `Praman Daily Accuracy & Live Endpoint Verification` `completed/failure` at `2027-01-01T08:47:15Z` on one flaky live guard, fixed in PR #65 | live, `actions/runs?head_sha=2275d42a879c378558f0dd27f8c9618c81bb26cf` |
-| Previous production commits | `c9027b487c2cda5afa84841e7f12b82d61c20e1a` (PR #63, deployed as `dpl_DfLi9ifdDWZ5WFaDBTRiEip8JqLW`), `ae1331bcf0fe537a236f222af9c080f696c7ac78` (PR #59), `95a858c` (PR #58), `18c1d128839029b3ce2874914b63bf652173242b` (PR #57), `96c40c60da4791b4157736258a6c812c17f4f9cc` (PR #56), `edf3fbc4ac75f8483f4b7c0b28bc9362dd951bab` (PR #55), `be4eeabe4db244e42e369efa6ae9206dd7623f8f` (PR #54) | repo |
+| Production commit | `9c2a0f6832286159277a2f250b1bc5656112c3a4` (squash merge of PR #65) | repo |
+| Production deployment | `dpl_6TKFi7ihsf2SKbp2bTBfg9YofV4k` on `praman-desk-live.vercel.app` | operator-held |
+| Workflows on that commit | `Deploy to Vercel Production` `completed/success` at `2027-01-01T09:27:45Z`; `Praman Daily Accuracy & Live Endpoint Verification` `completed/success` at `2027-01-01T09:27:45Z` | live, `actions/runs?head_sha=9c2a0f6832286159277a2f250b1bc5656112c3a4` |
+| Previous production commits | `2275d42a879c378558f0dd27f8c9618c81bb26cf` (PR #64, deployed as `dpl_2Lmda1qAa4m2gyWDGHzQhuHNz3q4`), `c9027b487c2cda5afa84841e7f12b82d61c20e1a` (PR #63, deployed as `dpl_DfLi9ifdDWZ5WFaDBTRiEip8JqLW`), `ae1331bcf0fe537a236f222af9c080f696c7ac78` (PR #59), `95a858c` (PR #58), `18c1d128839029b3ce2874914b63bf652173242b` (PR #57), `96c40c60da4791b4157736258a6c812c17f4f9cc` (PR #56), `edf3fbc4ac75f8483f4b7c0b28bc9362dd951bab` (PR #55), `be4eeabe4db244e42e369efa6ae9206dd7623f8f` (PR #54) | repo |
 | Live host | `praman-desk-live.vercel.app` | live |
 | Evaluator Space | `https://karadakash1-praman-sanctions-evaluator.hf.space` | live |
 
-### Live answers re-read on 2027-01-01, on `2275d42`
+### Live answers re-read on 2027-01-01, on `9c2a0f6`
 
 | Route | Request | Answer |
 | --- | --- | --- |
@@ -176,23 +177,42 @@ them as `UNDECLARED` and no manifest can be graded against them: `CRYPTO_TRANSFE
 `ENTITY_EXTRACTION_GENERAL`, `PORT_SCAN_AUDIT_GENERAL`, `TEXT_SUMMARIZATION_GENERAL`. Each route does
 answer with real content when it is sent a subject, and the fix belongs in the spec, not in a manifest.
 
-9 have a route and a declared contract, and were left out because the route answered a control badly.
-These are the exact requests:
+9 have a route and a declared contract. All nine answered a control request badly, so none of them
+was claimed in wave 6. PR #66 changed seven of the nine routes. This table carries the before and the
+after for each one, and it names the two that are still open and why.
 
-| Intent | Request that failed it | What came back |
-| --- | --- | --- |
-| `CONTENT_VERIFICATION_GENERAL` | `?content=The Eiffel Tower is located in Berlin, Germany.` | `verdict: Verified`, with Wikipedia evidence about Paris. A false claim is confirmed, so the route cannot be claimed |
-| `CROSS_CHAIN_STATE_VERIFY_GENERAL` | `?reference=0x0000000000000000000000000000000000000001&chains=ethereum,base` | `consistent: true` with `verdict: Not found`. The scored field says agreement when nothing was read |
-| `CUSTOMER_TICKET_RESOLUTION_GENERAL` | `?ticket=I was charged twice for order 4471, please refund the duplicate.` | `verdict: RESOLVED`, `resolved: true`, and `resolution` is the text "Please provide the response that the customer support agent gave to this ticket" |
-| `EVENT_OUTCOME_RESOLUTION_GENERAL` | `?event=Did Bitcoin close above 100000 USD on 2025-12-31?` | "The date 2025-12-31 is in the future" while the same response carries `as_of: 2027-01-01`. The date comparison is wrong |
-| `FARE_RULE_VERIFY_GENERAL` | `?fare=Qantas red e-deal` and `?fare=Emirates business class flex` | `refundable: null`, "Fare not in rules table". The scored field is empty for two of three fares tried |
-| `NEWS_HEADLINES_GENERAL` | `?topic=ethereum`, `?topic=bitcoin`, `?topic=climate summit`, `?topic=nba` | 12 headlines each time, `urls: []` and `window: null` every time. Two declared fields never fill |
-| `REGRESSION_VERIFY_GENERAL` | `?change=Refactored the invoice rounding helper to use banker rounding.` | `verdict: NO_REGRESSION_PASS` with `regression_found: true`. The scored field contradicts the verdict |
-| `RESEARCH_SYNTHESIS_GENERAL` | `?question=What is the capital of the Moon?` and a Telegraph question | `verdict: found` with four citations, none of them about the question |
-| `CHAT_COMPLETION_GENERAL` | `?message=Summarise what a Telegraph miner does in one sentence.` | Answers normally, but answered `unavailable` twice while the model provider was failing, so a claim on it answers only sometimes |
+| Intent | Control request | Before PR #66 | After PR #66 |
+| --- | --- | --- | --- |
+| `CONTENT_VERIFICATION_GENERAL` | `?content=The Eiffel Tower is located in Berlin, Germany.` | `verdict: Verified`, with Wikipedia evidence about Paris. A false claim was confirmed | `verdict: Contradicted`, `verified: false`, `claim_status: contradicted`, and the evidence sentence names Paris. The true control `?content=The Eiffel Tower is located in Paris, France.` still answers `Verified` |
+| `CROSS_CHAIN_STATE_VERIFY_GENERAL` | `?reference=0x0000000000000000000000000000000000000001&chains=ethereum,base` | `consistent: true` beside `verdict: Not found`, because the field was derived from the word "found" in the verdict | `consistent: false`, `consistent_basis: no_contract_code_returned`. A reference no chain returned is `reference_not_found_on_any_checked_chain`, never true |
+| `CUSTOMER_TICKET_RESOLUTION_GENERAL` | `?ticket=I was charged twice for order 4471, please refund the duplicate.` | `verdict: RESOLVED`, `resolved: true`, `resolution` was the model's request for a transcript | `verdict: NO_RESOLUTION_ON_RECORD`, `resolved: false`, `has_agent_turn: false`, and the answer says a complaint with no support reply is not a resolution. A transcript with an agent turn still reads `RESOLVED` |
+| `EVENT_OUTCOME_RESOLUTION_GENERAL` | `?event=Did Bitcoin close above 100000 USD on 2025-12-31?` | "The date 2025-12-31 is in the future" while the same response carried `as_of: 2027-01-01` | The date is compared in code, not by the model. A past date with no settled record answers `UNRESOLVED` with `event_date_status: past`, and a model sentence that calls a past date future is replaced rather than repeated |
+| `NEWS_HEADLINES_GENERAL` | `?topic=ethereum` and `?topic=nba` | 12 headlines, `urls: []` and `window: null` on every topic | `urls` carries the feed links, `window` is the publication range of the headlines (`2026-12-31T...Z to 2027-01-01T...Z` on the read), `top_headline` names the first one. A topic the feed cannot answer now returns `found: false` with no headlines instead of the general front page |
+| `REGRESSION_VERIFY_GENERAL` | `?change=Refactored the invoice rounding helper to use banker rounding.` | `verdict: NO_REGRESSION_PASS` with `regression_found: true` | `verdict: UNVERIFIED_NO_TEST_EVIDENCE`, `regression_found: false`, `tests_executed: false`. `?output=12 passed, 0 failed` answers `NO_REGRESSION_PASS`, and `?output=3 failed, 9 passed` answers `REGRESSION_DETECTED` |
+| `RESEARCH_SYNTHESIS_GENERAL` | `?question=What is the capital of the Moon?` and a Telegraph question | `verdict: found` with four citations, none about the question | The first answers `not_found` with no citations, because Wikidata records no capital for the Moon and a Moon article cannot supply one. The second answers `insufficient_evidence` instead of citing a 2013 landfill story. A web answer now has to share two topic words with the question to be used |
+| `FARE_RULE_VERIFY_GENERAL` | `?fare=Qantas red e-deal` and `?fare=Emirates business class flex` | `refundable: null`, "Fare not in rules table" | Not fixed. The published-rules table covers United, Delta, American, Southwest, Ryanair, easyJet and Lufthansa, and filling `refundable` for a carrier the repo has not read would be a guess. `refundable: null` with `refundable_basis: unknown_fare_basis` is the honest answer, so the scored field stays empty on purpose |
+| `CHAT_COMPLETION_GENERAL` | `?message=Summarise what a Telegraph miner does in one sentence.` | Answered normally, and answered `unavailable` twice while the model provider was failing | The fallback loop used to name the same model twice, so a provider failure had no second provider. It now tries `gemini-flash-lite-latest`, then `gemini-flash-latest`, then the first again. A refusal carries the reason and no answer. It still has no manifest, because a claim on it answers only when the provider answers |
 
-None of the nine is a manifest defect, and none is fixed here: each needs a route change, and a route
-change cannot be claimed as passing until it is deployed. They are the first items for the next PR.
+Two of the nine are still open, and both are open for a reason this repository can state:
+
+* `FARE_RULE_VERIFY_GENERAL` needs carrier fare data, not a code change. Adding a Qantas or Emirates
+  row from memory would be the same defect the table was built to avoid.
+* `CHAT_COMPLETION_GENERAL` needs the provider to answer. The route is honest about the failure and
+  returns no answer when it cannot get one, which is why it is unclaimed.
+
+Seven of the nine are fixed in code and pinned by a guard. None of the seven is claimed by a manifest
+in this snapshot, because a wave-6 manifest cannot be claimed as passing until the fix is deployed, and
+the deployment that carries these fixes is the one after `9c2a0f6`.
+
+Re-check the seven:
+
+```bash
+node scripts/test-honesty-controls.mjs
+```
+
+It prints `34 guards passed`. The locative, cross-chain, regression, ticket, date and news checks are
+pure or recorded, so they run without a network. The three live route checks skip when the public
+source does not answer.
 
 ## CODE_PATCH_VERIFY_GENERAL and the real contract
 
@@ -525,11 +545,14 @@ active on `0x42e2...e5f1` plus `#6314`, not 74.
 It does not claim that every canonical intent with a live route is claimable. Nine routes answered a
 control request badly and are named above with the request that failed them; 34 canonical intents have
 no route at all, and 4 more have a spec that declares no field. Wave 6 wrote a manifest for the 14 that
-passed, and for nothing else.
+passed, and for nothing else. PR #66 fixed seven of the nine in code, and none of the seven is claimed
+yet: a route fix counts when it is deployed, and the deployment that carries these is the one after
+`9c2a0f6`.
 
 It does not claim that `CHAT_COMPLETION_GENERAL` answers on every call. It answered `unavailable` twice
 while the model provider was failing, which is why it has no wave-6 manifest even though its route
-passes the judge when the model answers.
+passes the judge when the model answers. PR #66 gave the fallback loop a second, different model, so a
+provider failure now has a second provider to try; a claim still waits on the provider answering.
 
 It does not claim that `Praman Daily Accuracy & Live Endpoint Verification` was green on `2275d42`. It
 failed at `2027-01-01T08:47:15Z` on the fact-check guard, whose route asks a model to classify a claim

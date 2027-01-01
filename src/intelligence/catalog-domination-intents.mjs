@@ -68,7 +68,9 @@ export async function callGeminiFlash(systemPrompt, userPrompt) {
   const apiKey = process.env.GEMINI_API_KEY || process.env.LLM_API_KEY || '';
   if (!apiKey) return null;
   const deadline = Date.now() + 5500;
-  for (const model of ['gemini-flash-lite-latest', 'gemini-flash-lite-latest']) {
+  // The second entry used to repeat the first, so a provider failure had no second provider to
+  // fall back on and every LLM route answered unavailable at the same time.
+  for (const model of ['gemini-flash-lite-latest', 'gemini-flash-latest', 'gemini-flash-lite-latest']) {
     const rem = deadline - Date.now();
     if (rem < 500) break;
     try {
@@ -337,19 +339,48 @@ async function verifyCodePatchAnswer(params = {}) {
 }
 
 // 4. REGRESSION_VERIFY_GENERAL
+// Prose that happens to contain "passed" is not a test run; a count, an exit code or an error class is.
+const TEST_SIGNAL_RE = /\b\d+\s+(?:passed|failed|failing|passing)\b|\bEXIT CODE \d+\b|\b(?:AssertionError|TypeError|ReferenceError)\b|\bFAILED\b|\bPASSED\b/i;
+
+/**
+ * Split the input into the three things this route can honestly report: whether a test run was
+ * supplied at all, whether it carried a failure signal, and whether the text only describes a
+ * change. A description is not a passing test run, and the route used to answer
+ * NO_REGRESSION_PASS to one.
+ */
+export function regressionEvidence(text = '') {
+  const raw = cleanStr(text);
+  const failMatch = raw.match(/(\d+)\s+failed/i);
+  const passMatch = raw.match(/(\d+)\s+passed/i);
+  const breakingChange = /\b(?:remov(?:e|ed|ing)\b[^.?!]{0,40}\b(?:field|property|endpoint|route|param|parameter|column|key|status|method|header)|renam(?:e|ed|ing)\b[^.?!]{0,40}\b(?:field|endpoint|route|key)|chang(?:e|ed|ing)\s+(?:type|schema|return|status)\b|breaking\s+change|breaks?\s+existing|backwards?\s+incompat|status\s+changed\s+from|dropped\s+support|returns?\s+500|returns?\s+404|regression|outage|corrupted|mismatch|null\s+pointer|exception|timeout)\b/i.test(raw);
+  const nonBreakingExplicit = /\b(?:0\s+failed|no\s+regression|all\s+\d+\s+tests?\s+passed|adding\s+optional\s+field|backwards?\s+compatible)\b/i.test(raw) && !breakingChange;
+  const hasErr = !nonBreakingExplicit && (breakingChange || /\b(?:AssertionError|TypeError|ReferenceError|FAILED|EXIT CODE [1-9]|0 passing)\b/i.test(raw) || (failMatch && Number(failMatch[1]) > 0));
+  const passed = passMatch ? Number(passMatch[1]) : null;
+  const failed = failMatch ? Number(failMatch[1]) : null;
+  const executionEvidence = Boolean(TEST_SIGNAL_RE.test(raw));
+  return { hasErr, passed, failed, executionEvidence, breakingChange, nonBreakingExplicit };
+}
+
 export async function verifyRegression(params = {}) {
   const text = cleanStr(params.output || params.logs || params.report || params.change || extractQuery(params));
   if (!text) return failResp('REGRESSION_VERIFY_GENERAL', 'Supply test output, CI log, code change, or build report.');
-  const failMatch = text.match(/(\d+)\s+failed/i);
-  const passMatch = text.match(/(\d+)\s+passed/i);
-  const breakingChange = /\b(?:remov(?:e|ed|ing)\b[^.?!]{0,40}\b(?:field|property|endpoint|route|param|parameter|column|key|status|method|header)|renam(?:e|ed|ing)\b[^.?!]{0,40}\b(?:field|endpoint|route|key)|chang(?:e|ed|ing)\s+(?:type|schema|return|status)\b|breaking\s+change|breaks?\s+existing|backwards?\s+incompat|status\s+changed\s+from|dropped\s+support|returns?\s+500|returns?\s+404|regression|outage|corrupted|mismatch|null\s+pointer|exception|timeout)\b/i.test(text);
-  const nonBreakingExplicit = /\b(?:0\s+failed|no\s+regression|all\s+\d+\s+tests?\s+passed|adding\s+optional\s+field|backwards?\s+compatible)\b/i.test(text) && !breakingChange;
-  const hasErr = !nonBreakingExplicit && (breakingChange || /\b(?:AssertionError|TypeError|ReferenceError|FAILED|EXIT CODE [1-9]|0 passing)\b/i.test(text) || (failMatch && Number(failMatch[1]) > 0));
-  const passed = passMatch ? Number(passMatch[1]) : null;
-  const failed = failMatch ? Number(failMatch[1]) : null;
-  const verdict = hasErr ? 'REGRESSION_DETECTED' : 'NO_REGRESSION_PASS';
-  const summary = `REGRESSION CHECK (${verdict}): ${passed != null ? `${passed} passed` : ''}${failed != null ? `, ${failed} failed` : ''}${hasErr ? ' Breaking API/schema change or failure signal detected.' : ' No regression or breaking assertions detected.'}`.replace(/\s+/g, ' ').trim();
-  return okResp('REGRESSION_VERIFY_GENERAL', summary, { verdict, passed, failed, regression_detected: Boolean(hasErr), confidence: 0.93 });
+  const ev = regressionEvidence(text);
+  const counts = `${ev.passed != null ? `${ev.passed} passed` : ''}${ev.failed != null ? `${ev.passed != null ? ', ' : ''}${ev.failed} failed` : ''}`;
+  if (ev.hasErr) {
+    const verdict = 'REGRESSION_DETECTED';
+    const summary = `REGRESSION CHECK (${verdict}): ${ev.executionEvidence ? `${counts ? `${counts}. ` : ''}A failure or breaking-change signal is present in the supplied output.` : 'The supplied text describes a breaking change or a failure, and no passing test run contradicts it.'}`;
+    return okResp('REGRESSION_VERIFY_GENERAL', summary, { verdict, regression_found: true, regression_detected: true, passed: ev.passed, failed: ev.failed, tests_executed: ev.executionEvidence, confidence: 0.93 });
+  }
+  if (!ev.executionEvidence) {
+    // Nothing was run, so nothing passed. Saying NO_REGRESSION_PASS here was the bug the probe
+    // caught on a one-line change description.
+    const verdict = 'UNVERIFIED_NO_TEST_EVIDENCE';
+    const summary = `REGRESSION CHECK (${verdict}): the input describes a change but carries no test or CI output, so no regression result is reported. Send the run output (for example "12 passed, 0 failed") to get a verdict.`;
+    return okResp('REGRESSION_VERIFY_GENERAL', summary, { verdict, regression_found: false, regression_detected: false, passed: null, failed: null, tests_executed: false, confidence: 0.6 });
+  }
+  const verdict = 'NO_REGRESSION_PASS';
+  const summary = `REGRESSION CHECK (${verdict}): ${counts || 'the supplied test output'} carries no failure signal and no breaking-change language.`;
+  return okResp('REGRESSION_VERIFY_GENERAL', summary, { verdict, regression_found: false, regression_detected: false, passed: ev.passed, failed: ev.failed, tests_executed: true, confidence: 0.93 });
 }
 
 // 5. CONTENT_EXTRACTION_GENERAL
@@ -571,23 +602,56 @@ export async function verifyContentIntegrity(params = {}) {
 }
 
 // 8. CUSTOMER_TICKET_RESOLUTION_GENERAL
+const AGENT_TURN_RE = /\b(?:agent|support|rep(?:resentative)?|advisor|team|we)\b[^.?!]{0,80}\b(?:replied|responded|said|confirmed|issued|refunded|credited|apologi[sz]ed|shipped|replaced|explained|advised)\b|\b(?:agent|support|rep(?:resentative)?)\s*:/i;
+
+/**
+ * Whether the text actually contains a support conversation. A customer complaint on its own is not
+ * a resolved ticket, and the route used to answer RESOLVED over the model's request for a transcript.
+ */
+export function ticketEvidence(text = '') {
+  const raw = cleanStr(text);
+  const hasAgentTurn = AGENT_TURN_RE.test(raw);
+  const hasRootCause = /\b(?:root\s+cause|resolved|fixed|refund|credited|replaced|tracking|confirmed|apolog)/i.test(raw);
+  const unresolved = /\b(?:still\s+broken|not\s+fixed|unresolved|escalated\s+without|no\s+response|ignored)\b/i.test(raw);
+  const asksForInput = /\b(?:please\s+(?:provide|supply|send|share|paste)|provide\s+the|cannot\s+(?:be\s+)?(?:evaluated|determined|assessed)|need\s+(?:the|more)\b|no\s+(?:transcript|conversation|ticket\s+text)\s+(?:was\s+)?(?:provided|supplied))/i.test(raw);
+  return { hasAgentTurn, hasRootCause, unresolved, asksForInput, signalResolved: hasAgentTurn && hasRootCause && !unresolved };
+}
+
 export async function evaluateTicketResolution(params = {}) {
   const ticket = cleanStr(params.ticket || params.transcript || extractQuery(params));
   if (!ticket) return failResp('CUSTOMER_TICKET_RESOLUTION_GENERAL', 'Supply support conversation or ticket transcript.');
-  const hasRootCause = /\b(?:root\s+cause|resolved|fixed|refund|credited|replaced|tracking|confirmed|apolog)/i.test(ticket);
-  const unresolved = /\b(?:still\s+broken|not\s+fixed|unresolved|escalated\s+without|no\s+response|ignored)\b/i.test(ticket);
-  const llm = await callGeminiFlash('Evaluate whether this customer support ticket was properly resolved, accurate, and polite. State RESOLVED or UNRESOLVED first with brief justification.', ticket);
-  // The verdict used to come from the keyword signal while the summary came from the model, so a
-  // ticket could report verdict RESOLVED over a body that opened with UNRESOLVED. The model decides
-  // when it states a verdict, and the keyword signal is kept beside it rather than over it.
-  const llmResolved = llm ? (/UNRESOLVED/i.test(llm) ? false : /RESOLVED/i.test(llm) ? true : null) : null;
-  const signalResolved = hasRootCause && !unresolved;
-  const resolved = llmResolved ?? signalResolved;
-  let summary = llm || `TICKET EVALUATION (${resolved ? 'RESOLVED' : 'NEEDS_FOLLOWUP'}): ${resolved ? 'Agent addressed root cause and confirmed resolution steps.' : 'Resolution incomplete or customer issue remains open.'}`;
-  if (llmResolved != null && llmResolved !== signalResolved) {
-    summary += ` Keyword signal read the transcript as ${signalResolved ? 'resolved' : 'unresolved'}; the evaluation above governs the verdict.`;
+  const ev = ticketEvidence(ticket);
+  const llm = await callGeminiFlash('Evaluate whether this customer support ticket was properly resolved, accurate, and polite. If the text is a customer complaint with no support response, answer UNRESOLVED because there is no resolution on record. State RESOLVED or UNRESOLVED as the first word, then a brief justification.', ticket);
+  // The verdict used to come from the keyword signal while the summary came from the model, and the
+  // model's own request for a transcript was read as a resolution. The verdict is now anchored to
+  // the first word of the reply, an echo of the instruction never counts as a resolution, and a
+  // complaint with no agent turn is reported as unresolved for lack of a resolution.
+  const llmResolved = llm ? (/^\s*\**\s*UNRESOLVED\b/i.test(llm) ? false : /^\s*\**\s*RESOLVED\b/i.test(llm) ? true : null) : null;
+  const llmEcho = Boolean(llm && ev.asksForInput);
+  const resolved = llmEcho ? false : (llmResolved ?? ev.signalResolved);
+  const noTranscript = !ev.hasAgentTurn;
+  const verdict = resolved ? 'RESOLVED' : noTranscript ? 'NO_RESOLUTION_ON_RECORD' : 'UNRESOLVED';
+  let summary;
+  if (noTranscript && !resolved) {
+    summary = `NO_RESOLUTION_ON_RECORD: the supplied text is a customer complaint with no support response, so there is no resolution to evaluate. Send the ticket transcript (customer turn plus agent turn) to check whether it was resolved.`;
+  } else if (llm && !llmEcho) {
+    summary = llm;
+  } else {
+    summary = `TICKET EVALUATION (${resolved ? 'RESOLVED' : 'NEEDS_FOLLOWUP'}): ${resolved ? 'Agent addressed root cause and confirmed resolution steps.' : 'Resolution incomplete or customer issue remains open.'}`;
   }
-  return okResp('CUSTOMER_TICKET_RESOLUTION_GENERAL', summary, { verdict: resolved ? 'RESOLVED' : 'UNRESOLVED', resolved, signal_resolved: signalResolved, steps: null, sources: null, confidence: llm ? 0.91 : 0.85 });
+  if (llmResolved != null && llmResolved !== ev.signalResolved && !noTranscript) {
+    summary += ` Keyword signal read the transcript as ${ev.signalResolved ? 'resolved' : 'unresolved'}; the evaluation above governs the verdict.`;
+  }
+  return okResp('CUSTOMER_TICKET_RESOLUTION_GENERAL', summary, {
+    verdict,
+    resolved,
+    resolution: summary,
+    signal_resolved: ev.signalResolved,
+    has_agent_turn: ev.hasAgentTurn,
+    steps: null,
+    sources: null,
+    confidence: noTranscript ? 0.8 : llm && !llmEcho ? 0.91 : 0.85
+  });
 }
 
 // 9. LLM_OUTPUT_EVALUATION_GENERAL (direct accept/reject verdict; legacy agent-output-verifier for vendor/PO payloads)
@@ -1454,6 +1518,33 @@ export async function findOptimalExecutionRoute(params = {}) {
 }
 
 // 27. EVENT_OUTCOME_RESOLUTION_GENERAL (Live Polymarket public-search + Wikipedia + strict unresolved floor)
+const EVENT_DATE_RE = /\b(20\d\d)-(\d\d)-(\d\d)\b|\b(\d{1,2})(?:st|nd|rd|th)?\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?,?\s+(20\d\d)\b|\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(20\d\d)\b/gi;
+const EVENT_MONTHS = { jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5, jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11 };
+
+/** Every calendar date the question names, as UTC midnights. */
+export function eventDates(text = '') {
+  const out = [];
+  for (const m of String(text || '').matchAll(EVENT_DATE_RE)) {
+    if (m[1]) out.push(new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])));
+    else if (m[4]) out.push(new Date(Date.UTC(+m[6], EVENT_MONTHS[m[5].slice(0, 3).toLowerCase()], +m[4])));
+    else if (m[7]) out.push(new Date(Date.UTC(+m[9], EVENT_MONTHS[m[7].slice(0, 3).toLowerCase()], +m[8])));
+  }
+  return out.filter(d => !Number.isNaN(d.getTime()));
+}
+
+/**
+ * Whether the question is about a date that has already happened. The model used to be asked this
+ * and answered from its own training window ("2025-12-31 is in the future" was returned on
+ * 2027-01-01), so the comparison is made here and handed to the prompt.
+ */
+export function eventDateStatus(text, now = new Date()) {
+  const dates = eventDates(text);
+  if (!dates.length) return { status: 'undated', dates: [], as_of: now.toISOString() };
+  const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+  const latest = Math.max(...dates.map(d => d.getTime()));
+  return { status: latest < today ? 'past' : 'future', dates: dates.map(d => d.toISOString().slice(0, 10)), as_of: now.toISOString() };
+}
+
 export async function resolveEventOutcome(params = {}) {
   const q = cleanStr(params.event || extractQuery(params));
   if (!q || q.length < 4) {
@@ -1538,9 +1629,11 @@ export async function resolveEventOutcome(params = {}) {
     wikiSnippets.length ? `Wikipedia extracts:\n${wikiSnippets.join('\n')}` : null
   ].filter(Boolean).join('\n\n');
 
+  const dateStatus = eventDateStatus(q);
+  const todayLine = `Today is ${dateStatus.as_of.slice(0, 10)} (UTC). ${dateStatus.status === 'past' ? `Every date in the question (${dateStatus.dates.join(', ')}) has already passed.` : dateStatus.status === 'future' ? `The question's date (${dateStatus.dates.join(', ')}) is after today.` : 'The question names no calendar date.'}`;
   const llmRaw = await callGeminiFlash(
-    'You resolve real-world event outcomes strictly. For settled past events (e.g. past sports championships, completed elections, historical prizes), use the supplied reference extracts and verified historical fact to state the settled outcome. ONLY if an event is in the future, ongoing/unsettled, hypothetical, or genuinely unknowable/unverifiable, return resolved=false and outcome="UNRESOLVED". Never guess future outcomes. Reply ONLY with valid JSON: {"resolved":true|false,"outcome":"concise settled winner/outcome or UNRESOLVED","summary":"1 concise factual sentence"}.',
-    contextBlock ? `Question: ${q}\n\nReference evidence:\n${contextBlock}` : `Question: ${q}`
+    'You resolve real-world event outcomes strictly. For settled past events (e.g. past sports championships, completed elections, historical prizes), use the supplied reference extracts and verified historical fact to state the settled outcome. ONLY if an event is in the future, ongoing/unsettled, hypothetical, or genuinely unknowable/unverifiable, return resolved=false and outcome="UNRESOLVED". Never guess future outcomes. Do not decide whether a date has passed: the date comparison is given to you. Reply ONLY with valid JSON: {"resolved":true|false,"outcome":"concise settled winner/outcome or UNRESOLVED","summary":"1 concise factual sentence"}.',
+    contextBlock ? `${todayLine}\nQuestion: ${q}\n\nReference evidence:\n${contextBlock}` : `${todayLine}\nQuestion: ${q}`
   );
   const jm = llmRaw?.match(/\{[\s\S]*\}/);
   if (jm) {
@@ -1548,13 +1641,25 @@ export async function resolveEventOutcome(params = {}) {
       const parsed = JSON.parse(jm[0]);
       const resolved = Boolean(parsed?.resolved) && String(parsed?.outcome || '').toUpperCase() !== 'UNRESOLVED';
       const outcome = cleanStr(parsed?.outcome) || (resolved ? 'RESOLVED' : 'UNRESOLVED');
-      const summary = cleanStr(parsed?.summary) || `EVENT OUTCOME: ${outcome}`;
+      const modelSummary = cleanStr(parsed?.summary) || `EVENT OUTCOME: ${outcome}`;
+      // A model reply that calls a past date future is answering from its own training window, so
+      // the sentence is replaced rather than repeated to the caller.
+      const futureClaim = dateStatus.status === 'past' && /\b(?:in the future|has not (?:yet )?(?:happened|occurred)|is (?:still )?(?:upcoming|ahead))\b/i.test(modelSummary);
+      const summary = futureClaim
+        ? `UNRESOLVED: no settled authoritative market or official record was found for "${q.slice(0, 100)}". The date ${dateStatus.dates.join(', ')} is before today (${dateStatus.as_of.slice(0, 10)}), so the event is not in the future; the gap is the record, not the clock.`
+        : (resolved && dateStatus.status === 'future'
+          ? `UNRESOLVED: the question asks about ${dateStatus.dates.join(', ')}, which is after today (${dateStatus.as_of.slice(0, 10)}), so no outcome exists yet.`
+          : modelSummary);
+      const finalResolved = futureClaim || dateStatus.status === 'future' ? false : resolved;
       return okResp('EVENT_OUTCOME_RESOLUTION_GENERAL', summary, {
-        verdict: resolved ? outcome.slice(0, 60) : 'Unresolved',
-        resolved,
-        outcome,
+        verdict: finalResolved ? outcome.slice(0, 60) : 'Unresolved',
+        resolved: finalResolved,
+        outcome: finalResolved ? outcome : 'UNRESOLVED',
+        event_date_status: dateStatus.status,
+        event_dates: dateStatus.dates,
+        as_of: dateStatus.as_of,
         source: wikiSnippets.length ? 'Wikipedia + LLM Grounded Resolution' : (pmMarket ? 'Polymarket Gamma API' : 'Grounded Event Audit'),
-        confidence: resolved ? 0.9 : 0.85
+        confidence: finalResolved ? 0.9 : 0.85
       });
     } catch {}
   }
