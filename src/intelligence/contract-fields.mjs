@@ -306,7 +306,7 @@ export const CONTRACT_UNKNOWN_FIELDS = {
     delay_minutes: 'the route measures weather disruption at the location, not airline delay records'
   },
   REGRESSION_VERIFY_GENERAL: {
-    failing_tests: 'the route reports whether a regression was detected, not a per-test pass list'
+    failing_tests: 'the supplied output reports failures without naming the tests, so no test can be listed'
   },
   LLM_OUTPUT_EVALUATION_GENERAL: {
     score: 'the evaluator states accept, reject or partial with reasons, and computes no numeric score'
