@@ -3,7 +3,7 @@ kind: miner
 slug: praman-event-outcome
 protocol: generic
 name: "Praman Event Outcome"
-description: "Resolves whether a named past event happened, reading settled Polymarket markets and Wikipedia records, and states unresolved when no record settles it."
+description: "Resolves whether a named past event happened, from a settled Polymarket market, a Wikipedia record, or a published daily close for a price threshold, and answers unresolved when no record settles it. A who-question names its winner in winner and keeps outcome on the spec's enum."
 base_url: https://praman-desk-live.vercel.app
 
 auth:
@@ -15,7 +15,7 @@ endpoints:
     method: GET
     intents:
       - EVENT_OUTCOME_RESOLUTION_GENERAL
-    description: "Returns outcome as the declared enum yes, no or unresolved, with resolved_yes following that outcome and an event_date_status that says whether the question carries a date that has passed."
+    description: "Returns outcome on the declared enum yes, no or unresolved, resolved_yes following it, winner when the answer names one, sources for the record read, and event_date_status for a question that carries a date. A price threshold is settled from the published daily close, and a question about a future date answers unresolved."
     params:
       query:
         required:
@@ -40,19 +40,22 @@ output_schema:
       description: "The event or question being resolved."
     outcome:
       type: string
-      description: "Resolved outcome as one of yes, no or unresolved."
+      description: "One of yes, no or unresolved. yes covers a settled proposition and a who-question whose winner is named in winner."
     resolved_yes:
       type: boolean
-      description: "Whether the event resolved yes, which is false for a settled no and for an unsettled event."
+      description: "True when outcome is yes, false for a settled no and false for an unsettled event."
     winner:
       type: string
-      description: "The winner's name when the answer names one."
+      description: "The entity a settled who-question names, and null when the answer names no single winner."
     resolved_at:
       type: string
       description: "The date the outcome was settled, when a record states one."
     sources:
       type: array
-      description: "URLs or names of the sources the answer cites."
+      description: "URLs or names of the records the answer read."
+    answer_kind:
+      type: string
+      description: "One of entity, binary, metric or none."
 
 intent_mapping:
   EVENT_OUTCOME_RESOLUTION_GENERAL:
@@ -74,6 +77,8 @@ intent_mapping:
         path: "resolved_at"
       sources:
         path: "sources"
+      answer_kind:
+        path: "answer_kind"
 
 semantics:
   signal_mapping:

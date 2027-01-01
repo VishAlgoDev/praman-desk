@@ -1685,7 +1685,7 @@ export function eventDateStatus(text, now = new Date()) {
 // The devnode spec declares outcome as an enum of "yes", "no" and "unresolved". A model reply or a
 // market label arrives in mixed case, and an enum member that differs only in case is still a
 // different string to a strict reader, so the declared spelling is what the answer carries.
-function outcomeEnum(raw) {
+export function outcomeEnum(raw) {
   const s = String(raw ?? '').trim();
   if (/^yes$/i.test(s)) return 'yes';
   if (/^no$/i.test(s)) return 'no';
@@ -1693,33 +1693,275 @@ function outcomeEnum(raw) {
   return s;
 }
 
+const EVENT_ORDINALS = {
+  first: 1, '1st': 1, second: 2, '2nd': 2, third: 3, '3rd': 3, fourth: 4, '4th': 4, fifth: 5, '5th': 5,
+  sixth: 6, '6th': 6, seventh: 7, '7th': 7, eighth: 8, '8th': 8, ninth: 9, '9th': 9, tenth: 10, '10th': 10
+};
+
+/** Ordinal and numbered-attempt markers, so a question about the first flight test cannot be answered
+ * by a settled market about flight test 8. */
+export function ordinalTokens(text = '') {
+  const t = String(text || '').toLowerCase();
+  const out = [];
+  for (const [word, n] of Object.entries(EVENT_ORDINALS)) {
+    if (new RegExp(`\\b${word}\\b`).test(t)) out.push(n);
+  }
+  for (const m of t.matchAll(/\b(?:flight test|test flight|attempt|mission|round|edition|leg)\s*#?(\d{1,3})\b/g)) out.push(Number(m[1]));
+  for (const m of t.matchAll(/#(\d{1,3})\b/g)) out.push(Number(m[1]));
+  return [...new Set(out)];
+}
+
+/**
+ * Whether a market may answer this question. A market that names a numbered attempt must share one
+ * with the question; a market that names none is still allowed, because it may be the general
+ * proposition rather than a different attempt.
+ */
+export function marketMatchesOrdinal(question = '', marketText = '') {
+  const asked = ordinalTokens(question);
+  if (!asked.length) return true;
+  const offered = ordinalTokens(marketText);
+  if (!offered.length) return true;
+  return offered.some(n => asked.includes(n));
+}
+
+const CRYPTO_PRODUCTS = [
+  { re: /\b(?:btc|bitcoin|xbt)\b/i, product: 'BTC-USD', name: 'Bitcoin' },
+  { re: /\b(?:eth|ethereum|ether)\b/i, product: 'ETH-USD', name: 'Ethereum' },
+  { re: /\b(?:sol|solana)\b/i, product: 'SOL-USD', name: 'Solana' },
+  { re: /\b(?:doge|dogecoin)\b/i, product: 'DOGE-USD', name: 'Dogecoin' },
+  { re: /\b(?:xrp|ripple)\b/i, product: 'XRP-USD', name: 'XRP' },
+  { re: /\b(?:ada|cardano)\b/i, product: 'ADA-USD', name: 'Cardano' },
+  { re: /\b(?:bnb|binance coin)\b/i, product: 'BNB-USD', name: 'BNB' }
+];
+const PRICE_COMPARE_RE = /\b(above|over|higher than|greater than|at least|at or above|below|under|lower than|less than|at or below)\b\s*(?:usd\s*)?\$?\s*([\d][\d,]*(?:\.\d+)?)\s*(k\b|usd|dollars?)?/i;
+
+/** The asset, the comparison and the threshold a price-threshold question names. Pure, so the parse
+ * is testable without a network. */
+export function cryptoThresholdQuestion(question = '') {
+  const text = cleanStr(question);
+  const coin = CRYPTO_PRODUCTS.find(c => c.re.test(text));
+  if (!coin) return null;
+  const cmp = text.match(PRICE_COMPARE_RE);
+  if (!cmp) return null;
+  let threshold = Number(String(cmp[2]).replace(/,/g, ''));
+  if (/^k$/i.test(cleanStr(cmp[3] || '')) && threshold < 1000) threshold *= 1000;
+  if (!Number.isFinite(threshold) || threshold <= 0) return null;
+  const direction = cleanStr(cmp[1]).toLowerCase();
+  const dates = eventDates(text);
+  const status = eventDateStatus(text);
+  return {
+    coin,
+    threshold,
+    above: /^(?:above|over|higher than|greater than|at least|at or above)$/.test(direction),
+    inclusive: /^(?:at least|at or above|at or below)$/.test(direction),
+    direction,
+    settlement_date: status.dates.length ? status.dates[status.dates.length - 1] : null,
+    date_status: status.status,
+    as_of: status.as_of
+  };
+}
+
+export function coinbaseCandlesUrl(product, day) {
+  return `https://api.exchange.coinbase.com/products/${product}/candles?start=${day}T00:00:00Z&end=${day}T23:59:59Z&granularity=86400`;
+}
+
+/** The published daily close for one UTC day, or null when the feed does not answer for that day. */
+export async function dailyClose(product, day, fetchImpl = fetch) {
+  try {
+    const r = await fetchImpl(coinbaseCandlesUrl(product, day), { headers: UA, signal: AbortSignal.timeout(6000) });
+    if (!r.ok) return null;
+    const rows = await r.json();
+    const row = (Array.isArray(rows) ? rows : []).find(x => Array.isArray(x) && x.length >= 5);
+    if (!row) return null;
+    const stamp = new Date(Number(row[0]) * 1000).toISOString().slice(0, 10);
+    if (stamp !== day) return null;
+    const close = Number(row[4]);
+    return Number.isFinite(close) ? close : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Settle a price-threshold question against the published daily close. The model used to answer these
+ * from its training window ("approximately $96,500 on December 31, 2025", a number no feed published),
+ * so the comparison is made here from a candle and the number in the answer is the close it read.
+ */
+export async function cryptoThresholdOutcome(question = '', options = {}) {
+  const parsed = cryptoThresholdQuestion(question);
+  if (!parsed) return null;
+  if (parsed.date_status !== 'past' || !parsed.settlement_date) {
+    return {
+      abstain: true,
+      parsed,
+      reason: parsed.date_status === 'future'
+        ? `the question asks about ${parsed.settlement_date}, which is after today (${parsed.as_of.slice(0, 10)}), so no close exists yet`
+        : 'the question names no calendar date, so there is no day whose close decides it'
+    };
+  }
+  const close = await dailyClose(parsed.coin.product, parsed.settlement_date, options.fetchImpl || fetch);
+  if (close == null) {
+    return {
+      abstain: true,
+      parsed,
+      reason: `the published daily close for ${parsed.coin.product} on ${parsed.settlement_date} could not be read, so no price is quoted`
+    };
+  }
+  const held = parsed.above
+    ? (parsed.inclusive ? close >= parsed.threshold : close > parsed.threshold)
+    : (parsed.inclusive ? close <= parsed.threshold : close < parsed.threshold);
+  return {
+    held,
+    close,
+    threshold: parsed.threshold,
+    product: parsed.coin.product,
+    name: parsed.coin.name,
+    direction: parsed.direction,
+    settlement_date: parsed.settlement_date,
+    source: `Coinbase Exchange daily candle ${parsed.coin.product}`,
+    source_url: coinbaseCandlesUrl(parsed.coin.product, parsed.settlement_date)
+  };
+}
+
+export function isEntityQuestion(question = '') {
+  const t = cleanStr(question);
+  return /^(?:who|which|what)\s+(?:team|party|club|country|company|player|person|candidate|state|city)?\s*(?:won|wins|will win|controls?|prevailed|holds?)\b/i.test(t) || /\bwho won\b/i.test(t);
+}
+
+/** "Resolve the outcome of X" names no proposition of its own, so the answer has to say which
+ * proposition it settled. */
+export function isGenericResolutionQuestion(question = '') {
+  const t = cleanStr(question);
+  return /^(?:resolve|determine|settle)\b/i.test(t) || /\bwhat (?:was|is) the outcome of\b/i.test(t);
+}
+
+export function marketVerdictLabel(question = '', outcome = '', marketQuestion = '') {
+  const label = cleanStr(outcome) || 'Unresolved';
+  const mq = cleanStr(marketQuestion);
+  if (!mq || !isGenericResolutionQuestion(question)) return label;
+  return `${label}: ${mq}`.slice(0, 120);
+}
+
+/**
+ * The spec declares outcome as an enum, resolved_yes as a boolean, winner as a string and sources as
+ * a list. Every path in this route goes through here, so the same key set comes back whatever evidence
+ * was found: outcome stays on the enum, a settled who-question names its winner, and a source becomes
+ * a one-item sources list.
+ */
+export function conformEventOutcome(payload = {}, question = '', dateStatus = null) {
+  const status = dateStatus || eventDateStatus(question);
+  const raw = outcomeEnum(payload.outcome ?? payload.verdict);
+  const settled = Boolean(payload.resolved) && raw !== 'unresolved';
+  const entityQuestion = isEntityQuestion(question);
+  const named = cleanStr(payload.winner) || (settled && entityQuestion ? cleanStr(payload.outcome || payload.verdict) : '');
+  const outcome = settled ? (raw === 'no' ? 'no' : 'yes') : 'unresolved';
+  const sources = Array.isArray(payload.sources) && payload.sources.length
+    ? payload.sources
+    : (payload.source_url || payload.source ? [payload.source_url || payload.source] : null);
+  return {
+    ...payload,
+    outcome,
+    resolved_yes: outcome === 'yes',
+    winner: settled && named ? named : null,
+    sources,
+    source: payload.source ?? null,
+    answer_kind: settled ? (entityQuestion ? 'entity' : 'binary') : 'none',
+    event_date_status: payload.event_date_status || status.status,
+    event_dates: payload.event_dates || status.dates,
+    as_of: payload.as_of || status.as_of
+  };
+}
+
 export async function resolveEventOutcome(params = {}) {
   const q = cleanStr(params.event || extractQuery(params));
+  const abstain = (reason, extra = {}) => okResp('EVENT_OUTCOME_RESOLUTION_GENERAL', reason, {
+    verdict: 'Unresolved',
+    resolved: false,
+    resolved_yes: false,
+    outcome: 'unresolved',
+    winner: null,
+    sources: null,
+    source: null,
+    answer_kind: 'none',
+    confidence: 0.9,
+    ...extra
+  });
   if (!q || q.length < 4) {
-    return okResp('EVENT_OUTCOME_RESOLUTION_GENERAL', 'UNRESOLVED: No specific real-world event named in query to resolve.', { verdict: 'Unresolved', resolved: false, outcome: outcomeEnum('unresolved'), confidence: 0.9 });
+    return abstain('UNRESOLVED: No specific real-world event named in query to resolve.');
   }
+  const dateStatus = eventDateStatus(q);
+  const settle = (resp) => conformEventOutcome(resp, q, dateStatus);
   const fullQ = [cleanStr(params.query || params.question || params.prompt), cleanStr(params.event)].filter(Boolean).join(' ');
+
   try {
     const o = await oEventOutcome(params);
-    if (o) return o;
+    if (o) return settle(o);
   } catch {}
+
+  // A price threshold has a published answer, so it is settled from the candle before any model is
+  // asked. A missing candle abstains rather than letting a model quote a number no feed published.
   try {
-    const tennis = await resolveTennisDrawQuestion(cleanStr(params.event) && /\b20\d{2}\b/.test(params.event) ? `${params.event} ${cleanStr(params.query || params.question)}` : fullQ || q);
-    if (tennis) {
-      return okResp('EVENT_OUTCOME_RESOLUTION_GENERAL', tennis.summary, {
-        verdict: tennis.outcome,
-        resolved: tennis.outcome !== 'Unresolved',
-        outcome: outcomeEnum(tennis.outcome),
-        source: `Wikipedia draw: ${tennis.title}`,
-        source_url: tennis.source,
-        confidence: tennis.outcome === 'Unresolved' ? 0.6 : 0.93
+    const price = await cryptoThresholdOutcome(q);
+    if (price?.abstain) {
+      return abstain(`UNRESOLVED: ${price.parsed.coin.name} ${price.parsed.direction} ${price.parsed.threshold} USD is checkable, but ${price.reason}. No price is quoted.`, {
+        answer_kind: 'metric',
+        event_date_status: price.parsed.date_status,
+        event_dates: price.parsed.settlement_date ? [price.parsed.settlement_date] : [],
+        as_of: price.parsed.as_of,
+        confidence: 0.6
+      });
+    }
+    if (price) {
+      const summary = `EVENT OUTCOME: ${price.name} (${price.product}) closed at ${price.close} USD on ${price.settlement_date}, so the close was ${price.held ? '' : 'not '}${price.direction} ${price.threshold} USD. Source: ${price.source}.`;
+      return settle({
+        ok: true,
+        intent: 'EVENT_OUTCOME_RESOLUTION_GENERAL',
+        verdict: price.held ? 'Yes' : 'No',
+        confidence: 0.96,
+        summary,
+        explanation: summary,
+        reason: summary,
+        answer: summary,
+        as_of: new Date().toISOString(),
+        resolved: true,
+        resolved_yes: price.held,
+        outcome: price.held ? 'yes' : 'no',
+        winner: null,
+        resolved_at: price.settlement_date,
+        sources: [price.source_url],
+        source: price.source,
+        source_url: price.source_url,
+        close_used: price.close,
+        threshold_used: price.threshold
       });
     }
   } catch {}
+
+  try {
+    const tennis = await resolveTennisDrawQuestion(cleanStr(params.event) && /\b20\d{2}\b/.test(params.event) ? `${params.event} ${cleanStr(params.query || params.question)}` : fullQ || q);
+    if (tennis) {
+      return settle({
+        ok: true,
+        intent: 'EVENT_OUTCOME_RESOLUTION_GENERAL',
+        verdict: tennis.outcome,
+        confidence: tennis.outcome === 'Unresolved' ? 0.6 : 0.93,
+        summary: tennis.summary,
+        explanation: tennis.summary,
+        reason: tennis.summary,
+        answer: tennis.summary,
+        as_of: new Date().toISOString(),
+        resolved: tennis.outcome !== 'Unresolved',
+        outcome: outcomeEnum(tennis.outcome),
+        source: `Wikipedia draw: ${tennis.title}`,
+        source_url: tennis.source
+      });
+    }
+  } catch {}
+
   const tokens = q.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(w => w.length >= 3 && !/^(what|was|were|who|won|win|did|does|the|for|and|has|have|had|will|outcome|result|event|resolve|settled|market|corp|inc|llc|ltd|plc|company|group|game|match|season)$/.test(w));
 
   let pmMarket = null;
-  let wikiSnippets = [];
+  let wikiPages = [];
   const searchTerm = tokens.slice(0, 5).join(' ') || q.slice(0, 80);
 
   const [pmSettled, wikiSettled] = await Promise.allSettled([
@@ -1737,6 +1979,7 @@ export async function resolveEventOutcome(params = {}) {
         if (!m?.question) continue;
         const textHay = `${ev.title || ''} ${m.question}`.toLowerCase();
         if (reqYears.some(y => !textHay.includes(y))) continue;
+        if (!marketMatchesOrdinal(q, textHay)) continue;
         const overlap = tokens.filter(t => new RegExp(`\\b${t}\\b`, 'i').test(textHay)).length;
         const minReq = tokens.length <= 2 ? tokens.length : Math.max(2, Math.ceil(tokens.length * 0.5));
         if (tokens.length > 0 && overlap >= minReq) {
@@ -1748,7 +1991,7 @@ export async function resolveEventOutcome(params = {}) {
     if (candidates[0]) pmMarket = candidates[0].m;
   }
 
-  const wantsEntityAnswer = /^(?:who|which|what\s+team|winner|who\s+won)\b/i.test(q);
+  const wantsEntityAnswer = isEntityQuestion(q);
   if (pmMarket && pmMarket.closed) {
     try {
       const prices = pmMarket.outcomePrices ? JSON.parse(pmMarket.outcomePrices) : [];
@@ -1759,25 +2002,40 @@ export async function resolveEventOutcome(params = {}) {
         const isBinaryNoForWhoQuestion = wantsEntityAnswer && /^(?:no|yes)$/i.test(String(outcome));
         if (!isBinaryNoForWhoQuestion) {
           const summary = `EVENT OUTCOME (${pmMarket.question}): ${outcome} (settled market verified via Polymarket Gamma public-search).`;
-          return okResp('EVENT_OUTCOME_RESOLUTION_GENERAL', summary, { verdict: String(outcome), resolved: true, outcome: outcomeEnum(outcome), market_question: pmMarket.question, source: 'Polymarket Gamma API', confidence: 0.94 });
+          return settle({
+            ok: true,
+            intent: 'EVENT_OUTCOME_RESOLUTION_GENERAL',
+            verdict: marketVerdictLabel(q, outcome, pmMarket.question),
+            confidence: 0.94,
+            summary,
+            explanation: summary,
+            reason: summary,
+            answer: summary,
+            as_of: new Date().toISOString(),
+            resolved: true,
+            outcome: outcomeEnum(outcome),
+            market_question: pmMarket.question,
+            source: 'Polymarket Gamma API'
+          });
         }
       }
     } catch {}
   }
 
   if (wikiSettled.status === 'fulfilled' && wikiSettled.value?.query?.pages) {
-    wikiSnippets = Object.values(wikiSettled.value.query.pages)
+    wikiPages = Object.values(wikiSettled.value.query.pages)
       .filter(p => p?.extract)
       .slice(0, 3)
-      .map(p => `[${p.title}]: ${cleanStr(p.extract).slice(0, 420)}`);
+      .map(p => ({ title: p.title, extract: cleanStr(p.extract).slice(0, 420) }));
   }
+  const wikiSnippets = wikiPages.map(p => `[${p.title}]: ${p.extract}`);
+  const wikiSources = wikiPages.map(p => `https://en.wikipedia.org/wiki/${encodeURIComponent(String(p.title).replace(/ /g, '_'))}`);
 
   const contextBlock = [
     pmMarket ? `Polymarket match (closed=${Boolean(pmMarket.closed)}): ${pmMarket.question}` : null,
     wikiSnippets.length ? `Wikipedia extracts:\n${wikiSnippets.join('\n')}` : null
   ].filter(Boolean).join('\n\n');
 
-  const dateStatus = eventDateStatus(q);
   const todayLine = `Today is ${dateStatus.as_of.slice(0, 10)} (UTC). ${dateStatus.status === 'past' ? `Every date in the question (${dateStatus.dates.join(', ')}) has already passed.` : dateStatus.status === 'future' ? `The question's date (${dateStatus.dates.join(', ')}) is after today.` : 'The question names no calendar date.'}`;
   const llmRaw = await callGeminiFlash(
     'You resolve real-world event outcomes strictly. For settled past events (e.g. past sports championships, completed elections, historical prizes), use the supplied reference extracts and verified historical fact to state the settled outcome. ONLY if an event is in the future, ongoing/unsettled, hypothetical, or genuinely unknowable/unverifiable, return resolved=false and outcome="UNRESOLVED". Never guess future outcomes. Do not decide whether a date has passed: the date comparison is given to you. Reply ONLY with valid JSON: {"resolved":true|false,"outcome":"concise settled winner/outcome or UNRESOLVED","summary":"1 concise factual sentence"}.',
@@ -1799,20 +2057,32 @@ export async function resolveEventOutcome(params = {}) {
           ? `UNRESOLVED: the question asks about ${dateStatus.dates.join(', ')}, which is after today (${dateStatus.as_of.slice(0, 10)}), so no outcome exists yet.`
           : modelSummary);
       const finalResolved = futureClaim || dateStatus.status === 'future' ? false : resolved;
-      return okResp('EVENT_OUTCOME_RESOLUTION_GENERAL', summary, {
+      return settle({
+        ok: true,
+        intent: 'EVENT_OUTCOME_RESOLUTION_GENERAL',
         verdict: finalResolved ? outcome.slice(0, 60) : 'Unresolved',
+        confidence: finalResolved ? (wikiSources.length ? 0.9 : 0.8) : 0.85,
+        summary,
+        explanation: summary,
+        reason: summary,
+        answer: summary,
+        as_of: new Date().toISOString(),
         resolved: finalResolved,
-        outcome: finalResolved ? outcomeEnum(outcome) : outcomeEnum('unresolved'),
-        event_date_status: dateStatus.status,
-        event_dates: dateStatus.dates,
-        as_of: dateStatus.as_of,
-        source: wikiSnippets.length ? 'Wikipedia + LLM Grounded Resolution' : (pmMarket ? 'Polymarket Gamma API' : 'Grounded Event Audit'),
-        confidence: finalResolved ? 0.9 : 0.85
+        outcome: finalResolved ? outcomeEnum(outcome) : 'unresolved',
+        source: wikiSources.length ? 'Wikipedia + LLM Grounded Resolution' : (pmMarket ? 'Polymarket Gamma API' : 'Grounded Event Audit'),
+        sources: wikiSources.length ? wikiSources : null,
+        source_url: wikiSources[0] || undefined,
+        evidence_read: wikiSources.length > 0 || Boolean(pmMarket)
       });
     } catch {}
   }
 
-  return okResp('EVENT_OUTCOME_RESOLUTION_GENERAL', `UNRESOLVED: No settled authoritative market or official outcome record found for "${q.slice(0, 100)}".`, { verdict: 'Unresolved', resolved: false, outcome: outcomeEnum('unresolved'), confidence: 0.4 });
+  return abstain(`UNRESOLVED: No settled authoritative market or official outcome record found for "${q.slice(0, 100)}".`, {
+    event_date_status: dateStatus.status,
+    event_dates: dateStatus.dates,
+    as_of: dateStatus.as_of,
+    confidence: 0.4
+  });
 }
 
 // 28. SPORTS_SCORE_GENERAL & GAME_RESULT_GENERAL (Live TheSportsDB searchteams -> eventslast + searchevents)
