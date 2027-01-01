@@ -1,0 +1,102 @@
+version: "1"
+kind: miner
+slug: praman-translate
+protocol: generic
+name: "Praman Language Translation"
+description: "Translates a passage into the requested language and states the language it came from."
+base_url: https://praman-desk-live.vercel.app
+
+auth:
+  type: none
+
+endpoints:
+  - path: /api/miner/translate
+    external_path: /api/miner/translate
+    method: GET
+    intents:
+      - LANGUAGE_TRANSLATION_GENERAL
+    description: "Returns translation, target_language, source_language and a brief for the supplied text."
+    params:
+      query:
+        required:
+          - name: text
+            type: string
+            intents: [LANGUAGE_TRANSLATION_GENERAL]
+            description: "Passage to translate."
+          - name: target_language
+            type: string
+            intents: [LANGUAGE_TRANSLATION_GENERAL]
+            description: "Language to translate into, for example French."
+
+input_schema:
+  type: object
+  required: [text, target_language]
+  properties:
+    text:
+      type: string
+      description: "Passage to translate."
+    target_language:
+      type: string
+      description: "Language to translate into, for example French."
+
+output_schema:
+  type: object
+  properties:
+    translation:
+      type: string
+      description: "Translated text."
+    target_language:
+      type: string
+      description: "Language the text was translated into."
+    source_language:
+      type: string
+      description: "Language the text was detected in."
+    brief:
+      type: string
+      description: "Short summary of the translation."
+    ok:
+      type: boolean
+      description: "True when the route answered from a live source."
+    intent:
+      type: string
+      description: "Intent the answer is stamped with."
+    verdict:
+      type: string
+      description: "Decision label named by semantics.signal_mapping.label_field."
+    confidence:
+      type: number
+      description: "Confidence in 0..1; 0 is a fail-closed answer."
+    reason:
+      type: string
+      description: "Factual explanation naming the source read."
+    summary:
+      type: string
+      description: "One or two sentences summarising the answer."
+
+intent_mapping:
+  LANGUAGE_TRANSLATION_GENERAL:
+    endpoint: /api/miner/translate
+    input:
+      text:
+        from: text
+        how: "Passage to translate."
+      target_language:
+        from: target_language
+        how: "Language to translate into, for example French."
+    output:
+      translation:
+        path: "translation"
+      target_language:
+        path: "target_language"
+      source_language:
+        path: "source_language"
+      brief:
+        path: "brief"
+
+semantics:
+  signal_mapping:
+    confidence_field: confidence
+    label_field: verdict
+    reason_field: reason
+  supported_intents:
+    - LANGUAGE_TRANSLATION_GENERAL

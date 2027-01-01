@@ -1,0 +1,107 @@
+version: "1"
+kind: miner
+slug: praman-commerce-purchase
+protocol: generic
+name: "Praman Commerce Purchase Verify"
+description: "Checks a purchase against the receipt, line items, tax, shipping and totals that were supplied, and marks it verified only when the arithmetic and the evidence agree."
+base_url: https://praman-desk-live.vercel.app
+
+auth:
+  type: none
+
+endpoints:
+  - path: /api/miner/commerce-purchase
+    external_path: /api/miner/commerce-purchase
+    method: GET
+    intents:
+      - COMMERCE_PURCHASE_VERIFY_GENERAL
+    description: "Returns order_id, verified, status, amount and currency for the referenced order."
+    params:
+      query:
+        required:
+          - name: order_id
+            type: string
+            intents: [COMMERCE_PURCHASE_VERIFY_GENERAL]
+            description: "Order, invoice or receipt reference, for example ORD-10482."
+          - name: merchant
+            type: string
+            intents: [COMMERCE_PURCHASE_VERIFY_GENERAL]
+            description: "Merchant the order was placed with."
+
+input_schema:
+  type: object
+  required: [order_id, merchant]
+  properties:
+    order_id:
+      type: string
+      description: "Order, invoice or receipt reference, for example ORD-10482."
+    merchant:
+      type: string
+      description: "Merchant the order was placed with."
+
+output_schema:
+  type: object
+  properties:
+    order_id:
+      type: string
+      description: "Order reference that was checked."
+    verified:
+      type: boolean
+      description: "True only when the supplied evidence supports the purchase."
+    status:
+      type: string
+      description: "verified, discrepancy, fraud_risk or unverified."
+    amount:
+      type: number
+      description: "Order total, null when no total was supplied."
+    currency:
+      type: string
+      description: "Currency the order was stated in."
+    ok:
+      type: boolean
+      description: "True when the route answered from a live source."
+    intent:
+      type: string
+      description: "Intent the answer is stamped with."
+    verdict:
+      type: string
+      description: "Decision label named by semantics.signal_mapping.label_field."
+    confidence:
+      type: number
+      description: "Confidence in 0..1; 0 is a fail-closed answer."
+    reason:
+      type: string
+      description: "Factual explanation naming the source read."
+    summary:
+      type: string
+      description: "One or two sentences summarising the answer."
+
+intent_mapping:
+  COMMERCE_PURCHASE_VERIFY_GENERAL:
+    endpoint: /api/miner/commerce-purchase
+    input:
+      order_id:
+        from: order_id
+        how: "Order, invoice or receipt reference, for example ORD-10482."
+      merchant:
+        from: merchant
+        how: "Merchant the order was placed with."
+    output:
+      order_id:
+        path: "order_id"
+      verified:
+        path: "verified"
+      status:
+        path: "status"
+      amount:
+        path: "amount"
+      currency:
+        path: "currency"
+
+semantics:
+  signal_mapping:
+    confidence_field: confidence
+    label_field: verdict
+    reason_field: reason
+  supported_intents:
+    - COMMERCE_PURCHASE_VERIFY_GENERAL

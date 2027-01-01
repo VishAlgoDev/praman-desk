@@ -23,6 +23,10 @@ endpoints:
             type: string
             intents: [PRODUCT_AUTHENTICITY_GENERAL]
             description: "Verbatim product question naming the brand and any barcode or serial number."
+          - name: product
+            type: string
+            intents: [PRODUCT_AUTHENTICITY_GENERAL]
+            description: "Product to authenticate: name, barcode or serial."
         optional:
           - name: gtin
             type: string
@@ -100,9 +104,12 @@ intent_mapping:
   PRODUCT_AUTHENTICITY_GENERAL:
     endpoint: /api/miner/product-authenticity
     input:
-      question:
+      product:
         from: product
-        how: "Verbatim product question carrying the brand and the barcode or serial number."
+        how: "Product to authenticate: name, barcode or serial."
+      question:
+        from: question
+        how: "Verbatim product question with the brand and barcode or serial. Either field alone is enough."
     output:
       product:
         path: "product_name"

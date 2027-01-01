@@ -1,0 +1,97 @@
+version: "1"
+kind: miner
+slug: praman-crypto-yield
+protocol: generic
+name: "Praman Crypto Yield Rate"
+description: "Reads a live lending market and answers with the supply APY for one asset on one chain, or names the reason no rate could be read."
+base_url: https://praman-desk-live.vercel.app
+
+auth:
+  type: none
+
+endpoints:
+  - path: /api/miner/crypto-yield
+    external_path: /api/miner/crypto-yield
+    method: GET
+    intents:
+      - CRYPTO_YIELD_RATE_GENERAL
+    description: "Returns supply_apy as a percentage for the requested project, symbol and chain, with the venue it was read from."
+    params:
+      query:
+        required:
+          - name: project
+            type: string
+            intents: [CRYPTO_YIELD_RATE_GENERAL]
+            description: "Lending protocol, for example aave."
+          - name: symbol
+            type: string
+            intents: [CRYPTO_YIELD_RATE_GENERAL]
+            description: "Asset supplied, for example USDC."
+          - name: chain
+            type: string
+            intents: [CRYPTO_YIELD_RATE_GENERAL]
+            description: "Chain the market lives on, for example ethereum."
+
+input_schema:
+  type: object
+  required: [project, symbol, chain]
+  properties:
+    project:
+      type: string
+      description: "Lending protocol, for example aave."
+    symbol:
+      type: string
+      description: "Asset supplied, for example USDC."
+    chain:
+      type: string
+      description: "Chain the market lives on, for example ethereum."
+
+output_schema:
+  type: object
+  properties:
+    supply_apy:
+      type: number
+      description: "Supply APY as a percentage, for example 3.56."
+    ok:
+      type: boolean
+      description: "True when the route answered from a live source."
+    intent:
+      type: string
+      description: "Intent the answer is stamped with."
+    verdict:
+      type: string
+      description: "Decision label named by semantics.signal_mapping.label_field."
+    confidence:
+      type: number
+      description: "Confidence in 0..1; 0 is a fail-closed answer."
+    reason:
+      type: string
+      description: "Factual explanation naming the source read."
+    summary:
+      type: string
+      description: "One or two sentences summarising the answer."
+
+intent_mapping:
+  CRYPTO_YIELD_RATE_GENERAL:
+    endpoint: /api/miner/crypto-yield
+    input:
+      project:
+        from: project
+        how: "Lending protocol, for example aave."
+      symbol:
+        from: symbol
+        how: "Asset supplied, for example USDC."
+      chain:
+        from: chain
+        how: "Chain the market lives on, for example ethereum."
+    output:
+      supply_apy:
+        path: "supply_apy"
+
+semantics:
+  signal_mapping:
+    confidence_field: confidence
+    label_field: verdict
+    reason_field: reason
+  supported_intents:
+    - CRYPTO_YIELD_RATE_GENERAL

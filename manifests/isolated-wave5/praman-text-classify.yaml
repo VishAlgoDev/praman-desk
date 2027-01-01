@@ -1,0 +1,91 @@
+version: "1"
+kind: miner
+slug: praman-text-classify
+protocol: generic
+name: "Praman Text Classification"
+description: "Assigns a supplied text to one of the supplied categories and states why."
+base_url: https://praman-desk-live.vercel.app
+
+auth:
+  type: none
+
+endpoints:
+  - path: /api/miner/text-classify
+    external_path: /api/miner/text-classify
+    method: GET
+    intents:
+      - TEXT_CLASSIFICATION_GENERAL
+    description: "Returns category, reason and confidence for the text against the given category list."
+    params:
+      query:
+        required:
+          - name: text
+            type: string
+            intents: [TEXT_CLASSIFICATION_GENERAL]
+            description: "Text to classify."
+          - name: categories
+            type: string
+            intents: [TEXT_CLASSIFICATION_GENERAL]
+            description: "Comma-separated category list."
+
+input_schema:
+  type: object
+  required: [text, categories]
+  properties:
+    text:
+      type: string
+      description: "Text to classify."
+    categories:
+      type: string
+      description: "Comma-separated category list."
+
+output_schema:
+  type: object
+  properties:
+    category:
+      type: string
+      description: "Category the text was assigned to."
+    reason:
+      type: string
+      description: "Why that category was chosen."
+    confidence:
+      type: number
+      description: "Confidence in 0..1."
+    ok:
+      type: boolean
+      description: "True when the route answered from a live source."
+    intent:
+      type: string
+      description: "Intent the answer is stamped with."
+    verdict:
+      type: string
+      description: "Decision label named by semantics.signal_mapping.label_field."
+    summary:
+      type: string
+      description: "One or two sentences summarising the answer."
+
+intent_mapping:
+  TEXT_CLASSIFICATION_GENERAL:
+    endpoint: /api/miner/text-classify
+    input:
+      text:
+        from: text
+        how: "Text to classify."
+      categories:
+        from: categories
+        how: "Comma-separated category list."
+    output:
+      category:
+        path: "category"
+      reason:
+        path: "reason"
+      confidence:
+        path: "confidence"
+
+semantics:
+  signal_mapping:
+    confidence_field: confidence
+    label_field: verdict
+    reason_field: reason
+  supported_intents:
+    - TEXT_CLASSIFICATION_GENERAL

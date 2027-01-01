@@ -18,6 +18,11 @@ endpoints:
     description: "Answers a research question from public sources and returns the findings with their citations. A query with no supporting evidence returns insufficient_evidence rather than a synthesised answer."
     params:
       query:
+        required:
+          - name: question
+            type: string
+            intents: [RESEARCH_QUERY_GENERAL]
+            description: "Research question to answer."
         optional:
           - name: query
             type: string

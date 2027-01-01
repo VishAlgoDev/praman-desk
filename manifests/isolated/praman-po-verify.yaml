@@ -18,6 +18,11 @@ endpoints:
     description: "Recomputes subtotal, tax and grand total from the stated line items and returns Verified or Discrepancy found together with the discrepancy amount."
     params:
       query:
+        required:
+          - name: vendor
+            type: string
+            intents: [PURCHASE_ORDER_VERIFY_GENERAL]
+            description: "Vendor the purchase order was issued to."
         optional:
           - name: question
             type: string

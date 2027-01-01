@@ -18,6 +18,11 @@ endpoints:
     description: "Measures order-book or pool depth for a pair and reports whether depth is sufficient for the stated size. When the RPC or pool cannot be read it returns RPC_UNAVAILABLE with zero confidence."
     params:
       query:
+        required:
+          - name: pool
+            type: string
+            intents: [LIQUIDITY_DEPTH_VERIFY_GENERAL]
+            description: "Pool to measure, for example USDC/WETH."
         optional:
           - name: pair
             type: string

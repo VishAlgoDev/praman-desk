@@ -1,0 +1,102 @@
+version: "1"
+kind: miner
+slug: praman-sports-score
+protocol: generic
+name: "Praman Sports Score"
+description: "Looks a fixture up in TheSportsDB and answers with the teams, the score, the status and the date, or reports that no settled fixture was found."
+base_url: https://praman-desk-live.vercel.app
+
+auth:
+  type: none
+
+endpoints:
+  - path: /api/miner/sports-score
+    external_path: /api/miner/sports-score
+    method: GET
+    intents:
+      - SPORTS_SCORE_GENERAL
+    description: "Returns home_team, away_team, home_score, away_score, status and date for the fixture."
+    params:
+      query:
+        required:
+          - name: game
+            type: string
+            intents: [SPORTS_SCORE_GENERAL]
+            description: "Fixture to look up, for example Lakers vs Celtics 2026-11-29."
+
+input_schema:
+  type: object
+  required: [game]
+  properties:
+    game:
+      type: string
+      description: "Fixture to look up, for example Lakers vs Celtics 2026-11-29."
+
+output_schema:
+  type: object
+  properties:
+    home_team:
+      type: string
+      description: "Home team name."
+    away_team:
+      type: string
+      description: "Away team name."
+    home_score:
+      type: number
+      description: "Home score, null when the fixture has no settled score."
+    away_score:
+      type: number
+      description: "Away score, null when the fixture has no settled score."
+    status:
+      type: string
+      description: "final, or the status the feed reported."
+    date:
+      type: string
+      description: "Fixture date as the feed reported it."
+    ok:
+      type: boolean
+      description: "True when the route answered from a live source."
+    intent:
+      type: string
+      description: "Intent the answer is stamped with."
+    verdict:
+      type: string
+      description: "Decision label named by semantics.signal_mapping.label_field."
+    confidence:
+      type: number
+      description: "Confidence in 0..1; 0 is a fail-closed answer."
+    reason:
+      type: string
+      description: "Factual explanation naming the source read."
+    summary:
+      type: string
+      description: "One or two sentences summarising the answer."
+
+intent_mapping:
+  SPORTS_SCORE_GENERAL:
+    endpoint: /api/miner/sports-score
+    input:
+      game:
+        from: game
+        how: "Fixture to look up, for example Lakers vs Celtics 2026-11-29."
+    output:
+      home_team:
+        path: "home_team"
+      away_team:
+        path: "away_team"
+      home_score:
+        path: "home_score"
+      away_score:
+        path: "away_score"
+      status:
+        path: "status"
+      date:
+        path: "date"
+
+semantics:
+  signal_mapping:
+    confidence_field: confidence
+    label_field: verdict
+    reason_field: reason
+  supported_intents:
+    - SPORTS_SCORE_GENERAL

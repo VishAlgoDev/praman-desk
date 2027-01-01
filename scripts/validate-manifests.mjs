@@ -232,6 +232,25 @@ const ONE_INTENT_SETS = [
       'praman-llm-eval.yaml': ['LLM_OUTPUT_EVALUATION_GENERAL', '/api/miner/llm-eval'],
     },
   },
+  {
+    // Wave 5: canonical intents that existed only in the catalogue, with no manifest anywhere.
+    // Each was probed live and answered in the field names its spec declares before the manifest
+    // was written, so a regression shows up here rather than at registration.
+    dir: join(DIR, 'isolated-wave5'),
+    tag: 'wave5',
+    requireSchema: true,
+    expected: {
+      'praman-crypto-yield.yaml': ['CRYPTO_YIELD_RATE_GENERAL', '/api/miner/crypto-yield'],
+      'praman-task-quality.yaml': ['TASK_EXECUTION_QUALITY_GENERAL', '/api/miner/task-quality'],
+      'praman-commerce-purchase.yaml': ['COMMERCE_PURCHASE_VERIFY_GENERAL', '/api/miner/commerce-purchase'],
+      'praman-academic-search.yaml': ['ACADEMIC_SEARCH_GENERAL', '/api/miner/academic-search'],
+      'praman-optimal-route.yaml': ['OPTIMAL_EXECUTION_ROUTE_GENERAL', '/api/miner/optimal-route'],
+      'praman-sports-score.yaml': ['SPORTS_SCORE_GENERAL', '/api/miner/sports-score'],
+      'praman-text-classify.yaml': ['TEXT_CLASSIFICATION_GENERAL', '/api/miner/text-classify'],
+      'praman-sentiment.yaml': ['SENTIMENT_ANALYSIS_GENERAL', '/api/miner/sentiment'],
+      'praman-translate.yaml': ['LANGUAGE_TRANSLATION_GENERAL', '/api/miner/translate'],
+    },
+  },
 ];
 
 // The three manifests Anjoman rejected on input_schema, output_schema and intent_mapping.

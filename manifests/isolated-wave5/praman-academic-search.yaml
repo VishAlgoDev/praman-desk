@@ -1,0 +1,97 @@
+version: "1"
+kind: miner
+slug: praman-academic-search
+protocol: generic
+name: "Praman Academic Search"
+description: "Searches Crossref for a query and answers with paper titles, DOIs and the total match count."
+base_url: https://praman-desk-live.vercel.app
+
+auth:
+  type: none
+
+endpoints:
+  - path: /api/miner/academic-search
+    external_path: /api/miner/academic-search
+    method: GET
+    intents:
+      - ACADEMIC_SEARCH_GENERAL
+    description: "Returns paper_titles, dois, total_matches and a brief for the query."
+    params:
+      query:
+        required:
+          - name: query
+            type: string
+            intents: [ACADEMIC_SEARCH_GENERAL]
+            description: "Search query, for example CRISPR off-target review."
+
+input_schema:
+  type: object
+  required: [query]
+  properties:
+    query:
+      type: string
+      description: "Search query, for example CRISPR off-target review."
+
+output_schema:
+  type: object
+  properties:
+    answer:
+      type: string
+      description: "One-line answer naming what was found."
+    paper_titles:
+      type: array
+      description: "Titles of the papers returned."
+    dois:
+      type: array
+      description: "DOIs of the papers returned."
+    total_matches:
+      type: integer
+      description: "Number of matches reported by the index."
+    brief:
+      type: string
+      description: "Short summary of the result set."
+    ok:
+      type: boolean
+      description: "True when the route answered from a live source."
+    intent:
+      type: string
+      description: "Intent the answer is stamped with."
+    verdict:
+      type: string
+      description: "Decision label named by semantics.signal_mapping.label_field."
+    confidence:
+      type: number
+      description: "Confidence in 0..1; 0 is a fail-closed answer."
+    reason:
+      type: string
+      description: "Factual explanation naming the source read."
+    summary:
+      type: string
+      description: "One or two sentences summarising the answer."
+
+intent_mapping:
+  ACADEMIC_SEARCH_GENERAL:
+    endpoint: /api/miner/academic-search
+    input:
+      query:
+        from: query
+        how: "Search query, for example CRISPR off-target review."
+    output:
+      answer:
+        path: "answer"
+      paper_titles:
+        path: "paper_titles"
+      dois:
+        path: "dois"
+      total_matches:
+        path: "total_matches"
+      brief:
+        path: "brief"
+
+semantics:
+  signal_mapping:
+    confidence_field: confidence
+    label_field: verdict
+    reason_field: reason
+  supported_intents:
+    - ACADEMIC_SEARCH_GENERAL

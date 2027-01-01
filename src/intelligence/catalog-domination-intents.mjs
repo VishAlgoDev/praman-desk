@@ -31,7 +31,7 @@ function cleanStr(v) {
 }
 
 function extractQuery(params = {}) {
-  return cleanStr(params.query || params.q || params.question || params.prompt || params.text || params.code || params.subject || params.target || params.event || params.fixture);
+  return cleanStr(params.query || params.q || params.question || params.prompt || params.text || params.code || params.subject || params.target || params.event || params.fixture || params.message || params.task || params.instruction);
 }
 
 function okResp(intent, summary, extra = {}) {
@@ -577,9 +577,17 @@ export async function evaluateTicketResolution(params = {}) {
   const hasRootCause = /\b(?:root\s+cause|resolved|fixed|refund|credited|replaced|tracking|confirmed|apolog)/i.test(ticket);
   const unresolved = /\b(?:still\s+broken|not\s+fixed|unresolved|escalated\s+without|no\s+response|ignored)\b/i.test(ticket);
   const llm = await callGeminiFlash('Evaluate whether this customer support ticket was properly resolved, accurate, and polite. State RESOLVED or UNRESOLVED first with brief justification.', ticket);
-  const resolved = hasRootCause && !unresolved;
-  const summary = llm || `TICKET EVALUATION (${resolved ? 'RESOLVED' : 'NEEDS_FOLLOWUP'}): ${resolved ? 'Agent addressed root cause and confirmed resolution steps.' : 'Resolution incomplete or customer issue remains open.'}`;
-  return okResp('CUSTOMER_TICKET_RESOLUTION_GENERAL', summary, { verdict: resolved ? 'RESOLVED' : 'UNRESOLVED', resolved, confidence: llm ? 0.91 : 0.85 });
+  // The verdict used to come from the keyword signal while the summary came from the model, so a
+  // ticket could report verdict RESOLVED over a body that opened with UNRESOLVED. The model decides
+  // when it states a verdict, and the keyword signal is kept beside it rather than over it.
+  const llmResolved = llm ? (/UNRESOLVED/i.test(llm) ? false : /RESOLVED/i.test(llm) ? true : null) : null;
+  const signalResolved = hasRootCause && !unresolved;
+  const resolved = llmResolved ?? signalResolved;
+  let summary = llm || `TICKET EVALUATION (${resolved ? 'RESOLVED' : 'NEEDS_FOLLOWUP'}): ${resolved ? 'Agent addressed root cause and confirmed resolution steps.' : 'Resolution incomplete or customer issue remains open.'}`;
+  if (llmResolved != null && llmResolved !== signalResolved) {
+    summary += ` Keyword signal read the transcript as ${signalResolved ? 'resolved' : 'unresolved'}; the evaluation above governs the verdict.`;
+  }
+  return okResp('CUSTOMER_TICKET_RESOLUTION_GENERAL', summary, { verdict: resolved ? 'RESOLVED' : 'UNRESOLVED', resolved, signal_resolved: signalResolved, steps: null, sources: null, confidence: llm ? 0.91 : 0.85 });
 }
 
 // 9. LLM_OUTPUT_EVALUATION_GENERAL (direct accept/reject verdict; legacy agent-output-verifier for vendor/PO payloads)
@@ -611,11 +619,18 @@ export async function evaluateLlmOutput(params = {}) {
 
 // 10. TASK_EXECUTION_QUALITY_GENERAL
 export async function evaluateTaskExecutionQuality(params = {}) {
-  const text = cleanStr(extractQuery(params));
+  const task = cleanStr(params.task);
+  const result = cleanStr(params.result || params.output || params.execution);
+  // The spec asks for task and result as two fields. extractQuery would read params.task and grade
+  // the task against itself, so the composed pair takes precedence over the single-string fallback.
+  const text = [task && `TASK: ${task}`, result && `RESULT: ${result}`].filter(Boolean).join('\n')
+    || cleanStr(extractQuery(params));
   if (!text) return failResp('TASK_EXECUTION_QUALITY_GENERAL', 'Supply task and execution output to score.');
   const llm = await callGeminiFlash('Grade this agent task execution strictly on completeness, factual grounding, constraint compliance, and zero fabricated claims. State PASS or FAIL and a score out of 100.', text);
   const summary = llm || `TASK EXECUTION QUALITY: Evaluated ${text.length}-char submission for completeness and constraint adherence.`;
-  return okResp('TASK_EXECUTION_QUALITY_GENERAL', summary, { verdict: llm && /\bFAIL\b/i.test(llm) ? 'FAIL' : 'PASS', confidence: llm ? 0.91 : 0.78 });
+  const scoreMatch = llm && llm.match(/(\d{1,3})\s*(?:\/\s*100|out of 100)/i);
+  const score = scoreMatch ? Math.max(0, Math.min(100, Number(scoreMatch[1]))) : null;
+  return okResp('TASK_EXECUTION_QUALITY_GENERAL', summary, { verdict: llm && /\bFAIL\b/i.test(llm) ? 'FAIL' : 'PASS', score, reason: summary, confidence: llm ? 0.91 : 0.78 });
 }
 
 // 11. SENTIMENT_ANALYSIS_GENERAL
@@ -759,7 +774,18 @@ async function runGeminiIntent(intent, systemPrompt, params) {
 
 export const handleChatCompletion = (p) => runGeminiIntent('CHAT_COMPLETION_GENERAL', 'Answer directly, accurately, and concisely with zero filler.', p);
 export const handleTextGeneration = (p) => runGeminiIntent('TEXT_GENERATION_GENERAL', 'Fulfill the requested writing or summarization task cleanly and concisely.', p);
-export const handleLanguageGeneration = (p) => runGeminiIntent('LANGUAGE_GENERATION_GENERAL', 'Provide clear, accurate natural-language output or explanation.', p);
+export async function handleLanguageGeneration(params = {}) {
+  // `target` is a required spec field and the route used to accept it and answer in English.
+  const target = cleanStr(params.target || params.language || params.target_language);
+  const q = extractQuery(params);
+  if (!q) return failResp('LANGUAGE_GENERATION_GENERAL', 'No query or prompt supplied.');
+  const instruction = target
+    ? `Provide clear, accurate natural-language output. Write the answer in ${target}.`
+    : 'Provide clear, accurate natural-language output or explanation.';
+  const out = await callGeminiFlash(instruction, q);
+  if (!out) return failResp('LANGUAGE_GENERATION_GENERAL', 'Reasoning model unavailable.');
+  return okResp('LANGUAGE_GENERATION_GENERAL', out, { target: target || null, source: 'Gemini 3 Flash (gemini-3-flash-preview)', confidence: 0.91 });
+}
 export const handleAgentTask = (p) => runGeminiIntent('AGENT_TASK_GENERAL', 'Provide precise, grounded guidance or execution plan for autonomous AI agents, tool calling, and deterministic verification.', p);
 export const handleTaskCompletion = (p) => runGeminiIntent('TASK_COMPLETION_GENERAL', 'Complete the requested multi-step task directly and verify all constraints.', p);
 
@@ -814,7 +840,9 @@ export async function checkTextAuthenticity(params = {}) {
 
 // 22. RETURN_POLICY_VERIFY_GENERAL (Deterministic date-window + rule check)
 export async function verifyReturnPolicy(params = {}) {
-  const q = extractQuery(params);
+  // The spec requires only `retailer`, and the window for a known retailer comes from the table
+  // below, so a retailer on its own is answerable: eligibility stays null, the window does not.
+  const q = extractQuery(params) || cleanStr(params.retailer || params.merchant || params.store);
   if (!q) return failResp('RETURN_POLICY_VERIFY_GENERAL', 'Supply purchase date, return date/days elapsed, and policy rules.');
   // The stated window is a premise of the question, and a missed window makes the answer wrong, not
   // vague: "policy allows 14 days" with 20 days elapsed came back eligible against an assumed 30.
@@ -874,12 +902,14 @@ export async function verifyReturnPolicy(params = {}) {
   const verdict = finalSale ? 'Not eligible'
     : elapsedDays == null ? 'insufficient_return_detail'
       : eligible ? ((opened && retailer?.feePct) ? `Eligible with ${retailer.feePct}% restocking fee` : 'Eligible') : 'Not eligible';
-  return okResp('RETURN_POLICY_VERIFY_GENERAL', summary, { verdict, eligible: elapsedDays == null ? null : eligible, window_days: effWindow, elapsed_days: elapsedDays, elapsed_from: basis, restocking_fee_pct: retailer?.feePct ?? null, retailer: retailer?.name || null, final_sale_excluded: finalSale, source: retailer?.source || null, confidence: elapsedDays == null ? 0.3 : retailer ? 0.9 : 0.7 });
+  return okResp('RETURN_POLICY_VERIFY_GENERAL', summary, { verdict, conditions: retailer?.rule || null, eligible: elapsedDays == null ? null : eligible, window_days: effWindow, elapsed_days: elapsedDays, elapsed_from: basis, restocking_fee_pct: retailer?.feePct ?? null, retailer: retailer?.name || null, final_sale_excluded: finalSale, source: retailer?.source || null, confidence: elapsedDays == null ? 0.3 : retailer ? 0.9 : 0.7 });
 }
 
 // 23. DELIVERY_WINDOW_VERIFY_GENERAL
 export async function verifyDeliveryWindow(params = {}) {
-  const q = extractQuery(params);
+  const carrierParam = cleanStr(params.carrier);
+  const routeParam = cleanStr(params.route);
+  const q = extractQuery(params) || [carrierParam, routeParam].filter(Boolean).join(' ');
   const shipment = normalizeShipment(params);
   if (!q && !shipment) return failResp('DELIVERY_WINDOW_VERIFY_GENERAL', 'Supply delivery appointment window or dispatch timestamps.');
   const info = analyzeDeliveryWindow(q || '', params);
@@ -932,7 +962,10 @@ export async function verifyDeliveryWindow(params = {}) {
   }
 
   const ans = composeDeliveryAnswer(info);
-  return okResp('DELIVERY_WINDOW_VERIFY_GENERAL', ans.text, { verdict: ans.verdict, windows: info.windows.map(w => w.text), delivery_times: info.times.map(t => t.text), signature_required: info.signature, order_id: info.orderId, carrier: info.carrier, route: info.route, scheduled_for: info.when, within_window: ans.inside ?? null, confidence: ans.confidence });
+  // carrier and route are the spec's request fields, so they are echoed even when the text carried
+  // no timestamps. transit_days_min and transit_days_max stay absent: no carrier transit dataset
+  // backs an estimate, and a made-up window would read as a measurement.
+  return okResp('DELIVERY_WINDOW_VERIFY_GENERAL', ans.text, { verdict: ans.verdict, windows: info.windows.map(w => w.text), delivery_times: info.times.map(t => t.text), signature_required: info.signature, order_id: info.orderId, carrier: info.carrier || carrierParam || null, route: info.route || routeParam || null, transit_days_min: null, transit_days_max: null, is_estimate: null, scheduled_for: info.when, within_window: ans.inside ?? null, confidence: ans.confidence });
 }
 
 // 24. SHIP_RATE_ETA_GENERAL (Deterministic dimensional weight + lane transit estimator)
@@ -1009,10 +1042,15 @@ export async function estimateShipRateEta(params = {}) {
 
 // 25. COMMERCE_PURCHASE_VERIFY_GENERAL
 export async function verifyCommercePurchase(params = {}) {
-  const q = extractQuery(params);
+  // The spec sends order_id and merchant as separate fields, so they are read before the prompt
+  // guard: an order reference on its own is a complete request and used to be rejected as empty.
+  const orderIdParam = cleanStr(params.order_id || params.orderId || params.order);
+  const merchantParam = cleanStr(params.merchant || params.store || params.retailer);
+  const q = extractQuery(params)
+    || [orderIdParam && `order ${orderIdParam}`, merchantParam && `from ${merchantParam}`].filter(Boolean).join(' ');
   if (!q) return failResp('COMMERCE_PURCHASE_VERIFY_GENERAL', 'Supply order ID, receipt, or payment reference.');
-  const orderId = cleanStr(params.order_id || params.orderId || params.order) || (q.match(/\b(?:ORD|PO|INV|REC)[-_A-Z0-9]{2,}\b/i) || [])[0] || (q.match(/#\s?([A-Z0-9][A-Z0-9-]{4,})\b/i) || [])[1] || null;
-  const merchantName = cleanStr(params.merchant || params.store || params.retailer);
+  const orderId = orderIdParam || (q.match(/\b(?:ORD|PO|INV|REC)[-_A-Z0-9]{2,}\b/i) || [])[0] || (q.match(/#\s?([A-Z0-9][A-Z0-9-]{4,})\b/i) || [])[1] || null;
+  const merchantName = merchantParam;
   const parseAmt = (s) => Number(String(s || '').replace(/,/g, ''));
   const curMatch = q.match(/\b(USD|EUR|GBP|INR|AUD|CAD|JPY|USDC|USDT)\b|\$|€|£|₹/i);
   const currency = curMatch
@@ -1068,6 +1106,8 @@ export async function verifyCommercePurchase(params = {}) {
           return okResp('COMMERCE_PURCHASE_VERIFY_GENERAL', summary, {
             order_id: orderId,
             currency,
+            amount: null,
+            status: v,
             verified: v === 'verified',
             verdict: v,
             arithmetic_consistent: v === 'verified' ? true : v === 'discrepancy' ? false : null,
@@ -1084,6 +1124,8 @@ export async function verifyCommercePurchase(params = {}) {
     return okResp('COMMERCE_PURCHASE_VERIFY_GENERAL', reason, {
       order_id: orderId,
       currency,
+      amount: null,
+      status: 'unverified',
       verified: false,
       verdict: 'unverified',
       arithmetic_consistent: null,
@@ -1174,10 +1216,16 @@ const DEX_TOKENS = {
 };
 
 async function findOptimalExecutionRouteCore(params = {}) {
-  const q = extractQuery(params);
+  // The spec asks for pair alone; size and chain are optional. Composing the sentence here keeps
+  // the existing parser intact instead of teaching every regex a second vocabulary.
+  const pair = cleanStr(params.pair || params.symbol || params.token_pair);
+  const size = cleanStr(params.size || params.amount || params.quantity);
+  const chainParam = cleanStr(params.chain || params.network);
+  const q = extractQuery(params)
+    || [size && `swap ${size}`, pair, chainParam && `on ${chainParam}`].filter(Boolean).join(' ');
   if (!q) return failResp('OPTIMAL_EXECUTION_ROUTE_GENERAL', 'Supply token pair, trade size, and chain.');
   const chainMatch = q.match(/\b(ethereum|base|arbitrum|optimism|polygon|mainnet)\b/i);
-  const chainKey = cleanStr(params.chain || chainMatch?.[1] || 'ethereum').toLowerCase();
+  const chainKey = cleanStr(chainParam || chainMatch?.[1] || 'ethereum').toLowerCase();
   const networkId = DEX_CHAIN_IDS[chainKey] || 1;
   const registry = DEX_TOKENS[networkId] || DEX_TOKENS[1];
 
@@ -1257,7 +1305,11 @@ async function findOptimalExecutionRouteCore(params = {}) {
 
 
 export async function findOptimalExecutionRoute(params = {}) {
-  const q = extractQuery(params);
+  const pairParam = cleanStr(params.pair || params.symbol || params.token_pair);
+  const sizeParam = cleanStr(params.size || params.amount || params.quantity);
+  const chainParam = cleanStr(params.chain || params.network);
+  const q = extractQuery(params)
+    || [sizeParam && `swap ${sizeParam}`, pairParam, chainParam && `on ${chainParam}`].filter(Boolean).join(' ');
   if (!q) return failResp('OPTIMAL_EXECUTION_ROUTE_GENERAL', 'Supply token pair, trade size, and chain.');
   const howTo = approveHowTo(q);
   if (howTo) return okResp('OPTIMAL_EXECUTION_ROUTE_GENERAL', howTo.text, { verdict: howTo.verdict, spender: howTo.router, infinite_approval_uint256: howTo.maxUint, source: 'ERC-20 approve(spender,amount) / Uniswap docs', confidence: 0.9 });
@@ -1395,7 +1447,7 @@ export async function resolveEventOutcome(params = {}) {
 
 // 28. SPORTS_SCORE_GENERAL & GAME_RESULT_GENERAL (Live TheSportsDB searchteams -> eventslast + searchevents)
 export async function lookupSportsOutcome(intent, params = {}) {
-  const q = cleanStr(params.fixture || params.team || extractQuery(params));
+  const q = cleanStr(params.game || params.fixture || params.team || extractQuery(params));
   if (!q) return failResp(intent, 'Supply a sports fixture, team, or match name.');
   try {
     const cleanTeam = q.replace(/\b(?:what\s+was|score|result|winner|of|the|game|match|between|latest|final|last)\b/gi, ' ').replace(/\s+/g, ' ').trim();
@@ -1411,7 +1463,7 @@ export async function lookupSportsOutcome(intent, params = {}) {
           if (ev) {
             const scoreStr = ev.intHomeScore != null ? `${ev.strHomeTeam} ${ev.intHomeScore} - ${ev.intAwayScore} ${ev.strAwayTeam}` : `${ev.strEvent} (${ev.dateEvent})`;
             const summary = `${intent === 'GAME_RESULT_GENERAL' ? 'GAME RESULT' : 'SPORTS SCORE'}: ${scoreStr} (${ev.strLeague || 'League'}, ${ev.dateEvent || ''}).`;
-            return okResp(intent, summary, { event: ev.strEvent, home: ev.strHomeTeam, away: ev.strAwayTeam, home_score: ev.intHomeScore, away_score: ev.intAwayScore, date: ev.dateEvent, source: 'TheSportsDB', confidence: 0.9 });
+            return okResp(intent, summary, { event: ev.strEvent, home_team: ev.strHomeTeam, away_team: ev.strAwayTeam, home: ev.strHomeTeam, away: ev.strAwayTeam, home_score: ev.intHomeScore, away_score: ev.intAwayScore, status: /final|ft/i.test(String(ev.strStatus || '')) || ev.intHomeScore != null ? 'final' : (ev.strStatus || null), date: ev.dateEvent, source: 'TheSportsDB', confidence: 0.9 });
           }
         }
       }
@@ -1423,11 +1475,23 @@ export async function lookupSportsOutcome(intent, params = {}) {
       if (ev) {
         const scoreStr = ev.intHomeScore != null ? `${ev.strHomeTeam} ${ev.intHomeScore} - ${ev.intAwayScore} ${ev.strAwayTeam}` : `${ev.strEvent} (scheduled ${ev.dateEvent})`;
         const summary = `${intent === 'GAME_RESULT_GENERAL' ? 'GAME RESULT' : 'SPORTS SCORE'}: ${scoreStr} (${ev.strLeague || 'League'}, ${ev.dateEvent || ''}).`;
-        return okResp(intent, summary, { event: ev.strEvent, home: ev.strHomeTeam, away: ev.strAwayTeam, home_score: ev.intHomeScore, away_score: ev.intAwayScore, date: ev.dateEvent, source: 'TheSportsDB', confidence: 0.9 });
+        return okResp(intent, summary, { event: ev.strEvent, home_team: ev.strHomeTeam, away_team: ev.strAwayTeam, home: ev.strHomeTeam, away: ev.strAwayTeam, home_score: ev.intHomeScore, away_score: ev.intAwayScore, status: ev.intHomeScore != null ? 'final' : (ev.strStatus || null), date: ev.dateEvent, source: 'TheSportsDB', confidence: 0.9 });
       }
     }
   } catch {}
-  return failResp(intent, `No verified fixture score found for "${q.slice(0, 80)}".`);
+  // The fixture was searched and nothing settled was found. The declared fields are reported empty
+  // rather than omitted, so a reader can tell "no result" apart from "this route never answers".
+  return okResp(intent, `No verified fixture score found for "${q.slice(0, 80)}".`, {
+    verdict: 'No result found',
+    home_team: null,
+    away_team: null,
+    home_score: null,
+    away_score: null,
+    status: null,
+    date: null,
+    source: 'TheSportsDB',
+    confidence: 0.3
+  });
 }
 
 export const CATALOG_DOMINATION_ROUTES = {

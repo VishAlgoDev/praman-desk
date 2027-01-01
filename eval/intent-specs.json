@@ -1,0 +1,4434 @@
+{
+ "source": "https://devnode.telegraphprotocol.com/engine/v1/intents",
+ "fetched_at": "2027-01-01T04:48:43.306Z",
+ "count": 137,
+ "intents": {
+  "ACADEMIC_SEARCH_GENERAL": {
+   "intent_id": "ACADEMIC_SEARCH_GENERAL",
+   "class": "judgment",
+   "family": "ACADEMIC_SEARCH",
+   "miner_count": 48,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "query",
+     "type": "string",
+     "required": true
+    }
+   ],
+   "response": [
+    {
+     "name": "answer",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "paper_titles",
+     "type": "list",
+     "scored": false
+    },
+    {
+     "name": "dois",
+     "type": "list",
+     "scored": false
+    },
+    {
+     "name": "total_matches",
+     "type": "integer",
+     "scored": false
+    },
+    {
+     "name": "brief",
+     "type": "string",
+     "scored": false
+    }
+   ]
+  },
+  "AGENT_TASK_GENERAL": {
+   "intent_id": "AGENT_TASK_GENERAL",
+   "class": "judgment",
+   "family": "AGENT_TASK",
+   "miner_count": 20,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "task",
+     "type": "string",
+     "required": true
+    }
+   ],
+   "response": [
+    {
+     "name": "result",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "status",
+     "type": "enum",
+     "scored": false
+    },
+    {
+     "name": "steps",
+     "type": "list",
+     "scored": false
+    },
+    {
+     "name": "sources",
+     "type": "list",
+     "scored": false
+    },
+    {
+     "name": "brief",
+     "type": "string",
+     "scored": false
+    }
+   ]
+  },
+  "AIR_QUALITY_INDEX_GENERAL": {
+   "intent_id": "AIR_QUALITY_INDEX_GENERAL",
+   "class": "judgment",
+   "family": "AIR_QUALITY_INDEX",
+   "miner_count": 36,
+   "lifecycle_state": "registered",
+   "request": [],
+   "response": []
+  },
+  "AI_TEXT_DETECTION_GENERAL": {
+   "intent_id": "AI_TEXT_DETECTION_GENERAL",
+   "class": "judgment",
+   "family": "AI_TEXT_DETECTION",
+   "miner_count": 28,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "text",
+     "type": "string",
+     "required": true
+    }
+   ],
+   "response": [
+    {
+     "name": "verdict",
+     "type": "enum",
+     "scored": false
+    },
+    {
+     "name": "ai_likelihood",
+     "type": "number",
+     "scored": false
+    },
+    {
+     "name": "cues",
+     "type": "list",
+     "scored": false
+    }
+   ]
+  },
+  "API_HEALTH_CHECK_GENERAL": {
+   "intent_id": "API_HEALTH_CHECK_GENERAL",
+   "class": "judgment",
+   "family": "API_HEALTH_CHECK",
+   "miner_count": 34,
+   "lifecycle_state": "registered",
+   "request": [],
+   "response": []
+  },
+  "ASSET_RESERVE_ATTESTATION_GENERAL": {
+   "intent_id": "ASSET_RESERVE_ATTESTATION_GENERAL",
+   "class": "judgment",
+   "family": "ASSET_RESERVE_ATTESTATION",
+   "miner_count": 36,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "asset",
+     "type": "string",
+     "required": true
+    }
+   ],
+   "response": [
+    {
+     "name": "attested_reserve",
+     "type": "number",
+     "scored": true
+    },
+    {
+     "name": "asset",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "block",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "source",
+     "type": "string",
+     "scored": false
+    }
+   ]
+  },
+  "B2B_IDENTITY_ENRICHMENT_GENERAL": {
+   "intent_id": "B2B_IDENTITY_ENRICHMENT_GENERAL",
+   "class": "judgment",
+   "family": "B2B_IDENTITY_ENRICHMENT",
+   "miner_count": 31,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "company",
+     "type": "string",
+     "required": true
+    }
+   ],
+   "response": [
+    {
+     "name": "company",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "domain",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "employee_count",
+     "type": "number",
+     "scored": true
+    },
+    {
+     "name": "industry",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "headquarters",
+     "type": "string",
+     "scored": false
+    }
+   ]
+  },
+  "CARRIER_SERVICEABILITY_GENERAL": {
+   "intent_id": "CARRIER_SERVICEABILITY_GENERAL",
+   "class": "judgment",
+   "family": "CARRIER_SERVICEABILITY",
+   "miner_count": 35,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "carrier",
+     "type": "string",
+     "required": true
+    },
+    {
+     "name": "area",
+     "type": "string",
+     "required": true
+    }
+   ],
+   "response": [
+    {
+     "name": "carrier",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "area",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "serviceable",
+     "type": "bool",
+     "scored": true
+    },
+    {
+     "name": "services",
+     "type": "list",
+     "scored": false
+    }
+   ]
+  },
+  "CHATBOT_CONVERSATION_GENERAL": {
+   "intent_id": "CHATBOT_CONVERSATION_GENERAL",
+   "class": "judgment",
+   "family": "CHATBOT_CONVERSATION",
+   "miner_count": 18,
+   "lifecycle_state": "registered",
+   "request": [],
+   "response": []
+  },
+  "CHAT_COMPLETION_GENERAL": {
+   "intent_id": "CHAT_COMPLETION_GENERAL",
+   "class": "judgment",
+   "family": "CHAT_COMPLETION",
+   "miner_count": 22,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "message",
+     "type": "string",
+     "required": true
+    }
+   ],
+   "response": [
+    {
+     "name": "reply",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "verdict",
+     "type": "enum",
+     "scored": false
+    },
+    {
+     "name": "brief",
+     "type": "string",
+     "scored": false
+    }
+   ]
+  },
+  "CLOUD_RESOURCE_USAGE_GENERAL": {
+   "intent_id": "CLOUD_RESOURCE_USAGE_GENERAL",
+   "class": "judgment",
+   "family": "CLOUD_RESOURCE_USAGE",
+   "miner_count": 21,
+   "lifecycle_state": "registered",
+   "request": [],
+   "response": []
+  },
+  "CODE_GENERATION_GENERAL": {
+   "intent_id": "CODE_GENERATION_GENERAL",
+   "class": "judgment",
+   "family": "CODE_GENERATION",
+   "miner_count": 19,
+   "lifecycle_state": "registered",
+   "request": [],
+   "response": []
+  },
+  "CODE_PATCH_VERIFY_GENERAL": {
+   "intent_id": "CODE_PATCH_VERIFY_GENERAL",
+   "class": "judgment",
+   "family": "CODE_PATCH_VERIFY",
+   "miner_count": 38,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "patch",
+     "type": "string",
+     "required": true
+    }
+   ],
+   "response": [
+    {
+     "name": "conclusion",
+     "type": "enum",
+     "scored": false
+    },
+    {
+     "name": "passed",
+     "type": "bool",
+     "scored": true
+    },
+    {
+     "name": "commit",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "pipeline",
+     "type": "string",
+     "scored": false
+    }
+   ]
+  },
+  "CODE_REVIEW_GENERAL": {
+   "intent_id": "CODE_REVIEW_GENERAL",
+   "class": "judgment",
+   "family": "CODE_REVIEW",
+   "miner_count": 26,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "code",
+     "type": "string",
+     "required": true
+    }
+   ],
+   "response": [
+    {
+     "name": "verdict",
+     "type": "enum",
+     "scored": false
+    },
+    {
+     "name": "findings",
+     "type": "list",
+     "scored": false
+    },
+    {
+     "name": "summary",
+     "type": "string",
+     "scored": false
+    }
+   ]
+  },
+  "COMMERCE_PURCHASE_VERIFY_GENERAL": {
+   "intent_id": "COMMERCE_PURCHASE_VERIFY_GENERAL",
+   "class": "judgment",
+   "family": "COMMERCE_PURCHASE_VERIFY",
+   "miner_count": 23,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "order_id",
+     "type": "string",
+     "required": true
+    },
+    {
+     "name": "merchant",
+     "type": "string",
+     "required": true
+    }
+   ],
+   "response": [
+    {
+     "name": "order_id",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "verified",
+     "type": "bool",
+     "scored": true
+    },
+    {
+     "name": "status",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "amount",
+     "type": "number",
+     "scored": false
+    },
+    {
+     "name": "currency",
+     "type": "string",
+     "scored": false
+    }
+   ]
+  },
+  "CONTENT_EXTRACTION_GENERAL": {
+   "intent_id": "CONTENT_EXTRACTION_GENERAL",
+   "class": "judgment",
+   "family": "CONTENT_EXTRACTION",
+   "miner_count": 35,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "content",
+     "type": "string",
+     "required": true
+    },
+    {
+     "name": "fields",
+     "type": "string",
+     "required": true
+    }
+   ],
+   "response": [
+    {
+     "name": "title",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "content",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "url",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "entities",
+     "type": "list",
+     "scored": false
+    },
+    {
+     "name": "brief",
+     "type": "string",
+     "scored": false
+    }
+   ]
+  },
+  "CONTENT_MODERATION_GENERAL": {
+   "intent_id": "CONTENT_MODERATION_GENERAL",
+   "class": "judgment",
+   "family": "CONTENT_MODERATION",
+   "miner_count": 26,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "text",
+     "type": "string",
+     "required": true
+    }
+   ],
+   "response": [
+    {
+     "name": "verdict",
+     "type": "enum",
+     "scored": false
+    },
+    {
+     "name": "flagged",
+     "type": "bool",
+     "scored": false
+    },
+    {
+     "name": "categories",
+     "type": "list",
+     "scored": false
+    },
+    {
+     "name": "reason",
+     "type": "string",
+     "scored": false
+    }
+   ]
+  },
+  "CONTENT_VERIFICATION_GENERAL": {
+   "intent_id": "CONTENT_VERIFICATION_GENERAL",
+   "class": "judgment",
+   "family": "CONTENT_VERIFICATION",
+   "miner_count": 25,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "content",
+     "type": "string",
+     "required": true
+    }
+   ],
+   "response": [
+    {
+     "name": "verdict",
+     "type": "enum",
+     "scored": false
+    },
+    {
+     "name": "confidence",
+     "type": "number",
+     "scored": false
+    },
+    {
+     "name": "answer",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "evidence",
+     "type": "list",
+     "scored": false
+    }
+   ]
+  },
+  "CONTRACT_OBLIGATION_AUDIT_GENERAL": {
+   "intent_id": "CONTRACT_OBLIGATION_AUDIT_GENERAL",
+   "class": "judgment",
+   "family": "CONTRACT_OBLIGATION_AUDIT",
+   "miner_count": 27,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "contract",
+     "type": "string",
+     "required": true
+    }
+   ],
+   "response": [
+    {
+     "name": "verdict",
+     "type": "enum",
+     "scored": false
+    },
+    {
+     "name": "obligations",
+     "type": "list",
+     "scored": false
+    },
+    {
+     "name": "clauses",
+     "type": "list",
+     "scored": false
+    },
+    {
+     "name": "summary",
+     "type": "string",
+     "scored": false
+    }
+   ]
+  },
+  "CORPORATE_REGISTRY_LOOKUP_GENERAL": {
+   "intent_id": "CORPORATE_REGISTRY_LOOKUP_GENERAL",
+   "class": "judgment",
+   "family": "CORPORATE_REGISTRY_LOOKUP",
+   "miner_count": 59,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "company",
+     "type": "string",
+     "required": true
+    },
+    {
+     "name": "jurisdiction",
+     "type": "string",
+     "required": true
+    }
+   ],
+   "response": [
+    {
+     "name": "legal_name",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "registration_id",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "active",
+     "type": "bool",
+     "scored": true
+    },
+    {
+     "name": "jurisdiction",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "registered_address",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "incorporated",
+     "type": "date",
+     "scored": false
+    }
+   ]
+  },
+  "CREDIT_SCORE_VERIFY_GENERAL": {
+   "intent_id": "CREDIT_SCORE_VERIFY_GENERAL",
+   "class": "judgment",
+   "family": "CREDIT_SCORE_VERIFY",
+   "miner_count": 18,
+   "lifecycle_state": "registered",
+   "request": [],
+   "response": []
+  },
+  "CROSS_CHAIN_STATE_VERIFY_GENERAL": {
+   "intent_id": "CROSS_CHAIN_STATE_VERIFY_GENERAL",
+   "class": "judgment",
+   "family": "CROSS_CHAIN_STATE_VERIFY",
+   "miner_count": 37,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "reference",
+     "type": "string",
+     "required": true
+    },
+    {
+     "name": "chains",
+     "type": "string",
+     "required": true
+    }
+   ],
+   "response": [
+    {
+     "name": "address",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "status",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "chains",
+     "type": "list",
+     "scored": false
+    },
+    {
+     "name": "consistent",
+     "type": "bool",
+     "scored": true
+    },
+    {
+     "name": "summary",
+     "type": "string",
+     "scored": false
+    }
+   ]
+  },
+  "CRYPTO_PRICE_USD": {
+   "intent_id": "CRYPTO_PRICE_USD",
+   "class": "deterministic",
+   "family": "CRYPTO_PRICE",
+   "miner_count": 100,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "symbol",
+     "type": "string",
+     "required": true
+    }
+   ],
+   "response": [
+    {
+     "name": "price_usd",
+     "type": "number",
+     "scored": true
+    }
+   ]
+  },
+  "CRYPTO_TRANSFER_VERIFY_GENERAL": {
+   "intent_id": "CRYPTO_TRANSFER_VERIFY_GENERAL",
+   "class": "judgment",
+   "family": "CRYPTO_TRANSFER_VERIFY",
+   "miner_count": 37,
+   "lifecycle_state": "registered",
+   "request": [],
+   "response": []
+  },
+  "CRYPTO_YIELD_RATE_GENERAL": {
+   "intent_id": "CRYPTO_YIELD_RATE_GENERAL",
+   "class": "judgment",
+   "family": "CRYPTO_YIELD_RATE",
+   "miner_count": 46,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "project",
+     "type": "string",
+     "required": true
+    },
+    {
+     "name": "symbol",
+     "type": "string",
+     "required": true
+    },
+    {
+     "name": "chain",
+     "type": "string",
+     "required": true
+    }
+   ],
+   "response": [
+    {
+     "name": "supply_apy",
+     "type": "number",
+     "scored": true
+    }
+   ]
+  },
+  "CURRENCY_EXCHANGE_CONVERT": {
+   "intent_id": "CURRENCY_EXCHANGE_CONVERT",
+   "class": "deterministic",
+   "family": "CURRENCY_EXCHANGE",
+   "miner_count": 55,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "from_currency",
+     "type": "string",
+     "required": true
+    },
+    {
+     "name": "to_currency",
+     "type": "string",
+     "required": true
+    },
+    {
+     "name": "amount",
+     "type": "number",
+     "required": false
+    }
+   ],
+   "response": [
+    {
+     "name": "converted_amount",
+     "type": "number",
+     "scored": true
+    }
+   ]
+  },
+  "CUSTOMER_TICKET_RESOLUTION_GENERAL": {
+   "intent_id": "CUSTOMER_TICKET_RESOLUTION_GENERAL",
+   "class": "judgment",
+   "family": "CUSTOMER_TICKET_RESOLUTION",
+   "miner_count": 20,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "ticket",
+     "type": "string",
+     "required": true
+    }
+   ],
+   "response": [
+    {
+     "name": "resolved",
+     "type": "bool",
+     "scored": false
+    },
+    {
+     "name": "resolution",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "steps",
+     "type": "list",
+     "scored": false
+    },
+    {
+     "name": "sources",
+     "type": "list",
+     "scored": false
+    },
+    {
+     "name": "brief",
+     "type": "string",
+     "scored": false
+    }
+   ]
+  },
+  "CVE_LOOKUP_CVSS": {
+   "intent_id": "CVE_LOOKUP_CVSS",
+   "class": "deterministic",
+   "family": "CVE_LOOKUP",
+   "miner_count": 59,
+   "lifecycle_state": "active",
+   "request": [],
+   "response": [
+    {
+     "name": "cvss_score",
+     "type": "number",
+     "scored": true
+    }
+   ]
+  },
+  "DATACENTER_TELEMETRY_VERIFY_GENERAL": {
+   "intent_id": "DATACENTER_TELEMETRY_VERIFY_GENERAL",
+   "class": "judgment",
+   "family": "DATACENTER_TELEMETRY_VERIFY",
+   "miner_count": 19,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "facility",
+     "type": "string",
+     "required": true
+    }
+   ],
+   "response": [
+    {
+     "name": "facility",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "power_kw",
+     "type": "number",
+     "scored": true
+    },
+    {
+     "name": "temperature_c",
+     "type": "number",
+     "scored": false
+    },
+    {
+     "name": "pue",
+     "type": "number",
+     "scored": false
+    },
+    {
+     "name": "observed_at",
+     "type": "datetime",
+     "scored": false
+    }
+   ]
+  },
+  "DEEPFAKE_DETECTION_GENERAL": {
+   "intent_id": "DEEPFAKE_DETECTION_GENERAL",
+   "class": "judgment",
+   "family": "DEEPFAKE_DETECTION",
+   "miner_count": 18,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "media_url",
+     "type": "string",
+     "required": true
+    }
+   ],
+   "response": [
+    {
+     "name": "verdict",
+     "type": "enum",
+     "scored": false
+    },
+    {
+     "name": "confidence",
+     "type": "number",
+     "scored": false
+    },
+    {
+     "name": "evidence",
+     "type": "list",
+     "scored": false
+    },
+    {
+     "name": "summary",
+     "type": "string",
+     "scored": false
+    }
+   ]
+  },
+  "DELIVERY_WINDOW_VERIFY_GENERAL": {
+   "intent_id": "DELIVERY_WINDOW_VERIFY_GENERAL",
+   "class": "judgment",
+   "family": "DELIVERY_WINDOW_VERIFY",
+   "miner_count": 29,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "carrier",
+     "type": "string",
+     "required": true
+    },
+    {
+     "name": "route",
+     "type": "string",
+     "required": true
+    }
+   ],
+   "response": [
+    {
+     "name": "carrier",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "transit_days_max",
+     "type": "number",
+     "scored": true
+    },
+    {
+     "name": "transit_days_min",
+     "type": "number",
+     "scored": false
+    },
+    {
+     "name": "route",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "is_estimate",
+     "type": "bool",
+     "scored": false
+    }
+   ]
+  },
+  "DNS_RECORD_LOOKUP_GENERAL": {
+   "intent_id": "DNS_RECORD_LOOKUP_GENERAL",
+   "class": "judgment",
+   "family": "DNS_RECORD_LOOKUP",
+   "miner_count": 64,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "name",
+     "type": "string",
+     "required": true
+    },
+    {
+     "name": "record_type",
+     "type": "enum",
+     "required": true
+    }
+   ],
+   "response": [
+    {
+     "name": "has_record",
+     "type": "bool",
+     "scored": true
+    }
+   ]
+  },
+  "DOCUMENT_AUTHENTICITY_GENERAL": {
+   "intent_id": "DOCUMENT_AUTHENTICITY_GENERAL",
+   "class": "judgment",
+   "family": "DOCUMENT_AUTHENTICITY",
+   "miner_count": 27,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "document",
+     "type": "string",
+     "required": true
+    }
+   ],
+   "response": [
+    {
+     "name": "document",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "authentic",
+     "type": "bool",
+     "scored": true
+    },
+    {
+     "name": "verdict",
+     "type": "enum",
+     "scored": false
+    },
+    {
+     "name": "evidence",
+     "type": "list",
+     "scored": false
+    }
+   ]
+  },
+  "EMAIL_SECURITY_GENERAL": {
+   "intent_id": "EMAIL_SECURITY_GENERAL",
+   "class": "judgment",
+   "family": "EMAIL_SECURITY",
+   "miner_count": 54,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "domain",
+     "type": "string",
+     "required": true
+    },
+    {
+     "name": "record_type",
+     "type": "string",
+     "required": true
+    }
+   ],
+   "response": [
+    {
+     "name": "lookup_ok",
+     "type": "bool",
+     "scored": true
+    }
+   ]
+  },
+  "EMBEDDING_GENERATION_GENERAL": {
+   "intent_id": "EMBEDDING_GENERATION_GENERAL",
+   "class": "judgment",
+   "family": "EMBEDDING_GENERATION",
+   "miner_count": 22,
+   "lifecycle_state": "registered",
+   "request": [],
+   "response": []
+  },
+  "ENTITY_EXTRACTION_GENERAL": {
+   "intent_id": "ENTITY_EXTRACTION_GENERAL",
+   "class": "judgment",
+   "family": "ENTITY_EXTRACTION",
+   "miner_count": 22,
+   "lifecycle_state": "registered",
+   "request": [],
+   "response": []
+  },
+  "EVENT_OUTCOME_RESOLUTION_GENERAL": {
+   "intent_id": "EVENT_OUTCOME_RESOLUTION_GENERAL",
+   "class": "judgment",
+   "family": "EVENT_OUTCOME_RESOLUTION",
+   "miner_count": 53,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "event",
+     "type": "string",
+     "required": true
+    }
+   ],
+   "response": [
+    {
+     "name": "event",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "outcome",
+     "type": "enum",
+     "scored": false
+    },
+    {
+     "name": "resolved_yes",
+     "type": "bool",
+     "scored": true
+    },
+    {
+     "name": "winner",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "resolved_at",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "sources",
+     "type": "list",
+     "scored": false
+    }
+   ]
+  },
+  "FACT_CHECK_GENERAL": {
+   "intent_id": "FACT_CHECK_GENERAL",
+   "class": "judgment",
+   "family": "FACT_CHECK",
+   "miner_count": 33,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "claim",
+     "type": "string",
+     "required": true
+    }
+   ],
+   "response": [
+    {
+     "name": "claim",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "verdict",
+     "type": "enum",
+     "scored": false
+    },
+    {
+     "name": "reasoning",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "sources",
+     "type": "list",
+     "scored": false
+    }
+   ]
+  },
+  "FARE_RULE_VERIFY_GENERAL": {
+   "intent_id": "FARE_RULE_VERIFY_GENERAL",
+   "class": "judgment",
+   "family": "FARE_RULE_VERIFY",
+   "miner_count": 25,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "fare",
+     "type": "string",
+     "required": true
+    }
+   ],
+   "response": [
+    {
+     "name": "fare",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "refundable",
+     "type": "bool",
+     "scored": true
+    },
+    {
+     "name": "change_fee",
+     "type": "number",
+     "scored": false
+    },
+    {
+     "name": "rules",
+     "type": "list",
+     "scored": false
+    }
+   ]
+  },
+  "FINANCIAL_DATA_GENERAL": {
+   "intent_id": "FINANCIAL_DATA_GENERAL",
+   "class": "judgment",
+   "family": "FINANCIAL_DATA",
+   "miner_count": 37,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "asset",
+     "type": "string",
+     "required": true
+    }
+   ],
+   "response": [
+    {
+     "name": "asset",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "market_cap_usd",
+     "type": "number",
+     "scored": true
+    },
+    {
+     "name": "volume_24h_usd",
+     "type": "number",
+     "scored": false
+    },
+    {
+     "name": "metrics",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "as_of",
+     "type": "string",
+     "scored": false
+    }
+   ]
+  },
+  "FLIGHT_AVAILABILITY_GENERAL": {
+   "intent_id": "FLIGHT_AVAILABILITY_GENERAL",
+   "class": "judgment",
+   "family": "FLIGHT_AVAILABILITY",
+   "miner_count": 17,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "flight",
+     "type": "string",
+     "required": true
+    },
+    {
+     "name": "date",
+     "type": "date",
+     "required": true
+    }
+   ],
+   "response": [
+    {
+     "name": "flight",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "date",
+     "type": "date",
+     "scored": false
+    },
+    {
+     "name": "available",
+     "type": "bool",
+     "scored": true
+    },
+    {
+     "name": "price",
+     "type": "number",
+     "scored": false
+    },
+    {
+     "name": "currency",
+     "type": "string",
+     "scored": false
+    }
+   ]
+  },
+  "FRAUD_DETECTION_GENERAL": {
+   "intent_id": "FRAUD_DETECTION_GENERAL",
+   "class": "judgment",
+   "family": "FRAUD_DETECTION",
+   "miner_count": 37,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "subject",
+     "type": "string",
+     "required": true
+    }
+   ],
+   "response": [
+    {
+     "name": "subject",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "verdict",
+     "type": "enum",
+     "scored": false
+    },
+    {
+     "name": "risk_score",
+     "type": "number",
+     "scored": true
+    },
+    {
+     "name": "signals",
+     "type": "list",
+     "scored": false
+    },
+    {
+     "name": "summary",
+     "type": "string",
+     "scored": false
+    }
+   ]
+  },
+  "FRAUD_RISK_GENERAL": {
+   "intent_id": "FRAUD_RISK_GENERAL",
+   "class": "judgment",
+   "family": "FRAUD_RISK",
+   "miner_count": 28,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "subject",
+     "type": "string",
+     "required": true
+    }
+   ],
+   "response": [
+    {
+     "name": "risk_level",
+     "type": "enum",
+     "scored": false
+    },
+    {
+     "name": "risk_score",
+     "type": "number",
+     "scored": false
+    },
+    {
+     "name": "signals",
+     "type": "list",
+     "scored": false
+    },
+    {
+     "name": "summary",
+     "type": "string",
+     "scored": false
+    }
+   ]
+  },
+  "FX_NOW_CAD": {
+   "intent_id": "FX_NOW_CAD",
+   "class": "deterministic",
+   "family": "FX_NOW",
+   "miner_count": 61,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "currency",
+     "type": "string",
+     "required": true
+    }
+   ],
+   "response": [
+    {
+     "name": "rate",
+     "type": "number",
+     "scored": true
+    }
+   ]
+  },
+  "FX_NOW_EUR": {
+   "intent_id": "FX_NOW_EUR",
+   "class": "deterministic",
+   "family": "FX_NOW",
+   "miner_count": 64,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "currency",
+     "type": "string",
+     "required": true
+    }
+   ],
+   "response": [
+    {
+     "name": "rate",
+     "type": "number",
+     "scored": true
+    }
+   ]
+  },
+  "FX_NOW_SEK": {
+   "intent_id": "FX_NOW_SEK",
+   "class": "deterministic",
+   "family": "FX_NOW",
+   "miner_count": 62,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "currency",
+     "type": "string",
+     "required": true
+    }
+   ],
+   "response": [
+    {
+     "name": "rate",
+     "type": "number",
+     "scored": true
+    }
+   ]
+  },
+  "GAME_RESULT_GENERAL": {
+   "intent_id": "GAME_RESULT_GENERAL",
+   "class": "judgment",
+   "family": "GAME_RESULT",
+   "miner_count": 27,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "game",
+     "type": "string",
+     "required": true
+    }
+   ],
+   "response": [
+    {
+     "name": "winner",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "home_team",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "away_team",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "home_score",
+     "type": "number",
+     "scored": true
+    },
+    {
+     "name": "away_score",
+     "type": "number",
+     "scored": false
+    },
+    {
+     "name": "date",
+     "type": "string",
+     "scored": false
+    }
+   ]
+  },
+  "GAS_PRICE_GENERAL": {
+   "intent_id": "GAS_PRICE_GENERAL",
+   "class": "judgment",
+   "family": "GAS_PRICE",
+   "miner_count": 59,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "chain",
+     "type": "string",
+     "required": true
+    }
+   ],
+   "response": [
+    {
+     "name": "chain",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "gas_price_gwei",
+     "type": "number",
+     "scored": true
+    },
+    {
+     "name": "transfer_fee_usd",
+     "type": "number",
+     "scored": false
+    },
+    {
+     "name": "as_of",
+     "type": "string",
+     "scored": false
+    }
+   ]
+  },
+  "GRAMMAR_SPELL_CHECK_GENERAL": {
+   "intent_id": "GRAMMAR_SPELL_CHECK_GENERAL",
+   "class": "judgment",
+   "family": "GRAMMAR_SPELL_CHECK",
+   "miner_count": 29,
+   "lifecycle_state": "registered",
+   "request": [],
+   "response": []
+  },
+  "GRID_POWER_PRICE_GENERAL": {
+   "intent_id": "GRID_POWER_PRICE_GENERAL",
+   "class": "judgment",
+   "family": "GRID_POWER_PRICE",
+   "miner_count": 61,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "node_or_zone",
+     "type": "string",
+     "required": true
+    },
+    {
+     "name": "interval_start",
+     "type": "datetime",
+     "required": true
+    }
+   ],
+   "response": [
+    {
+     "name": "lmp_usd_per_mwh",
+     "type": "number",
+     "scored": true
+    },
+    {
+     "name": "node_or_zone",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "market",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "interval_start",
+     "type": "datetime",
+     "scored": false
+    },
+    {
+     "name": "currency",
+     "type": "string",
+     "scored": false
+    }
+   ]
+  },
+  "HOTEL_AVAILABILITY_GENERAL": {
+   "intent_id": "HOTEL_AVAILABILITY_GENERAL",
+   "class": "judgment",
+   "family": "HOTEL_AVAILABILITY",
+   "miner_count": 18,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "hotel",
+     "type": "string",
+     "required": true
+    },
+    {
+     "name": "check_in",
+     "type": "date",
+     "required": true
+    },
+    {
+     "name": "nights",
+     "type": "integer",
+     "required": true
+    }
+   ],
+   "response": [
+    {
+     "name": "hotel",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "check_in",
+     "type": "date",
+     "scored": false
+    },
+    {
+     "name": "available",
+     "type": "bool",
+     "scored": true
+    },
+    {
+     "name": "price_per_night",
+     "type": "number",
+     "scored": false
+    },
+    {
+     "name": "currency",
+     "type": "string",
+     "scored": false
+    }
+   ]
+  },
+  "IMAGE_CAPTIONING_GENERAL": {
+   "intent_id": "IMAGE_CAPTIONING_GENERAL",
+   "class": "judgment",
+   "family": "IMAGE_CAPTIONING",
+   "miner_count": 18,
+   "lifecycle_state": "registered",
+   "request": [],
+   "response": []
+  },
+  "IMAGE_VERIFICATION_GENERAL": {
+   "intent_id": "IMAGE_VERIFICATION_GENERAL",
+   "class": "judgment",
+   "family": "IMAGE_VERIFICATION",
+   "miner_count": 20,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "image_url",
+     "type": "string",
+     "required": true
+    }
+   ],
+   "response": [
+    {
+     "name": "verdict",
+     "type": "enum",
+     "scored": false
+    },
+    {
+     "name": "confidence",
+     "type": "number",
+     "scored": false
+    },
+    {
+     "name": "evidence",
+     "type": "list",
+     "scored": false
+    },
+    {
+     "name": "summary",
+     "type": "string",
+     "scored": false
+    }
+   ]
+  },
+  "INVOICE_LEDGER_RECONCILE_GENERAL": {
+   "intent_id": "INVOICE_LEDGER_RECONCILE_GENERAL",
+   "class": "judgment",
+   "family": "INVOICE_LEDGER_RECONCILE",
+   "miner_count": 34,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "invoice",
+     "type": "string",
+     "required": true
+    },
+    {
+     "name": "ledger",
+     "type": "string",
+     "required": true
+    }
+   ],
+   "response": [
+    {
+     "name": "reconciled",
+     "type": "bool",
+     "scored": true
+    },
+    {
+     "name": "discrepancy",
+     "type": "number",
+     "scored": false
+    },
+    {
+     "name": "explanation",
+     "type": "string",
+     "scored": false
+    }
+   ]
+  },
+  "IP_GEOLOCATION_GENERAL": {
+   "intent_id": "IP_GEOLOCATION_GENERAL",
+   "class": "judgment",
+   "family": "IP_GEOLOCATION",
+   "miner_count": 39,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "ip",
+     "type": "string",
+     "required": true
+    }
+   ],
+   "response": [
+    {
+     "name": "ip",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "country",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "city",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "latitude",
+     "type": "number",
+     "scored": true
+    },
+    {
+     "name": "longitude",
+     "type": "number",
+     "scored": false
+    },
+    {
+     "name": "isp",
+     "type": "string",
+     "scored": false
+    }
+   ]
+  },
+  "KEYWORD_EXTRACTION_GENERAL": {
+   "intent_id": "KEYWORD_EXTRACTION_GENERAL",
+   "class": "judgment",
+   "family": "KEYWORD_EXTRACTION",
+   "miner_count": 25,
+   "lifecycle_state": "registered",
+   "request": [],
+   "response": []
+  },
+  "KYC_BIOMETRIC_LIVENESS_GENERAL": {
+   "intent_id": "KYC_BIOMETRIC_LIVENESS_GENERAL",
+   "class": "judgment",
+   "family": "KYC_BIOMETRIC_LIVENESS",
+   "miner_count": 18,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "session",
+     "type": "string",
+     "required": true
+    }
+   ],
+   "response": [
+    {
+     "name": "live",
+     "type": "bool",
+     "scored": true
+    },
+    {
+     "name": "liveness_score",
+     "type": "number",
+     "scored": false
+    },
+    {
+     "name": "face_match",
+     "type": "bool",
+     "scored": false
+    },
+    {
+     "name": "verdict",
+     "type": "enum",
+     "scored": false
+    }
+   ]
+  },
+  "LANGUAGE_GENERATION_GENERAL": {
+   "intent_id": "LANGUAGE_GENERATION_GENERAL",
+   "class": "judgment",
+   "family": "LANGUAGE_GENERATION",
+   "miner_count": 21,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "prompt",
+     "type": "string",
+     "required": true
+    },
+    {
+     "name": "target",
+     "type": "string",
+     "required": true
+    }
+   ],
+   "response": [
+    {
+     "name": "text",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "target",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "brief",
+     "type": "string",
+     "scored": false
+    }
+   ]
+  },
+  "LANGUAGE_TRANSLATION_GENERAL": {
+   "intent_id": "LANGUAGE_TRANSLATION_GENERAL",
+   "class": "judgment",
+   "family": "LANGUAGE_TRANSLATION",
+   "miner_count": 37,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "text",
+     "type": "string",
+     "required": true
+    },
+    {
+     "name": "target_language",
+     "type": "string",
+     "required": true
+    }
+   ],
+   "response": [
+    {
+     "name": "translation",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "target_language",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "source_language",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "brief",
+     "type": "string",
+     "scored": false
+    }
+   ]
+  },
+  "LIQUIDITY_DEPTH_VERIFY_GENERAL": {
+   "intent_id": "LIQUIDITY_DEPTH_VERIFY_GENERAL",
+   "class": "judgment",
+   "family": "LIQUIDITY_DEPTH_VERIFY",
+   "miner_count": 64,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "pool",
+     "type": "string",
+     "required": true
+    },
+    {
+     "name": "chain",
+     "type": "string",
+     "required": true
+    }
+   ],
+   "response": [
+    {
+     "name": "liquidity_usd",
+     "type": "number",
+     "scored": true
+    }
+   ]
+  },
+  "LIVE_PORT_CONGESTION_GENERAL": {
+   "intent_id": "LIVE_PORT_CONGESTION_GENERAL",
+   "class": "judgment",
+   "family": "LIVE_PORT_CONGESTION",
+   "miner_count": 24,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "port",
+     "type": "string",
+     "required": true
+    }
+   ],
+   "response": [
+    {
+     "name": "port",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "vessels_waiting",
+     "type": "integer",
+     "scored": false
+    },
+    {
+     "name": "wait_hours",
+     "type": "number",
+     "scored": true
+    },
+    {
+     "name": "congestion_level",
+     "type": "enum",
+     "scored": false
+    },
+    {
+     "name": "as_of",
+     "type": "datetime",
+     "scored": false
+    }
+   ]
+  },
+  "LIVE_SHELF_PRICE_GENERAL": {
+   "intent_id": "LIVE_SHELF_PRICE_GENERAL",
+   "class": "judgment",
+   "family": "LIVE_SHELF_PRICE",
+   "miner_count": 31,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "product",
+     "type": "string",
+     "required": true
+    },
+    {
+     "name": "store",
+     "type": "string",
+     "required": true
+    }
+   ],
+   "response": [
+    {
+     "name": "price",
+     "type": "number",
+     "scored": true
+    },
+    {
+     "name": "currency",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "product",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "store",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "date",
+     "type": "date",
+     "scored": false
+    }
+   ]
+  },
+  "LLM_OUTPUT_EVALUATION_GENERAL": {
+   "intent_id": "LLM_OUTPUT_EVALUATION_GENERAL",
+   "class": "judgment",
+   "family": "LLM_OUTPUT_EVALUATION",
+   "miner_count": 23,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "task",
+     "type": "string",
+     "required": true
+    },
+    {
+     "name": "output",
+     "type": "string",
+     "required": true
+    }
+   ],
+   "response": [
+    {
+     "name": "rating",
+     "type": "enum",
+     "scored": false
+    },
+    {
+     "name": "score",
+     "type": "number",
+     "scored": false
+    },
+    {
+     "name": "strengths",
+     "type": "list",
+     "scored": false
+    },
+    {
+     "name": "errors",
+     "type": "list",
+     "scored": false
+    }
+   ]
+  },
+  "LOAN_INTEREST_RATE_QUOTE_GENERAL": {
+   "intent_id": "LOAN_INTEREST_RATE_QUOTE_GENERAL",
+   "class": "judgment",
+   "family": "LOAN_INTEREST_RATE_QUOTE",
+   "miner_count": 39,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "rate",
+     "type": "string",
+     "required": true
+    }
+   ],
+   "response": [
+    {
+     "name": "rate_pct",
+     "type": "number",
+     "scored": true
+    }
+   ]
+  },
+  "MACRO_ECONOMIC_INDICATOR_GENERAL": {
+   "intent_id": "MACRO_ECONOMIC_INDICATOR_GENERAL",
+   "class": "judgment",
+   "family": "MACRO_ECONOMIC_INDICATOR",
+   "miner_count": 54,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "indicator",
+     "type": "enum",
+     "required": true
+    },
+    {
+     "name": "country",
+     "type": "string",
+     "required": true
+    },
+    {
+     "name": "year",
+     "type": "integer",
+     "required": false
+    }
+   ],
+   "response": [
+    {
+     "name": "rate_pct",
+     "type": "number",
+     "scored": true
+    }
+   ]
+  },
+  "MALWARE_DETECTION_HASH": {
+   "intent_id": "MALWARE_DETECTION_HASH",
+   "class": "hybrid",
+   "family": "MALWARE_DETECTION",
+   "miner_count": 33,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "indicator",
+     "type": "string",
+     "required": true
+    }
+   ],
+   "response": [
+    {
+     "name": "malicious",
+     "type": "bool",
+     "scored": true
+    }
+   ]
+  },
+  "MEDIA_AUTHENTICITY_CHECK_GENERAL": {
+   "intent_id": "MEDIA_AUTHENTICITY_CHECK_GENERAL",
+   "class": "judgment",
+   "family": "MEDIA_AUTHENTICITY_CHECK",
+   "miner_count": 22,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "media_url",
+     "type": "string",
+     "required": true
+    }
+   ],
+   "response": [
+    {
+     "name": "verdict",
+     "type": "enum",
+     "scored": false
+    },
+    {
+     "name": "confidence",
+     "type": "number",
+     "scored": false
+    },
+    {
+     "name": "evidence",
+     "type": "list",
+     "scored": false
+    },
+    {
+     "name": "summary",
+     "type": "string",
+     "scored": false
+    }
+   ]
+  },
+  "MEDIA_FORENSIC_VERIFY_GENERAL": {
+   "intent_id": "MEDIA_FORENSIC_VERIFY_GENERAL",
+   "class": "judgment",
+   "family": "MEDIA_FORENSIC_VERIFY",
+   "miner_count": 22,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "media_url",
+     "type": "string",
+     "required": true
+    }
+   ],
+   "response": [
+    {
+     "name": "verdict",
+     "type": "enum",
+     "scored": false
+    },
+    {
+     "name": "findings",
+     "type": "list",
+     "scored": false
+    },
+    {
+     "name": "confidence",
+     "type": "number",
+     "scored": false
+    },
+    {
+     "name": "summary",
+     "type": "string",
+     "scored": false
+    }
+   ]
+  },
+  "MINING_HASHPRICE_VERIFY_GENERAL": {
+   "intent_id": "MINING_HASHPRICE_VERIFY_GENERAL",
+   "class": "judgment",
+   "family": "MINING_HASHPRICE_VERIFY",
+   "miner_count": 55,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "block_height",
+     "type": "integer",
+     "required": true
+    }
+   ],
+   "response": [
+    {
+     "name": "hashprice_sats_per_ph_day",
+     "type": "number",
+     "scored": true
+    },
+    {
+     "name": "block_height",
+     "type": "integer",
+     "scored": false
+    },
+    {
+     "name": "hashrate_eh_s",
+     "type": "number",
+     "scored": false
+    },
+    {
+     "name": "hashprice_usd_per_ph_day",
+     "type": "number",
+     "scored": false
+    }
+   ]
+  },
+  "NEWS_HEADLINES_GENERAL": {
+   "intent_id": "NEWS_HEADLINES_GENERAL",
+   "class": "judgment",
+   "family": "NEWS_HEADLINES",
+   "miner_count": 31,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "topic",
+     "type": "string",
+     "required": true
+    }
+   ],
+   "response": [
+    {
+     "name": "topic",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "headlines",
+     "type": "list",
+     "scored": false
+    },
+    {
+     "name": "urls",
+     "type": "list",
+     "scored": false
+    },
+    {
+     "name": "window",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "top_headline",
+     "type": "string",
+     "scored": false
+    }
+   ]
+  },
+  "NEWS_SEARCH_GENERAL": {
+   "intent_id": "NEWS_SEARCH_GENERAL",
+   "class": "judgment",
+   "family": "NEWS_SEARCH",
+   "miner_count": 34,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "query",
+     "type": "string",
+     "required": true
+    }
+   ],
+   "response": [
+    {
+     "name": "answer",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "result_count",
+     "type": "integer",
+     "scored": false
+    },
+    {
+     "name": "sources",
+     "type": "list",
+     "scored": false
+    },
+    {
+     "name": "brief",
+     "type": "string",
+     "scored": false
+    }
+   ]
+  },
+  "ONCHAIN_METRIC_VERIFY_GENERAL": {
+   "intent_id": "ONCHAIN_METRIC_VERIFY_GENERAL",
+   "class": "judgment",
+   "family": "ONCHAIN_METRIC_VERIFY",
+   "miner_count": 68,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "address",
+     "type": "string",
+     "required": true
+    },
+    {
+     "name": "block",
+     "type": "integer",
+     "required": true
+    },
+    {
+     "name": "chain",
+     "type": "enum",
+     "required": false
+    },
+    {
+     "name": "metric",
+     "type": "enum",
+     "required": false
+    }
+   ],
+   "response": [
+    {
+     "name": "balance_gwei",
+     "type": "number",
+     "scored": true
+    },
+    {
+     "name": "address",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "block",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "chain",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "tx_count",
+     "type": "integer",
+     "scored": false
+    }
+   ]
+  },
+  "ONCHAIN_TX_LOOKUP_GENERAL": {
+   "intent_id": "ONCHAIN_TX_LOOKUP_GENERAL",
+   "class": "judgment",
+   "family": "ONCHAIN_TX_LOOKUP",
+   "miner_count": 56,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "tx_hash",
+     "type": "string",
+     "required": true
+    },
+    {
+     "name": "chain",
+     "type": "string",
+     "required": true
+    }
+   ],
+   "response": [
+    {
+     "name": "tx_hash",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "status",
+     "type": "enum",
+     "scored": false
+    },
+    {
+     "name": "from",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "to",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "block_number",
+     "type": "number",
+     "scored": true
+    },
+    {
+     "name": "value_eth",
+     "type": "number",
+     "scored": false
+    }
+   ]
+  },
+  "OPTIMAL_EXECUTION_ROUTE_GENERAL": {
+   "intent_id": "OPTIMAL_EXECUTION_ROUTE_GENERAL",
+   "class": "judgment",
+   "family": "OPTIMAL_EXECUTION_ROUTE",
+   "miner_count": 51,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "pair",
+     "type": "enum",
+     "required": true
+    }
+   ],
+   "response": [
+    {
+     "name": "amount_out",
+     "type": "number",
+     "scored": true
+    }
+   ]
+  },
+  "PACKAGE_STATUS_GENERAL": {
+   "intent_id": "PACKAGE_STATUS_GENERAL",
+   "class": "judgment",
+   "family": "PACKAGE_STATUS",
+   "miner_count": 20,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "tracking_number",
+     "type": "string",
+     "required": true
+    },
+    {
+     "name": "carrier",
+     "type": "string",
+     "required": true
+    }
+   ],
+   "response": [
+    {
+     "name": "tracking_number",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "carrier",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "status",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "delivered",
+     "type": "bool",
+     "scored": true
+    },
+    {
+     "name": "last_location",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "last_update",
+     "type": "datetime",
+     "scored": false
+    }
+   ]
+  },
+  "PAYMENT_METHOD_VERIFY_GENERAL": {
+   "intent_id": "PAYMENT_METHOD_VERIFY_GENERAL",
+   "class": "judgment",
+   "family": "PAYMENT_METHOD_VERIFY",
+   "miner_count": 33,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "bin",
+     "type": "integer",
+     "required": true
+    }
+   ],
+   "response": [
+    {
+     "name": "network",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "issuing_bank",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "issuing_country",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "valid",
+     "type": "bool",
+     "scored": true
+    },
+    {
+     "name": "card_type",
+     "type": "string",
+     "scored": false
+    }
+   ]
+  },
+  "PLAGIARISM_DETECTION_GENERAL": {
+   "intent_id": "PLAGIARISM_DETECTION_GENERAL",
+   "class": "judgment",
+   "family": "PLAGIARISM_DETECTION",
+   "miner_count": 23,
+   "lifecycle_state": "registered",
+   "request": [],
+   "response": []
+  },
+  "PORT_SCAN_AUDIT_GENERAL": {
+   "intent_id": "PORT_SCAN_AUDIT_GENERAL",
+   "class": "judgment",
+   "family": "PORT_SCAN_AUDIT",
+   "miner_count": 21,
+   "lifecycle_state": "registered",
+   "request": [],
+   "response": []
+  },
+  "PRODUCT_AUTHENTICITY_GENERAL": {
+   "intent_id": "PRODUCT_AUTHENTICITY_GENERAL",
+   "class": "judgment",
+   "family": "PRODUCT_AUTHENTICITY",
+   "miner_count": 19,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "product",
+     "type": "string",
+     "required": true
+    }
+   ],
+   "response": [
+    {
+     "name": "product",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "verdict",
+     "type": "enum",
+     "scored": false
+    },
+    {
+     "name": "authentic",
+     "type": "bool",
+     "scored": true
+    },
+    {
+     "name": "evidence",
+     "type": "list",
+     "scored": false
+    }
+   ]
+  },
+  "PURCHASE_ORDER_VERIFY_GENERAL": {
+   "intent_id": "PURCHASE_ORDER_VERIFY_GENERAL",
+   "class": "judgment",
+   "family": "PURCHASE_ORDER_VERIFY",
+   "miner_count": 30,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "po_number",
+     "type": "string",
+     "required": true
+    },
+    {
+     "name": "vendor",
+     "type": "string",
+     "required": true
+    }
+   ],
+   "response": [
+    {
+     "name": "po_number",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "verified",
+     "type": "bool",
+     "scored": true
+    },
+    {
+     "name": "status",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "amount",
+     "type": "number",
+     "scored": false
+    },
+    {
+     "name": "vendor",
+     "type": "string",
+     "scored": false
+    }
+   ]
+  },
+  "QUESTION_ANSWERING_GENERAL": {
+   "intent_id": "QUESTION_ANSWERING_GENERAL",
+   "class": "judgment",
+   "family": "QUESTION_ANSWERING",
+   "miner_count": 25,
+   "lifecycle_state": "registered",
+   "request": [],
+   "response": []
+  },
+  "REGRESSION_VERIFY_GENERAL": {
+   "intent_id": "REGRESSION_VERIFY_GENERAL",
+   "class": "judgment",
+   "family": "REGRESSION_VERIFY",
+   "miner_count": 29,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "change",
+     "type": "string",
+     "required": true
+    }
+   ],
+   "response": [
+    {
+     "name": "regression_found",
+     "type": "bool",
+     "scored": true
+    },
+    {
+     "name": "verdict",
+     "type": "enum",
+     "scored": false
+    },
+    {
+     "name": "failing_tests",
+     "type": "list",
+     "scored": false
+    },
+    {
+     "name": "summary",
+     "type": "string",
+     "scored": false
+    }
+   ]
+  },
+  "REGULATORY_FILING_MONITOR_GENERAL": {
+   "intent_id": "REGULATORY_FILING_MONITOR_GENERAL",
+   "class": "judgment",
+   "family": "REGULATORY_FILING_MONITOR",
+   "miner_count": 53,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "entity",
+     "type": "string",
+     "required": true
+    },
+    {
+     "name": "period",
+     "type": "string",
+     "required": true
+    }
+   ],
+   "response": [
+    {
+     "name": "entity",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "filing_count",
+     "type": "number",
+     "scored": true
+    },
+    {
+     "name": "filings",
+     "type": "list",
+     "scored": false
+    },
+    {
+     "name": "urls",
+     "type": "list",
+     "scored": false
+    }
+   ]
+  },
+  "RESEARCH_QUERY_GENERAL": {
+   "intent_id": "RESEARCH_QUERY_GENERAL",
+   "class": "judgment",
+   "family": "RESEARCH_QUERY",
+   "miner_count": 71,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "question",
+     "type": "string",
+     "required": true
+    }
+   ],
+   "response": [
+    {
+     "name": "answer",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "source_count",
+     "type": "integer",
+     "scored": false
+    },
+    {
+     "name": "sources",
+     "type": "list",
+     "scored": false
+    },
+    {
+     "name": "brief",
+     "type": "string",
+     "scored": false
+    }
+   ]
+  },
+  "RESEARCH_SYNTHESIS_GENERAL": {
+   "intent_id": "RESEARCH_SYNTHESIS_GENERAL",
+   "class": "judgment",
+   "family": "RESEARCH_SYNTHESIS",
+   "miner_count": 31,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "question",
+     "type": "string",
+     "required": true
+    }
+   ],
+   "response": [
+    {
+     "name": "answer",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "source_count",
+     "type": "integer",
+     "scored": false
+    },
+    {
+     "name": "sources",
+     "type": "list",
+     "scored": false
+    },
+    {
+     "name": "brief",
+     "type": "string",
+     "scored": false
+    }
+   ]
+  },
+  "RETURN_POLICY_VERIFY_GENERAL": {
+   "intent_id": "RETURN_POLICY_VERIFY_GENERAL",
+   "class": "judgment",
+   "family": "RETURN_POLICY_VERIFY",
+   "miner_count": 32,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "retailer",
+     "type": "string",
+     "required": true
+    }
+   ],
+   "response": [
+    {
+     "name": "retailer",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "return_window_days",
+     "type": "number",
+     "scored": true
+    },
+    {
+     "name": "conditions",
+     "type": "list",
+     "scored": false
+    },
+    {
+     "name": "verified",
+     "type": "bool",
+     "scored": false
+    },
+    {
+     "name": "sources",
+     "type": "list",
+     "scored": false
+    }
+   ]
+  },
+  "ROUTE_ETA_GENERAL": {
+   "intent_id": "ROUTE_ETA_GENERAL",
+   "class": "judgment",
+   "family": "ROUTE_ETA",
+   "miner_count": 31,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "origin",
+     "type": "string",
+     "required": true
+    },
+    {
+     "name": "destination",
+     "type": "string",
+     "required": true
+    }
+   ],
+   "response": [
+    {
+     "name": "duration",
+     "type": "number",
+     "scored": true
+    }
+   ]
+  },
+  "SANCTIONS_SCREENING_MATCH_GENERAL": {
+   "intent_id": "SANCTIONS_SCREENING_MATCH_GENERAL",
+   "class": "judgment",
+   "family": "SANCTIONS_SCREENING_MATCH",
+   "miner_count": 61,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "name",
+     "type": "string",
+     "required": true
+    }
+   ],
+   "response": [
+    {
+     "name": "name",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "matched",
+     "type": "bool",
+     "scored": true
+    },
+    {
+     "name": "matches",
+     "type": "list",
+     "scored": false
+    },
+    {
+     "name": "lists",
+     "type": "list",
+     "scored": false
+    },
+    {
+     "name": "match_score",
+     "type": "number",
+     "scored": false
+    }
+   ]
+  },
+  "SATELLITE_IMAGERY_ANALYSIS_GENERAL": {
+   "intent_id": "SATELLITE_IMAGERY_ANALYSIS_GENERAL",
+   "class": "judgment",
+   "family": "SATELLITE_IMAGERY_ANALYSIS",
+   "miner_count": 21,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "location",
+     "type": "string",
+     "required": true
+    },
+    {
+     "name": "question",
+     "type": "string",
+     "required": true
+    }
+   ],
+   "response": [
+    {
+     "name": "location",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "findings",
+     "type": "list",
+     "scored": false
+    },
+    {
+     "name": "capture_date",
+     "type": "date",
+     "scored": false
+    },
+    {
+     "name": "summary",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "brief",
+     "type": "string",
+     "scored": false
+    }
+   ]
+  },
+  "SECURITY_REVIEW_GENERAL": {
+   "intent_id": "SECURITY_REVIEW_GENERAL",
+   "class": "judgment",
+   "family": "SECURITY_REVIEW",
+   "miner_count": 53,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "target",
+     "type": "string",
+     "required": true
+    }
+   ],
+   "response": [
+    {
+     "name": "verdict",
+     "type": "enum",
+     "scored": false
+    },
+    {
+     "name": "vulnerability_count",
+     "type": "number",
+     "scored": true
+    },
+    {
+     "name": "issues",
+     "type": "list",
+     "scored": false
+    },
+    {
+     "name": "summary",
+     "type": "string",
+     "scored": false
+    }
+   ]
+  },
+  "SEMANTIC_SIMILARITY_GENERAL": {
+   "intent_id": "SEMANTIC_SIMILARITY_GENERAL",
+   "class": "judgment",
+   "family": "SEMANTIC_SIMILARITY",
+   "miner_count": 21,
+   "lifecycle_state": "registered",
+   "request": [],
+   "response": []
+  },
+  "SENSOR_TELEMETRY_VERIFY_GENERAL": {
+   "intent_id": "SENSOR_TELEMETRY_VERIFY_GENERAL",
+   "class": "judgment",
+   "family": "SENSOR_TELEMETRY_VERIFY",
+   "miner_count": 33,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "sensor",
+     "type": "string",
+     "required": true
+    },
+    {
+     "name": "metric",
+     "type": "string",
+     "required": true
+    }
+   ],
+   "response": [
+    {
+     "name": "sensor",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "metric",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "value",
+     "type": "number",
+     "scored": true
+    },
+    {
+     "name": "unit",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "observed_at",
+     "type": "datetime",
+     "scored": false
+    }
+   ]
+  },
+  "SENTIMENT_ANALYSIS_GENERAL": {
+   "intent_id": "SENTIMENT_ANALYSIS_GENERAL",
+   "class": "judgment",
+   "family": "SENTIMENT_ANALYSIS",
+   "miner_count": 34,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "text",
+     "type": "string",
+     "required": true
+    }
+   ],
+   "response": [
+    {
+     "name": "sentiment",
+     "type": "enum",
+     "scored": false
+    },
+    {
+     "name": "score",
+     "type": "number",
+     "scored": false
+    },
+    {
+     "name": "reason",
+     "type": "string",
+     "scored": false
+    }
+   ]
+  },
+  "SERVER_UPTIME_MONITOR_GENERAL": {
+   "intent_id": "SERVER_UPTIME_MONITOR_GENERAL",
+   "class": "judgment",
+   "family": "SERVER_UPTIME_MONITOR",
+   "miner_count": 40,
+   "lifecycle_state": "registered",
+   "request": [],
+   "response": []
+  },
+  "SHIPMENT_DELAY_RISK_GENERAL": {
+   "intent_id": "SHIPMENT_DELAY_RISK_GENERAL",
+   "class": "judgment",
+   "family": "SHIPMENT_DELAY_RISK",
+   "miner_count": 27,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "shipment",
+     "type": "string",
+     "required": true
+    }
+   ],
+   "response": [
+    {
+     "name": "risk_level",
+     "type": "enum",
+     "scored": false
+    },
+    {
+     "name": "delay_probability",
+     "type": "number",
+     "scored": false
+    },
+    {
+     "name": "factors",
+     "type": "list",
+     "scored": false
+    },
+    {
+     "name": "summary",
+     "type": "string",
+     "scored": false
+    }
+   ]
+  },
+  "SHIP_RATE_ETA_GENERAL": {
+   "intent_id": "SHIP_RATE_ETA_GENERAL",
+   "class": "judgment",
+   "family": "SHIP_RATE_ETA",
+   "miner_count": 27,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "origin",
+     "type": "string",
+     "required": true
+    },
+    {
+     "name": "destination",
+     "type": "string",
+     "required": true
+    },
+    {
+     "name": "weight_kg",
+     "type": "number",
+     "required": true
+    }
+   ],
+   "response": [
+    {
+     "name": "carrier",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "rate",
+     "type": "number",
+     "scored": true
+    },
+    {
+     "name": "currency",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "transit_days",
+     "type": "number",
+     "scored": false
+    },
+    {
+     "name": "eta",
+     "type": "date",
+     "scored": false
+    }
+   ]
+  },
+  "SKU_IN_STOCK_GENERAL": {
+   "intent_id": "SKU_IN_STOCK_GENERAL",
+   "class": "judgment",
+   "family": "SKU_IN_STOCK",
+   "miner_count": 21,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "sku",
+     "type": "string",
+     "required": true
+    },
+    {
+     "name": "retailer",
+     "type": "string",
+     "required": true
+    }
+   ],
+   "response": [
+    {
+     "name": "sku",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "retailer",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "in_stock",
+     "type": "bool",
+     "scored": true
+    },
+    {
+     "name": "quantity",
+     "type": "integer",
+     "scored": false
+    }
+   ]
+  },
+  "SLA_COMPLIANCE_GENERAL": {
+   "intent_id": "SLA_COMPLIANCE_GENERAL",
+   "class": "judgment",
+   "family": "SLA_COMPLIANCE",
+   "miner_count": 38,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "service",
+     "type": "string",
+     "required": true
+    },
+    {
+     "name": "period",
+     "type": "string",
+     "required": true
+    }
+   ],
+   "response": [
+    {
+     "name": "service",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "uptime_pct",
+     "type": "number",
+     "scored": true
+    },
+    {
+     "name": "sla_target_pct",
+     "type": "number",
+     "scored": false
+    },
+    {
+     "name": "compliant",
+     "type": "bool",
+     "scored": false
+    },
+    {
+     "name": "period",
+     "type": "string",
+     "scored": false
+    }
+   ]
+  },
+  "SMART_CONTRACT_AUDIT_GENERAL": {
+   "intent_id": "SMART_CONTRACT_AUDIT_GENERAL",
+   "class": "judgment",
+   "family": "SMART_CONTRACT_AUDIT",
+   "miner_count": 33,
+   "lifecycle_state": "registered",
+   "request": [],
+   "response": []
+  },
+  "SOCIAL_BOT_DETECTION_GENERAL": {
+   "intent_id": "SOCIAL_BOT_DETECTION_GENERAL",
+   "class": "judgment",
+   "family": "SOCIAL_BOT_DETECTION",
+   "miner_count": 23,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "account",
+     "type": "string",
+     "required": true
+    }
+   ],
+   "response": [
+    {
+     "name": "account",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "verdict",
+     "type": "enum",
+     "scored": false
+    },
+    {
+     "name": "bot_score",
+     "type": "number",
+     "scored": false
+    },
+    {
+     "name": "signals",
+     "type": "list",
+     "scored": false
+    }
+   ]
+  },
+  "SPEECH_TO_TEXT_GENERAL": {
+   "intent_id": "SPEECH_TO_TEXT_GENERAL",
+   "class": "judgment",
+   "family": "SPEECH_TO_TEXT",
+   "miner_count": 18,
+   "lifecycle_state": "registered",
+   "request": [],
+   "response": []
+  },
+  "SPORTS_SCORE_GENERAL": {
+   "intent_id": "SPORTS_SCORE_GENERAL",
+   "class": "judgment",
+   "family": "SPORTS_SCORE",
+   "miner_count": 25,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "game",
+     "type": "string",
+     "required": true
+    }
+   ],
+   "response": [
+    {
+     "name": "home_team",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "away_team",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "home_score",
+     "type": "number",
+     "scored": true
+    },
+    {
+     "name": "away_score",
+     "type": "number",
+     "scored": false
+    },
+    {
+     "name": "status",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "date",
+     "type": "string",
+     "scored": false
+    }
+   ]
+  },
+  "SSL_VERIFICATION_CERT": {
+   "intent_id": "SSL_VERIFICATION_CERT",
+   "class": "deterministic",
+   "family": "SSL_VERIFICATION",
+   "miner_count": 60,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "host",
+     "type": "string",
+     "required": true
+    }
+   ],
+   "response": [
+    {
+     "name": "certificate_valid",
+     "type": "bool",
+     "scored": true
+    }
+   ]
+  },
+  "STOCK_PRICE_ASX_EQUITY": {
+   "intent_id": "STOCK_PRICE_ASX_EQUITY",
+   "class": "deterministic",
+   "family": "STOCK_PRICE",
+   "miner_count": 16,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "ticker",
+     "type": "string",
+     "required": true
+    }
+   ],
+   "response": [
+    {
+     "name": "price_aud",
+     "type": "number",
+     "scored": true
+    }
+   ]
+  },
+  "STOCK_PRICE_US_EQUITY": {
+   "intent_id": "STOCK_PRICE_US_EQUITY",
+   "class": "deterministic",
+   "family": "STOCK_PRICE",
+   "miner_count": 51,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "ticker",
+     "type": "string",
+     "required": true
+    }
+   ],
+   "response": [
+    {
+     "name": "price_usd",
+     "type": "number",
+     "scored": true
+    }
+   ]
+  },
+  "STORM_ALERT_GENERAL": {
+   "intent_id": "STORM_ALERT_GENERAL",
+   "class": "judgment",
+   "family": "STORM_ALERT",
+   "miner_count": 42,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "location",
+     "type": "string",
+     "required": true
+    },
+    {
+     "name": "window_hours",
+     "type": "integer",
+     "required": false
+    }
+   ],
+   "response": [
+    {
+     "name": "location",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "risk_score",
+     "type": "number",
+     "scored": true
+    },
+    {
+     "name": "risk_level",
+     "type": "enum",
+     "scored": false
+    },
+    {
+     "name": "peak_gust_kmh",
+     "type": "number",
+     "scored": false
+    },
+    {
+     "name": "precipitation_mm",
+     "type": "number",
+     "scored": false
+    },
+    {
+     "name": "window",
+     "type": "string",
+     "scored": false
+    }
+   ]
+  },
+  "TASK_COMPLETION_GENERAL": {
+   "intent_id": "TASK_COMPLETION_GENERAL",
+   "class": "judgment",
+   "family": "TASK_COMPLETION",
+   "miner_count": 22,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "task",
+     "type": "string",
+     "required": true
+    }
+   ],
+   "response": [
+    {
+     "name": "result",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "status",
+     "type": "enum",
+     "scored": false
+    },
+    {
+     "name": "steps",
+     "type": "list",
+     "scored": false
+    },
+    {
+     "name": "brief",
+     "type": "string",
+     "scored": false
+    }
+   ]
+  },
+  "TASK_EXECUTION_QUALITY_GENERAL": {
+   "intent_id": "TASK_EXECUTION_QUALITY_GENERAL",
+   "class": "judgment",
+   "family": "TASK_EXECUTION_QUALITY",
+   "miner_count": 23,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "task",
+     "type": "string",
+     "required": true
+    },
+    {
+     "name": "result",
+     "type": "string",
+     "required": true
+    }
+   ],
+   "response": [
+    {
+     "name": "verdict",
+     "type": "enum",
+     "scored": false
+    },
+    {
+     "name": "reason",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "score",
+     "type": "number",
+     "scored": false
+    }
+   ]
+  },
+  "TELEGRAPH_KNOWLEDGE_GENERAL": {
+   "intent_id": "TELEGRAPH_KNOWLEDGE_GENERAL",
+   "class": "judgment",
+   "family": "TELEGRAPH_KNOWLEDGE",
+   "miner_count": 23,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "question",
+     "type": "string",
+     "required": true
+    }
+   ],
+   "response": [
+    {
+     "name": "answer",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "knowledge_topic",
+     "type": "enum",
+     "scored": false
+    },
+    {
+     "name": "sources",
+     "type": "list",
+     "scored": false
+    },
+    {
+     "name": "brief",
+     "type": "string",
+     "scored": false
+    }
+   ]
+  },
+  "TEXT_AUTHENTICITY_CHECK_GENERAL": {
+   "intent_id": "TEXT_AUTHENTICITY_CHECK_GENERAL",
+   "class": "judgment",
+   "family": "TEXT_AUTHENTICITY_CHECK",
+   "miner_count": 23,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "text",
+     "type": "string",
+     "required": true
+    }
+   ],
+   "response": [
+    {
+     "name": "verdict",
+     "type": "enum",
+     "scored": false
+    },
+    {
+     "name": "reasons",
+     "type": "list",
+     "scored": false
+    },
+    {
+     "name": "confidence",
+     "type": "number",
+     "scored": false
+    }
+   ]
+  },
+  "TEXT_CLASSIFICATION_GENERAL": {
+   "intent_id": "TEXT_CLASSIFICATION_GENERAL",
+   "class": "judgment",
+   "family": "TEXT_CLASSIFICATION",
+   "miner_count": 31,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "text",
+     "type": "string",
+     "required": true
+    },
+    {
+     "name": "categories",
+     "type": "string",
+     "required": true
+    }
+   ],
+   "response": [
+    {
+     "name": "category",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "reason",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "confidence",
+     "type": "number",
+     "scored": false
+    }
+   ]
+  },
+  "TEXT_GENERATION_GENERAL": {
+   "intent_id": "TEXT_GENERATION_GENERAL",
+   "class": "judgment",
+   "family": "TEXT_GENERATION",
+   "miner_count": 23,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "prompt",
+     "type": "string",
+     "required": true
+    }
+   ],
+   "response": [
+    {
+     "name": "text",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "title",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "brief",
+     "type": "string",
+     "scored": false
+    }
+   ]
+  },
+  "TEXT_SUMMARIZATION_GENERAL": {
+   "intent_id": "TEXT_SUMMARIZATION_GENERAL",
+   "class": "judgment",
+   "family": "TEXT_SUMMARIZATION",
+   "miner_count": 26,
+   "lifecycle_state": "registered",
+   "request": [],
+   "response": []
+  },
+  "TEXT_TO_SPEECH_GENERAL": {
+   "intent_id": "TEXT_TO_SPEECH_GENERAL",
+   "class": "judgment",
+   "family": "TEXT_TO_SPEECH",
+   "miner_count": 20,
+   "lifecycle_state": "registered",
+   "request": [],
+   "response": []
+  },
+  "THREAT_INTELLIGENCE_INDICATOR": {
+   "intent_id": "THREAT_INTELLIGENCE_INDICATOR",
+   "class": "hybrid",
+   "family": "THREAT_INTELLIGENCE",
+   "miner_count": 42,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "indicator",
+     "type": "string",
+     "required": true
+    }
+   ],
+   "response": [
+    {
+     "name": "malicious",
+     "type": "bool",
+     "scored": true
+    }
+   ]
+  },
+  "THREAT_IP_REPUTATION_GENERAL": {
+   "intent_id": "THREAT_IP_REPUTATION_GENERAL",
+   "class": "judgment",
+   "family": "THREAT_IP_REPUTATION",
+   "miner_count": 35,
+   "lifecycle_state": "registered",
+   "request": [],
+   "response": []
+  },
+  "TOKEN_HOLDER_COUNT_GENERAL": {
+   "intent_id": "TOKEN_HOLDER_COUNT_GENERAL",
+   "class": "judgment",
+   "family": "TOKEN_HOLDER_COUNT",
+   "miner_count": 35,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "token",
+     "type": "string",
+     "required": true
+    },
+    {
+     "name": "chain",
+     "type": "string",
+     "required": true
+    }
+   ],
+   "response": [
+    {
+     "name": "token",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "chain",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "holders_count",
+     "type": "number",
+     "scored": true
+    },
+    {
+     "name": "token_symbol",
+     "type": "string",
+     "scored": false
+    }
+   ]
+  },
+  "TOKEN_TOTAL_SUPPLY_VERIFY_GENERAL": {
+   "intent_id": "TOKEN_TOTAL_SUPPLY_VERIFY_GENERAL",
+   "class": "judgment",
+   "family": "TOKEN_TOTAL_SUPPLY_VERIFY",
+   "miner_count": 59,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "token",
+     "type": "string",
+     "required": true
+    }
+   ],
+   "response": [
+    {
+     "name": "total_supply",
+     "type": "number",
+     "scored": true
+    }
+   ]
+  },
+  "TRANSACTION_RISK_GENERAL": {
+   "intent_id": "TRANSACTION_RISK_GENERAL",
+   "class": "judgment",
+   "family": "TRANSACTION_RISK",
+   "miner_count": 29,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "transaction",
+     "type": "string",
+     "required": true
+    }
+   ],
+   "response": [
+    {
+     "name": "risk_level",
+     "type": "enum",
+     "scored": false
+    },
+    {
+     "name": "risk_score",
+     "type": "number",
+     "scored": false
+    },
+    {
+     "name": "signals",
+     "type": "list",
+     "scored": false
+    },
+    {
+     "name": "summary",
+     "type": "string",
+     "scored": false
+    }
+   ]
+  },
+  "TRAVEL_DISRUPTION_GENERAL": {
+   "intent_id": "TRAVEL_DISRUPTION_GENERAL",
+   "class": "judgment",
+   "family": "TRAVEL_DISRUPTION",
+   "miner_count": 30,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "route_or_flight",
+     "type": "string",
+     "required": true
+    }
+   ],
+   "response": [
+    {
+     "name": "route_or_flight",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "disrupted",
+     "type": "bool",
+     "scored": true
+    },
+    {
+     "name": "status",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "delay_minutes",
+     "type": "number",
+     "scored": false
+    },
+    {
+     "name": "reason",
+     "type": "string",
+     "scored": false
+    }
+   ]
+  },
+  "TRAVEL_TRANSIT_LOCK_GENERAL": {
+   "intent_id": "TRAVEL_TRANSIT_LOCK_GENERAL",
+   "class": "judgment",
+   "family": "TRAVEL_TRANSIT_LOCK",
+   "miner_count": 18,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "booking",
+     "type": "string",
+     "required": true
+    }
+   ],
+   "response": [
+    {
+     "name": "route",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "locked",
+     "type": "bool",
+     "scored": true
+    },
+    {
+     "name": "price",
+     "type": "number",
+     "scored": false
+    },
+    {
+     "name": "currency",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "expires_at",
+     "type": "datetime",
+     "scored": false
+    }
+   ]
+  },
+  "TVL_LOOKUP_GENERAL": {
+   "intent_id": "TVL_LOOKUP_GENERAL",
+   "class": "judgment",
+   "family": "TVL_LOOKUP",
+   "miner_count": 42,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "protocol",
+     "type": "string",
+     "required": true
+    }
+   ],
+   "response": [
+    {
+     "name": "protocol_or_chain",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "tvl_usd",
+     "type": "number",
+     "scored": true
+    },
+    {
+     "name": "chain_tvl_usd",
+     "type": "number",
+     "scored": false
+    },
+    {
+     "name": "as_of",
+     "type": "string",
+     "scored": false
+    }
+   ]
+  },
+  "TWITTER_SEARCH_GENERAL": {
+   "intent_id": "TWITTER_SEARCH_GENERAL",
+   "class": "judgment",
+   "family": "TWITTER_SEARCH",
+   "miner_count": 17,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "query",
+     "type": "string",
+     "required": true
+    }
+   ],
+   "response": [
+    {
+     "name": "answer",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "posts",
+     "type": "list",
+     "scored": false
+    },
+    {
+     "name": "authors",
+     "type": "list",
+     "scored": false
+    },
+    {
+     "name": "urls",
+     "type": "list",
+     "scored": false
+    },
+    {
+     "name": "brief",
+     "type": "string",
+     "scored": false
+    }
+   ]
+  },
+  "URL_SAFE_GENERAL": {
+   "intent_id": "URL_SAFE_GENERAL",
+   "class": "judgment",
+   "family": "URL_SAFE",
+   "miner_count": 38,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "url",
+     "type": "string",
+     "required": true
+    }
+   ],
+   "response": [
+    {
+     "name": "url",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "verdict",
+     "type": "enum",
+     "scored": false
+    },
+    {
+     "name": "detections",
+     "type": "number",
+     "scored": true
+    },
+    {
+     "name": "summary",
+     "type": "string",
+     "scored": false
+    }
+   ]
+  },
+  "URL_SCAN_VERDICT": {
+   "intent_id": "URL_SCAN_VERDICT",
+   "class": "hybrid",
+   "family": "URL_SCAN",
+   "miner_count": 45,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "url",
+     "type": "string",
+     "required": true
+    }
+   ],
+   "response": [
+    {
+     "name": "safe",
+     "type": "bool",
+     "scored": true
+    }
+   ]
+  },
+  "VALIDATOR_PERFORMANCE_VERIFY_GENERAL": {
+   "intent_id": "VALIDATOR_PERFORMANCE_VERIFY_GENERAL",
+   "class": "judgment",
+   "family": "VALIDATOR_PERFORMANCE_VERIFY",
+   "miner_count": 48,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "validator_index",
+     "type": "integer",
+     "required": true
+    }
+   ],
+   "response": [
+    {
+     "name": "effective_balance",
+     "type": "number",
+     "scored": true
+    }
+   ]
+  },
+  "VENDOR_VERIFY_GENERAL": {
+   "intent_id": "VENDOR_VERIFY_GENERAL",
+   "class": "judgment",
+   "family": "VENDOR_VERIFY",
+   "miner_count": 45,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "vendor",
+     "type": "string",
+     "required": true
+    },
+    {
+     "name": "vat_number",
+     "type": "string",
+     "required": true
+    }
+   ],
+   "response": [
+    {
+     "name": "vendor",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "vat_number",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "valid",
+     "type": "bool",
+     "scored": true
+    },
+    {
+     "name": "registered_name",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "registered_address",
+     "type": "string",
+     "scored": false
+    }
+   ]
+  },
+  "VESSEL_TELEMETRY_VERIFY_GENERAL": {
+   "intent_id": "VESSEL_TELEMETRY_VERIFY_GENERAL",
+   "class": "judgment",
+   "family": "VESSEL_TELEMETRY_VERIFY",
+   "miner_count": 25,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "vessel",
+     "type": "string",
+     "required": true
+    }
+   ],
+   "response": [
+    {
+     "name": "vessel",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "speed_knots",
+     "type": "number",
+     "scored": true
+    },
+    {
+     "name": "latitude",
+     "type": "number",
+     "scored": false
+    },
+    {
+     "name": "longitude",
+     "type": "number",
+     "scored": false
+    },
+    {
+     "name": "course_deg",
+     "type": "number",
+     "scored": false
+    },
+    {
+     "name": "observed_at",
+     "type": "datetime",
+     "scored": false
+    }
+   ]
+  },
+  "VIDEO_VERIFICATION_GENERAL": {
+   "intent_id": "VIDEO_VERIFICATION_GENERAL",
+   "class": "judgment",
+   "family": "VIDEO_VERIFICATION",
+   "miner_count": 19,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "video_url",
+     "type": "string",
+     "required": true
+    }
+   ],
+   "response": [
+    {
+     "name": "verdict",
+     "type": "enum",
+     "scored": false
+    },
+    {
+     "name": "confidence",
+     "type": "number",
+     "scored": false
+    },
+    {
+     "name": "evidence",
+     "type": "list",
+     "scored": false
+    },
+    {
+     "name": "summary",
+     "type": "string",
+     "scored": false
+    }
+   ]
+  },
+  "VULNERABILITY_TRIAGE_GENERAL": {
+   "intent_id": "VULNERABILITY_TRIAGE_GENERAL",
+   "class": "judgment",
+   "family": "VULNERABILITY_TRIAGE",
+   "miner_count": 68,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "cve_id",
+     "type": "string",
+     "required": true
+    }
+   ],
+   "response": [
+    {
+     "name": "cvss_base_score",
+     "type": "number",
+     "scored": true
+    }
+   ]
+  },
+  "WALLET_BALANCE_CHECK_GENERAL": {
+   "intent_id": "WALLET_BALANCE_CHECK_GENERAL",
+   "class": "judgment",
+   "family": "WALLET_BALANCE_CHECK",
+   "miner_count": 57,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "address",
+     "type": "string",
+     "required": true
+    },
+    {
+     "name": "chain",
+     "type": "string",
+     "required": true
+    },
+    {
+     "name": "token",
+     "type": "string",
+     "required": false
+    }
+   ],
+   "response": [
+    {
+     "name": "address",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "chain",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "balance",
+     "type": "number",
+     "scored": true
+    },
+    {
+     "name": "token_symbol",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "as_of",
+     "type": "string",
+     "scored": false
+    }
+   ]
+  },
+  "WAREHOUSE_INVENTORY_GENERAL": {
+   "intent_id": "WAREHOUSE_INVENTORY_GENERAL",
+   "class": "judgment",
+   "family": "WAREHOUSE_INVENTORY",
+   "miner_count": 21,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "sku",
+     "type": "string",
+     "required": true
+    },
+    {
+     "name": "warehouse",
+     "type": "string",
+     "required": true
+    }
+   ],
+   "response": [
+    {
+     "name": "sku",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "warehouse",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "quantity",
+     "type": "number",
+     "scored": true
+    },
+    {
+     "name": "as_of",
+     "type": "datetime",
+     "scored": false
+    }
+   ]
+  },
+  "WASH_TRADING_DETECTION_GENERAL": {
+   "intent_id": "WASH_TRADING_DETECTION_GENERAL",
+   "class": "judgment",
+   "family": "WASH_TRADING_DETECTION",
+   "miner_count": 28,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "subject",
+     "type": "string",
+     "required": true
+    }
+   ],
+   "response": [
+    {
+     "name": "subject",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "verdict",
+     "type": "enum",
+     "scored": false
+    },
+    {
+     "name": "wash_volume_pct",
+     "type": "number",
+     "scored": true
+    },
+    {
+     "name": "signals",
+     "type": "list",
+     "scored": false
+    },
+    {
+     "name": "summary",
+     "type": "string",
+     "scored": false
+    }
+   ]
+  },
+  "WEATHER_CHECK_TEMPERATURE": {
+   "intent_id": "WEATHER_CHECK_TEMPERATURE",
+   "class": "deterministic",
+   "family": "WEATHER_CHECK",
+   "miner_count": 67,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "location",
+     "type": "string",
+     "required": true
+    }
+   ],
+   "response": [
+    {
+     "name": "temperature_c",
+     "type": "number",
+     "scored": true
+    }
+   ]
+  },
+  "WEATHER_FORECAST_GENERAL": {
+   "intent_id": "WEATHER_FORECAST_GENERAL",
+   "class": "judgment",
+   "family": "WEATHER_FORECAST",
+   "miner_count": 52,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "location",
+     "type": "string",
+     "required": true
+    },
+    {
+     "name": "window_hours",
+     "type": "integer",
+     "required": false
+    }
+   ],
+   "response": [
+    {
+     "name": "location",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "when",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "temp_max_c",
+     "type": "number",
+     "scored": true
+    },
+    {
+     "name": "temp_min_c",
+     "type": "number",
+     "scored": false
+    },
+    {
+     "name": "precipitation_probability_pct",
+     "type": "number",
+     "scored": false
+    },
+    {
+     "name": "condition",
+     "type": "string",
+     "scored": false
+    }
+   ]
+  },
+  "WEATHER_FORECAST_VERIFY_GENERAL": {
+   "intent_id": "WEATHER_FORECAST_VERIFY_GENERAL",
+   "class": "judgment",
+   "family": "WEATHER_FORECAST_VERIFY",
+   "miner_count": 48,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "location",
+     "type": "string",
+     "required": true
+    },
+    {
+     "name": "date",
+     "type": "date",
+     "required": true
+    }
+   ],
+   "response": [
+    {
+     "name": "location",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "date",
+     "type": "date",
+     "scored": false
+    },
+    {
+     "name": "temp_max_c",
+     "type": "number",
+     "scored": true
+    },
+    {
+     "name": "temp_min_c",
+     "type": "number",
+     "scored": false
+    },
+    {
+     "name": "precipitation_mm",
+     "type": "number",
+     "scored": false
+    },
+    {
+     "name": "condition",
+     "type": "string",
+     "scored": false
+    }
+   ]
+  },
+  "WEB_SEARCH_GENERAL": {
+   "intent_id": "WEB_SEARCH_GENERAL",
+   "class": "judgment",
+   "family": "WEB_SEARCH",
+   "miner_count": 37,
+   "lifecycle_state": "active",
+   "request": [
+    {
+     "name": "query",
+     "type": "string",
+     "required": true
+    }
+   ],
+   "response": [
+    {
+     "name": "answer",
+     "type": "string",
+     "scored": false
+    },
+    {
+     "name": "sources",
+     "type": "list",
+     "scored": false
+    },
+    {
+     "name": "brief",
+     "type": "string",
+     "scored": false
+    }
+   ]
+  }
+ }
+}

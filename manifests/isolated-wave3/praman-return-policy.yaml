@@ -18,6 +18,11 @@ endpoints:
     description: "Compares the days elapsed since purchase or delivery against the retailer return window and reports eligible or not. With no dates it abstains instead of assuming a yes."
     params:
       query:
+        required:
+          - name: retailer
+            type: string
+            intents: [RETURN_POLICY_VERIFY_GENERAL]
+            description: "Retailer whose return policy applies, for example Amazon."
         optional:
           - name: query
             type: string
