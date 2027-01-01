@@ -1,0 +1,94 @@
+version: "1"
+kind: miner
+slug: praman-onchain-tx
+protocol: generic
+name: "Praman Onchain Transaction Lookup"
+description: "Reads a transaction receipt over JSON-RPC and answers with its status, block, sender, recipient and native value, and answers Not found for a hash the chain does not know."
+base_url: https://praman-desk-live.vercel.app
+
+auth:
+  type: none
+
+endpoints:
+  - path: /api/miner/onchain-tx
+    external_path: /api/miner/onchain-tx
+    method: GET
+    intents:
+      - ONCHAIN_TX_LOOKUP_GENERAL
+    description: "Returns tx_hash, status, from, to, block_number and value_eth for a hash and a chain. A hash the chain does not know answers Not found with block_number absent, never a zeroed receipt."
+    params:
+      query:
+        required:
+          - name: tx_hash
+            type: string
+            intents: [ONCHAIN_TX_LOOKUP_GENERAL]
+            description: "Transaction hash, 0x prefixed."
+          - name: chain
+            type: string
+            intents: [ONCHAIN_TX_LOOKUP_GENERAL]
+            description: "Chain name, for example ethereum, polygon or base."
+
+input_schema:
+  type: object
+  required: [tx_hash, chain]
+  properties:
+    tx_hash:
+      type: string
+      description: "Transaction hash, 0x prefixed."
+    chain:
+      type: string
+      description: "Chain name, for example ethereum, polygon or base."
+
+output_schema:
+  type: object
+  properties:
+    tx_hash:
+      type: string
+      description: "The transaction hash that was read, echoed back."
+    status:
+      type: enum
+      description: "Receipt status the route stamps: confirmed when the chain returned a receipt."
+    from:
+      type: string
+      description: "Sender address."
+    to:
+      type: string
+      description: "Recipient address, or the contract that was called."
+    block_number:
+      type: number
+      description: "Block the transaction was included in; the scored field."
+    value_eth:
+      type: number
+      description: "Native value moved, in ETH."
+
+intent_mapping:
+  ONCHAIN_TX_LOOKUP_GENERAL:
+    endpoint: /api/miner/onchain-tx
+    input:
+      tx_hash:
+        from: tx_hash
+        how: "Transaction hash, 0x prefixed."
+      chain:
+        from: chain
+        how: "Chain name, for example ethereum, polygon or base."
+    output:
+      tx_hash:
+        path: "tx_hash"
+      status:
+        path: "status"
+      from:
+        path: "from"
+      to:
+        path: "to"
+      block_number:
+        path: "block_number"
+      value_eth:
+        path: "value_eth"
+
+semantics:
+  signal_mapping:
+    confidence_field: confidence
+    label_field: verdict
+    reason_field: reason
+  supported_intents:
+    - ONCHAIN_TX_LOOKUP_GENERAL

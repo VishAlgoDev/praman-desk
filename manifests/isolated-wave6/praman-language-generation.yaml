@@ -1,0 +1,79 @@
+version: "1"
+kind: miner
+slug: praman-language-generation
+protocol: generic
+name: "Praman Language Generation"
+description: "Writes the answer in the language the caller names and answers with the text, the language it used and a short brief."
+base_url: https://praman-desk-live.vercel.app
+
+auth:
+  type: none
+
+endpoints:
+  - path: /api/miner/language-generation
+    external_path: /api/miner/language-generation
+    method: GET
+    intents:
+      - LANGUAGE_GENERATION_GENERAL
+    description: "Returns text, target and brief for a prompt and a target language. The text is written in the named language, not translated from a draft."
+    params:
+      query:
+        required:
+          - name: prompt
+            type: string
+            intents: [LANGUAGE_GENERATION_GENERAL]
+            description: "What to write about."
+          - name: target
+            type: string
+            intents: [LANGUAGE_GENERATION_GENERAL]
+            description: "Language to write in, for example German."
+
+input_schema:
+  type: object
+  required: [prompt, target]
+  properties:
+    prompt:
+      type: string
+      description: "What to write about."
+    target:
+      type: string
+      description: "Language to write in, for example German."
+
+output_schema:
+  type: object
+  properties:
+    text:
+      type: string
+      description: "The generated text."
+    target:
+      type: string
+      description: "The language the text was written in."
+    brief:
+      type: string
+      description: "One or two sentences summarising the answer."
+
+intent_mapping:
+  LANGUAGE_GENERATION_GENERAL:
+    endpoint: /api/miner/language-generation
+    input:
+      prompt:
+        from: prompt
+        how: "What to write about."
+      target:
+        from: target
+        how: "Language to write in, for example German."
+    output:
+      text:
+        path: "text"
+      target:
+        path: "target"
+      brief:
+        path: "brief"
+
+semantics:
+  signal_mapping:
+    confidence_field: confidence
+    label_field: verdict
+    reason_field: reason
+  supported_intents:
+    - LANGUAGE_GENERATION_GENERAL

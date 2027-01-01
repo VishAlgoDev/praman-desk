@@ -24,7 +24,7 @@ Praman Desk, Part 2 final state. One team, three wallets, all three disclosed be
 is either live at a URL or reproducible with one command in the repo.
 
 Live: https://praman-desk-live.vercel.app
-  commit c9027b487c2cda5afa84841e7f12b82d61c20e1a, deployment dpl_DfLi9ifdDWZ5WFaDBTRiEip8JqLW
+  commit 2275d42a879c378558f0dd27f8c9618c81bb26cf, deployment dpl_2Lmda1qAa4m2gyWDGHzQhuHNz3q4
 Repo: https://github.com/VishAlgoDev/praman-desk
 Runbook: https://github.com/VishAlgoDev/praman-desk/blob/main/JUDGE.md
 Facts and sources: https://github.com/VishAlgoDev/praman-desk/blob/main/docs/part2-submission-facts.md
@@ -39,15 +39,16 @@ ledger and the escrow receipts reconcile.
 0x98021b20Efdb7ae2C57366010a6E0fDE207b4466
   Primary. CLI, EvalPool uploads, evaluator adapters, miner #6314, and the address on the live ledger.
 0x42e20141Fdd3218f94E708cE81BCbe24392EE5F1
-  Anjoman embedded wallet. 77 isolated miners indexed: 70 active and submitted, 7 pending or
-  re-submitted. It registered the 9 wave-5 isolated miners, bonded and registered the 28 wave-4
-  isolated miners, made 3 schema updates (#6782, #6797, #6873), and re-submitted #6831, #7909 and
-  #7928.
+  Anjoman embedded wallet. 77 isolated miners indexed: 73 active and submitted, 3 queued, 1 rejected.
+  It registered the 9 wave-5 isolated miners, bonded and registered the 28 wave-4 isolated miners,
+  made 3 schema updates (#6782, #6797, #6873), and re-submitted #6831, #7909 and #7928. #6797, #7931
+  and #7940 are still queued.
 0x497FF1bE8cc0C95A7a14165A4999768C47fc0109
   Secondary EvalPool identity: 22 eligible rows, and the seller counterparty in the escrow receipts.
 
 2. Miners
-71 active miners submitted in total: 70 isolated miners plus #6314.
+74 active miners submitted in total: 73 isolated miners plus #6314, which passes the 73 active miners
+boowenchen holds.
 #6314 praman-compliance-miner is active on Devnode with 94 supported intents and is submitted:
 https://devnode.telegraphprotocol.com/api/miners/6314
 It is not warning free. The miner page reports 4 warnings of the form "route has no field for required
@@ -61,12 +62,17 @@ when miner.yaml declares those params, which is a separate change and is disclos
 three are warm on the Space, which reports 10 of 10 intents warm, 7 in the v10 set and 3 in the
 prose-v2 set.
 
-Two rejected isolated miners were re-submitted after the c9027b4 deploy:
-  #6831 praman-news-search, 0 gas, tx
+Three isolated miners were submitted after the c9027b4 deploy and graded, and one was re-submitted
+and rejected again:
+  #6831 praman-news-search, 5 of 5, submitted HTTP 201, 0 gas, tx
     0x81754e4dc6bfd22117d9d64c96c8264693a4dbd8963a4794356acd55bbd26472,
     manifest SHA-256 0x4f15daae6d3aba39e9df81594f31570834202e7f3c5c900568c79bb2a5359870
-  #7909 praman-code-patch, sponsored transaction, still in flight at the time of writing,
+  #7939 praman-academic-search, 3 of 5, submitted HTTP 201
+  #7942 praman-optimal-route, 2 of 3, submitted HTTP 201
+  #7909 praman-code-patch, graded 2 of 5 on the c9027b4 deploy at 08:16:23Z and stays rejected,
     manifest SHA-256 0x4ec4a1b806f78299d0cc2f709548f6ae0e1e2ce40bff61622e6c35220dd307bd
+Devnode still answers pending for #7939 and #7942, so the strict devnode count is 72 active on
+0x42e2 plus #6314, and that is stated rather than rounded up.
 
 3. EvalPool
 On disk in the repo: 16,871 verified rows across six batches, no duplicate prompts, truth equal to the
@@ -138,10 +144,12 @@ settlement. One call on 2027-01-01 went through the official client
 
 8. What is not claimed
 No score, no rank, no rejection-free record. The 161 rejections and the 16,162 quarantined rows are
-named above. #6831 and #7909 were re-submitted after c9027b4 and have not been scored again yet. The
-live pool counts, the miner counts, the upload receipts, the deployment id and the paid MCP receipt are
+named above. #7909 was graded 2 of 5 after the c9027b4 deploy and stays rejected. The live pool
+counts, the miner counts, the upload receipts, the deployment id and the paid MCP receipt are
 operator-held snapshots, not values a judge can re-derive from the repo. The four miner warnings stay
-open until miner.yaml declares the four contract params.
+open until miner.yaml declares the four contract params. Nine routes with a declared contract answered
+a control request badly and are named, with the request, in docs/part2-submission-facts.md; none of
+them is claimed.
 
 Wallets again, so nothing is buried: 0x9802...4466, 0x42e2...e5f1, 0x497F...0109. One team.
 ```

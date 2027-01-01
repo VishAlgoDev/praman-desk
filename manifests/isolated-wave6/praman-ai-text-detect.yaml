@@ -1,0 +1,69 @@
+version: "1"
+kind: miner
+slug: praman-ai-text-detect
+protocol: generic
+name: "Praman AI Text Detection"
+description: "Scores how likely a passage is to be machine written from sentence length, vocabulary spread and repetition, and names the measures behind the score."
+base_url: https://praman-desk-live.vercel.app
+
+auth:
+  type: none
+
+endpoints:
+  - path: /api/miner/ai-text-detect
+    external_path: /api/miner/ai-text-detect
+    method: GET
+    intents:
+      - AI_TEXT_DETECTION_GENERAL
+    description: "Returns verdict, ai_likelihood and cues for a text. The score is a stylometric measure of the text that was sent, not a claim about who wrote it."
+    params:
+      query:
+        required:
+          - name: text
+            type: string
+            intents: [AI_TEXT_DETECTION_GENERAL]
+            description: "The text to score, verbatim."
+
+input_schema:
+  type: object
+  required: [text]
+  properties:
+    text:
+      type: string
+      description: "The text to score, verbatim."
+
+output_schema:
+  type: object
+  properties:
+    verdict:
+      type: enum
+      description: "Decision label named by semantics.signal_mapping.label_field."
+    ai_likelihood:
+      type: number
+      description: "Probability in 0..1 that the text was machine written, from the stylometric score."
+    cues:
+      type: list
+      description: "The measures behind the score, such as sentence length, vocabulary spread and repetition."
+
+intent_mapping:
+  AI_TEXT_DETECTION_GENERAL:
+    endpoint: /api/miner/ai-text-detect
+    input:
+      text:
+        from: text
+        how: "The text to score, verbatim."
+    output:
+      verdict:
+        path: "verdict"
+      ai_likelihood:
+        path: "ai_likelihood"
+      cues:
+        path: "cues"
+
+semantics:
+  signal_mapping:
+    confidence_field: confidence
+    label_field: verdict
+    reason_field: reason
+  supported_intents:
+    - AI_TEXT_DETECTION_GENERAL

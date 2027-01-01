@@ -1,0 +1,69 @@
+version: "1"
+kind: miner
+slug: praman-text-generation
+protocol: generic
+name: "Praman Text Generation"
+description: "Writes prose to a prompt and answers with the text, a short title and a brief."
+base_url: https://praman-desk-live.vercel.app
+
+auth:
+  type: none
+
+endpoints:
+  - path: /api/miner/text-generation
+    external_path: /api/miner/text-generation
+    method: GET
+    intents:
+      - TEXT_GENERATION_GENERAL
+    description: "Returns text, title and brief for a prompt. The title is written for the text that was generated, not copied from the prompt."
+    params:
+      query:
+        required:
+          - name: prompt
+            type: string
+            intents: [TEXT_GENERATION_GENERAL]
+            description: "What to write about."
+
+input_schema:
+  type: object
+  required: [prompt]
+  properties:
+    prompt:
+      type: string
+      description: "What to write about."
+
+output_schema:
+  type: object
+  properties:
+    text:
+      type: string
+      description: "The generated text."
+    title:
+      type: string
+      description: "A short title for the generated text."
+    brief:
+      type: string
+      description: "One or two sentences summarising the answer."
+
+intent_mapping:
+  TEXT_GENERATION_GENERAL:
+    endpoint: /api/miner/text-generation
+    input:
+      prompt:
+        from: prompt
+        how: "What to write about."
+    output:
+      text:
+        path: "text"
+      title:
+        path: "title"
+      brief:
+        path: "brief"
+
+semantics:
+  signal_mapping:
+    confidence_field: confidence
+    label_field: verdict
+    reason_field: reason
+  supported_intents:
+    - TEXT_GENERATION_GENERAL

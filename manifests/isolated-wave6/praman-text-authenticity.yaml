@@ -1,0 +1,69 @@
+version: "1"
+kind: miner
+slug: praman-text-authenticity
+protocol: generic
+name: "Praman Text Authenticity"
+description: "Reports the stylometric signal in a passage, with type-token ratio, sentence length and repetition named in reasons."
+base_url: https://praman-desk-live.vercel.app
+
+auth:
+  type: none
+
+endpoints:
+  - path: /api/miner/text-authenticity
+    external_path: /api/miner/text-authenticity
+    method: GET
+    intents:
+      - TEXT_AUTHENTICITY_CHECK_GENERAL
+    description: "Returns verdict, reasons and confidence for a text. The verdict is a reading of the measures on that text, and reasons lists each one."
+    params:
+      query:
+        required:
+          - name: text
+            type: string
+            intents: [TEXT_AUTHENTICITY_CHECK_GENERAL]
+            description: "The text to score, verbatim."
+
+input_schema:
+  type: object
+  required: [text]
+  properties:
+    text:
+      type: string
+      description: "The text to score, verbatim."
+
+output_schema:
+  type: object
+  properties:
+    verdict:
+      type: enum
+      description: "Decision label named by semantics.signal_mapping.label_field."
+    reasons:
+      type: list
+      description: "The measures behind the score, one string each."
+    confidence:
+      type: number
+      description: "Confidence in 0..1; low when the answer rests on a partial reading."
+
+intent_mapping:
+  TEXT_AUTHENTICITY_CHECK_GENERAL:
+    endpoint: /api/miner/text-authenticity
+    input:
+      text:
+        from: text
+        how: "The text to score, verbatim."
+    output:
+      verdict:
+        path: "verdict"
+      reasons:
+        path: "reasons"
+      confidence:
+        path: "confidence"
+
+semantics:
+  signal_mapping:
+    confidence_field: confidence
+    label_field: verdict
+    reason_field: reason
+  supported_intents:
+    - TEXT_AUTHENTICITY_CHECK_GENERAL

@@ -1,0 +1,74 @@
+version: "1"
+kind: miner
+slug: praman-task-completion
+protocol: generic
+name: "Praman Task Completion"
+description: "Runs a task and answers with the result, the completion status, the steps and a brief."
+base_url: https://praman-desk-live.vercel.app
+
+auth:
+  type: none
+
+endpoints:
+  - path: /api/miner/task-completion
+    external_path: /api/miner/task-completion
+    method: GET
+    intents:
+      - TASK_COMPLETION_GENERAL
+    description: "Returns result, status, steps and brief for a task. The status says whether the task ran to an answer, and the steps are the answer split into lines."
+    params:
+      query:
+        required:
+          - name: task
+            type: string
+            intents: [TASK_COMPLETION_GENERAL]
+            description: "The task to run, in prose."
+
+input_schema:
+  type: object
+  required: [task]
+  properties:
+    task:
+      type: string
+      description: "The task to run, in prose."
+
+output_schema:
+  type: object
+  properties:
+    result:
+      type: string
+      description: "The task result as one string."
+    status:
+      type: enum
+      description: "Completion label the route stamps: completed when the task ran to an answer."
+    steps:
+      type: list
+      description: "The answer split into steps, one string per line the model returned."
+    brief:
+      type: string
+      description: "One or two sentences summarising the answer."
+
+intent_mapping:
+  TASK_COMPLETION_GENERAL:
+    endpoint: /api/miner/task-completion
+    input:
+      task:
+        from: task
+        how: "The task to run, in prose."
+    output:
+      result:
+        path: "result"
+      status:
+        path: "status"
+      steps:
+        path: "steps"
+      brief:
+        path: "brief"
+
+semantics:
+  signal_mapping:
+    confidence_field: confidence
+    label_field: verdict
+    reason_field: reason
+  supported_intents:
+    - TASK_COMPLETION_GENERAL

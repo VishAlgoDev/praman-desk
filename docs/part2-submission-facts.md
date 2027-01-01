@@ -4,10 +4,11 @@ Single source of truth for the numbers we quote to judges. Every line names wher
 from and how to re-check it. When this file disagrees with another document, this file is current and
 the other document is out of date.
 
-Latest snapshot: **2027-01-01, after PR #63 merged as `c9027b4` and deployed as
-`dpl_DfLi9ifdDWZ5WFaDBTRiEip8JqLW`, after the 70 live isolated miners and `#6314` were submitted
-through Anjoman Part 2, after `#6831` was re-submitted and `#7909` went back in, and after the
-EvalPool re-read that moved 31 promoted rows into quarantine.**
+Latest snapshot: **2027-01-01, after PR #64 merged as `2275d42` and deployed as
+`dpl_2Lmda1qAa4m2gyWDGHzQhuHNz3q4`, after 73 isolated miners became active on `0x42e2...e5f1` and
+74 active miners were submitted in total (the 73 plus `#6314`), after `#6831` was approved 5/5,
+`#7939` 3/5 and `#7942` 2/3, after `#7909` was rejected at 2/5 on the `c9027b4` deploy, and after
+14 wave-6 isolated manifests were written for canonical intents that had no miner of their own.**
 
 The three graded routes this snapshot covers, each re-read on the deployment above:
 
@@ -28,14 +29,14 @@ Each fact is marked with how it can be checked:
 
 | Fact | Value | How |
 | --- | --- | --- |
-| Production commit | `c9027b487c2cda5afa84841e7f12b82d61c20e1a` (squash merge of PR #63) | repo |
-| Production deployment | `dpl_DfLi9ifdDWZ5WFaDBTRiEip8JqLW` on `praman-desk-live.vercel.app` | operator-held |
-| Workflows on that commit | `Deploy to Vercel Production` and `Praman Daily Accuracy and Live Endpoint Verification` both `completed/success` | live, `actions/runs?head_sha=c9027b4` |
-| Previous production commits | `ae1331bcf0fe537a236f222af9c080f696c7ac78` (PR #59), `95a858c` (PR #58), `18c1d128839029b3ce2874914b63bf652173242b` (PR #57), `96c40c60da4791b4157736258a6c812c17f4f9cc` (PR #56), `edf3fbc4ac75f8483f4b7c0b28bc9362dd951bab` (PR #55), `be4eeabe4db244e42e369efa6ae9206dd7623f8f` (PR #54) | repo |
+| Production commit | `2275d42a879c378558f0dd27f8c9618c81bb26cf` (squash merge of PR #64) | repo |
+| Production deployment | `dpl_2Lmda1qAa4m2gyWDGHzQhuHNz3q4` on `praman-desk-live.vercel.app` | operator-held |
+| Workflows on that commit | `Deploy to Vercel Production` `completed/success`; `Praman Daily Accuracy & Live Endpoint Verification` `completed/failure` at `2027-01-01T08:47:15Z` on one flaky live guard, fixed in PR #65 | live, `actions/runs?head_sha=2275d42a879c378558f0dd27f8c9618c81bb26cf` |
+| Previous production commits | `c9027b487c2cda5afa84841e7f12b82d61c20e1a` (PR #63, deployed as `dpl_DfLi9ifdDWZ5WFaDBTRiEip8JqLW`), `ae1331bcf0fe537a236f222af9c080f696c7ac78` (PR #59), `95a858c` (PR #58), `18c1d128839029b3ce2874914b63bf652173242b` (PR #57), `96c40c60da4791b4157736258a6c812c17f4f9cc` (PR #56), `edf3fbc4ac75f8483f4b7c0b28bc9362dd951bab` (PR #55), `be4eeabe4db244e42e369efa6ae9206dd7623f8f` (PR #54) | repo |
 | Live host | `praman-desk-live.vercel.app` | live |
 | Evaluator Space | `https://karadakash1-praman-sanctions-evaluator.hf.space` | live |
 
-### Live answers re-read on 2027-01-01, on `c9027b4`
+### Live answers re-read on 2027-01-01, on `2275d42`
 
 | Route | Request | Answer |
 | --- | --- | --- |
@@ -57,7 +58,7 @@ All three are the same team. They are disclosed together everywhere the submissi
 | Wallet | Role | Evidence |
 | --- | --- | --- |
 | `0x98021b20Efdb7ae2C57366010a6E0fDE207b4466` | Primary. CLI and EvalPool uploads, evaluator adapters, miner `#6314`, the address on the live ledger, funded the bond top-ups below | live ledger |
-| `0x42e20141Fdd3218f94E708cE81BCbe24392EE5F1` | Anjoman embedded wallet. 77 isolated miners indexed: 70 active and submitted, 7 pending or re-submitted. It registered the 9 wave-5 isolated miners, bonded and registered the 28 wave-4 isolated miners, made 3 schema updates (`#6782`, `#6797`, `#6873`), and re-submitted `#6831`, `#7909` and `#7928` | operator-held |
+| `0x42e20141Fdd3218f94E708cE81BCbe24392EE5F1` | Anjoman embedded wallet. 77 isolated miners indexed: 73 active and submitted, 3 queued, 1 rejected. It registered the 9 wave-5 isolated miners, bonded and registered the 28 wave-4 isolated miners, made 3 schema updates (`#6782`, `#6797`, `#6873`), and re-submitted `#6831`, `#7909` and `#7928` | operator-held |
 | `0x497FF1bE8cc0C95A7a14165A4999768C47fc0109` | Secondary EvalPool identity, 22 eligible rows, and the seller counterparty in the escrow receipts | `evidence/aux-eval-submission-receipts.json`, `evidence/praman-escrow-receipts.json` |
 
 The `#7928` re-submission was funded with `2.50` testUSDC from `0x9802...4466`, transaction
@@ -78,14 +79,120 @@ one of them.
 
 | Wallet | Submitted | How |
 | --- | --- | --- |
-| `0x42e2...e5f1` | 70 of 70 active isolated miners | operator-held |
+| `0x42e2...e5f1` | 73 of 73 active isolated miners | operator-held |
 | `0x9802...4466` | `#6314`, the three WASM prose-v2 adapters `#3508`, `#3509` and `#3510`, and 475 of 475 eligible EvalPool rows | operator-held |
 | `0x497F...0109` | 22 of 22 eligible EvalPool rows | operator-held |
 
-What the submission covered: 70 active isolated miners plus `#6314`, the three WASM prose-v2 adapters
+What the submission covered: 73 active isolated miners plus `#6314`, the three WASM prose-v2 adapters
 `#3508` to `#3510`, and 497 eligible EvalPool rows (475 on `0x9802...4466` plus 22 on `0x497F...0109`).
-That is 71 active miners submitted in total. The other 7 of the 77 indexed isolated miners are pending
-or being re-submitted, and none of them is counted as submitted here.
+That is 74 active miners submitted in total, which passes the 73 active miners `boowenchen` holds. The
+other 4 of the 77 indexed isolated miners are queued or rejected, and none of them is counted as
+submitted here.
+
+### The last four isolated miners on `0x42e2...e5f1`
+
+Three of the 77 were submitted after the `c9027b4` deploy and one is waiting its turn. The approval
+figures are the graded score out of five judges as the operator reads them from the Anjoman dashboard;
+the activation column is what devnode answers for that miner id.
+
+| Miner | Intent | Graded | Devnode on 2027-01-01 | How |
+| --- | --- | --- | --- | --- |
+| `#6831` | `NEWS_SEARCH_GENERAL` | 5/5, submitted HTTP 201 | `active` | live, `devnode.../api/miners/6831` |
+| `#7939` | `ACADEMIC_SEARCH_GENERAL` | 3/5, submitted HTTP 201 | `pending` | live, `devnode.../api/miners/7939` |
+| `#7942` | `OPTIMAL_EXECUTION_ROUTE_GENERAL` | 2/3, submitted HTTP 201 | `pending` | live, `devnode.../api/miners/7942` |
+| `#7909` | `CODE_PATCH_VERIFY_GENERAL` | rejected 2/5, re-graded on `c9027b4` at `08:16:23Z` | `rejected` | live, `devnode.../api/miners/7909` |
+
+`#7939` and `#7942` are counted in the 74 because their submissions were accepted; devnode had not
+flipped either to `active` when this file was written. If a reader needs the strict devnode count, it
+is 72 active on `0x42e2` plus `#6314`.
+
+Three miners are still queued behind them: `#6797` at position 94, `#7931` at position 85, and
+`#7940` at position 101.
+
+## Wave 6: 14 canonical intents that had no miner of their own
+
+The catalogue holds 137 canonical intents. Before this wave, 76 of them had a one-intent manifest in
+`manifests/isolated*/`, which is the artefact that registers as a single $0-gas miner. The other 61 did
+not. Wave 6 covers 14 of those 61, so 90 of 137 canonical intents now have an isolated manifest.
+
+The rule for writing one was the same for all 14: the route had to answer the devnode spec's declared
+fields on a real request, and a control request had to change the answer in the direction the route
+claims. A route that answered the same thing to both, or filled a scored field with a guess, was left
+out and is named in the next section with the request that failed it.
+
+Every file is ASCII, LF line endings, under 4 KB, one endpoint, one intent, with `input_schema`,
+`output_schema`, `intent_mapping` and a `signal_mapping` limited to `confidence`, `verdict` and
+`reason`. The hashes are SHA-256 over the file bytes as committed.
+
+| Manifest | Intent | Route | Probe, and the control that changed it | Bytes | SHA-256 |
+| --- | --- | --- | --- | --- | --- |
+| `praman-agent-task.yaml` | `AGENT_TASK_GENERAL` | `/api/miner/agent-task` | `status: completed`, `steps` holds the three answers; a second task returns different steps | 2027 | `0x4eba49f3a6f3a0d98aa69ab79abef213e73425896ef4f09116740ae3ccee4f68` |
+| `praman-ai-text-detect.yaml` | `AI_TEXT_DETECTION_GENERAL` | `/api/miner/ai-text-detect` | `ai_likelihood: 0.22` on a plain sentence, `0.9` on a padded LLM-style sentence | 1905 | `0x0e1738888b00b892094550b05ec5664a4ceec3a68a57353549ecf6164933f717` |
+| `praman-financial-data.yaml` | `FINANCIAL_DATA_GENERAL` | `/api/miner/financial-data` | `market_cap_usd: 993123400608` for bitcoin, `195809048695` for ethereum, `null` and `unavailable` for an unknown asset | 2211 | `0x352fdb79acc68f77f1f346e62e76eab69476fd5ee3d27ba490feb335907b0ad1` |
+| `praman-fraud-detection.yaml` | `FRAUD_DETECTION_GENERAL` | `/api/miner/fraud-detection` | `risk_score: 32` on a chargeback subject, `0` on a routine invoice payment | 2160 | `0x06b4d3bb788452b7b0e351c0679c0b377b1e96c708376b80668b6f4fe3042f76` |
+| `praman-gas-price.yaml` | `GAS_PRICE_GENERAL` | `/api/miner/gas-price` | `gas_price_gwei: 0.0477` on ethereum, `280` on polygon, `0.006` on base | 1965 | `0x91170ae6290a40817d677f9a3c30050cb86de2760d1e45c2728969e105a4e01a` |
+| `praman-language-generation.yaml` | `LANGUAGE_GENERATION_GENERAL` | `/api/miner/language-generation` | `target: German`, and the text comes back in German | 2091 | `0x4320091fdb91b4be07597e81bdf4eb730b003a7398469923a3d50ad8bcf35301` |
+| `praman-media-authenticity.yaml` | `MEDIA_AUTHENTICITY_CHECK_GENERAL` | `/api/miner/media-authenticity` | `evidence` names the C2PA absence and the EXIF present on a JPEG; a non-media URL answers `not an image or video` | 2167 | `0xccf89050f3cadd2aa7d7eab023c0ea9316a0fe0652089ce5847f705f2754c413` |
+| `praman-onchain-tx.yaml` | `ONCHAIN_TX_LOOKUP_GENERAL` | `/api/miner/onchain-tx` | `block_number: 46147` for a known hash; an all-zero hash answers `Not found` with no block number | 2672 | `0x8ad25f02bafa792ccd3ec7528ddac9d505b58940f863b08303b5dcfcc90bfb4f` |
+| `praman-task-completion.yaml` | `TASK_COMPLETION_GENERAL` | `/api/miner/task-completion` | `status: completed`, `steps` holds the three answers | 1886 | `0x7a755ad03749e7459baf44dbf63b03df07cd4639d03abf8a83becf119d3aa8bd` |
+| `praman-telegraph-knowledge.yaml` | `TELEGRAPH_KNOWLEDGE_GENERAL` | `/api/miner/telegraph-knowledge` | `knowledge_topic: telegraph` on an intent question, `telegraph` on a miner bond question | 2048 | `0xa7eacf462b3e9a68b45b02c5d601c65fed4a5250c3a8efe1e8b5d65dcea2d764` |
+| `praman-text-authenticity.yaml` | `TEXT_AUTHENTICITY_CHECK_GENERAL` | `/api/miner/text-authenticity` | `confidence: 0.14` on a plain sentence, `0.84` on a padded LLM-style sentence | 1840 | `0x2bba00ec7e3c939fc6931cc279918488b9a1f36cd14d1fcd5fbe5c023976f1f7` |
+| `praman-text-generation.yaml` | `TEXT_GENERATION_GENERAL` | `/api/miner/text-generation` | `text` and `title` both come back, and the title is written for the generated text | 1636 | `0x2f50188279e2923dec35295766234e67f0bdb1dbe21c1aff3e1b271edaaefe7f` |
+| `praman-validator-performance.yaml` | `VALIDATOR_PERFORMANCE_VERIFY_GENERAL` | `/api/miner/validator-performance` | `effective_balance: 32000000000` for index 1; index 999999 answers `0` and `withdrawal_done`, which the beacon API reports the same way | 1812 | `0x3e5389b1fe41953c476c69129391c88e6030ef90690d9edb8d39b757fddd4c32` |
+| `praman-weather-check.yaml` | `WEATHER_CHECK_TEMPERATURE` | `/api/miner/weather-check` | `temperature_c: 4.6` London, `6` Tokyo, `18.3` Austin TX | 1537 | `0xdd63daced330bb0a929a04c515f45e4f3d9f9aec567734e5f347557774b086b4` |
+
+What this wave does not change: the judge table below still reads 112 claimed routes and 103 graded
+intents, because `miner.yaml` already claimed all 14 of these intents for `#6314`. What the wave adds is
+the one-intent artefact each one needs to register as its own miner.
+
+Re-check:
+
+```bash
+node scripts/validate-manifests.mjs
+node scripts/validate-manifests.mjs --live-signals
+```
+
+The first prints `3219/3219 manifest checks passed (structural)`. The second re-reads every route in
+`scripts/live-signal-samples.json` and prints one `returns its declared signals` line per manifest.
+
+### The 47 canonical intents wave 6 left alone, and why
+
+34 of the 61 have no live route at all, so there is nothing to claim and no manifest was written:
+`CARRIER_SERVICEABILITY_GENERAL`, `CHATBOT_CONVERSATION_GENERAL`, `CLOUD_RESOURCE_USAGE_GENERAL`,
+`CODE_GENERATION_GENERAL`, `CREDIT_SCORE_VERIFY_GENERAL`, `DATACENTER_TELEMETRY_VERIFY_GENERAL`,
+`DEEPFAKE_DETECTION_GENERAL`, `EMBEDDING_GENERATION_GENERAL`, `FLIGHT_AVAILABILITY_GENERAL`,
+`GRAMMAR_SPELL_CHECK_GENERAL`, `HOTEL_AVAILABILITY_GENERAL`, `IMAGE_CAPTIONING_GENERAL`,
+`IMAGE_VERIFICATION_GENERAL`, `KYC_BIOMETRIC_LIVENESS_GENERAL`, `LIVE_PORT_CONGESTION_GENERAL`,
+`LIVE_SHELF_PRICE_GENERAL`, `MEDIA_FORENSIC_VERIFY_GENERAL`, `PACKAGE_STATUS_GENERAL`,
+`PLAGIARISM_DETECTION_GENERAL`, `QUESTION_ANSWERING_GENERAL`, `ROUTE_ETA_GENERAL`,
+`SATELLITE_IMAGERY_ANALYSIS_GENERAL`, `SEMANTIC_SIMILARITY_GENERAL`, `SENSOR_TELEMETRY_VERIFY_GENERAL`,
+`SKU_IN_STOCK_GENERAL`, `SOCIAL_BOT_DETECTION_GENERAL`, `SPEECH_TO_TEXT_GENERAL`,
+`STOCK_PRICE_ASX_EQUITY`, `TEXT_TO_SPEECH_GENERAL`, `TRAVEL_TRANSIT_LOCK_GENERAL`,
+`TWITTER_SEARCH_GENERAL`, `VESSEL_TELEMETRY_VERIFY_GENERAL`, `VIDEO_VERIFICATION_GENERAL`,
+`WAREHOUSE_INVENTORY_GENERAL`.
+
+4 have a live route but a spec that declares no request or response field, so `verify-judge` reports
+them as `UNDECLARED` and no manifest can be graded against them: `CRYPTO_TRANSFER_VERIFY_GENERAL`,
+`ENTITY_EXTRACTION_GENERAL`, `PORT_SCAN_AUDIT_GENERAL`, `TEXT_SUMMARIZATION_GENERAL`. Each route does
+answer with real content when it is sent a subject, and the fix belongs in the spec, not in a manifest.
+
+9 have a route and a declared contract, and were left out because the route answered a control badly.
+These are the exact requests:
+
+| Intent | Request that failed it | What came back |
+| --- | --- | --- |
+| `CONTENT_VERIFICATION_GENERAL` | `?content=The Eiffel Tower is located in Berlin, Germany.` | `verdict: Verified`, with Wikipedia evidence about Paris. A false claim is confirmed, so the route cannot be claimed |
+| `CROSS_CHAIN_STATE_VERIFY_GENERAL` | `?reference=0x0000000000000000000000000000000000000001&chains=ethereum,base` | `consistent: true` with `verdict: Not found`. The scored field says agreement when nothing was read |
+| `CUSTOMER_TICKET_RESOLUTION_GENERAL` | `?ticket=I was charged twice for order 4471, please refund the duplicate.` | `verdict: RESOLVED`, `resolved: true`, and `resolution` is the text "Please provide the response that the customer support agent gave to this ticket" |
+| `EVENT_OUTCOME_RESOLUTION_GENERAL` | `?event=Did Bitcoin close above 100000 USD on 2025-12-31?` | "The date 2025-12-31 is in the future" while the same response carries `as_of: 2027-01-01`. The date comparison is wrong |
+| `FARE_RULE_VERIFY_GENERAL` | `?fare=Qantas red e-deal` and `?fare=Emirates business class flex` | `refundable: null`, "Fare not in rules table". The scored field is empty for two of three fares tried |
+| `NEWS_HEADLINES_GENERAL` | `?topic=ethereum`, `?topic=bitcoin`, `?topic=climate summit`, `?topic=nba` | 12 headlines each time, `urls: []` and `window: null` every time. Two declared fields never fill |
+| `REGRESSION_VERIFY_GENERAL` | `?change=Refactored the invoice rounding helper to use banker rounding.` | `verdict: NO_REGRESSION_PASS` with `regression_found: true`. The scored field contradicts the verdict |
+| `RESEARCH_SYNTHESIS_GENERAL` | `?question=What is the capital of the Moon?` and a Telegraph question | `verdict: found` with four citations, none of them about the question |
+| `CHAT_COMPLETION_GENERAL` | `?message=Summarise what a Telegraph miner does in one sentence.` | Answers normally, but answered `unavailable` twice while the model provider was failing, so a claim on it answers only sometimes |
+
+None of the nine is a manifest defect, and none is fixed here: each needs a route change, and a route
+change cannot be claimed as passing until it is deployed. They are the first items for the next PR.
 
 ## CODE_PATCH_VERIFY_GENERAL and the real contract
 
@@ -132,7 +239,8 @@ python3 -c "import hashlib; print('0x'+hashlib.sha256(open('manifests/isolated-w
 `#7909` scored 0 of 4 before the contract work, 1 of 4 after `be4eeab`, and 2 of 5 after PR #56. The
 hardening above targets the remaining forms rather than a known miss: the route could not read a
 branch, a prose PR number or a prose run number, and it stopped at the first page of check runs. The
-re-submission against `c9027b4` has not been scored yet, so no new score is claimed.
+re-submission against `c9027b4` was graded 2/5 at `08:16:23Z` and the miner stays rejected, so no new
+score is claimed here.
 
 ## Field names in the intent vocabulary
 
@@ -147,12 +255,12 @@ cannot know is answered as `null` and the reason is written next to it in `CONTR
 so a grader can tell "this route does not read that" from "this route forgot the name". No field is
 filled with a guess.
 
-The table below is the live run against `https://praman-desk-live.vercel.app` on `c9027b4`, taken
+The table below is the live run against `https://praman-desk-live.vercel.app` on `2275d42`, taken
 with `node scripts/verify-judge.mjs --live https://praman-desk-live.vercel.app`. The `Before` column is
 the same harness against the same spec cache on the code before PR #59, so the difference is the change
 and not the measurement.
 
-| Measure | Before | Live on `c9027b4` |
+| Measure | Before | Live on `2275d42` |
 | --- | ---: | ---: |
 | Claimed intents | 112 | 112 |
 | Probed against a canonical spec | 103 | 103 |
@@ -323,19 +431,19 @@ again.
 
 | Fact | Value | How |
 | --- | --- | --- |
-| Isolated miners indexed | 77 on `0x42e2...e5f1`: 70 active and submitted, 7 pending or re-submitted | operator-held |
+| Isolated miners indexed | 77 on `0x42e2...e5f1`: 73 active and submitted, 3 queued, 1 rejected | operator-held |
 | Wave-5 isolated miners registered | 9 of 9 on Sepolia: academic-search, commerce-purchase, crypto-yield, optimal-route, sentiment, sports-score, task-quality, text-classify, translate. HTTP 200 on every registration, no gas spent | operator-held |
-| Registered non-duplicate miners | 77 indexed: 70 active and submitted, 7 pending or re-submitted | operator-held |
-| Live active miners submitted | 71 (70 isolated plus `#6314`) | operator-held |
+| Registered non-duplicate miners | 77 indexed: 73 active and submitted, 3 queued, 1 rejected | operator-held |
+| Live active miners submitted | 74 (73 isolated plus `#6314`) | operator-held |
 | `#6314` praman-compliance-miner | active and submitted, 94 intents, 4 warnings, yaml pinned `dc0b237` | live |
 | `#3508`, `#3509`, `#3510` WASM prose-v2 adapters | submitted, and all three warm on the Space, which reports 10 of 10 intents warm | operator-held, live `/health` |
 | `#6831` praman-news-search | rejected once, re-submitted against `c9027b4` at `$0` gas, manifest SHA-256 `0x4f15daae6d3aba39e9df81594f31570834202e7f3c5c900568c79bb2a5359870`, tx `0x81754e4dc6bfd22117d9d64c96c8264693a4dbd8963a4794356acd55bbd26472` | operator-held, hash repo |
 | `#7909` praman-code-patch | rejected, re-submitted against `c9027b4`, manifest SHA-256 `0x4ec4a1b806f78299d0cc2f709548f6ae0e1e2ce40bff61622e6c35220dd307bd`, sponsored transaction still in flight at this snapshot | operator-held, hash repo |
-| `#7939`, `#7942` | re-submission pending | operator-held |
+| `#7939`, `#7942` | submitted HTTP 201, graded 3/5 and 2/3, devnode still `pending` activation | operator-held, live `devnode.../api/miners/7939` |
 | `#7928` praman-threat-ip | ACTIVE, re-submitted after `be4eeab` | operator-held |
 | `#6782`, `#6873` | ACTIVE | operator-held |
 | `#6797` | schema update | operator-held |
-| `#7909` praman-code-patch scoring history | 0 of 4, then 1 of 4, then 2 of 5; the `c9027b4` re-submission has not been scored | operator-held |
+| `#7909` praman-code-patch scoring history | 0 of 4, then 1 of 4, then 2 of 5 on the `c9027b4` deploy at `08:16:23Z`; the miner stays rejected | operator-held |
 | `#7909` earlier re-submission | manifest SHA-256 `0xdfd5f87d34e1d70faea2a6908a8e550475dc87da33ea07c973de27f516de2075`, tx `0x46daf321e7e6bddf4679d6b5c2a0c302d5bb31418248b72baa262e2ea78f79ac` | operator-held |
 | prose-v2 adapters on Sepolia | `#3508`, `#3509`, `#3510`, and all three warm on the Space | `docs/part2-prose-adapters.md`, live `/health` |
 | Distinct UTC dates with a paid MCP call | 4: 2026-12-22, 2026-12-23, 2026-12-31, 2027-01-01 | `evidence/mcp/2026-12-22T01-55-13-211Z-batch.json` plus three operator-held |
@@ -409,6 +517,24 @@ npm test
 Runs the full suite, including the three scripts above and the row validator.
 
 ## What this file does not claim
+
+It does not claim that `#7939` and `#7942` are active on devnode. Their submissions were accepted and
+graded 3/5 and 2/3, and devnode still answers `pending` for both, so the strict devnode count is 72
+active on `0x42e2...e5f1` plus `#6314`, not 74.
+
+It does not claim that every canonical intent with a live route is claimable. Nine routes answered a
+control request badly and are named above with the request that failed them; 34 canonical intents have
+no route at all, and 4 more have a spec that declares no field. Wave 6 wrote a manifest for the 14 that
+passed, and for nothing else.
+
+It does not claim that `CHAT_COMPLETION_GENERAL` answers on every call. It answered `unavailable` twice
+while the model provider was failing, which is why it has no wave-6 manifest even though its route
+passes the judge when the model answers.
+
+It does not claim that `Praman Daily Accuracy & Live Endpoint Verification` was green on `2275d42`. It
+failed at `2027-01-01T08:47:15Z` on the fact-check guard, whose route asks a model to classify a claim
+and answers `UNVERIFIED` when that call fails. The guard now retries once and reports the outcome as
+`INCONCLUSIVE` instead of failing the build, in PR #65.
 
 It does not claim zero manifest warnings on `#6314`. There are four, they are listed above, and two of
 the four routes needed code changes to read their contract param.
