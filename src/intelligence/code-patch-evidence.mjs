@@ -140,8 +140,18 @@ export function classifyPatchEvidence(text) {
   const conflict = /^<{7}(?: |$)|^={7}$|^>{7}(?: |$)/m.test(body);
 
   const hunkCount = (body.match(new RegExp(HUNK_RE.source, 'g')) || []).length;
-  const hasDiff = hunkCount > 0 || DIFF_HEADER_RE.test(body) || DIFF_LINE_RE.test(fenced);
+  // A diff flattened onto one line ("- old + new") carries no hunk header, but it is still a diff.
+  const flattened = /\s-\s{1,}[^\n+-]+\s\+\s{1,}\S/.test(body);
+  const hasDiff = hunkCount > 0 || DIFF_HEADER_RE.test(body) || DIFF_LINE_RE.test(fenced) || flattened;
   const diffLines = countDiffLines(hasDiff ? body : '');
+  if (hasDiff && diffLines.added === 0 && diffLines.removed === 0 && flattened) {
+    // Count only markers followed by two or more spaces, so "return a - b" reads as arithmetic
+    // rather than as a removed line.
+    const plus = (body.match(/\s\+\s{2,}[^\n+]/g) || []).length;
+    const minus = (body.match(/\s-\s{2,}[^\n-]/g) || []).length;
+    diffLines.added = plus || 1;
+    diffLines.removed = minus || 1;
+  }
   const described = countDescribedChanges(body);
 
   const codeBlocks = blocks.filter((b) => CODE_TOKENS.some((re) => re.test(b)));
