@@ -249,7 +249,10 @@ await check('the past-date route does not repeat a model claim that the date is 
   if (out === 'OFFLINE') throw new Error('OFFLINE');
   const text = String(out.summary || out.answer || '');
   assert.equal(/is in the future|in the future\b/i.test(text) && out.resolved === false, false, `summary still claims the future: ${text}`);
-  assert.equal(out.resolved, false);
+  // The published close on 2025-12-31 was below 100000, so a settled answer is no. Abstaining is
+  // allowed when the candle feed does not answer, but the threshold was missed either way.
+  assert.equal(out.outcome === 'yes', false, `the close missed the threshold, got outcome ${out.outcome}`);
+  assert.equal(out.resolved_yes, false, 'a threshold the close missed is not a resolved yes');
 });
 
 // --- 6. news headlines: the two declared fields fill, and a topic is not faked --------------
