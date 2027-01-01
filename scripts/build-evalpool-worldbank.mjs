@@ -27,12 +27,14 @@ const out = arg('--out', 'eval-data/verified/macro_economic_indicator.jsonl');
 
 const COUNTRY_SETS = {
   primary: ['USA', 'GBR', 'DEU', 'FRA', 'JPN', 'CHN', 'IND', 'BRA', 'CAN', 'AUS', 'ZAF', 'MEX'],
-  extra: ['KOR', 'ITA', 'ESP', 'NLD', 'SWE', 'POL', 'TUR', 'IDN', 'SAU', 'ARG', 'NGA', 'EGY']
+  extra: ['KOR', 'ITA', 'ESP', 'NLD', 'SWE', 'POL', 'TUR', 'IDN', 'SAU', 'ARG', 'NGA', 'EGY'],
+  extra2: ['VNM', 'THA', 'MYS', 'PHL', 'COL', 'CHL', 'PER', 'ROU', 'CZE', 'PRT', 'GRC', 'ISR']
 };
 const COUNTRIES = COUNTRY_SETS[arg('--country-set', 'primary')] || COUNTRY_SETS.primary;
 const ISO2 = {
   USA: 'US', GBR: 'GB', DEU: 'DE', FRA: 'FR', JPN: 'JP', CHN: 'CN', IND: 'IN', BRA: 'BR', CAN: 'CA', AUS: 'AU', ZAF: 'ZA', MEX: 'MX',
-  KOR: 'KR', ITA: 'IT', ESP: 'ES', NLD: 'NL', SWE: 'SE', POL: 'PL', TUR: 'TR', IDN: 'ID', SAU: 'SA', ARG: 'AR', NGA: 'NG', EGY: 'EG'
+  KOR: 'KR', ITA: 'IT', ESP: 'ES', NLD: 'NL', SWE: 'SE', POL: 'PL', TUR: 'TR', IDN: 'ID', SAU: 'SA', ARG: 'AR', NGA: 'NG', EGY: 'EG',
+  VNM: 'VN', THA: 'TH', MYS: 'MY', PHL: 'PH', COL: 'CO', CHL: 'CL', PER: 'PE', ROU: 'RO', CZE: 'CZ', PRT: 'PT', GRC: 'GR', ISR: 'IL'
 };
 const INDICATOR_SETS = {
   primary: [

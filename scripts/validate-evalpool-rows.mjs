@@ -28,7 +28,7 @@ const files = [];
     if (!argv[i].startsWith('--')) files.push(argv[i]);
   }
   if (!files.length) {
-    for (const dir of ['eval-data/verified', 'eval-data/verified-wave2', 'eval-data/verified-wave3']) {
+    for (const dir of ['eval-data/verified', 'eval-data/verified-wave2', 'eval-data/verified-wave3', 'eval-data/verified-wave4']) {
       if (!existsSync(dir)) continue;
       files.push(...readdirSync(dir).filter((f) => f.endsWith('.jsonl')).sort().map((f) => `${dir}/${f}`));
     }
