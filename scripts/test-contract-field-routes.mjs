@@ -149,7 +149,13 @@ await check('contract fields are copied onto the declared names and nothing is r
   assert(payload.total_matches === 1, `total_matches was ${payload.total_matches}`);
   assert(payload.brief === 'quoted 0.62 ETH', `brief was ${payload.brief}`);
   applyContractFields('OPTIMAL_EXECUTION_ROUTE_GENERAL', payload);
-  assert(payload.amount_out === 0.629078, `amount_out was ${payload.amount_out}`);
+  // The spec grades amount_out in the destination token's base units. expected_out is a human
+  // token amount, so copying it across would be off by six decimals; the route emits the base-unit
+  // integer itself and nothing here may stand in for it.
+  assert(payload.amount_out === undefined, `a token amount was copied onto amount_out as ${payload.amount_out}`);
+  const quoted = { verdict: 'quoted', amount_out: 1600933902 };
+  applyContractFields('OPTIMAL_EXECUTION_ROUTE_GENERAL', quoted);
+  assert(quoted.amount_out === 1600933902, `the route's base-unit amount was changed to ${quoted.amount_out}`);
   return Object.keys(payload).length + ' fields';
 });
 

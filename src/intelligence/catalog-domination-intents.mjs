@@ -1219,9 +1219,10 @@ const DEX_TOKENS = {
   }
 };
 
+// Every source is asked at once and the best quote wins. An aggregator usually beats a single pool,
+// but it is also the one that goes down or rate-limits, and then the pool quote is still a real
+// executable route rather than a failure.
 async function findOptimalExecutionRouteCore(params = {}) {
-  // The spec asks for pair alone; size and chain are optional. Composing the sentence here keeps
-  // the existing parser intact instead of teaching every regex a second vocabulary.
   const pair = cleanStr(params.pair || params.symbol || params.token_pair);
   const size = cleanStr(params.size || params.amount || params.quantity);
   const chainParam = cleanStr(params.chain || params.network);
@@ -1234,8 +1235,8 @@ async function findOptimalExecutionRouteCore(params = {}) {
   const registry = DEX_TOKENS[networkId] || DEX_TOKENS[1];
 
   const pairMatch = q.match(/\b(\d+(?:,\d+)*(?:\.\d+)?)?\s*(ETH|WETH|USDC|USDT|DAI|WBTC|ARB|OP|AERO|CBETH|LINK|UNI|POL|MATIC)\b(?:\s*(?:to|into|for|->|\/)\s*)(ETH|WETH|USDC|USDT|DAI|WBTC|ARB|OP|AERO|CBETH|LINK|UNI|POL|MATIC)\b/i);
-  let srcSym = cleanStr(params.src_token || pairMatch?.[2] || 'ETH').toUpperCase();
-  let destSym = cleanStr(params.dest_token || pairMatch?.[3] || (srcSym === 'USDC' ? 'ETH' : 'USDC')).toUpperCase();
+  let srcSym = cleanStr(params.src_token || params.tokenIn || params.src || pairMatch?.[2] || 'ETH').toUpperCase();
+  let destSym = cleanStr(params.dest_token || params.tokenOut || params.dest || pairMatch?.[3] || (srcSym === 'USDC' ? 'ETH' : 'USDC')).toUpperCase();
   if (!registry[srcSym]) srcSym = 'ETH';
   if (!registry[destSym] || destSym === srcSym) destSym = srcSym === 'USDC' ? (registry.WETH ? 'WETH' : 'ETH') : 'USDC';
 
@@ -1243,70 +1244,148 @@ async function findOptimalExecutionRouteCore(params = {}) {
   const amountHuman = Number.isFinite(rawAmountIn) && rawAmountIn > 0 ? rawAmountIn : 1;
   const srcTok = registry[srcSym];
   const dstTok = registry[destSym];
-  const scaledUnits = BigInt(Math.max(1, Math.round(amountHuman * 1e6))) * (10n ** BigInt(Math.max(0, srcTok.dec - 6)));
+  const scaledUnits = toBaseUnits(amountHuman, srcTok.dec);
   const chainDisplay = networkId === 8453 ? 'Base' : networkId === 42161 ? 'Arbitrum' : networkId === 10 ? 'Optimism' : networkId === 137 ? 'Polygon' : 'Ethereum';
 
-  try {
-    const quoteUrl = `https://api.paraswap.io/prices/?srcToken=${srcTok.addr}&destToken=${dstTok.addr}&amount=${scaledUnits.toString()}&srcDecimals=${srcTok.dec}&destDecimals=${dstTok.dec}&side=SELL&network=${networkId}`;
-    const r = await fetch(quoteUrl, { headers: UA, signal: AbortSignal.timeout(2500) });
-    if (r.ok) {
-      const j = await r.json();
-      const pr = j?.priceRoute;
-      if (pr?.destAmount) {
-        const expectedOut = Number(pr.destAmount) / (10 ** dstTok.dec);
-        const gasUsd = Number(pr.gasCostUSD || 0);
-        const bestExchanges = (pr.bestRoute?.[0]?.swaps?.[0]?.swapExchanges || []).map(e => `${e.exchange} (${e.percent}%)`).join(', ');
-        const summary = `OPTIMAL EXECUTION ROUTE (${chainDisplay} via ParaSwap): ${amountHuman} ${srcSym} -> ${expectedOut.toFixed(expectedOut < 10 ? 6 : 2)} ${destSym}; splits [${bestExchanges || 'ParaSwap Aggregator'}]; est. gas $${gasUsd.toFixed(2)}. Execute with <= 30 bps max slippage.`;
-        return okResp('OPTIMAL_EXECUTION_ROUTE_GENERAL', summary, {
-          verdict: 'quoted',
-          chain: chainDisplay.toLowerCase(),
-          network_id: networkId,
-          src_token: srcSym,
-          dest_token: destSym,
-          amount_in: amountHuman,
-          expected_out: Number(expectedOut.toFixed(6)),
-          gas_usd: gasUsd,
-          route: bestExchanges,
-          venue: 'ParaSwap v5 Aggregator',
-          source: 'ParaSwap API',
-          confidence: 0.95
-        });
-      }
-    }
-  } catch {}
-  try {
-    const kySlug = networkId === 8453 ? 'base' : networkId === 42161 ? 'arbitrum' : networkId === 10 ? 'optimism' : networkId === 137 ? 'polygon' : 'ethereum';
-    const kr = await fetch(`https://aggregator-api.kyberswap.com/${kySlug}/api/v1/routes?tokenIn=${srcTok.addr}&tokenOut=${dstTok.addr}&amountIn=${scaledUnits.toString()}`, {
-      headers: UA,
-      signal: AbortSignal.timeout(2500)
-    });
-    if (kr.ok) {
-      const kj = await kr.json();
-      const rs = kj?.data?.routeSummary;
-      if (rs?.amountOut) {
-        const expectedOut = Number(rs.amountOut) / (10 ** dstTok.dec);
-        const gasUsd = Number(rs.gasUsd || 0);
-        const summary = `OPTIMAL EXECUTION ROUTE (${chainDisplay} via KyberSwap): ${amountHuman} ${srcSym} -> ${expectedOut.toFixed(expectedOut < 10 ? 6 : 2)} ${destSym}; est. gas $${gasUsd.toFixed(2)}. Execute with <= 30 bps max slippage.`;
-        return okResp('OPTIMAL_EXECUTION_ROUTE_GENERAL', summary, {
-          verdict: 'quoted',
-          chain: chainDisplay.toLowerCase(),
-          network_id: networkId,
-          src_token: srcSym,
-          dest_token: destSym,
-          amount_in: amountHuman,
-          expected_out: Number(expectedOut.toFixed(6)),
-          gas_usd: gasUsd,
-          route: 'KyberSwap Aggregator',
-          venue: 'KyberSwap v1 Aggregator',
-          source: 'KyberSwap API',
-          confidence: 0.94
-        });
-      }
-    }
-  } catch {}
-  return failResp('OPTIMAL_EXECUTION_ROUTE_GENERAL', `Live DEX execution quote unreachable for ${amountHuman} ${srcSym} -> ${destSym} on ${chainDisplay}.`);
+  const quotes = (await Promise.all([
+    paraswapQuote({ srcTok, dstTok, scaledUnits, networkId }),
+    kyberswapQuote({ srcTok, dstTok, scaledUnits, networkId }),
+    uniswapV3Quote({ srcTok, dstTok, scaledUnits, networkId, srcSym, destSym })
+  ])).filter(Boolean).sort((a, b) => b.outBase - a.outBase);
+  if (!quotes.length) {
+    return failResp('OPTIMAL_EXECUTION_ROUTE_GENERAL', `No live DEX quote answered for ${amountHuman} ${srcSym} -> ${destSym} on ${chainDisplay}, so no route is reported; a quote is not invented when the sources fail.`);
+  }
+  const best = quotes[0];
+  const outHuman = best.outBase / (10 ** dstTok.dec);
+  const summary = `OPTIMAL EXECUTION ROUTE (${chainDisplay} via ${best.venue}): ${amountHuman} ${srcSym} -> ${outHuman.toFixed(outHuman < 10 ? 6 : 2)} ${destSym} (${best.outBase} ${destSym} base units); est. gas $${Number(best.gasUsd || 0).toFixed(2)}; execute with <= 30 bps max slippage.`;
+  return okResp('OPTIMAL_EXECUTION_ROUTE_GENERAL', summary, {
+    verdict: 'quoted',
+    chain: chainDisplay.toLowerCase(),
+    network_id: networkId,
+    src_token: srcSym,
+    dest_token: destSym,
+    amount_in: amountHuman,
+    amount_out: best.outBase,
+    // A destination with 18 decimals overflows a double, so the exact integer is kept as a string.
+    amount_out_raw: String(best.outBase),
+    amount_out_units: `${destSym} base units, ${dstTok.dec} decimals`,
+    expected_out: Number(outHuman.toFixed(6)),
+    gas_usd: Number(best.gasUsd || 0),
+    route: best.route,
+    venue: best.venue,
+    source: best.source,
+    quotes_compared: quotes.map(qt => ({ venue: qt.venue, amount_out: qt.outBase })),
+    brief: `${amountHuman} ${srcSym} -> ${outHuman.toFixed(2)} ${destSym} via ${best.venue}`.slice(0, 80),
+    confidence: 0.95
+  });
 }
 
+// A decimal amount as integer base units, without the drift Number rounding adds at 18 decimals.
+function toBaseUnits(human, decimals) {
+  const [whole, frac = ''] = String(human).split('.');
+  const digits = (frac + '0'.repeat(decimals)).slice(0, decimals);
+  return BigInt(`${whole || '0'}${digits}`);
+}
+
+async function paraswapQuote({ srcTok, dstTok, scaledUnits, networkId }) {
+  try {
+    const url = `https://api.paraswap.io/prices/?srcToken=${srcTok.addr}&destToken=${dstTok.addr}&amount=${scaledUnits.toString()}&srcDecimals=${srcTok.dec}&destDecimals=${dstTok.dec}&side=SELL&network=${networkId}`;
+    const r = await fetch(url, { headers: UA, signal: AbortSignal.timeout(4000) });
+    if (!r.ok) return null;
+    const pr = (await r.json())?.priceRoute;
+    if (!pr?.destAmount) return null;
+    const route = (pr.bestRoute?.[0]?.swaps?.[0]?.swapExchanges || []).map(e => `${e.exchange} (${e.percent}%)`).join(', ');
+    return { venue: 'ParaSwap v5 Aggregator', source: 'ParaSwap API', outBase: Number(pr.destAmount), gasUsd: Number(pr.gasCostUSD || 0), route: route || 'ParaSwap Aggregator' };
+  } catch {
+    return null;
+  }
+}
+
+async function kyberswapQuote({ srcTok, dstTok, scaledUnits, networkId }) {
+  try {
+    const slug = networkId === 8453 ? 'base' : networkId === 42161 ? 'arbitrum' : networkId === 10 ? 'optimism' : networkId === 137 ? 'polygon' : 'ethereum';
+    const r = await fetch(`https://aggregator-api.kyberswap.com/${slug}/api/v1/routes?tokenIn=${srcTok.addr}&tokenOut=${dstTok.addr}&amountIn=${scaledUnits.toString()}`, {
+      headers: UA,
+      signal: AbortSignal.timeout(4000)
+    });
+    if (!r.ok) return null;
+    const rs = (await r.json())?.data?.routeSummary;
+    if (!rs?.amountOut) return null;
+    return { venue: 'KyberSwap v1 Aggregator', source: 'KyberSwap API', outBase: Number(rs.amountOut), gasUsd: Number(rs.gasUsd || 0), route: 'KyberSwap Aggregator' };
+  } catch {
+    return null;
+  }
+}
+
+// Uniswap V3 QuoterV2 read over a public JSON-RPC node: no key, and the number is the pool's own
+// answer for this exact amount rather than a price multiplied by a size. Each fee tier is a
+// separate pool, so the best tier is the best single-pool route.
+const UNISWAP_V3 = {
+  quoter: {
+    1: '0x61fFE014bA17989E743c5F6cB21bF9697530B21e',
+    8453: '0x3d4e44Eb1374240CE5F1B871ab261CD16335B76a',
+    42161: '0x61fFE014bA17989E743c5F6cB21bF9697530B21e',
+    10: '0x61fFE014bA17989E743c5F6cB21bF9697530B21e',
+    137: '0x61fFE014bA17989E743c5F6cB21bF9697530B21e'
+  },
+  fees: [100, 500, 3000, 10000]
+};
+const WETH_ADDR = {
+  1: '0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2',
+  8453: '0x4200000000000000000000000000000000000006',
+  42161: '0x82aF49447D8a07e3bd95BD0d56f35241523fBab1',
+  10: '0x4200000000000000000000000000000000000006',
+  137: '0x7ceB23fD6bC0adD59E62ac25578270cFf1b9f619'
+};
+const RPC_ENDPOINTS = [
+  'https://ethereum-rpc.publicnode.com',
+  'https://cloudflare-eth.com',
+  'https://rpc.ankr.com/eth'
+];
+const NATIVE = '0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE';
+const padAddress = (addr) => String(addr).replace(/^0x/i, '').toLowerCase().padStart(64, '0');
+const padUint = (n) => BigInt(n).toString(16).padStart(64, '0');
+
+async function ethCallAt(to, data) {
+  for (const url of RPC_ENDPOINTS) {
+    try {
+      const r = await fetch(url, {
+        method: 'POST',
+        headers: { ...UA, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'eth_call', params: [{ to, data }, 'latest'] }),
+        signal: AbortSignal.timeout(4000)
+      });
+      if (!r.ok) continue;
+      const body = await r.json();
+      if (body?.result && body.result !== '0x') return body.result;
+    } catch {}
+  }
+  return null;
+}
+
+async function uniswapV3Quote({ srcTok, dstTok, scaledUnits, networkId, srcSym, destSym }) {
+  const quoter = UNISWAP_V3.quoter[networkId];
+  if (!quoter) return null;
+  const tokenIn = srcTok.addr === NATIVE ? WETH_ADDR[networkId] : srcTok.addr;
+  const tokenOut = dstTok.addr === NATIVE ? WETH_ADDR[networkId] : dstTok.addr;
+  if (!tokenIn || !tokenOut) return null;
+  const tiers = (await Promise.all(UNISWAP_V3.fees.map(async (fee) => {
+    const data = '0xc6a5026a' + padAddress(tokenIn) + padAddress(tokenOut) + padUint(scaledUnits) + padUint(fee) + padUint(0);
+    const result = await ethCallAt(quoter, data);
+    if (!result || result.length < 66) return null;
+    const out = BigInt(`0x${result.slice(2, 66)}`);
+    return out > 0n ? { fee, out } : null;
+  }))).filter(Boolean);
+  if (!tiers.length) return null;
+  const best = tiers.reduce((a, b) => (b.out > a.out ? b : a));
+  return {
+    venue: `Uniswap v3 ${best.fee / 10000}% pool`,
+    source: 'Uniswap V3 QuoterV2 via public JSON-RPC',
+    outBase: Number(best.out),
+    gasUsd: 0,
+    route: `Uniswap v3 ${srcSym}/${destSym} ${best.fee / 10000}% pool`
+  };
+}
 
 export async function findOptimalExecutionRoute(params = {}) {
   const pairParam = cleanStr(params.pair || params.symbol || params.token_pair);

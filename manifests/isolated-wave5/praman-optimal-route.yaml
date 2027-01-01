@@ -3,7 +3,7 @@ kind: miner
 slug: praman-optimal-route
 protocol: generic
 name: "Praman Optimal Execution Route"
-description: "Quotes a swap route across live DEX aggregators and answers with the expected output amount for the pair."
+description: "Quotes the swap at ParaSwap, KyberSwap and Uniswap v3, compares them, and answers with the best output in destination base units."
 base_url: https://praman-desk-live.vercel.app
 
 auth:
@@ -15,14 +15,31 @@ endpoints:
     method: GET
     intents:
       - OPTIMAL_EXECUTION_ROUTE_GENERAL
-    description: "Returns amount_out for the requested pair, with the venue and gas estimate that produced it."
+    description: "Returns amount_out in destination base units, with the venue, the gas estimate and every quote compared. With no quote from any source the amount is withheld."
     params:
       query:
         required:
           - name: pair
             type: string
             intents: [OPTIMAL_EXECUTION_ROUTE_GENERAL]
-            description: "Token pair to swap, for example ETH/USDC."
+            description: "Token pair to swap, for example ETH/USDC; size defaults to 1 unit."
+        optional:
+          - name: amount
+            type: number
+            intents: [OPTIMAL_EXECUTION_ROUTE_GENERAL]
+            description: "Source token amount; 1 when absent."
+          - name: chain
+            type: string
+            intents: [OPTIMAL_EXECUTION_ROUTE_GENERAL]
+            description: "ethereum, base, arbitrum, optimism or polygon; ethereum by default."
+          - name: tokenIn
+            type: string
+            intents: [OPTIMAL_EXECUTION_ROUTE_GENERAL]
+            description: "Source token symbol, when no pair is given."
+          - name: tokenOut
+            type: string
+            intents: [OPTIMAL_EXECUTION_ROUTE_GENERAL]
+            description: "Destination token symbol, when no pair is given."
 
 input_schema:
   type: object
@@ -30,14 +47,26 @@ input_schema:
   properties:
     pair:
       type: string
-      description: "Token pair to swap, for example ETH/USDC."
+      description: "Token pair to swap, for example ETH/USDC; size defaults to 1 unit."
+    amount:
+      type: number
+      description: "Amount of the source token to sell; 1 when absent."
+    chain:
+      type: string
+      description: "ethereum, base, arbitrum, optimism or polygon; ethereum by default."
+    tokenIn:
+      type: string
+      description: "Source token symbol, when no pair is given."
+    tokenOut:
+      type: string
+      description: "Destination token symbol, when no pair is given."
 
 output_schema:
   type: object
   properties:
     amount_out:
       type: number
-      description: "Expected output amount in the destination token."
+      description: "Expected output in destination base units: USDC has 6 decimals, so 1601.66 USDC is 1601660000."
     ok:
       type: boolean
       description: "True when the route answered from a live source."
@@ -56,6 +85,12 @@ output_schema:
     summary:
       type: string
       description: "One or two sentences summarising the answer."
+    venue:
+      type: string
+      description: "Source that gave the best quote."
+    quotes_compared:
+      type: array
+      description: "Every quote read, so the choice of venue can be checked."
 
 intent_mapping:
   OPTIMAL_EXECUTION_ROUTE_GENERAL:
@@ -63,7 +98,19 @@ intent_mapping:
     input:
       pair:
         from: pair
-        how: "Token pair to swap, for example ETH/USDC."
+        how: "Token pair to swap, for example ETH/USDC; size defaults to 1 unit."
+      amount:
+        from: amount
+        how: "Source token amount; 1 when absent."
+      chain:
+        from: chain
+        how: "ethereum, base, arbitrum, optimism or polygon; ethereum by default."
+      tokenIn:
+        from: tokenIn
+        how: "Source token symbol, when no pair is given."
+      tokenOut:
+        from: tokenOut
+        how: "Destination token symbol, when no pair is given."
     output:
       amount_out:
         path: "amount_out"
