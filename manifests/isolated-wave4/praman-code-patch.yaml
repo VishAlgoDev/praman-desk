@@ -3,7 +3,7 @@ kind: miner
 slug: praman-code-patch
 protocol: generic
 name: "Praman Code Patch Verify"
-description: "Reads a public GitHub or GitLab commit, pull request, merge request, pipeline or Actions run and answers with the CI conclusion, a passed flag, the exact commit and the pipeline, in the intent vocabulary. An inline diff is inspected as a fallback when no repository or CI reference is present."
+description: "Reads a public GitHub or GitLab commit, branch, tag, pull request, merge request, pipeline or Actions run and answers with the CI conclusion, a passed flag, the exact commit and the pipeline, in the intent vocabulary. An inline diff is inspected as a fallback when no repository or CI reference is present."
 base_url: https://praman-desk-live.vercel.app
 
 auth:
@@ -15,14 +15,14 @@ endpoints:
     method: GET
     intents:
       - CODE_PATCH_VERIFY_GENERAL
-    description: "Returns conclusion (success, failure, cancelled, skipped, neutral, timed_out or pending), passed, commit and pipeline for the referenced patch, or a static reading of an inline diff."
+    description: "Returns conclusion (success, failure, cancelled, skipped, neutral, timed_out or pending), passed, commit and pipeline for the referenced patch. A branch or tag resolves to its head commit. Every page of check runs is read; a truncated set is pending, not a pass. With no check run the commit status is read, then that head commit's workflow runs."
     params:
       query:
         required:
           - name: patch
             type: string
             intents: [CODE_PATCH_VERIFY_GENERAL]
-            description: "Repository and commit, pull request, merge request, pipeline or Actions run to check. Inline diff text is also accepted."
+            description: "Repository and commit, branch, tag, pull request, merge request, pipeline or Actions run to check. Inline diff text is also accepted."
         optional:
           - name: code
             type: string
@@ -39,7 +39,7 @@ input_schema:
   properties:
     patch:
       type: string
-      description: "Repository and commit, pull request, merge request, pipeline or Actions run to check. Inline diff text is also accepted."
+      description: "Repository and commit, branch, tag, pull request, merge request, pipeline or Actions run to check. Inline diff text is also accepted."
     code:
       type: string
       description: "Source the patch applies to."

@@ -37,7 +37,10 @@ const argOf = (name, fallback) => {
 const LIVE = argOf('live', process.env.PRAMAN_LIVE_URL || 'https://praman-desk-live.vercel.app').replace(/\/$/, '');
 const DEVNODE = argOf('devnode', process.env.PRAMAN_DEVNODE || 'https://devnode.telegraphprotocol.com').replace(/\/$/, '');
 const SPECS_PATH = path.resolve(ROOT, argOf('specs', 'eval/intent-specs.json'));
-const TIMEOUT_MS = Number(argOf('timeout', process.env.PRAMAN_JUDGE_TIMEOUT_MS || 6000));
+// A route may read a slow public feed on a cold start (World Bank, DefiLlama, Blockscout); 6s cut
+// those off and reported them as PENDING, which says nothing about the route. The deployed function
+// allows 30s, so 12s measures the answer rather than the sandbox's first request.
+const TIMEOUT_MS = Number(argOf('timeout', process.env.PRAMAN_JUDGE_TIMEOUT_MS || 12000));
 const CONCURRENCY = Math.max(1, Math.min(16, Number(argOf('concurrency', process.env.PRAMAN_JUDGE_CONCURRENCY || 14))));
 const REFRESH = args.includes('--refresh');
 const OFFLINE = args.includes('--offline');
@@ -159,6 +162,12 @@ const BY_PARAM = {
   date: '2026-12-01'
 };
 
+/**
+ * A sample of the type each spec declares, for intents whose declared parameter names collide with
+ * another intent's (indicator is a malware hash on one route and a World Bank code on another) or
+ * whose generic fallback would test nothing. Sending 'sample' to a hash route measures the refusal
+ * path, not the route.
+ */
 const SAMPLE_BY_INTENT = {
   COMMERCE_PURCHASE_VERIFY_GENERAL: { order_id: 'ORD-10482', merchant: 'Northwind Traders' },
   TASK_EXECUTION_QUALITY_GENERAL: { task: 'Summarise the invoice dispute policy.', result: 'Disputes are handled within 30 days.' },
@@ -166,7 +175,17 @@ const SAMPLE_BY_INTENT = {
   SPORTS_SCORE_GENERAL: { game: 'Lakers vs Celtics 2026-11-29' },
   CRYPTO_YIELD_RATE_GENERAL: { project: 'aave', symbol: 'USDC', chain: 'ethereum' },
   LANGUAGE_GENERATION_GENERAL: { prompt: 'Write a one sentence apology for a late delivery.', target: 'German' },
-  ACADEMIC_SEARCH_GENERAL: { query: 'CRISPR gene editing off-target effects review' }
+  ACADEMIC_SEARCH_GENERAL: { query: 'CRISPR gene editing off-target effects review' },
+  MALWARE_DETECTION_HASH: { indicator: '44d88612fea8a8f36de82e1278abb02f' },
+  VULNERABILITY_TRIAGE_GENERAL: { cve_id: 'CVE-2021-44228' },
+  MACRO_ECONOMIC_INDICATOR_GENERAL: { indicator: 'FP.CPI.TOTL.ZG', country: 'United States', year: '2023' },
+  ONCHAIN_METRIC_VERIFY_GENERAL: { address: '0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045', block: '26755373', chain: 'ethereum', metric: 'balance' },
+  ASSET_RESERVE_ATTESTATION_GENERAL: { asset: 'USDC' },
+  FINANCIAL_DATA_GENERAL: { asset: 'bitcoin' },
+  SECURITY_REVIEW_GENERAL: { target: 'lodash@4.17.20' },
+  EVENT_OUTCOME_RESOLUTION_GENERAL: { event: 'Will Bitcoin close above 100000 USD on 2026-12-31?' },
+  TRAVEL_DISRUPTION_GENERAL: { route_or_flight: 'UA123 SFO-JFK' },
+  CONTENT_EXTRACTION_GENERAL: { content: 'Invoice INV-4471 was issued on 2026-12-01 to Acme Ltd for 1200 USD, payable within 30 days.', fields: 'invoice number, total, due date' }
 };
 
 const sampleFor = (intent, param) => SAMPLE_BY_INTENT[intent]?.[param] ?? BY_PARAM[param] ?? 'sample';
@@ -264,6 +283,10 @@ async function probe({ intent, path: p }, spec) {
   const required = spec.request.filter((r) => r.required);
   const params = {};
   for (const r of required) params[r.name] = sampleFor(intent, r.name);
+  // Optional params are sent only when this intent has a deliberate sample for them, so a probe
+  // never changes a route's behaviour by accident, and a route that needs its declared metric or
+  // chain to answer gets one.
+  for (const [k, v] of Object.entries(SAMPLE_BY_INTENT[intent] || {})) if (params[k] === undefined) params[k] = v;
   const url = buildUrl(LIVE, p, params);
   const started = Date.now();
   let res;

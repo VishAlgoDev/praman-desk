@@ -210,6 +210,7 @@ async function rangedStorm(params, q, window, deps) {
   const thunderDays = new Set();
   const stormDays = new Set();
   const galeDays = new Set();
+  let precipTotal = 0;
   data.forEach((p, pi) => {
     const d = p.daily || {};
     days.forEach((day, di) => {
@@ -220,6 +221,9 @@ async function rangedStorm(params, q, window, deps) {
       if (Number.isFinite(g) && g > peak.gust) peak = { gust: g, day, point: points[pi] };
       if (Number.isFinite(w) && w > maxWind) maxWind = w;
       if (Number.isFinite(pr) && pr > maxPrecip.mm) maxPrecip = { mm: pr, day, point: points[pi] };
+      // The window total comes from the first sample point only, so overlapping points are not
+      // counted twice.
+      if (pi === 0 && Number.isFinite(pr)) precipTotal += pr;
       if (c >= 95) thunderDays.add(`${day}${WMO_TEXT[c] && c !== 95 ? ` (${WMO_TEXT[c]})` : ''}`);
       if (g >= STORM_GUST_KMH) stormDays.add(day);
       else if (g >= GALE_GUST_KMH) galeDays.add(day);
@@ -255,6 +259,13 @@ async function rangedStorm(params, q, window, deps) {
     end_date: end,
     storm_risk: verdict !== 'No storm' && verdict !== 'Gale risk (no storm)',
     active_alert: verdict === 'Storm risk' || verdict === 'Severe storm',
+    // Peak gust as a percentage of the storm threshold, capped at 100. It is a stated function of
+    // the measured gust, not a forecast probability, and it makes two locations comparable.
+    risk_score: Math.min(100, Math.round((peak.gust / STORM_GUST_KMH) * 100)),
+    risk_score_basis: `peak gust ${peak.gust.toFixed(1)} km/h as a percentage of the ${STORM_GUST_KMH} km/h storm threshold`,
+    risk_level: verdict,
+    precipitation_mm: Number(precipTotal.toFixed(1)),
+    window: `${start}/${end}`,
     max_gust_kmh: Number(peak.gust.toFixed(1)),
     max_gust_date: peak.day,
     max_wind_kmh: Number(maxWind.toFixed(1)),

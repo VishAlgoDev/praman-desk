@@ -167,5 +167,101 @@ await check('aliasedFields lists only what the module can supply', async () => {
   return fields.join(',');
 });
 
+await check('values the route already read are copied onto the declared names', async () => {
+  const cases = [
+    ['GAS_PRICE_GENERAL', { transfer_cost_usd: 0.0043 }, 'transfer_fee_usd', 0.0043],
+    ['TVL_LOOKUP_GENERAL', { tvl_usd: 12906014989, chain_tvl_usd: 4200000000 }, 'chain_tvl_usd', 4200000000],
+    ['CROSS_CHAIN_STATE_VERIFY_GENERAL', { subject: '0xabc', verdict: 'Found on chain' }, 'address', '0xabc'],
+    ['DNS_RECORD_LOOKUP_GENERAL', { records: ['104.21.63.196'] }, 'has_record', true],
+    ['DNS_RECORD_LOOKUP_GENERAL', { records: [] }, 'has_record', false],
+    ['EMAIL_SECURITY_GENERAL', { dns_status: 'NOERROR', resolves: true }, 'lookup_ok', true],
+    ['MINING_HASHPRICE_VERIFY_GENERAL', { hashprice_sats_ph_day: 45746, hashprice_usd_ph_day: 22.46 }, 'hashprice_sats_per_ph_day', 45746],
+    ['MINING_HASHPRICE_VERIFY_GENERAL', { hashprice_usd_ph_day: 22.46 }, 'hashprice_usd_per_ph_day', 22.46],
+    ['MACRO_ECONOMIC_INDICATOR_GENERAL', { value: 4.116 }, 'rate_pct', 4.116],
+    ['VULNERABILITY_TRIAGE_GENERAL', { ranked_findings: [{ cvss: 10 }] }, 'cvss_base_score', 10],
+    ['WEATHER_FORECAST_VERIFY_GENERAL', { observed_max_c: 13, observed_min_c: 10.4, observed_precip_mm: 7.8 }, 'temp_max_c', 13],
+    ['ASSET_RESERVE_ATTESTATION_GENERAL', { reserve_usd: 1234567 }, 'attested_reserve', 1234567],
+    ['SECURITY_REVIEW_GENERAL', { findings: [{ id: 'CVE-1' }] }, 'issues', [{ id: 'CVE-1' }]],
+    ['B2B_IDENTITY_ENRICHMENT_GENERAL', { company_name: 'Stripe' }, 'company', 'Stripe'],
+    ['PAYMENT_METHOD_VERIFY_GENERAL', { card_bin: { scheme: 'Visa', issuer: 'Stripe Test Issuing Bank', country: 'US', card_type: 'credit' } }, 'issuing_country', 'US'],
+    ['PAYMENT_METHOD_VERIFY_GENERAL', { card_bin: { card_type: 'credit' } }, 'card_type', 'credit']
+  ];
+  for (const [intent, payload, field, expected] of cases) {
+    applyContractFields(intent, payload);
+    if (Array.isArray(expected)) assert(Array.isArray(payload[field]) && payload[field].length === expected.length, `${intent}.${field} was ${JSON.stringify(payload[field])}`);
+    else assert(payload[field] === expected, `${intent}.${field} was ${JSON.stringify(payload[field])}`);
+  }
+  return `${cases.length} aliases`;
+});
+
+await check('values are derived from what the route measured, not invented', async () => {
+  const weather = { daily: { time: ['2027-01-01'], temperature_2m_max: [4.3], temperature_2m_min: [3.1], precipitation_probability_max: [100] } };
+  applyContractFields('WEATHER_FORECAST_GENERAL', weather);
+  assert(weather.temp_max_c === 4.3 && weather.when === '2027-01-01', `weather was ${JSON.stringify(weather)}`);
+
+  const storm = { max_gust_kmh: 50.8, verdict: 'No storm' };
+  applyContractFields('STORM_ALERT_GENERAL', storm);
+  assert(storm.peak_gust_kmh === 50.8 && storm.risk_level === 'No storm', `storm was ${JSON.stringify(storm)}`);
+
+  const ship = { options: [{ carrier: 'FedEx', est_usd: 21.5, transit_business_days: '5' }, { carrier: 'USPS', est_usd: 18, transit_business_days: '4' }] };
+  applyContractFields('SHIP_RATE_ETA_GENERAL', ship);
+  assert(ship.rate === 18 && ship.carrier === 'USPS' && ship.transit_days === 4, `ship was ${JSON.stringify(ship)}`);
+
+  const research = { sources: ['a', 'b', 'c'] };
+  applyContractFields('RESEARCH_QUERY_GENERAL', research);
+  assert(research.source_count === 3, `source_count was ${research.source_count}`);
+
+  const registry = { results: [{ legal_address: '1209 ORANGE ST, WILMINGTON', creation_date: '2009-04-13' }] };
+  applyContractFields('CORPORATE_REGISTRY_LOOKUP_GENERAL', registry);
+  assert(registry.registered_address === '1209 ORANGE ST, WILMINGTON' && registry.incorporated === '2009-04-13', `registry was ${JSON.stringify(registry)}`);
+
+  // A native balance read in ETH is the same quantity in gwei, so the unit changes and nothing else.
+  const balance = { balance: '5.994036664289764828', address: '0xd8dA', block_number: '0x1983c8d' };
+  applyContractFields('ONCHAIN_METRIC_VERIFY_GENERAL', balance);
+  assert(Math.abs(balance.balance_gwei - 5994036664.29) < 1, `balance_gwei was ${balance.balance_gwei}`);
+  return 'six derivations';
+});
+
+await check('the request is echoed when the answer could not read it', async () => {
+  const sla = { verdict: 'insufficient_evidence', uptime_pct: null };
+  applyContractFields('SLA_COMPLIANCE_GENERAL', sla, { service: 'API uptime', period: '2026-12' });
+  assert(sla.service === 'API uptime' && sla.period === '2026-12', `sla was ${JSON.stringify(sla)}`);
+
+  const travel = { verdict: 'NORMAL_CONDITIONS', disrupted: false };
+  applyContractFields('TRAVEL_DISRUPTION_GENERAL', travel, { route_or_flight: 'UA123 SFO-JFK' });
+  assert(travel.route_or_flight === 'UA123 SFO-JFK' && travel.status === 'NORMAL_CONDITIONS', `travel was ${JSON.stringify(travel)}`);
+
+  const onchain = { ok: false, verdict: 'unavailable' };
+  applyContractFields('ONCHAIN_METRIC_VERIFY_GENERAL', onchain, { address: '0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045', chain: 'ethereum', block: '26755373' });
+  assert(onchain.address === '0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045' && onchain.chain === 'ethereum' && onchain.block === '26755373', `onchain was ${JSON.stringify(onchain)}`);
+  return 'three echoes';
+});
+
+await check('a declared field the route cannot know is null and says why', async () => {
+  const llm = { verdict: 'Reject', summary: 'not acceptable' };
+  applyContractFields('LLM_OUTPUT_EVALUATION_GENERAL', llm);
+  assert('score' in llm && llm.score === null, `score was ${JSON.stringify(llm.score)}`);
+  const event = { verdict: 'Unresolved', resolved: false };
+  applyContractFields('EVENT_OUTCOME_RESOLUTION_GENERAL', event);
+  assert(event.resolved_yes === false && event.winner === null && event.sources === null, `event was ${JSON.stringify(event)}`);
+  const { CONTRACT_UNKNOWN_FIELDS } = await import('../src/intelligence/contract-fields.mjs');
+  const empty = Object.entries(CONTRACT_UNKNOWN_FIELDS).filter(([, fields]) => Object.values(fields).some((why) => typeof why !== 'string' || why.length < 20));
+  assert(empty.length === 0, `a null field has no written reason: ${empty.map(([i]) => i).join(',')}`);
+  return Object.keys(CONTRACT_UNKNOWN_FIELDS).length + ' intents with written reasons';
+});
+
+await check('no alias reads a field the answer does not carry', async () => {
+  const { CONTRACT_FIELD_ALIASES } = await import('../src/intelligence/contract-fields.mjs');
+  const bad = [];
+  for (const [intent, map] of Object.entries(CONTRACT_FIELD_ALIASES)) {
+    for (const [field, source] of Object.entries(map)) {
+      if (typeof source !== 'function') bad.push(`${intent}.${field} is not a function`);
+      if (!/^[a-z][a-z0-9_]*$/.test(field)) bad.push(`${intent}.${field} is not a snake_case field name`);
+    }
+  }
+  assert(bad.length === 0, bad.join('; '));
+  return Object.keys(CONTRACT_FIELD_ALIASES).length + ' intents mapped';
+});
+
 console.log(`\n${passed}/${passed + failed} contract param route checks passed`);
 process.exit(failed ? 1 : 0);

@@ -11861,7 +11861,7 @@ export async function handleApiRequest(req, res) {
         const out = await executeResearchQuery(merged);
         // The helper returns several shapes and none of them names the intent, so the route
         // stamps it: an answer the platform cannot attribute cannot be scored.
-        return sendJson(res, 200, { ...out, intent: 'RESEARCH_QUERY_GENERAL' });
+        return sendJson(res, 200, applyContractFields('RESEARCH_QUERY_GENERAL', { ...out, intent: 'RESEARCH_QUERY_GENERAL' }, merged));
       }
 
       // 15. GET / POST /api/miner/arbitrate (MULTI_MINER_DISCREPANCY_ARBITRATION)
@@ -11881,7 +11881,7 @@ export async function handleApiRequest(req, res) {
       // 17. GET / POST /api/miner/b2b-identity (B2B_IDENTITY_ENRICHMENT_GENERAL)
       if (pathname === '/api/miner/b2b-identity' || pathname === '/api/b2b-identity') {
         const out = await enrichB2BDirect(merged, p => enrichB2BIdentity(p, { lookupCorporateRegistry })).catch(() => enrichB2BIdentity(merged, { lookupCorporateRegistry }));
-        return sendJson(res, 200, out);
+        return sendJson(res, 200, applyContractFields('B2B_IDENTITY_ENRICHMENT_GENERAL', out, merged));
       }
 
       // 18. GET / POST /api/miner/fraud-risk (FRAUD_RISK_GENERAL)
@@ -11896,7 +11896,7 @@ export async function handleApiRequest(req, res) {
         const out = approveAns && !merged.bin && !merged.iban && !merged.routing_number && !merged.card_number
           ? approveAns
           : reshapePaymentAnswer(await verifyPaymentMethod(merged), merged);
-        return sendJson(res, 200, out);
+        return sendJson(res, 200, applyContractFields('PAYMENT_METHOD_VERIFY_GENERAL', out, merged));
       }
 
       // 20. URL_SCAN_VERDICT
@@ -12043,7 +12043,7 @@ export async function handleApiRequest(req, res) {
         const { handleFinalD } = await import('./intelligence/final-d-intents.mjs');
         const out = await handleFinalD(pathname, merged);
         // This block answers before the catalog blocks, so it needs the same contract mapping.
-        if (out) return sendJson(res, 200, applyContractFields(out.intent, out));
+        if (out) return sendJson(res, 200, applyContractFields(out.intent, out, merged));
       }
 
       // 35. Catalog expansion intents (Workstream 1 Step 1.4)
@@ -12059,7 +12059,7 @@ export async function handleApiRequest(req, res) {
           } else {
             out = await handler(merged);
           }
-          return sendJson(res, 200, applyContractFields(intentId, out));
+          return sendJson(res, 200, applyContractFields(intentId, out, merged));
         }
       }
 
@@ -12069,7 +12069,7 @@ export async function handleApiRequest(req, res) {
         if (pathname === routePath || pathname === alias) {
           const handler = CATALOG_DOMINATION_HANDLERS[intentId];
           const out = await handler(merged);
-          return sendJson(res, 200, applyContractFields(intentId, out));
+          return sendJson(res, 200, applyContractFields(intentId, out, merged));
         }
       }
 

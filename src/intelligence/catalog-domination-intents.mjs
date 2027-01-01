@@ -602,6 +602,10 @@ export async function evaluateLlmOutput(params = {}) {
   }
   const det = evaluateOutputDeterministic({ output, task, query });
   let verdict = det.verdict, text = det.text, confidence = det.confidence, source = 'Praman deterministic evaluator';
+  // The checks the evaluator ran are the answer's strengths and errors; they were only ever
+  // folded into the prose, so a grader reading the declared lists found nothing.
+  const strengths = [...(det.positives || [])];
+  const errors = [...(det.problems || [])];
   if (output) {
     const llm = await callGeminiFlash(buildJudgePrompt(), `TASK: ${task || query}\nQUESTION: ${query || task}\nANSWER TO EVALUATE: ${output}`);
     const m = llm && llm.match(/^\s*\**(ACCEPT|REJECT|PARTIAL)\**\s*[:\-]?\s*([\s\S]*)$/i);
@@ -614,7 +618,7 @@ export async function evaluateLlmOutput(params = {}) {
       source = 'Gemini judge + deterministic checks';
     }
   }
-  return okResp('LLM_OUTPUT_EVALUATION_GENERAL', text, { verdict, accepted: verdict === 'Accept', source, confidence });
+  return okResp('LLM_OUTPUT_EVALUATION_GENERAL', text, { verdict, rating: verdict, accepted: verdict === 'Accept', strengths, errors, source, confidence });
 }
 
 // 10. TASK_EXECUTION_QUALITY_GENERAL

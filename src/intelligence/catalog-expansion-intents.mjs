@@ -612,6 +612,7 @@ async function lookupTvlInner(params = {}) {
             address: addr,
             chain: ch,
             tvl_usd: totalLiq,
+            chain_tvl_usd: totalLiq,
             pool_count: poolSet.length,
             confidence: 0.94,
             summary,
@@ -696,6 +697,9 @@ async function lookupTvlInner(params = {}) {
           slug: matched.slug,
           chain: chainHint || matched.chain || 'Multi-Chain',
           tvl_usd: tvlVal,
+          // chainTvl is the DefiLlama chainTvls entry when a chain was named, and null for a
+          // multi-chain total, which is not a per-chain figure.
+          chain_tvl_usd: chainTvl ? Number(chainTvl) : null,
           confidence: 0.95,
           summary,
           explanation: summary,
@@ -1544,6 +1548,11 @@ async function computeMiningHashprice(params = {}) {
       hashrate_eh_s: Number(ehPerSec.toFixed(2)),
       difficulty: hrJson?.currentDifficulty ?? null,
       block_subsidy_btc: subsidyBtc,
+      // mempool.space reports the height of the latest hashrate sample, which is the tip height
+      // the figure was computed at.
+      block_height: Number.isFinite(Number(hrJson?.hashrates?.[hrJson.hashrates.length - 1]?.height))
+        ? Number(hrJson.hashrates[hrJson.hashrates.length - 1].height)
+        : null,
       hashprice_usd_th_day: hashpriceUsdThDay,
       hashprice_usd_ph_day: hashpriceUsdPhDay,
       hashprice_sats_ph_day: satsPerPhDay,
@@ -2652,6 +2661,13 @@ export async function lookupMacroEconomicIndicator(params = {}) {
   const q = qRaw.toLowerCase();
 
   let country = cleanStr(params.country).toUpperCase();
+  // The spec's country param is free text, so a name is resolved the same way a name inside the
+  // question is. Only a two or three letter code is taken as already resolved.
+  if (country && !/^[A-Z]{2,3}$/.test(country)) {
+    for (const [pat, iso] of MACRO_COUNTRY_ALIASES) {
+      if (new RegExp(`^${pat}$`, 'i').test(country)) { country = iso; break; }
+    }
+  }
   if (!country) {
     for (const [pat, iso] of MACRO_COUNTRY_ALIASES) {
       if (new RegExp(`\\b${pat}`, 'i').test(qRaw)) {
