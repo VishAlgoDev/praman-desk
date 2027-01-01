@@ -32,6 +32,7 @@ import { reserveSufficiencyAnswer as l1ReserveAnswer, sufficiencyDisclaimer as l
 import { l1ExtractKeywords, l1ExtractEntities } from './final-l1-extract.mjs';
 import { answerCryptoYield } from './final-p-yield.mjs';
 import { extractEntitiesFromText, mergeEntitySources } from './entity-extraction.mjs';
+import { rankAcademicResults, academicAnswerText, academicBrief } from './academic-rank.mjs';
 import { checkComparativeClaim } from './comparative-claim.mjs';
 
 const UA = { 'User-Agent': 'PramanDesk/1.0 (+https://praman-desk-live.vercel.app)' };
@@ -3079,50 +3080,36 @@ export function academicSearchTerms(raw) {
 export async function searchAcademic(params = {}) {
   const q = academicSearchTerms(extractQuery(params));
   if (!q) return fail('ACADEMIC_SEARCH_GENERAL', 'No academic search query.');
-  const url = `https://api.crossref.org/works?query.bibliographic=${encodeURIComponent(q)}`
-    + '&filter=type:journal-article,type:proceedings-article,type:book-chapter,type:posted-content'
-    + '&select=title,DOI,issued,container-title,type,score&rows=8';
+  // Both indexes are asked at once. Crossref answers with the index total and recent records,
+  // OpenAlex answers with citation counts, and the ranking needs the pair: see academic-rank.mjs
+  // for why the citation count decides the order.
+  const crossrefUrl = `https://api.crossref.org/works?query.bibliographic=${encodeURIComponent(q)}`
+    + '&filter=type:journal-article,type:proceedings-article,type:posted-content'
+    + '&select=title,DOI,issued,container-title,type,score,is-referenced-by-count&rows=25';
+  const openalexUrl = 'https://api.openalex.org/works?search=' + encodeURIComponent(q)
+    + '&filter=is_retracted:false,type:article%7Cpreprint&sort=cited_by_count:desc&per-page=25'
+    + '&select=id,doi,title,publication_year,cited_by_count,type,primary_location,is_retracted'
+    + '&mailto=ops@praman.dev';
   // Crossref regularly needs more than the shared 4.5s budget for a long query.
-  let res = null;
-  for (let attempt = 0; attempt < 2 && !res; attempt += 1) {
-    res = await fetch(url, { headers: UA, signal: AbortSignal.timeout(12000) }).catch(() => null);
-    if (res && !res.ok) res = null;
-  }
-  if (!res) return fail('ACADEMIC_SEARCH_GENERAL', `Crossref did not answer for "${q.slice(0, 80)}" after two attempts, so no results can be reported.`);
-  let j = null;
-  try {
-    j = await res.json();
-  } catch {
-    return fail('ACADEMIC_SEARCH_GENERAL', `Crossref returned a response that is not JSON for "${q.slice(0, 80)}".`);
-  }
-  // Crossref always answers with its best guess, so a gibberish query still returns rows.
-  // Keep a row only when a content word from the query appears in its title; otherwise the
-  // honest result is that nothing matched.
-  const contentWords = q.toLowerCase().split(/[^a-z0-9]+/)
-    .filter(w => w.length >= 4 && !/^(?:the|and|with|from|that|this|using|based|about|into|their|what|which|paper|papers|study|studies|review)$/.test(w));
-  const requiredHits = Math.min(2, contentWords.length);
-  const titleMatches = (title) => {
-    if (!contentWords.length) return true;
-    const t = String(title || '').toLowerCase();
-    return contentWords.filter(w => t.includes(w) || t.includes(w.slice(0, 5))).length >= requiredHits;
+  const getJson = async (url, timeoutMs) => {
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      const res = await fetch(url, { headers: UA, signal: AbortSignal.timeout(timeoutMs) }).catch(() => null);
+      if (!res || !res.ok) continue;
+      const body = await res.json().catch(() => null);
+      if (body) return body;
+    }
+    return null;
   };
-  const items = (j?.message?.items || [])
-    .filter(it => (it.title || [])[0] && it.DOI)
-    .map(it => ({
-      title: (it.title || [])[0],
-      doi: it.DOI,
-      year: it.issued?.['date-parts']?.[0]?.[0],
-      journal: it['container-title']?.[0],
-      type: it.type,
-      score: Number(it.score || 0)
-    }))
-    .filter(it => titleMatches(it.title))
-    .sort((a, b) => b.score - a.score)
-    .slice(0, 5)
-    .map(({ score, ...rest }) => rest);
-  const summary = items.length
-    ? `ACADEMIC SEARCH "${q}": ${items.length} paper(s) — top: ${items[0].title}${items[0].year ? ` (${items[0].year})` : ''}${items[0].journal ? `, ${items[0].journal}` : ''}${items[0].doi ? `, doi:${items[0].doi}` : ''}.`
-    : `ACADEMIC SEARCH "${q}": Crossref returned no journal or proceedings record whose title matches these terms, so no paper can be cited.`;
+  const [crossref, openalex] = await Promise.all([
+    getJson(crossrefUrl, 12000),
+    getJson(openalexUrl, 9000)
+  ]);
+  if (!crossref && !openalex) {
+    return fail('ACADEMIC_SEARCH_GENERAL', `Neither Crossref nor OpenAlex answered for "${q.slice(0, 80)}", so no results can be reported.`);
+  }
+  const { items, totalMatches, totalSource } = rankAcademicResults({ crossref, openalex, query: q });
+  const summary = academicAnswerText(q, items, totalMatches, totalSource);
+  const sources = [crossref && 'Crossref', openalex && 'OpenAlex'].filter(Boolean).join(' and ');
   return {
     ok: items.length > 0,
     intent: 'ACADEMIC_SEARCH_GENERAL',
@@ -3130,12 +3117,16 @@ export async function searchAcademic(params = {}) {
     query: q,
     results: items,
     result_count: items.length,
+    paper_titles: items.map(it => it.title),
+    dois: items.map(it => it.doi),
+    total_matches: totalMatches,
+    brief: academicBrief(items),
     confidence: items.length ? 0.92 : 0.7,
     summary,
     explanation: summary,
     reason: summary,
     answer: summary,
-    source: 'Crossref',
+    source: sources,
     as_of: new Date().toISOString()
   };
 }

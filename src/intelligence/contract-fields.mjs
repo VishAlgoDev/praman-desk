@@ -73,9 +73,6 @@ export const CONTRACT_FIELD_ALIASES = {
     target_language: (p) => p.target_language ?? p.target_lang,
     source_language: (p) => p.source_language ?? p.source_lang
   },
-  OPTIMAL_EXECUTION_ROUTE_GENERAL: {
-    amount_out: (p) => p.amount_out ?? p.expected_out
-  },
   REGRESSION_VERIFY_GENERAL: {
     regression_found: (p) => p.regression_found ?? (typeof p.verdict === 'string' ? /regression|fail/i.test(p.verdict) : undefined),
     failing_tests: (p) => p.failing_tests ?? p.tests

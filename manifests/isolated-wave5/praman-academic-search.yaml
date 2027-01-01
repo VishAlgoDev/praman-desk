@@ -3,7 +3,7 @@ kind: miner
 slug: praman-academic-search
 protocol: generic
 name: "Praman Academic Search"
-description: "Searches Crossref for a query and answers with paper titles, DOIs and the total match count."
+description: "Searches Crossref and OpenAlex for a query and answers with the most cited peer-reviewed papers, their DOIs and the index total match count."
 base_url: https://praman-desk-live.vercel.app
 
 auth:
@@ -15,7 +15,7 @@ endpoints:
     method: GET
     intents:
       - ACADEMIC_SEARCH_GENERAL
-    description: "Returns paper_titles, dois, total_matches and a brief for the query."
+    description: "Returns paper_titles, dois, total_matches and a brief for the query. Book chapters, errata, corrections, one-word titles and retracted works are refused before ranking; the papers are ordered by citation count within the index match set."
     params:
       query:
         required:
@@ -40,16 +40,16 @@ output_schema:
       description: "One-line answer naming what was found."
     paper_titles:
       type: array
-      description: "Titles of the papers returned."
+      description: "Titles of the papers returned, most cited first."
     dois:
       type: array
-      description: "DOIs of the papers returned."
+      description: "DOIs of the papers returned, in the same order as paper_titles."
     total_matches:
       type: integer
-      description: "Number of matches reported by the index."
+      description: "Number of matching records the index reports, which is far above the number of papers named."
     brief:
       type: string
-      description: "Short summary of the result set."
+      description: "One plain sentence of at most 80 characters."
     ok:
       type: boolean
       description: "True when the route answered from a live source."
