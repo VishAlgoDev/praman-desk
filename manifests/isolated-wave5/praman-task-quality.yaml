@@ -1,0 +1,91 @@
+version: "1"
+kind: miner
+slug: praman-task-quality
+protocol: generic
+name: "Praman Task Execution Quality"
+description: "Grades a task and the execution that answered it against completeness, factual grounding and constraint compliance, and reports PASS or FAIL with a score out of 100."
+base_url: https://praman-desk-live.vercel.app
+
+auth:
+  type: none
+
+endpoints:
+  - path: /api/miner/task-quality
+    external_path: /api/miner/task-quality
+    method: GET
+    intents:
+      - TASK_EXECUTION_QUALITY_GENERAL
+    description: "Returns verdict, reason and score for the supplied task and result pair."
+    params:
+      query:
+        required:
+          - name: task
+            type: string
+            intents: [TASK_EXECUTION_QUALITY_GENERAL]
+            description: "The task that was set."
+          - name: result
+            type: string
+            intents: [TASK_EXECUTION_QUALITY_GENERAL]
+            description: "The execution or answer being graded."
+
+input_schema:
+  type: object
+  required: [task, result]
+  properties:
+    task:
+      type: string
+      description: "The task that was set."
+    result:
+      type: string
+      description: "The execution or answer being graded."
+
+output_schema:
+  type: object
+  properties:
+    verdict:
+      type: string
+      description: "PASS or FAIL."
+    reason:
+      type: string
+      description: "Why the execution earned that verdict."
+    score:
+      type: number
+      description: "Score out of 100, null when the grader did not state one."
+    ok:
+      type: boolean
+      description: "True when the route answered from a live source."
+    intent:
+      type: string
+      description: "Intent the answer is stamped with."
+    confidence:
+      type: number
+      description: "Confidence in 0..1; 0 is a fail-closed answer."
+    summary:
+      type: string
+      description: "One or two sentences summarising the answer."
+
+intent_mapping:
+  TASK_EXECUTION_QUALITY_GENERAL:
+    endpoint: /api/miner/task-quality
+    input:
+      task:
+        from: task
+        how: "The task that was set."
+      result:
+        from: result
+        how: "The execution or answer being graded."
+    output:
+      verdict:
+        path: "verdict"
+      reason:
+        path: "reason"
+      score:
+        path: "score"
+
+semantics:
+  signal_mapping:
+    confidence_field: confidence
+    label_field: verdict
+    reason_field: reason
+  supported_intents:
+    - TASK_EXECUTION_QUALITY_GENERAL

@@ -12042,7 +12042,8 @@ export async function handleApiRequest(req, res) {
       {
         const { handleFinalD } = await import('./intelligence/final-d-intents.mjs');
         const out = await handleFinalD(pathname, merged);
-        if (out) return sendJson(res, 200, out);
+        // This block answers before the catalog blocks, so it needs the same contract mapping.
+        if (out) return sendJson(res, 200, applyContractFields(out.intent, out));
       }
 
       // 35. Catalog expansion intents (Workstream 1 Step 1.4)

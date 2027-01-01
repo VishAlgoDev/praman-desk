@@ -1,0 +1,77 @@
+version: "1"
+kind: miner
+slug: praman-optimal-route
+protocol: generic
+name: "Praman Optimal Execution Route"
+description: "Quotes a swap route across live DEX aggregators and answers with the expected output amount for the pair."
+base_url: https://praman-desk-live.vercel.app
+
+auth:
+  type: none
+
+endpoints:
+  - path: /api/miner/optimal-route
+    external_path: /api/miner/optimal-route
+    method: GET
+    intents:
+      - OPTIMAL_EXECUTION_ROUTE_GENERAL
+    description: "Returns amount_out for the requested pair, with the venue and gas estimate that produced it."
+    params:
+      query:
+        required:
+          - name: pair
+            type: string
+            intents: [OPTIMAL_EXECUTION_ROUTE_GENERAL]
+            description: "Token pair to swap, for example ETH/USDC."
+
+input_schema:
+  type: object
+  required: [pair]
+  properties:
+    pair:
+      type: string
+      description: "Token pair to swap, for example ETH/USDC."
+
+output_schema:
+  type: object
+  properties:
+    amount_out:
+      type: number
+      description: "Expected output amount in the destination token."
+    ok:
+      type: boolean
+      description: "True when the route answered from a live source."
+    intent:
+      type: string
+      description: "Intent the answer is stamped with."
+    verdict:
+      type: string
+      description: "Decision label named by semantics.signal_mapping.label_field."
+    confidence:
+      type: number
+      description: "Confidence in 0..1; 0 is a fail-closed answer."
+    reason:
+      type: string
+      description: "Factual explanation naming the source read."
+    summary:
+      type: string
+      description: "One or two sentences summarising the answer."
+
+intent_mapping:
+  OPTIMAL_EXECUTION_ROUTE_GENERAL:
+    endpoint: /api/miner/optimal-route
+    input:
+      pair:
+        from: pair
+        how: "Token pair to swap, for example ETH/USDC."
+    output:
+      amount_out:
+        path: "amount_out"
+
+semantics:
+  signal_mapping:
+    confidence_field: confidence
+    label_field: verdict
+    reason_field: reason
+  supported_intents:
+    - OPTIMAL_EXECUTION_ROUTE_GENERAL

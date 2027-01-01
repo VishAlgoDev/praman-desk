@@ -1,0 +1,84 @@
+version: "1"
+kind: miner
+slug: praman-sentiment
+protocol: generic
+name: "Praman Sentiment Analysis"
+description: "Reads a passage and answers with its sentiment, a polarity score and the words that decided it."
+base_url: https://praman-desk-live.vercel.app
+
+auth:
+  type: none
+
+endpoints:
+  - path: /api/miner/sentiment
+    external_path: /api/miner/sentiment
+    method: GET
+    intents:
+      - SENTIMENT_ANALYSIS_GENERAL
+    description: "Returns sentiment, score and reason for the supplied text."
+    params:
+      query:
+        required:
+          - name: text
+            type: string
+            intents: [SENTIMENT_ANALYSIS_GENERAL]
+            description: "Passage to read."
+
+input_schema:
+  type: object
+  required: [text]
+  properties:
+    text:
+      type: string
+      description: "Passage to read."
+
+output_schema:
+  type: object
+  properties:
+    sentiment:
+      type: string
+      description: "positive, negative or neutral."
+    score:
+      type: number
+      description: "Polarity score, negative for negative sentiment."
+    reason:
+      type: string
+      description: "Words and phrases that decided the verdict."
+    ok:
+      type: boolean
+      description: "True when the route answered from a live source."
+    intent:
+      type: string
+      description: "Intent the answer is stamped with."
+    verdict:
+      type: string
+      description: "Decision label named by semantics.signal_mapping.label_field."
+    confidence:
+      type: number
+      description: "Confidence in 0..1; 0 is a fail-closed answer."
+    summary:
+      type: string
+      description: "One or two sentences summarising the answer."
+
+intent_mapping:
+  SENTIMENT_ANALYSIS_GENERAL:
+    endpoint: /api/miner/sentiment
+    input:
+      text:
+        from: text
+        how: "Passage to read."
+    output:
+      sentiment:
+        path: "sentiment"
+      score:
+        path: "score"
+      reason:
+        path: "reason"
+
+semantics:
+  signal_mapping:
+    confidence_field: confidence
+    label_field: verdict
+    reason_field: reason
+  supported_intents:
+    - SENTIMENT_ANALYSIS_GENERAL
