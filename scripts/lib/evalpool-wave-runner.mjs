@@ -96,6 +96,48 @@ const WAVES = {
         note: 'OFAC snapshot entries 640 to 1000'
       }
     ]
+  },
+  4: {
+    outDir: 'eval-data/verified-wave4',
+    prior: ['eval-data/verified', 'eval-data/verified-wave2', 'eval-data/verified-wave3'],
+    batches: [
+      {
+        file: 'fx_reference_rates.jsonl',
+        script: 'scripts/build-evalpool-fx.mjs',
+        args: ['--months', '8', '--offset-months', '20', '--limit', '500'],
+        note: 'ECB reference rates for months 21 to 28 back'
+      },
+      {
+        file: 'weather_archive_observations.jsonl',
+        script: 'scripts/build-evalpool-weather.mjs',
+        args: ['--start', '2024-11-01', '--days', '92', '--limit', '1000'],
+        note: 'Open-Meteo archive, 2024-11-01 to 2025-01-31'
+      },
+      {
+        file: 'cve_lookup_cvss.jsonl',
+        script: 'scripts/build-evalpool-nvd.mjs',
+        args: ['--windows', '400:120,520:120', '--pages', '3', '--limit', '400'],
+        note: 'NVD publication days 400 to 640 back'
+      },
+      {
+        file: 'corporate_registry_lookup_general.jsonl',
+        script: 'scripts/build-evalpool-gleif.mjs',
+        args: ['--page-start', '10', '--pages', '6', '--limit', '300'],
+        note: 'GLEIF active LEI pages 10 to 15'
+      },
+      {
+        file: 'macro_economic_indicator.jsonl',
+        script: 'scripts/build-evalpool-worldbank.mjs',
+        args: ['--country-set', 'extra2', '--indicator-set', 'extra', '--years', '2015:2023', '--via', 'dbnomics', '--limit', '400'],
+        note: 'World Bank WDI, a third country set against the second indicator set'
+      },
+      {
+        file: 'sanctions_screening_match.jsonl',
+        script: 'scripts/build-evalpool-ofac.mjs',
+        args: ['--offset', '1000', '--limit', '500'],
+        note: 'OFAC snapshot entries 1000 to 1500'
+      }
+    ]
   }
 };
 
