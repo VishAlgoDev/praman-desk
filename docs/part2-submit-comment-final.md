@@ -15,9 +15,9 @@ Rules this comment follows:
 
 Post at https://github.com/telegraphprotocol/bounties/issues/266 as one comment.
 
-Where the Part 2 walkthrough link goes once it renders: one new line under `Adapters release` in the
-fenced block, written as `Walkthrough: <URL>`. No URL is claimed in this file today, and the two Part 1
-recordings are not a substitute for it.
+The Part 2 recording is published as the `part2-demo-v1` release asset and the fenced block above links
+it. It is a release asset rather than a deployment file, so a redeploy does not take it down. The two
+Part 1 recordings are not a substitute for it.
 
 ---
 
@@ -25,10 +25,16 @@ recordings are not a substitute for it.
 /submit
 
 Praman Desk, Part 2 final state. One team, three wallets, all three disclosed below. Every number here
-is either live at a URL or reproducible with one command in the repo.
+is live at a URL, reproducible with one command in the repo, or labelled as an operator-held snapshot.
 
 Live: https://praman-desk-live.vercel.app
-  commit 5e88e20e45c0357d9c6ccb4c426e6111fdb67a3e, deployment dpl_EvNeLWb4Dqt4qaRj37RwS5DmNMVk
+  commit 87ffa8a547e8bc114c60d3c6f7a65a1646e5fbe8, deployment dpl_FU33rySdMZ5L3hMjTpBzYuzxSMKP
+Demo video (3m 00s, 1080p, captioned, a release asset so it survives a redeploy):
+  https://github.com/VishAlgoDev/praman-desk/releases/download/part2-demo-v1/praman-s2-part2.mp4
+Captions (WebVTT):
+  https://github.com/VishAlgoDev/praman-desk/releases/download/part2-demo-v1/s2-part2.en.vtt
+Capability dossier (24 distinct intents, one live route each):
+  https://github.com/VishAlgoDev/praman-desk/blob/main/docs/part2-capability-dossier.md
 Repo: https://github.com/VishAlgoDev/praman-desk
 Runbook: https://github.com/VishAlgoDev/praman-desk/blob/main/JUDGE.md
 Facts and sources: https://github.com/VishAlgoDev/praman-desk/blob/main/docs/part2-submission-facts.md
@@ -43,7 +49,8 @@ ledger and the escrow receipts reconcile.
 0x98021b20Efdb7ae2C57366010a6E0fDE207b4466
   Primary. CLI, EvalPool uploads, evaluator adapters, miner #6314, and the address on the live ledger.
 0x42e20141Fdd3218f94E708cE81BCbe24392EE5F1
-  Anjoman embedded wallet. 91 active submitted miners. It registered the 9 wave-5, 28 wave-4, 14
+  Anjoman embedded wallet. 89 active isolated miners on Devnode, and 90 miner submissions on the
+  dashboard entry filed for this wallet. It registered the 9 wave-5, 28 wave-4, 14
   wave-6 and 6 wave-7 isolated miners, made 3 schema updates (#6782, #6797, #6873), re-submitted
   #6831, #7909 and #7928, re-submitted the 2 wave-6 rejections #7950 and #7952, registered the
   wave-8 event-outcome miner, re-submitted #6797 against 50592de, re-submitted #7965 against
@@ -54,8 +61,9 @@ ledger and the escrow receipts reconcile.
   Secondary EvalPool identity: 22 eligible rows, and the seller counterparty in the escrow receipts.
 
 2. Miners
-91 active miners submitted in total, which is 18 more than the 73 active
-miners boowenchen holds. Wave 6 was approved 12 of 12 and wave 7 5 of 6: #7962 at 4 of 5, #7963 at
+90 active miners on Devnode in total: 89 isolated one-intent miners on 0x42e2...e5f1 plus #6314 on
+0x9802...4466. Four miners were graded and rejected and four are queued, and neither group is counted
+in the 90. Wave 6 was approved 12 of 12 and wave 7 5 of 6: #7962 at 4 of 5, #7963 at
 5 of 5, #7964 at 5 of 5, #7966 at 3 of 5 and #7967 at 5 of 5. #7965 was graded 1 of 5 on the
 regression route, its fix merged as c4e87ea, and it was re-submitted at $0 gas and re-graded 1 of 5
 at 11:41:18Z. #7968, the wave-8 event-outcome miner, was graded 1 of 5, fixed in PR #70, deployed as
@@ -70,8 +78,8 @@ answers the product, verdict, authentic and evidence fields the intent names. Th
 when miner.yaml declares those params, which is a separate change and is disclosed rather than hidden.
 
 #3508, #3509 and #3510 are the three WASM prose-v2 evaluator adapters. All three are submitted and all
-three are warm on the Space, which reports 10 of 10 intents warm, 7 in the v10 set and 3 in the
-prose-v2 set.
+three are warm on the Space, which reports 7 v10 intents warm and 3 prose-v2 intents warm, with
+prose_v2_errors empty.
 
 Three isolated miners were submitted after the c9027b4 deploy and graded, and one was re-submitted
 and rejected again:
@@ -91,17 +99,19 @@ Every one answered 5 of 5 questions; activation needs 3 of 5 graded answers scor
 from the known-bad to the known-good answer, and the five prompts and the reference answers are not
 published. No further blind retry is planned for any of the four. The only thing that can still raise
 the active count is the queue, and that depends on grading throughput, not on code.
-Devnode still answers pending for #7939 and #7942, so the strict devnode count sits below the 91 the
-dashboard reports, and that is stated rather than rounded up.
+Devnode reports #7939 and #7942 active with an approved intent, so both are counted in the 90. The
+dashboard entry for 0x42e2...e5f1 lists 90 miner submissions; the two counts agree on the number and
+not on the composition, and both are quoted rather than blended.
 
 3. EvalPool
 On disk in the repo: 16,871 verified rows across six batches, no duplicate prompts, truth equal to the
 chosen side and full provenance (source_kind, source_url, observed_at, response_sha256) on every row.
-Live on 0x9802...4466: 16,800 rows. The dashboard's five states add back to that number: 520
-eligible, 60 admitted, 2 superseded, 15,952 in quarantine, 266 rejected. Live on 0x497F...0109: 22
-rows, all eligible. Submitted: 542 eligible rows, 520 on 0x9802...4466 and 22 on 0x497F...0109,
-which is 41 more than the previous snapshot because 181 rows left quarantine: 41 became eligible, 59
-were admitted and 81 were rejected.
+Live on 0x9802...4466: 16,800 rows, read at 18:26 UTC. The dashboard's five states add back to that
+number: 737 eligible, 65 admitted, 2 superseded, 15,668 in quarantine, 328 rejected. Live on
+0x497F...0109: 22 rows, all eligible. Submitted: 759 eligible rows, 737 on 0x9802...4466 and 22 on
+0x497F...0109, which is 217 more than the 14:24 snapshot because 284 rows left quarantine: 217
+became eligible, 5 were admitted and 62 were rejected. The live pool counts are operator-held
+snapshots from the dashboard, not values a judge can re-derive from the repo.
 The two largest rejection classes were 78 ACADEMIC_SEARCH_GENERAL off_intent rows and 26
 CURRENCY_EXCHANGE_CONVERT near_duplicate rows. Those 26 came from sending one prompt sentence with a
 different date on it. The cause is measured and the fix is in the repo: 12 conversion phrasings with
@@ -156,7 +166,7 @@ settlement. One call on 2027-01-01 went through the official client
   c. curl -s "https://praman-desk-live.vercel.app/api/miner/sports-score?question=latest%20NBA%20score"
      expectation: verdict final, two teams, two scores, a date
   d. curl -s https://karadakash1-praman-sanctions-evaluator.hf.space/health
-     expectation: ok true, stage ready, 10 of 10 intents warm
+     expectation: ok true, stage ready, 7 v10 intents warm and 3 prose-v2 intents warm
   e. curl -s https://devnode.telegraphprotocol.com/api/miners/6314
      expectation: active, 94 supported intents, 4 warnings
   f. git clone https://github.com/VishAlgoDev/praman-desk && cd praman-desk && npm install && npm test
@@ -167,7 +177,7 @@ settlement. One call on 2027-01-01 went through the official client
      checks
 
 8. What is not claimed
-No score, no rank, no rejection-free record. The 266 rejections and the 15,952 quarantined rows are
+No score, no rank, no rejection-free record. The 328 rejections and the 15,668 quarantined rows are
 named above. #7909 was graded 2 of 5 after the c9027b4 deploy and stays rejected. #6797 was graded 2
 of 5 on the server-uptime route, re-submitted after its fix deployed, and re-graded on 50592de at
 11:21:01Z at 2 of 5; it is reported as it stands and no further cycles are spent on it. #7965 was

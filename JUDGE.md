@@ -1,8 +1,9 @@
 # Judge runbook (10 minutes, no wallet, no API key)
 
 Live site: https://praman-desk-live.vercel.app. Repo: https://github.com/VishAlgoDev/praman-desk.
-Production commit `5e88e20`, deployment `dpl_EvNeLWb4Dqt4qaRj37RwS5DmNMVk`, built with the local Vercel CLI because the repo has no `VERCEL_TOKEN` secret.
-Part 2 walkthrough: a 3 minute recording, and its URL lands here when the file renders. No URL is claimed before then.
+Production commit `87ffa8a`, deployment `dpl_FU33rySdMZ5L3hMjTpBzYuzxSMKP`, built with the local Vercel CLI because the repo has no `VERCEL_TOKEN` secret.
+Part 2 walkthrough: [3m 00s recording](https://github.com/VishAlgoDev/praman-desk/releases/download/part2-demo-v1/praman-s2-part2.mp4), a release asset rather than a deployment file, with [captions](https://github.com/VishAlgoDev/praman-desk/releases/download/part2-demo-v1/s2-part2.en.vtt).
+Capability dossier, 24 distinct intents with one live route each: [docs/part2-capability-dossier.md](docs/part2-capability-dossier.md).
 
 Commands use `curl` in a bash-style shell. On Windows PowerShell, call `curl.exe` and read JSON bodies from a file: `curl.exe -s -X POST <url> -H "Content-Type: application/json" --data-binary "@body.json"`.
 
@@ -102,7 +103,7 @@ It sends each claimed route the parameters the spec declares, then reads the rep
 | `FAIL` | The route is unreachable, answered with a non-200, fail-closed on input the spec already declares, or the manifest claims an intent id the catalogue does not have. |
 | `UNDECLARED` | The catalogue lists the intent but publishes no request or response field (`request: null`, `response: null`), so no probe can grade it. The gap is in the spec, not the route, and it is counted separately rather than passed or failed. |
 
-Current run, against https://praman-desk-live.vercel.app on `2027-01-01T12:45Z`. Production is `5e88e20`; PR #71 changed docs and manifests only, so the routes it graded are the ones production serves. The script reports 112 claimed routes, 103 of which have a published spec and 9 of which claim an intent id the catalogue does not define:
+Current run, against https://praman-desk-live.vercel.app on `2027-01-01T12:45Z`. PR #71 and PR #72 changed docs and manifests only, so the routes it graded are the ones production serves. The script reports 112 claimed routes, 103 of which have a published spec and 9 of which claim an intent id the catalogue does not define:
 
 | Result | Count |
 |---|---|
