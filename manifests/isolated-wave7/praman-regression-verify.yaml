@@ -47,15 +47,6 @@ output_schema:
     summary:
       type: string
       description: "The evidence read, the counts or deltas found, and the conclusion drawn from them."
-    tests_executed:
-      type: bool
-      description: "True only when the report carries a test run, which a metric pair or a stack trace is not."
-    evidence_kind:
-      type: string
-      description: "One of test-run, json-metrics, metric-delta, stack-trace, prose-claim or none."
-    metric_deltas:
-      type: array
-      description: "Each metric read, with baseline, current, change_pct, direction and outcome."
 
 intent_mapping:
   REGRESSION_VERIFY_GENERAL:
@@ -73,12 +64,6 @@ intent_mapping:
         path: "failing_tests"
       summary:
         path: "summary"
-      tests_executed:
-        path: "tests_executed"
-      evidence_kind:
-        path: "evidence_kind"
-      metric_deltas:
-        path: "metric_deltas"
 
 semantics:
   signal_mapping:

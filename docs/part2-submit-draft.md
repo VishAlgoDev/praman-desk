@@ -13,8 +13,8 @@ Rules this file follows:
 * All three related wallets are disclosed together, as one team, in every draft.
 * Nothing here has been posted.
 
-Live state these drafts describe: `main` at `c4e87ea` (squash merge of PR #69), production deployment
-`dpl_HTfSvKM8XcPC5BhJr7xV9ZTt5bxY` on `praman-desk-live.vercel.app`.
+Live state these drafts describe: `main` at `032b85a` (squash merge of PR #70), production deployment
+`dpl_EYNxuGeQFFa4fwcTDKDPLRYc7jHS` on `praman-desk-live.vercel.app`.
 
 ---
 
@@ -104,12 +104,15 @@ miner #6314, and the address on the live ledger.
 miners sit on it. It registered the 9 wave-5, 28 wave-4, 14 wave-6 and 6 wave-7 isolated miners, made
 3 schema updates (#6782, #6797, #6873), re-submitted #6831, #7909 and #7928, re-submitted the 2
 wave-6 rejections #7950 and #7952, registered the wave-8 event-outcome miner, re-submitted #6797
-against 50592de, and re-submitted #7965 against c4e87ea. 12 of 12 wave-6 miners were approved and 5 of
-6 wave-7 miners were: #7962 at 4 of 5, #7963 at 5 of 5, #7964 at 5 of 5, #7966 at 3 of 5 and #7967 at
-5 of 5. #7965 was graded 1 of 5 on the regression route, its fix merged as c4e87ea, and it was
-re-submitted at $0 gas. #7968, the wave-8 event-outcome miner, was graded 1 of 5, and its fix is in PR
-#70. #6797 was re-graded on 50592de and stayed 2 of 5; that is reported as it stands and no further
-cycles are spent on it. #7931 and #7940 are still queued.
+against 50592de, re-submitted #7965 against c4e87ea, and registered the wave-8 miner against 032b85a.
+12 of 12 wave-6 miners were approved and 5 of 6 wave-7 miners were: #7962 at 4 of 5, #7963 at 5 of 5,
+#7964 at 5 of 5, #7966 at 3 of 5 and #7967 at 5 of 5. #7965 was graded 1 of 5 on the regression route,
+its fix merged as c4e87ea, and it was re-submitted at $0 gas and re-graded 1 of 5 at 11:41:18Z. #7968,
+the wave-8 event-outcome miner, was graded 1 of 5, fixed in PR #70, deployed as 032b85a, re-submitted
+and re-graded 1 of 5 at 12:18:57Z. #6797 was re-graded on 50592de and stayed 2 of 5, and #7909 stayed
+2 of 5 on c9027b4. All four grades are reported as they came back, and no further blind retry is
+planned. Four miners are queued and ungraded: #7940 at position 4, #7931 at position 8, #7953 at
+position 16 and #7954 at position 17, all four with zero manifest warnings.
 0x497FF1bE8cc0C95A7a14165A4999768C47fc0109 is the secondary EvalPool identity, with 22 eligible rows,
 and the seller counterparty in the escrow receipts.
 All three addresses are mine, they are one team, and they are listed here so the registry, the ledger
@@ -129,13 +132,13 @@ docs/part2-submission-facts.md.
 ## 3. Discord `#showcase` update
 
 Refreshes the stale 2026-11-22 Part 1 post. Discord caps a message at 2,000 characters; this block is
-1985 including the fences. Post as a new message in the same thread so the correction is visible, then
+1798 including the fences. Post as a new message in the same thread so the correction is visible, then
 edit the old post to point at it.
 
 ```
 Part 2 update, Praman Desk. Replaces the Nov 22 Part 1 post.
 
-Live: https://praman-desk-live.vercel.app (c4e87ea)
+Live: https://praman-desk-live.vercel.app (032b85a)
 Repo: https://github.com/VishAlgoDev/praman-desk
 Space: https://karadakash1-praman-sanctions-evaluator.hf.space (10/10 warm)
 
@@ -154,19 +157,17 @@ aggregator redirects.
 /api/ledger -> 32 paid calls, $0.30 spent. One call went through the official telegraph-protocol MCP
 client to another operator's miner (6597) for FX_NOW_EUR at rate 0.94473.
 
-EvalPool: 501 eligible rows (479 on 0x9802, 22 on 0x497F) out of 16,871 verified on disk; the live
-pool holds 16,800 rows, of which 185 were rejected. The 26 near-duplicate rejections were one prompt
-sentence with a different date; 12 phrasings drop near-identical pairs from 16.4% to 1.42%.
+EvalPool: 501 eligible rows (479 on 0x9802, 22 on 0x497F) out of 16,871 verified on disk.
 
 Miners: 91 active submitted, 18 more than the 73 boowenchen holds. Wave 6 approved 12 of 12, wave 7 5
-of 6. #6314 has 94 intents and 4 open warnings. #6831 5 of
-5, #7939 3 of 5, #7942 2 of 3. #7909 stays rejected at 2 of 5. #7965 fixed, merged as c4e87ea and
-re-submitted. #7968 graded 1 of 5, fix in PR #70. #6797 re-graded at 2 of 5 and reported as it stands.
+of 6. #6314: 94 intents, 58 approved, 25 rejected, 11 inconclusive, 4 warnings. Grades came back as
+they came back: #7909 2 of 5, #6797 2 of 5, #7965 1 of 5, #7968 1 of 5 after its fix deployed. No
+further blind retries. Four queued and ungraded: #7940, #7931, #7953, #7954.
 
 Wallets, one team: 0x9802...4466 primary (CLI, EvalPool, adapters, #6314, ledger), 0x42e2...e5f1
 Anjoman embedded (the 91 submitted miners), 0x497F...0109 secondary EvalPool (22 eligible rows).
 
-npm test exits 0: 111/111 test manifest, 3532/3532 manifest, 16871/16871 rows, 45/45 code patch,
+npm test exits 0: 111/111 test manifest, 3524/3524 manifest, 16871/16871 rows, 45/45 code patch,
 34/34 honesty guards, 21/21 regression verify, 19/19 event outcome.
 
 Questions and bug reports welcome. [DISCORD_HANDLE]
@@ -177,11 +178,11 @@ Questions and bug reports welcome. [DISCORD_HANDLE]
 ## 4. Three minute demo, shot list
 
 Screen recording, 1080p, no voice-over required if the captions carry the text. Every URL below was
-read on 2027-01-01 against `c4e87ea` and returned what the caption says.
+read on 2027-01-01 against `032b85a` and returned what the caption says.
 
 | Time | Shot | URL or action | Caption |
 | --- | --- | --- | --- |
-| 0:00 | Title card | none | "Praman Desk. Pre-payment verification for agents. c4e87ea, live on Vercel." |
+| 0:00 | Title card | none | "Praman Desk. Pre-payment verification for agents. 032b85a, live on Vercel." |
 | 0:08 | Live code-patch, pull request in prose | `https://praman-desk-live.vercel.app/api/miner/code-patch?question=Check%20PR%20%2360%20in%20VishAlgoDev/praman-desk` | "The intent asks for a repository and commit, pull request or CI run. The route reads the real GitHub Actions checks for that pull request." |
 | 0:28 | Same answer, fields highlighted | same page, highlight `conclusion`, `passed`, `commit`, `pipeline` | "conclusion success, passed true, commit f0c60fa, pipeline URL. The 256 byte request field means the input is a reference, never a diff." |
 | 0:45 | Failure honesty | `...?patch=https%3A%2F%2Fgithub.com%2FVishAlgoDev%2Fpraman-desk%2Fcommit%2F0000000000000000000000000000000000000000` | "A commit that does not exist answers neutral with passed false and names HTTP 404. It never guesses a pass." |
@@ -191,7 +192,7 @@ read on 2027-01-01 against `c4e87ea` and returned what the caption says.
 | 1:45 | Buyer ledger | `https://praman-desk-live.vercel.app/api/ledger` | "32 paid calls, $0.30 spent. This is our wallet paying other operators, not other operators paying us." |
 | 2:00 | Paid MCP receipt | terminal: `npx @telegraphprotocol/telegraph-protocol-mcp@2.4.5` call for FX_NOW_EUR, then the receipt hash | "One call through the official client to miner 6597 at rate 0.94473. Receipt 0x531e8222, signal 0x0100d29a." |
 | 2:15 | Miner page | `https://devnode.telegraphprotocol.com/api/miners/6314` | "Active, 94 intents, and four warnings shown on screen. Two of those routes needed code changes and now read their contract param." |
-| 2:30 | Judge, live | terminal: `node scripts/verify-judge.mjs --live https://praman-desk-live.vercel.app` | "93 of 93 answered intents carry the declared names and every scored field. Nine fail because they claim ids the catalogue does not define, and that is on the screen too." |
+| 2:30 | Judge, live | terminal: `node scripts/verify-judge.mjs --live https://praman-desk-live.vercel.app` | "93 of 103 probed intents carry the declared names and every scored field. Ten more have no published spec, and nine claim ids the catalogue does not define; both are on the screen." |
 | 2:40 | EvalPool validation | terminal: `node scripts/validate-evalpool-rows.mjs` | "16,871 rows, zero duplicates across six batches, truth equal to the chosen side on every row." |
 | 2:50 | FX diversity | terminal: `node scripts/check-fx-prompt-diversity.mjs` | "This is why 26 rows were rejected as near duplicates, and this is the measured fix: 16.4 percent down to 1.42 percent." |
 | 2:58 | Close | title card with repo, live URL and Space URL | "Repo, runbook, facts file. Numbers a judge can re-run are marked; operator-held numbers are marked as such." |
