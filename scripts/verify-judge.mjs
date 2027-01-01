@@ -56,6 +56,9 @@ const pending = (i, d = '') => record('PENDING', i, d);
 // sets the exit code, because a vocabulary gap is a score problem, not a broken endpoint.
 const thin = (i, d = '') => record('THIN', i, d);
 const partial = (i, d = '') => record('PARTIAL', i, d);
+// UNDECLARED is the spec's gap, not the route's: the catalogue lists the intent but names no field,
+// so no probe can test it either way.
+const undeclared = (i, d = '') => record('UNDECLARED', i, d);
 
 // A fail-closed answer asks the caller for something the request already supplied. The marker is
 // only a FAIL when no declared field carried data, so "the window is 30 days, supply a date for
@@ -168,6 +171,9 @@ const BY_PARAM = {
  * whose generic fallback would test nothing. Sending 'sample' to a hash route measures the refusal
  * path, not the route.
  */
+// A market price and a fixture date both go stale, so the subject is dated from the run, not typed in.
+const YESTERDAY = new Date(Date.now() - 864e5).toISOString().slice(0, 10);
+
 const SAMPLE_BY_INTENT = {
   COMMERCE_PURCHASE_VERIFY_GENERAL: { order_id: 'ORD-10482', merchant: 'Northwind Traders' },
   TASK_EXECUTION_QUALITY_GENERAL: { task: 'Summarise the invoice dispute policy.', result: 'Disputes are handled within 30 days.' },
@@ -185,7 +191,17 @@ const SAMPLE_BY_INTENT = {
   SECURITY_REVIEW_GENERAL: { target: 'lodash@4.17.20' },
   EVENT_OUTCOME_RESOLUTION_GENERAL: { event: 'Will Bitcoin close above 100000 USD on 2026-12-31?' },
   TRAVEL_DISRUPTION_GENERAL: { route_or_flight: 'UA123 SFO-JFK' },
-  CONTENT_EXTRACTION_GENERAL: { content: 'Invoice INV-4471 was issued on 2026-12-01 to Acme Ltd for 1200 USD, payable within 30 days.', fields: 'invoice number, total, due date' }
+  CONTENT_EXTRACTION_GENERAL: { content: 'Invoice INV-4471 was issued on 2026-12-01 to Acme Ltd for 1200 USD, payable within 30 days.', fields: 'invoice number, total, due date' },
+  GRID_POWER_PRICE_GENERAL: { node_or_zone: 'CAISO_SP15', interval_start: YESTERDAY },
+  TOKEN_TOTAL_SUPPLY_VERIFY_GENERAL: { token: 'USDC' },
+  CVE_LOOKUP_CVSS: { cve_id: 'CVE-2021-44228' },
+  TOKEN_HOLDER_COUNT_GENERAL: { token: 'USDC', chain: 'ethereum' },
+  WASH_TRADING_DETECTION_GENERAL: { subject: '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48' },
+  SLA_COMPLIANCE_GENERAL: { service: 'github', period: 'last 14 days' },
+  DELIVERY_WINDOW_VERIFY_GENERAL: { carrier: 'UPS', route: 'SFO-JFK' },
+  SPORTS_SCORE_GENERAL: { game: 'Lakers vs Celtics 2025-01-23' },
+  GAME_RESULT_GENERAL: { game: 'Lakers vs Celtics 2025-01-23' },
+  FARE_RULE_VERIFY_GENERAL: { fare: 'UA basic economy' }
 };
 
 const sampleFor = (intent, param) => SAMPLE_BY_INTENT[intent]?.[param] ?? BY_PARAM[param] ?? 'sample';
@@ -280,6 +296,27 @@ function buildUrl(base, p, params) {
 }
 
 async function probe({ intent, path: p }, spec) {
+  // A judgment-family spec can carry no request and no response field at all (the devnode returns
+  // request:null and response:null for it). There is then nothing to send and nothing to check, so
+  // the route's "supply a transaction hash" is the only answer available and cannot be a contract
+  // failure. Such a route is gradable only with a subject the caller brings, which is recorded
+  // against the spec, not against the route.
+  if (spec.request.length === 0 && spec.response.length === 0) {
+    return {
+      status: 'UNDECLARED',
+      detail: 'the spec declares no request or response field, so there is nothing to send and nothing to grade; the route answers only for a caller-supplied subject',
+      url: null,
+      ms: 0,
+      params: {},
+      declared: 0,
+      present: 0,
+      scored: 0,
+      scoredFilled: 0,
+      missing: [],
+      missingScored: [],
+      failClosed: false
+    };
+  }
   const required = spec.request.filter((r) => r.required);
   const params = {};
   for (const r of required) params[r.name] = sampleFor(intent, r.name);
@@ -408,6 +445,7 @@ async function main() {
       else if (r.status === 'PENDING') pending(c.intent, `${c.path} ${r.detail}`);
       else if (r.status === 'THIN') thin(c.intent, `${c.path} ${r.detail}`);
       else if (r.status === 'PARTIAL') partial(c.intent, `${c.path} ${r.detail}`);
+      else if (r.status === 'UNDECLARED') undeclared(c.intent, `${c.path} ${r.detail}`);
       else pass(c.intent, c.path);
     }
   }
@@ -424,6 +462,7 @@ async function main() {
   const pendingCount = rows.filter((r) => r.status === 'PENDING').length;
   const thinCount = rows.filter((r) => r.status === 'THIN').length;
   const partialCount = rows.filter((r) => r.status === 'PARTIAL').length;
+  const undeclaredCount = rows.filter((r) => r.status === 'UNDECLARED').length;
 
   const summary = {
     live: LIVE,
@@ -437,6 +476,7 @@ async function main() {
     pending: pendingCount,
     thin: thinCount,
     partial: partialCount,
+    undeclared: undeclaredCount,
     rows
   };
 
@@ -446,8 +486,9 @@ async function main() {
     console.log(`\n${answered}/${probed} intents answer their contract`);
     console.log(`${inNames}/${probed} answer in the declared field names`);
     console.log(`${scoredOk}/${probed} carry every scored field`);
-    console.log(`\n${failCount} fail, ${thinCount} thin, ${partialCount} partial, ${pendingCount} pending, ${unknownIntent.length} non-canonical id`);
+    console.log(`\n${failCount} fail, ${thinCount} thin, ${partialCount} partial, ${pendingCount} pending, ${unknownIntent.length} non-canonical id, ${undeclaredCount} undeclared spec`);
     console.log('PENDING means the probe could not complete here; it is not a pass.');
+    console.log('UNDECLARED means the catalogue lists the intent but names no request or response field, so no probe can grade it.');
   }
 
   process.exit(failCount > 0 ? 1 : 0);

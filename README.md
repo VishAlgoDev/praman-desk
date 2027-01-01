@@ -32,6 +32,11 @@ Checks used: a 651-byte WebAssembly comparator for line-item arithmetic (1,043 t
 - Independent testers filed reproducible reports that we fixed: [#1](https://github.com/VishAlgoDev/praman-desk/issues/1) by epistemedeus (invoice reconciliation treated reference IDs as totals) and [#2](https://github.com/VishAlgoDev/praman-desk/issues/2) by investor567768 (four edge cases in vendor verification and wash-trading detection).
 - Use-case coverage with measured live results: [docs/USE_CASE_COVERAGE.md](docs/USE_CASE_COVERAGE.md).
 
+## Accuracy judge
+`npm run verify:judge` probes every intent our manifests claim against the contract the Devnode publishes for that intent, and reports what came back: `PASS`, `THIN` (a declared field missing), `PARTIAL` (a scored field empty), `PENDING` (the probe could not complete here), `FAIL` (unreachable, refused input the spec declares, or an intent id the catalogue does not have) and `UNDECLARED` (the catalogue lists the intent but publishes no request or response field, so no probe can grade it).
+Current run against a local server: 103 claimed-and-catalogued routes, 88 `PASS` with 88/88 declared field names and 88/88 scored fields, 10 `UNDECLARED`, 5 `PENDING` (model key absent on that host), 9 `FAIL`, all nine being wave-5 routes whose intent ids are not in the catalogue, and 0 `THIN` or `PARTIAL`.
+What that run fixed: SLA uptime now comes from the provider's own incident feed instead of being withheld, delivery-window reports the carrier's published transit standard as an estimate, sports-score reads the same ESPN scoreboard as game-result, and wash-trading withholds a share it did not measure instead of reporting 0. Details and the full outcome table: [JUDGE.md](JUDGE.md). The arithmetic is pinned by `node scripts/test-judge-gap-routes.mjs`.
+
 ## Real and simulated
 
 - Real: sanctions and registry lookups, survey catalogue queries, hashing and signature checks, and every transaction linked in this repository.

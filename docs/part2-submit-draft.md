@@ -34,10 +34,13 @@ Evaluator Space: https://karadakash1-praman-sanctions-evaluator.hf.space (10 of 
 Wallets, one team. All three are mine and all three are disclosed here.
 0x98021b20Efdb7ae2C57366010a6E0fDE207b4466 primary: CLI, EvalPool uploads, evaluator adapters,
   miner #6314, and the address on the live ledger.
-0x42e20141Fdd3218f94E708cE81BCbe24392EE5F1 Anjoman embedded wallet: registered 68 isolated miners
-  (61 active, 5 pending, 2 rejected), bonded and registered the 28 wave-4 isolated miners, made 3
-  schema updates (#6782, #6797, #6873), and re-submitted #7909 and #7928. The #7909 and #7928
-  re-submissions were funded with 2.50 testUSDC from 0x9802...4466, tx 0xcf5efb92...
+0x42e20141Fdd3218f94E708cE81BCbe24392EE5F1 Anjoman embedded wallet: 77 isolated miners indexed
+  (61 active and submitted, 13 pending, 3 rejected). It registered the 9 wave-5 isolated miners,
+  bonded and registered the 28 wave-4 isolated miners, made 3 schema updates (#6782, #6797, #6873),
+  and re-submitted #7909 and #7928. The #7909 and #7928 re-submissions were funded with 2.50
+  testUSDC from 0x9802...4466, tx 0xcf5efb92... #7909 has since cleared rejected and is pending
+  re-validation; #7939 and #7942 go back in once the production deploy of the current commit
+  finishes.
 0x497FF1bE8cc0C95A7a14165A4999768C47fc0109 secondary EvalPool identity: 22 eligible rows, and the
   seller counterparty in the escrow receipts.
 
@@ -58,9 +61,10 @@ remaining gaps were reference forms the route could not read, which is what the 
 EvalPool
 16,871 verified rows on disk across six batches, zero duplicate prompts, truth equal to the chosen
 side and full provenance on every row. Live: 16,800 rows on 0x9802...4466 and 22 eligible on
-0x497F...0109, 16,822 in total (pool figures read from the dashboard, operator-held). 34 admitted,
-437 eligible, 104 rejected: 78 ACADEMIC_SEARCH_GENERAL
-off_intent and 26 CURRENCY_EXCHANGE_CONVERT near_duplicate. Wave 6 shipped 5 of 6 files, accepted
+0x497F...0109, 16,822 in total (pool figures read from the dashboard, operator-held). 4 admitted,
+471 eligible, 139 rejected: 78 ACADEMIC_SEARCH_GENERAL
+off_intent and 26 CURRENCY_EXCHANGE_CONVERT near_duplicate, with the rest read as rejected at the
+current snapshot. Wave 6 shipped 5 of 6 files, accepted
 2,900, duplicate 0, rejected 0; the FX file was held back because those 26 rejections came from
 sending one prompt sentence with a different date. The cause is measured and the fix is in the repo:
 12 conversion phrasings, varying amounts, and the share of near-identical pairs falls from 16.4
@@ -137,7 +141,7 @@ the params, which is queued and disclosed rather than papered over.
 16,871 verified rows across six batches, zero duplicate prompts, truth equal to the chosen side and
 full provenance on every row. Periods and pages never overlap between batches. Live: 16,800 rows on
 0x9802...4466 and 22 eligible on 0x497F...0109, 16,822 in total (dashboard figures, operator-held).
-34 admitted, 437 eligible, 104 rejected: 78 ACADEMIC_SEARCH_GENERAL off_intent and 26 CURRENCY_EXCHANGE_CONVERT near_duplicate.
+4 admitted, 471 eligible, 139 rejected: 78 ACADEMIC_SEARCH_GENERAL off_intent and 26 CURRENCY_EXCHANGE_CONVERT near_duplicate.
 Those 26 came from sending one prompt sentence with a different date on it. The measurement and the
 fix are in the repo: 12 conversion phrasings with varying amounts drop the share of near-identical
 pairs from 16.4 percent to 1.42 percent.
