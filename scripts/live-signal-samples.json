@@ -25,6 +25,7 @@
   "/api/miner/dns-lookup": "domain=google.com&record_type=A",
   "/api/miner/doc-authenticity": "question=Is%20this%20invoice%20authentic%3F",
   "/api/miner/email-security": "domain=google.com",
+  "/api/miner/event-outcome": "event=Did%20Argentina%20win%20the%202022%20FIFA%20World%20Cup%20final%3F",
   "/api/miner/fact-check": "claim=The%20Moon%20is%20made%20of%20cheese.",
   "/api/miner/financial-data": "asset=bitcoin",
   "/api/miner/forecast-calibration": "query=supply%20chain%20disruption%20forecast",

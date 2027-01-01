@@ -1545,10 +1545,21 @@ export function eventDateStatus(text, now = new Date()) {
   return { status: latest < today ? 'past' : 'future', dates: dates.map(d => d.toISOString().slice(0, 10)), as_of: now.toISOString() };
 }
 
+// The devnode spec declares outcome as an enum of "yes", "no" and "unresolved". A model reply or a
+// market label arrives in mixed case, and an enum member that differs only in case is still a
+// different string to a strict reader, so the declared spelling is what the answer carries.
+function outcomeEnum(raw) {
+  const s = String(raw ?? '').trim();
+  if (/^yes$/i.test(s)) return 'yes';
+  if (/^no$/i.test(s)) return 'no';
+  if (/^(?:unresolved|unknown|pending|)$/i.test(s)) return 'unresolved';
+  return s;
+}
+
 export async function resolveEventOutcome(params = {}) {
   const q = cleanStr(params.event || extractQuery(params));
   if (!q || q.length < 4) {
-    return okResp('EVENT_OUTCOME_RESOLUTION_GENERAL', 'UNRESOLVED: No specific real-world event named in query to resolve.', { verdict: 'Unresolved', resolved: false, outcome: 'UNRESOLVED', confidence: 0.9 });
+    return okResp('EVENT_OUTCOME_RESOLUTION_GENERAL', 'UNRESOLVED: No specific real-world event named in query to resolve.', { verdict: 'Unresolved', resolved: false, outcome: outcomeEnum('unresolved'), confidence: 0.9 });
   }
   const fullQ = [cleanStr(params.query || params.question || params.prompt), cleanStr(params.event)].filter(Boolean).join(' ');
   try {
@@ -1561,7 +1572,7 @@ export async function resolveEventOutcome(params = {}) {
       return okResp('EVENT_OUTCOME_RESOLUTION_GENERAL', tennis.summary, {
         verdict: tennis.outcome,
         resolved: tennis.outcome !== 'Unresolved',
-        outcome: tennis.outcome,
+        outcome: outcomeEnum(tennis.outcome),
         source: `Wikipedia draw: ${tennis.title}`,
         source_url: tennis.source,
         confidence: tennis.outcome === 'Unresolved' ? 0.6 : 0.93
@@ -1611,7 +1622,7 @@ export async function resolveEventOutcome(params = {}) {
         const isBinaryNoForWhoQuestion = wantsEntityAnswer && /^(?:no|yes)$/i.test(String(outcome));
         if (!isBinaryNoForWhoQuestion) {
           const summary = `EVENT OUTCOME (${pmMarket.question}): ${outcome} (settled market verified via Polymarket Gamma public-search).`;
-          return okResp('EVENT_OUTCOME_RESOLUTION_GENERAL', summary, { verdict: String(outcome), resolved: true, outcome, market_question: pmMarket.question, source: 'Polymarket Gamma API', confidence: 0.94 });
+          return okResp('EVENT_OUTCOME_RESOLUTION_GENERAL', summary, { verdict: String(outcome), resolved: true, outcome: outcomeEnum(outcome), market_question: pmMarket.question, source: 'Polymarket Gamma API', confidence: 0.94 });
         }
       }
     } catch {}
@@ -1654,7 +1665,7 @@ export async function resolveEventOutcome(params = {}) {
       return okResp('EVENT_OUTCOME_RESOLUTION_GENERAL', summary, {
         verdict: finalResolved ? outcome.slice(0, 60) : 'Unresolved',
         resolved: finalResolved,
-        outcome: finalResolved ? outcome : 'UNRESOLVED',
+        outcome: finalResolved ? outcomeEnum(outcome) : outcomeEnum('unresolved'),
         event_date_status: dateStatus.status,
         event_dates: dateStatus.dates,
         as_of: dateStatus.as_of,
@@ -1664,7 +1675,7 @@ export async function resolveEventOutcome(params = {}) {
     } catch {}
   }
 
-  return okResp('EVENT_OUTCOME_RESOLUTION_GENERAL', `UNRESOLVED: No settled authoritative market or official outcome record found for "${q.slice(0, 100)}".`, { verdict: 'Unresolved', resolved: false, outcome: 'UNRESOLVED', confidence: 0.4 });
+  return okResp('EVENT_OUTCOME_RESOLUTION_GENERAL', `UNRESOLVED: No settled authoritative market or official outcome record found for "${q.slice(0, 100)}".`, { verdict: 'Unresolved', resolved: false, outcome: outcomeEnum('unresolved'), confidence: 0.4 });
 }
 
 // 28. SPORTS_SCORE_GENERAL & GAME_RESULT_GENERAL (Live TheSportsDB searchteams -> eventslast + searchevents)

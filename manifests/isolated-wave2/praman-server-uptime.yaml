@@ -3,7 +3,7 @@ kind: miner
 slug: praman-server-uptime
 protocol: generic
 name: "Praman Server Uptime"
-description: "Probes a host over HTTPS and reports whether it answered, the status code it returned and the latency, as a point-in-time single-vantage observation."
+description: "Probes a host over HTTPS for its status code and latency, and reads the provider's own status page when it publishes one."
 base_url: https://praman-desk-live.vercel.app
 
 auth:
@@ -15,67 +15,92 @@ endpoints:
     method: GET
     intents:
       - SERVER_UPTIME_MONITOR_GENERAL
-    description: "Returns Up or Down for a host, with the HTTP status code and the latency of the probe."
+    description: "Returns Up, Down, Degraded or unavailable with the status code and latency, plus the provider's own status when it publishes one."
     params:
       query:
         optional:
-          - name: host
-            type: string
-            intents: [SERVER_UPTIME_MONITOR_GENERAL]
-            description: "Hostname or URL to probe; parsed from the question when omitted."
           - name: question
             type: string
             intents: [SERVER_UPTIME_MONITOR_GENERAL]
-            description: "Verbatim uptime question naming the host."
+            description: "Uptime question naming the host."
+          - name: host
+            type: string
+            intents: [SERVER_UPTIME_MONITOR_GENERAL]
+            description: "Hostname to probe."
+          - name: url
+            type: string
+            intents: [SERVER_UPTIME_MONITOR_GENERAL]
+            description: "Full URL to probe, path included."
 
 input_schema:
   type: object
-  required: [host]
+  required: [question]
   properties:
-    host:
-      type: string
-      description: "Hostname or URL to probe."
     question:
       type: string
-      description: "Verbatim uptime question."
+      description: "Uptime question naming the host or URL, for example Is github.com up?"
+    host:
+      type: string
+      description: "Hostname to probe."
+    url:
+      type: string
+      description: "Full URL to probe."
 
 output_schema:
   type: object
-  description: "This intent publishes no request or response block on the devnode, so the mapping declares only the endpoint and the question that fills it."
+  description: "The intent publishes no response block on the devnode, so this block names the fields the route answers."
   properties:
     ok:
       type: boolean
-      description: "True when the route answered from a live source."
+      description: "True when the answer came from a live source."
     intent:
       type: string
       description: "Intent the answer is stamped with."
     verdict:
       type: string
-      description: "Decision label named by semantics.signal_mapping.label_field."
+      description: "Up, Down, Degraded or unavailable."
     confidence:
       type: number
-      description: "Confidence in 0..1; 0 is a fail-closed answer."
+      description: "Confidence in 0..1."
     reason:
       type: string
-      description: "Factual explanation naming the source read."
+      description: "What was read and what it showed."
     summary:
       type: string
-      description: "One or two sentences summarising the answer."
+      description: "The answer in one or two sentences."
     host:
       type: string
-      description: "Host that was probed."
+      description: "Host probed."
     url:
       type: string
-      description: "URL that was requested."
+      description: "URL requested."
     up:
       type: boolean
-      description: "True when the host answered."
+      description: "True when the host answered 2xx or 3xx."
+    dns_resolved:
+      type: boolean
+      description: "False when the name did not resolve."
     status_code:
       type: number
       description: "HTTP status code returned."
     latency_ms:
       type: number
       description: "Round trip in milliseconds."
+    provider_status:
+      type: string
+      description: "The provider's published status sentence, when it runs a status page."
+    provider_status_indicator:
+      type: string
+      description: "Published indicator: none, minor, major or critical."
+    active_incidents:
+      type: number
+      description: "Incidents the provider still lists as unresolved."
+    uptime_pct:
+      type: number
+      description: "Share of the covered window outside the provider's major and critical incidents."
+    uptime_pct_basis:
+      type: string
+      description: "What the percentage is measured on, or why none is quoted."
 
 intent_mapping:
   SERVER_UPTIME_MONITOR_GENERAL:
@@ -83,7 +108,28 @@ intent_mapping:
     input:
       question:
         from: question
-        how: "Verbatim uptime question carrying the host or URL."
+        how: "Uptime question carrying the host or URL."
+      host:
+        from: host
+        how: "Hostname to probe."
+      url:
+        from: url
+        how: "Full URL to probe."
+    output:
+      verdict:
+        path: "verdict"
+      up:
+        path: "up"
+      dns_resolved:
+        path: "dns_resolved"
+      status_code:
+        path: "status_code"
+      latency_ms:
+        path: "latency_ms"
+      provider_status:
+        path: "provider_status"
+      uptime_pct:
+        path: "uptime_pct"
 
 semantics:
   signal_mapping:

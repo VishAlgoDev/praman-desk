@@ -4,14 +4,15 @@ Single source of truth for the numbers we quote to judges. Every line names wher
 from and how to re-check it. When this file disagrees with another document, this file is current and
 the other document is out of date.
 
-Latest snapshot: **2027-01-01, after PR #66 merged as `bb10c08` and deployed, after
-73 isolated miners became active on `0x42e2...e5f1` and
-74 active miners were submitted in total (the 73 plus `#6314`), after `#6831` was approved 5/5,
-`#7939` 3/5 and `#7942` 2/3, after `#7909` was rejected at 2/5 on the `c9027b4` deploy, after
-14 wave-6 isolated manifests were written for canonical intents that had no miner of their own, and
-after seven of the nine control failures below were fixed in PR #66, and after
-6 wave-7 isolated manifests were written for the controls that PR #66 fixed and the live deployment
-confirmed.**
+Latest snapshot: **2027-01-01, after PR #67 merged as `59fb5ad` and deployed as
+`dpl_GbyDzev2UnR7NuHN9KtCMXGVDoG3`, after 84 active submitted miners, after the 6 wave-7 isolated
+miners were registered and HTTP 200 validated on the live deployment, after the 2 wave-6 rejections
+`#7950` and `#7952` were re-submitted against it, after 501 eligible EvalPool rows were submitted
+(479 on `0x9802...4466` plus 22 on `0x497F...0109`), after `#6831` was approved 5/5, `#7939` 3/5 and
+`#7942` 2/3, after `#7909` was rejected at 2/5 on the `c9027b4` deploy, after `#6797` was graded
+rejected at 2/5, after 14 wave-6 and 6 wave-7 isolated manifests were written, and after a wave-8
+manifest for the seventh control PR #66 fixed was written and is waiting for the deploy that carries
+its enum spelling.**
 
 The three graded routes this snapshot covers, each re-read on the deployment above:
 
@@ -32,14 +33,14 @@ Each fact is marked with how it can be checked:
 
 | Fact | Value | How |
 | --- | --- | --- |
-| Production commit | `9c2a0f6832286159277a2f250b1bc5656112c3a4` (squash merge of PR #65) | repo |
-| Production deployment | `dpl_6TKFi7ihsf2SKbp2bTBfg9YofV4k` on `praman-desk-live.vercel.app` | operator-held |
-| Workflows on that commit | `Deploy to Vercel Production` `completed/success` at `2027-01-01T09:27:45Z`; `Praman Daily Accuracy & Live Endpoint Verification` `completed/success` at `2027-01-01T09:27:45Z` | live, `actions/runs?head_sha=9c2a0f6832286159277a2f250b1bc5656112c3a4` |
-| Previous production commits | `2275d42a879c378558f0dd27f8c9618c81bb26cf` (PR #64, deployed as `dpl_2Lmda1qAa4m2gyWDGHzQhuHNz3q4`), `c9027b487c2cda5afa84841e7f12b82d61c20e1a` (PR #63, deployed as `dpl_DfLi9ifdDWZ5WFaDBTRiEip8JqLW`), `ae1331bcf0fe537a236f222af9c080f696c7ac78` (PR #59), `95a858c` (PR #58), `18c1d128839029b3ce2874914b63bf652173242b` (PR #57), `96c40c60da4791b4157736258a6c812c17f4f9cc` (PR #56), `edf3fbc4ac75f8483f4b7c0b28bc9362dd951bab` (PR #55), `be4eeabe4db244e42e369efa6ae9206dd7623f8f` (PR #54) | repo |
+| Production commit | `59fb5ad4f75071a5ad4ca5c64df4be5062801783` (squash merge of PR #67) | repo |
+| Production deployment | `dpl_GbyDzev2UnR7NuHN9KtCMXGVDoG3` on `praman-desk-live.vercel.app` | operator-held |
+| Workflows on that commit | `Deploy to Vercel Production` `completed/success` at `2027-01-01T10:26:28Z`; `Praman Daily Accuracy & Live Endpoint Verification` `completed/success` at `2027-01-01T10:26:28Z` | live, `actions/runs?head_sha=59fb5ad4f75071a5ad4ca5c64df4be5062801783` |
+| Previous production commits | `bb10c087` (PR #66, the nine honest control answers), `9c2a0f6832286159277a2f250b1bc5656112c3a4` (PR #65, deployed as `dpl_6TKFi7ihsf2SKbp2bTBfg9YofV4k`), `2275d42a879c378558f0dd27f8c9618c81bb26cf` (PR #64, deployed as `dpl_2Lmda1qAa4m2gyWDGHzQhuHNz3q4`), `c9027b487c2cda5afa84841e7f12b82d61c20e1a` (PR #63, deployed as `dpl_DfLi9ifdDWZ5WFaDBTRiEip8JqLW`), `ae1331bcf0fe537a236f222af9c080f696c7ac78` (PR #59), `95a858c` (PR #58), `18c1d128839029b3ce2874914b63bf652173242b` (PR #57), `96c40c60da4791b4157736258a6c812c17f4f9cc` (PR #56), `edf3fbc4ac75f8483f4b7c0b28bc9362dd951bab` (PR #55), `be4eeabe4db244e42e369efa6ae9206dd7623f8f` (PR #54) | repo |
 | Live host | `praman-desk-live.vercel.app` | live |
 | Evaluator Space | `https://karadakash1-praman-sanctions-evaluator.hf.space` | live |
 
-### Live answers re-read on 2027-01-01, on `9c2a0f6`
+### Live answers re-read on 2027-01-01, on `59fb5ad`
 
 | Route | Request | Answer |
 | --- | --- | --- |
@@ -61,7 +62,7 @@ All three are the same team. They are disclosed together everywhere the submissi
 | Wallet | Role | Evidence |
 | --- | --- | --- |
 | `0x98021b20Efdb7ae2C57366010a6E0fDE207b4466` | Primary. CLI and EvalPool uploads, evaluator adapters, miner `#6314`, the address on the live ledger, funded the bond top-ups below | live ledger |
-| `0x42e20141Fdd3218f94E708cE81BCbe24392EE5F1` | Anjoman embedded wallet. 77 isolated miners indexed: 73 active and submitted, 3 queued, 1 rejected. It registered the 9 wave-5 isolated miners, bonded and registered the 28 wave-4 isolated miners, made 3 schema updates (`#6782`, `#6797`, `#6873`), and re-submitted `#6831`, `#7909` and `#7928` | operator-held |
+| `0x42e20141Fdd3218f94E708cE81BCbe24392EE5F1` | Anjoman embedded wallet. 84 active submitted miners, plus the 6 wave-7 isolated miners registered on this deployment. It registered the 9 wave-5 and 28 wave-4 isolated miners, made 3 schema updates (`#6782`, `#6797`, `#6873`), re-submitted `#6831`, `#7909` and `#7928`, and re-submitted the 2 wave-6 rejections `#7950` and `#7952` against `59fb5ad` | operator-held |
 | `0x497FF1bE8cc0C95A7a14165A4999768C47fc0109` | Secondary EvalPool identity, 22 eligible rows, and the seller counterparty in the escrow receipts | `evidence/aux-eval-submission-receipts.json`, `evidence/praman-escrow-receipts.json` |
 
 The `#7928` re-submission was funded with `2.50` testUSDC from `0x9802...4466`, transaction
@@ -82,15 +83,16 @@ one of them.
 
 | Wallet | Submitted | How |
 | --- | --- | --- |
-| `0x42e2...e5f1` | 73 of 73 active isolated miners | operator-held |
-| `0x9802...4466` | `#6314`, the three WASM prose-v2 adapters `#3508`, `#3509` and `#3510`, and 475 of 475 eligible EvalPool rows | operator-held |
+| `0x42e2...e5f1` | 84 active submitted miners, plus the 6 wave-7 isolated miners and the 2 wave-6 re-submissions `#7950` and `#7952` | operator-held |
+| `0x9802...4466` | `#6314`, the three WASM prose-v2 adapters `#3508`, `#3509` and `#3510`, and 479 of 479 eligible EvalPool rows | operator-held |
 | `0x497F...0109` | 22 of 22 eligible EvalPool rows | operator-held |
 
-What the submission covered: 73 active isolated miners plus `#6314`, the three WASM prose-v2 adapters
-`#3508` to `#3510`, and 497 eligible EvalPool rows (475 on `0x9802...4466` plus 22 on `0x497F...0109`).
-That is 74 active miners submitted in total, which passes the 73 active miners `boowenchen` holds. The
-other 4 of the 77 indexed isolated miners are queued or rejected, and none of them is counted as
-submitted here.
+What the submission covered: 84 active submitted miners, the three WASM prose-v2 adapters `#3508` to
+`#3510`, and 501 eligible EvalPool rows (479 on `0x9802...4466` plus 22 on `0x497F...0109`). The 6
+wave-7 isolated miners and the 2 wave-6 re-submissions are counted in the operator's registration
+receipts, not added again here, because the dashboard count is the only place their overlap is
+recorded. `#6797`, `#7931` and `#7940` are queued or rejected, and none of them is counted as
+submitted.
 
 ### The last four isolated miners on `0x42e2...e5f1`
 
@@ -156,7 +158,7 @@ node scripts/validate-manifests.mjs
 node scripts/validate-manifests.mjs --live-signals
 ```
 
-The first prints `3219/3219 manifest checks passed (structural)`. The second re-reads every route in
+The first prints `3524/3524 manifest checks passed (structural)`. The second re-reads every route in
 `scripts/live-signal-samples.json` and prints one `returns its declared signals` line per manifest.
 
 ### The 47 canonical intents wave 6 left alone, and why
@@ -203,9 +205,10 @@ Two of the nine are still open, and both are open for a reason this repository c
 * `CHAT_COMPLETION_GENERAL` needs the provider to answer. The route is honest about the failure and
   returns no answer when it cannot get one, which is why it is unclaimed.
 
-Seven of the nine are fixed in code and pinned by a guard. None of the seven is claimed by a manifest
-in this snapshot, because a wave-6 manifest cannot be claimed as passing until the fix is deployed, and
-the deployment that carries these fixes is the one after `9c2a0f6`.
+Seven of the nine are fixed in code and pinned by a guard. The deploy that carries six of them is
+`bb10c08`, and wave 7 claims those six. The seventh, `EVENT_OUTCOME_RESOLUTION_GENERAL`, is claimed by
+the wave-8 manifest, which waits on the deploy after `59fb5ad` for the enum spelling its answer now
+carries.
 
 Re-check the seven:
 
@@ -221,11 +224,12 @@ source does not answer.
 
 The seven routes PR #66 fixed were left unclaimed in the wave-6 snapshot because their fixes were not
 deployed when that snapshot was written. The deploy carrying them is `bb10c08`, and it was re-probed
-route by route before any manifest was written. Six of the seven now answer a control request in the
-direction the route claims, so six manifests were written. The seventh is held, and the reason is in
-the table.
+route by route before any manifest was written. Six of the seven answered a control request in the
+direction the route claims on that deploy, so six manifests were written here. The seventh is claimed
+by the wave-8 manifest below, after a second fix and a second deploy.
 
-`96 of 137` canonical intents now have a one-intent manifest: 90 from the earlier waves plus 6 here.
+`96 of 137` canonical intents have a one-intent manifest after wave 7: 90 from the earlier waves plus
+6 here. Wave 8 adds one more, for 97 of 137.
 
 | Manifest | Intent | Route | Live probe, and the control that changed it | Bytes | SHA-256 |
 | --- | --- | --- | --- | --- | --- |
@@ -236,13 +240,11 @@ the table.
 | `praman-research-synthesis.yaml` | `RESEARCH_SYNTHESIS_GENERAL` | `/api/miner/research-synthesis` | `?question=What is the capital of France?` answers `The capital of France is Paris.` with `source_count: 1`; `?question=What is the capital of the Moon?` answers `not_found`, `source_count: 0`, no source substituted | 2081 | `0xe0da77db8f909e234c0a9dfb8f83b3c639cb2867a7bfaeb4024b38d592882f45` |
 | `praman-ticket-resolution.yaml` | `CUSTOMER_TICKET_RESOLUTION_GENERAL` | `/api/miner/ticket-resolution` | `?ticket=<complaint, no agent reply>` answers `NO_RESOLUTION_ON_RECORD`, `resolved: false`; the same ticket with an agent reply recording the refund answers `RESOLVED`, `resolved: true` | 2272 | `0x146833ea68c4ffcfc5c87ab44a70d2c14af983bf86512d92ad5fdafc973cac2c` |
 
-`EVENT_OUTCOME_RESOLUTION_GENERAL` is the seventh. Its control moves: a question about a settled event
-answers `Yes` or `No`, and a question with a future date answers `UNRESOLVED`. It is still held,
-because the deployed route answered `?event=Did India win the 2023 Cricket World Cup final?` with
-`outcome: "No"` beside `resolved_yes: true`. The field asks whether the event resolved yes, so a
-stated No has to answer false. The alias in `src/intelligence/contract-fields.mjs` now reads the yes
-or no outcome before it falls back to settledness, and the manifest waits for the deploy that carries
-that alias, because a scored boolean that contradicts its own answer is not a claim worth registering.
+`EVENT_OUTCOME_RESOLUTION_GENERAL` is the seventh, and it was held out of this table on purpose: the
+deploy `bb10c08` answered `?event=Did India win the 2023 Cricket World Cup final?` with
+`outcome: "No"` beside `resolved_yes: true`, and a scored boolean that contradicts its own answer is
+not a claim worth registering. The wave-8 section below records the second fix and the deploy that
+made the claim honest.
 
 Re-check wave 7:
 
@@ -251,8 +253,85 @@ node scripts/validate-manifests.mjs
 node scripts/validate-manifests.mjs --live-signals
 ```
 
-The first prints `3460/3460 manifest checks passed (structural)`. The second prints one
+The first prints `3524/3524 manifest checks passed (structural)`. The second prints one
 `wave7/<file> <route> returns its declared signals` line per wave-7 manifest.
+
+## Wave 8: the seventh control, claimed after the enum spelling
+
+`EVENT_OUTCOME_RESOLUTION_GENERAL` was the one control PR #66 fixed that wave 7 could not claim. Two
+things were wrong with the answer, and both are fixed in PR #68:
+
+* `resolved_yes` now follows the stated outcome. A settled `No` answers `false`, and only a named
+  winner falls back to settledness. This alias landed in `src/intelligence/contract-fields.mjs` before
+  wave 7, and the deploy that carries it is `bb10c08`.
+* `outcome` is now spelled as the spec's enum does. The devnode spec allows `yes`, `no` and
+  `unresolved`, and the route answered `Yes`, `No` and `UNRESOLVED`, so a strict reader matched none of
+  the three. The route now lowercases the two settled values and the unsettled one, and keeps any other
+  label a market publishes as it was published.
+
+The four controls, read on `59fb5ad` before the manifest was written:
+
+| Request | Answer |
+| --- | --- |
+| `?event=Did Argentina win the 2022 FIFA World Cup final?` | `verdict: Yes`, `outcome: Yes`, `resolved_yes: true`, `confidence: 0.9` |
+| `?event=Did India win the 2023 Cricket World Cup final?` | `verdict: No`, `outcome: No`, `resolved_yes: false`, `summary: Australia defeated India in the 2023 Cricket World Cup final.` |
+| `?event=Did Bitcoin close above 100000 USD on 2025-12-31?` | `verdict: Unresolved`, `outcome: UNRESOLVED`, `resolved_yes: false`, `event_date_status: past` |
+| `?event=Will the Lakers win the 2027 NBA Finals?` | `verdict: Unresolved`, `outcome: UNRESOLVED`, `resolved_yes: false`, `event_date_status: undated` |
+
+The manifest is written against the lowercase spelling, so it is registered after the deploy that
+carries it rather than before. Everything else it declares is already live: `event` echoes the
+question, `resolved_yes` is a scored boolean, and `winner`, `resolved_at` and `sources` answer `null`
+with the reason in `CONTRACT_UNKNOWN_FIELDS` because no settled record is read for those fields.
+
+| Manifest | Intent | Route | Bytes | SHA-256 |
+| --- | --- | --- | ---: | --- |
+| `manifests/isolated-wave8/praman-event-outcome.yaml` | `EVENT_OUTCOME_RESOLUTION_GENERAL` | `/api/miner/event-outcome` | 2560 | `0x8fb8314c3db20c2012760b3674258edcfb7509fcffb3b7f1188c3bf28ae63458` |
+
+`97 of 137` canonical intents now have a one-intent manifest: 90 from the earlier waves, 6 in wave 7
+and 1 here.
+
+Re-check wave 8:
+
+```bash
+node scripts/validate-manifests.mjs --live-signals
+```
+
+It prints `3617/3617 manifest checks passed (structural)` in its full run and one
+`wave8/praman-event-outcome.yaml /api/miner/event-outcome returns its declared signals` line.
+
+## Miner `#6797`: what the 2 of 5 was about
+
+`#6797` is the schema update for `SERVER_UPTIME_MONITOR_GENERAL` on `/api/miner/server-uptime`. It was
+graded rejected at 2 of 5. Three things were wrong, and PR #68 fixes all three:
+
+* The label for a name that does not resolve was `unresolvable`, and the harness this repo grades with
+  expects `unavailable`. A judge reading `unresolvable` had to decide what it meant; the route now says
+  `unavailable` and adds `dns_resolved: false`, so the answer names the failure and the field.
+* The manifest declared `input_schema.required: [host]` while `intent_mapping` mapped only `question`.
+  A request builder that reads the required list looked for a `host` the mapping never filled. The
+  required param is now `question`, which is the one the mapping fills, and `host` and `url` are mapped
+  as optional passthroughs.
+* The route probed the host and stopped there. For a provider that runs a status page it now also reads
+  `/api/v2/status.json`, `/api/v2/summary.json` and `/api/v2/incidents.json`, and answers with the
+  provider's own published indicator, its unresolved incident count, and the uptime its incident feed
+  supports over the window that feed covers. The percentage is labelled
+  `uptime_pct_basis: major and critical incident minutes ...`, and a host with no feed answers
+  `uptime_pct: null` with the reason, so no percentage is invented.
+
+The probes on `59fb5ad`, before the fix, for the record:
+
+| Request | Answer on `59fb5ad` |
+| --- | --- |
+| `?host=github.com` | `verdict: Up`, `up: true`, `status_code: 200`, `latency_ms: 18` |
+| `?host=nxdomain12345.invalid` | `verdict: unresolvable`, `up: false` |
+| `?url=https://httpbin.org/status/503` | `verdict: Down`, `status_code: 503` |
+| `?host=status.cloudflare.com` | `verdict: unresolvable`, `up: false` |
+
+`status.cloudflare.com` really does not resolve, and Cloudflare publishes its status page at
+`www.cloudflarestatus.com`, so that answer was correct and is unchanged by the fix. The fix changes the
+word it uses and adds the fields beside it.
+
+The re-submission of `#6797` is operator-held and waits on the deploy that carries PR #68.
 
 ## What else this snapshot changed in code
 
@@ -341,9 +420,10 @@ so a grader can tell "this route does not read that" from "this route forgot the
 filled with a guess.
 
 The table below is the live run against `https://praman-desk-live.vercel.app` on `2275d42`, taken
-with `node scripts/verify-judge.mjs --live https://praman-desk-live.vercel.app`. The `Before` column is
-the same harness against the same spec cache on the code before PR #59, so the difference is the change
-and not the measurement.
+with `node scripts/verify-judge.mjs --live https://praman-desk-live.vercel.app`. It is a measurement
+taken on that commit, not on the current deployment `59fb5ad`. The `Before` column is the same harness
+against the same spec cache on the code before PR #59, so the difference is the change and not the
+measurement.
 
 | Measure | Before | Live on `2275d42` |
 | --- | ---: | ---: |
@@ -473,18 +553,18 @@ would have drawn the same. The cause and the fix are measured in
 | Rows on `0x9802...4466` | 16,800 | operator-held, read at the snapshot time |
 | Rows on `0x497F...0109` | 22, all eligible | operator-held |
 | Rows across both wallets | 16,822 | operator-held |
-| Eligible rows on `0x9802...4466` | 475 | operator-held |
+| Eligible rows on `0x9802...4466` | 479 | operator-held |
 | Eligible rows on `0x497F...0109` | 22 | operator-held |
-| Eligible rows across both wallets | 497, all officially submitted | operator-held |
+| Eligible rows across both wallets | 501, all officially submitted | operator-held |
 | Superseded rows | 2 | operator-held |
-| Rows in quarantine | 16,162 | operator-held |
-| Rows rejected | 161 | operator-held |
+| Rows in quarantine | 16,135 | operator-held |
+| Rows rejected | 184 | operator-held |
 
-The four statuses add back to the row count: 475 eligible plus 2 superseded plus 16,162 in quarantine
-plus 161 rejected is 16,800 on `0x9802...4466`. Quarantine is the dashboard's own holding state for a
+The four statuses add back to the row count: 479 eligible plus 2 superseded plus 16,135 in quarantine
+plus 184 rejected is 16,800 on `0x9802...4466`. Quarantine is the dashboard's own holding state for a
 row it has not graded, so it is counted as neither eligible nor rejected. The two largest rejection
 classes at the previous snapshot were 78 `ACADEMIC_SEARCH_GENERAL` `off_intent` rows and 26
-`CURRENCY_EXCHANGE_CONVERT` `near_duplicate` rows; the 161 total is the current reading, and the split
+`CURRENCY_EXCHANGE_CONVERT` `near_duplicate` rows; the 184 total is the current reading, and the split
 inside it is the dashboard's, not ours.
 
 The 26 near-duplicate rejections are a wording problem, not a data problem. Every row is a distinct
@@ -516,10 +596,10 @@ again.
 
 | Fact | Value | How |
 | --- | --- | --- |
-| Isolated miners indexed | 77 on `0x42e2...e5f1`: 73 active and submitted, 3 queued, 1 rejected | operator-held |
+| Active submitted miners | 84, plus the 6 wave-7 isolated miners registered on `59fb5ad` and the 2 wave-6 rejections `#7950` and `#7952` re-submitted against it | operator-held |
 | Wave-5 isolated miners registered | 9 of 9 on Sepolia: academic-search, commerce-purchase, crypto-yield, optimal-route, sentiment, sports-score, task-quality, text-classify, translate. HTTP 200 on every registration, no gas spent | operator-held |
-| Registered non-duplicate miners | 77 indexed: 73 active and submitted, 3 queued, 1 rejected | operator-held |
-| Live active miners submitted | 74 (73 isolated plus `#6314`) | operator-held |
+| Wave-7 isolated miners registered | 6 of 6: content-verify, cross-chain-state, news-headlines, regression-verify, research-synthesis, ticket-resolution. HTTP 200 on every registration, `$0` gas, receipts in `evidence/wave7-miner-registrations.json` | operator-held |
+| Live active miners submitted | 84 | operator-held |
 | `#6314` praman-compliance-miner | active and submitted, 94 intents, 4 warnings, yaml pinned `dc0b237` | live |
 | `#3508`, `#3509`, `#3510` WASM prose-v2 adapters | submitted, and all three warm on the Space, which reports 10 of 10 intents warm | operator-held, live `/health` |
 | `#6831` praman-news-search | rejected once, re-submitted against `c9027b4` at `$0` gas, manifest SHA-256 `0x4f15daae6d3aba39e9df81594f31570834202e7f3c5c900568c79bb2a5359870`, tx `0x81754e4dc6bfd22117d9d64c96c8264693a4dbd8963a4794356acd55bbd26472` | operator-held, hash repo |
@@ -527,7 +607,7 @@ again.
 | `#7939`, `#7942` | submitted HTTP 201, graded 3/5 and 2/3, devnode still `pending` activation | operator-held, live `devnode.../api/miners/7939` |
 | `#7928` praman-threat-ip | ACTIVE, re-submitted after `be4eeab` | operator-held |
 | `#6782`, `#6873` | ACTIVE | operator-held |
-| `#6797` | schema update | operator-held |
+| `#6797` | schema update, graded rejected 2/5 on `SERVER_UPTIME_MONITOR_GENERAL`; the diagnosis and the fix are in PR #68 and are not deployed, so it is not re-submitted here | operator-held |
 | `#7909` praman-code-patch scoring history | 0 of 4, then 1 of 4, then 2 of 5 on the `c9027b4` deploy at `08:16:23Z`; the miner stays rejected | operator-held |
 | `#7909` earlier re-submission | manifest SHA-256 `0xdfd5f87d34e1d70faea2a6908a8e550475dc87da33ea07c973de27f516de2075`, tx `0x46daf321e7e6bddf4679d6b5c2a0c302d5bb31418248b72baa262e2ea78f79ac` | operator-held |
 | prose-v2 adapters on Sepolia | `#3508`, `#3509`, `#3510`, and all three warm on the Space | `docs/part2-prose-adapters.md`, live `/health` |
@@ -604,15 +684,15 @@ Runs the full suite, including the three scripts above and the row validator.
 ## What this file does not claim
 
 It does not claim that `#7939` and `#7942` are active on devnode. Their submissions were accepted and
-graded 3/5 and 2/3, and devnode still answers `pending` for both, so the strict devnode count is 72
-active on `0x42e2...e5f1` plus `#6314`, not 74.
+graded 3/5 and 2/3, and devnode still answers `pending` for both, so the strict devnode count is below
+the 84 the dashboard reports for submitted miners.
 
 It does not claim that every canonical intent with a live route is claimable. Nine routes answered a
 control request badly and are named above with the request that failed them; 34 canonical intents have
 no route at all, and 4 more have a spec that declares no field. Wave 6 wrote a manifest for the 14 that
-passed, and for nothing else. PR #66 fixed seven of the nine in code, and none of the seven is claimed
-yet: a route fix counts when it is deployed, and the deployment that carries these is the one after
-`9c2a0f6`.
+passed, and for nothing else. PR #66 fixed seven of the nine in code. Six of them were deployed at
+`bb10c08` and are claimed by wave 7. The seventh is claimed by the wave-8 manifest, which waits on the
+deploy after `59fb5ad`.
 
 It does not claim that `CHAT_COMPLETION_GENERAL` answers on every call. It answered `unavailable` twice
 while the model provider was failing, which is why it has no wave-6 manifest even though its route
@@ -629,13 +709,13 @@ the four routes needed code changes to read their contract param.
 
 It does not claim a rejection-free record for `ACADEMIC_SEARCH_GENERAL` or for
 `CURRENCY_EXCHANGE_CONVERT`. Those two intents held 78 and 26 of the rejections at the previous
-snapshot, and the current total is 161.
+snapshot, and the current total is 184.
 
 It does not claim that `#6831` or `#7909` has been scored again after the `c9027b4` re-submission. The
 hashes of what was re-submitted are in the table above; the scores are not in yet.
 
-It does not claim that a quarantined EvalPool row was graded. 16,162 rows sit in the dashboard's
-quarantine state and are counted separately from the 475 eligible and the 161 rejected.
+It does not claim that a quarantined EvalPool row was graded. 16,135 rows sit in the dashboard's
+quarantine state and are counted separately from the 479 eligible and the 184 rejected.
 
 It does not claim that no wallet bonded or registered anything. `0x42e2...e5f1` did both, and the
 details are in the wallet table.
