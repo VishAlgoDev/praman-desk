@@ -1,0 +1,79 @@
+version: "1"
+kind: miner
+slug: praman-fraud-detection
+protocol: generic
+name: "Praman Fraud Detection"
+description: "Scores a payment or account description from 0 to 100 on payment velocity, chargeback and amount rules, and names every signal that fired."
+base_url: https://praman-desk-live.vercel.app
+
+auth:
+  type: none
+
+endpoints:
+  - path: /api/miner/fraud-detection
+    external_path: /api/miner/fraud-detection
+    method: GET
+    intents:
+      - FRAUD_DETECTION_GENERAL
+    description: "Returns subject, verdict, risk_score, signals and summary. A description that trips no rule answers 0 with an empty signal list, which is a low score and not a clearance."
+    params:
+      query:
+        required:
+          - name: subject
+            type: string
+            intents: [FRAUD_DETECTION_GENERAL]
+            description: "The payment or account to score, in prose."
+
+input_schema:
+  type: object
+  required: [subject]
+  properties:
+    subject:
+      type: string
+      description: "The payment or account to score, in prose."
+
+output_schema:
+  type: object
+  properties:
+    subject:
+      type: string
+      description: "The subject that was scored, echoed back."
+    verdict:
+      type: enum
+      description: "Decision label named by semantics.signal_mapping.label_field."
+    risk_score:
+      type: number
+      description: "Risk score from 0 to 100; 0 when no rule fired."
+    signals:
+      type: list
+      description: "Every rule that fired, empty when none did."
+    summary:
+      type: string
+      description: "One or two sentences summarising the answer."
+
+intent_mapping:
+  FRAUD_DETECTION_GENERAL:
+    endpoint: /api/miner/fraud-detection
+    input:
+      subject:
+        from: subject
+        how: "The payment or account to score, in prose."
+    output:
+      subject:
+        path: "subject"
+      verdict:
+        path: "verdict"
+      risk_score:
+        path: "risk_score"
+      signals:
+        path: "signals"
+      summary:
+        path: "summary"
+
+semantics:
+  signal_mapping:
+    confidence_field: confidence
+    label_field: verdict
+    reason_field: reason
+  supported_intents:
+    - FRAUD_DETECTION_GENERAL

@@ -251,6 +251,33 @@ const ONE_INTENT_SETS = [
       'praman-translate.yaml': ['LANGUAGE_TRANSLATION_GENERAL', '/api/miner/translate'],
     },
   },
+  {
+    // Wave 6: canonical intents with no isolated miner of their own. Each route was probed with a
+    // positive case and a control before its manifest was written, so a route that starts guessing,
+    // or answering a different question, shows up here rather than at registration. Chat completion
+    // is left out on purpose: it answers unavailable whenever the host model call fails, and a claim
+    // that answers only sometimes is not a claim worth registering. Every intent that failed its
+    // probe is named in docs/part2-submission-facts.md with the request that failed it.
+    dir: join(DIR, 'isolated-wave6'),
+    tag: 'wave6',
+    requireSchema: true,
+    expected: {
+      'praman-agent-task.yaml': ['AGENT_TASK_GENERAL', '/api/miner/agent-task'],
+      'praman-ai-text-detect.yaml': ['AI_TEXT_DETECTION_GENERAL', '/api/miner/ai-text-detect'],
+        'praman-financial-data.yaml': ['FINANCIAL_DATA_GENERAL', '/api/miner/financial-data'],
+      'praman-fraud-detection.yaml': ['FRAUD_DETECTION_GENERAL', '/api/miner/fraud-detection'],
+      'praman-gas-price.yaml': ['GAS_PRICE_GENERAL', '/api/miner/gas-price'],
+      'praman-language-generation.yaml': ['LANGUAGE_GENERATION_GENERAL', '/api/miner/language-generation'],
+      'praman-media-authenticity.yaml': ['MEDIA_AUTHENTICITY_CHECK_GENERAL', '/api/miner/media-authenticity'],
+      'praman-task-completion.yaml': ['TASK_COMPLETION_GENERAL', '/api/miner/task-completion'],
+      'praman-telegraph-knowledge.yaml': ['TELEGRAPH_KNOWLEDGE_GENERAL', '/api/miner/telegraph-knowledge'],
+      'praman-text-authenticity.yaml': ['TEXT_AUTHENTICITY_CHECK_GENERAL', '/api/miner/text-authenticity'],
+      'praman-text-generation.yaml': ['TEXT_GENERATION_GENERAL', '/api/miner/text-generation'],
+      'praman-validator-performance.yaml': ['VALIDATOR_PERFORMANCE_VERIFY_GENERAL', '/api/miner/validator-performance'],
+      'praman-weather-check.yaml': ['WEATHER_CHECK_TEMPERATURE', '/api/miner/weather-check'],
+      'praman-onchain-tx.yaml': ['ONCHAIN_TX_LOOKUP_GENERAL', '/api/miner/onchain-tx'],
+    },
+  },
 ];
 
 // The three manifests Anjoman rejected on input_schema, output_schema and intent_mapping.

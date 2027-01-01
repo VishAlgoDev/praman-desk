@@ -13,8 +13,8 @@ Rules this file follows:
 * All three related wallets are disclosed together, as one team, in every draft.
 * Nothing here has been posted.
 
-Live state these drafts describe: `main` at `c9027b4` (squash merge of PR #63), production deployment
-`dpl_DfLi9ifdDWZ5WFaDBTRiEip8JqLW` on `praman-desk-live.vercel.app`.
+Live state these drafts describe: `main` at `2275d42` (squash merge of PR #64), production deployment
+`dpl_2Lmda1qAa4m2gyWDGHzQhuHNz3q4` on `praman-desk-live.vercel.app`.
 
 ---
 
@@ -38,7 +38,7 @@ cross-border procurement. Before funds move it runs deterministic WASM invoice m
 registry checks, Solana pre-signature guards, and Telegraph miner intelligence over 99 HTTP routes and
 39 keyless MCP tools.
 
-Live: https://praman-desk-live.vercel.app (commit c9027b4, deployment dpl_DfLi9ifdDWZ5WFaDBTRiEip8JqLW)
+Live: https://praman-desk-live.vercel.app (commit 2275d42, deployment dpl_2Lmda1qAa4m2gyWDGHzQhuHNz3q4)
 Repo: https://github.com/VishAlgoDev/praman-desk
 Dashboard: https://anjoman.ai/dashboard/apps
 Evaluator Space: https://karadakash1-praman-sanctions-evaluator.hf.space
@@ -101,10 +101,11 @@ hardest to fake well, so the receipt is quoted with its hashes.
 0x98021b20Efdb7ae2C57366010a6E0fDE207b4466 is the primary: CLI, EvalPool uploads, evaluator adapters,
 miner #6314, and the address on the live ledger.
 0x42e20141Fdd3218f94E708cE81BCbe24392EE5F1 is the Anjoman embedded wallet. 77 isolated miners are
-indexed on it: 70 active and submitted, 7 pending or re-submitted. It registered the 9 wave-5 isolated
+indexed on it: 73 active and submitted, 3 queued, 1 rejected. It registered the 9 wave-5 isolated
 miners, bonded and registered the 28 wave-4 isolated miners, made 3 schema updates (#6782, #6797,
-#6873), and re-submitted #6831, #7909 and #7928. #6831 went back in at 0 gas and #7909 as a sponsored
-transaction after the c9027b4 deploy.
+#6873), and re-submitted #6831, #7909 and #7928. #6831 came back at 5 of 5, #7939 at 3 of 5 and #7942
+at 2 of 3, and #7909 was graded 2 of 5 on the c9027b4 deploy and stays rejected. #6797, #7931 and
+#7940 are still queued.
 0x497FF1bE8cc0C95A7a14165A4999768C47fc0109 is the secondary EvalPool identity, with 22 eligible rows,
 and the seller counterparty in the escrow receipts.
 All three addresses are mine, they are one team, and they are listed here so the registry, the ledger
@@ -112,10 +113,10 @@ and the escrow receipts reconcile against one operator.
 
 7. What is not claimed
 No score, no rank, and no rejection-free record. The 161 rejections and the 16,162 quarantined rows are
-named above. #6831 and #7909 have not been scored again since they were re-submitted. The live pool
-counts, the miner counts, the upload receipts, the deployment id and the paid MCP receipt are
-operator-held snapshots, not values a judge can re-derive from the repo, and they are labelled that way
-in docs/part2-submission-facts.md.
+named above. #7939 and #7942 were graded but devnode still answers pending for both, so the strict
+devnode count is 72 active on 0x42e2 plus #6314, not 74. The live pool counts, the miner counts, the
+upload receipts, the deployment id and the paid MCP receipt are operator-held snapshots, not values a
+judge can re-derive from the repo, and they are labelled that way in docs/part2-submission-facts.md.
 ```
 
 ---
@@ -152,14 +153,16 @@ EvalPool: 16,800 rows live on 0x9802 (475 eligible, 2 superseded, 16,162 quarant
 plus 22 eligible on 0x497F, out of 16,871 verified on disk. The 26 near-duplicate rejections were one
 prompt sentence with a different date; 12 phrasings drop near-identical pairs from 16.4% to 1.42%.
 
-Miners: 71 active submitted (70 isolated plus #6314). #6314 has 94 intents and 4 open warnings; two of
-those routes now read their contract param (game-result ?game=, product-authenticity product, verdict,
-authentic, evidence). Two rejected isolated miners went back in after the deploy: #6831 and #7909.
+Miners: 74 active submitted (73 isolated plus #6314), which passes the 73 that boowenchen holds. #6314
+has 94 intents and 4 open warnings; two of those routes now read their contract param (game-result
+?game=, product-authenticity product, verdict, authentic, evidence). Three of the last four isolated
+miners came back graded: #6831 at 5 of 5, #7939 at 3 of 5, #7942 at 2 of 3. #7909 was graded 2 of 5 on
+the c9027b4 deploy and stays rejected.
 
 Wallets, one team, all three:
 0x9802...4466 primary (CLI, EvalPool, adapters, #6314, ledger)
-0x42e2...e5f1 Anjoman embedded (77 isolated indexed, 28 bonded in wave 4, 3 schema updates, #6831 and
-#7909 re-submissions)
+0x42e2...e5f1 Anjoman embedded (77 isolated indexed, 28 bonded in wave 4, 3 schema updates, #6831,
+#7939 and #7942 submitted, #7909 re-submitted)
 0x497F...0109 secondary EvalPool (22 eligible rows)
 
 npm test exits 0: 105/105 test manifest, 2685/2685 manifest, 16871/16871 rows sound, 45/45 code
@@ -173,11 +176,11 @@ Questions and bug reports welcome. [DISCORD_HANDLE]
 ## 4. Three minute demo, shot list
 
 Screen recording, 1080p, no voice-over required if the captions carry the text. Every URL below was
-read on 2027-01-01 against `c9027b4` and returned what the caption says.
+read on 2027-01-01 against `2275d42` and returned what the caption says.
 
 | Time | Shot | URL or action | Caption |
 | --- | --- | --- | --- |
-| 0:00 | Title card | none | "Praman Desk. Pre-payment verification for agents. c9027b4, live on Vercel." |
+| 0:00 | Title card | none | "Praman Desk. Pre-payment verification for agents. 2275d42, live on Vercel." |
 | 0:08 | Live code-patch, pull request in prose | `https://praman-desk-live.vercel.app/api/miner/code-patch?question=Check%20PR%20%2360%20in%20VishAlgoDev/praman-desk` | "The intent asks for a repository and commit, pull request or CI run. The route reads the real GitHub Actions checks for that pull request." |
 | 0:28 | Same answer, fields highlighted | same page, highlight `conclusion`, `passed`, `commit`, `pipeline` | "conclusion success, passed true, commit f0c60fa, pipeline URL. The 256 byte request field means the input is a reference, never a diff." |
 | 0:45 | Failure honesty | `...?patch=https%3A%2F%2Fgithub.com%2FVishAlgoDev%2Fpraman-desk%2Fcommit%2F0000000000000000000000000000000000000000` | "A commit that does not exist answers neutral with passed false and names HTTP 404. It never guesses a pass." |

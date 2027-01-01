@@ -1,0 +1,59 @@
+version: "1"
+kind: miner
+slug: praman-weather-check
+protocol: generic
+name: "Praman Weather Check"
+description: "Reads the current temperature at a named place from a live weather service and answers in Celsius."
+base_url: https://praman-desk-live.vercel.app
+
+auth:
+  type: none
+
+endpoints:
+  - path: /api/miner/weather-check
+    external_path: /api/miner/weather-check
+    method: GET
+    intents:
+      - WEATHER_CHECK_TEMPERATURE
+    description: "Returns temperature_c for a place. The reading is the current observation at the resolved place, and the answer names the place and the local conditions."
+    params:
+      query:
+        required:
+          - name: location
+            type: string
+            intents: [WEATHER_CHECK_TEMPERATURE]
+            description: "Place name, for example London."
+
+input_schema:
+  type: object
+  required: [location]
+  properties:
+    location:
+      type: string
+      description: "Place name, for example London."
+
+output_schema:
+  type: object
+  properties:
+    temperature_c:
+      type: number
+      description: "Current temperature at the named place, in degrees Celsius."
+
+intent_mapping:
+  WEATHER_CHECK_TEMPERATURE:
+    endpoint: /api/miner/weather-check
+    input:
+      location:
+        from: location
+        how: "Place name, for example London."
+    output:
+      temperature_c:
+        path: "temperature_c"
+
+semantics:
+  signal_mapping:
+    confidence_field: confidence
+    label_field: verdict
+    reason_field: reason
+  supported_intents:
+    - WEATHER_CHECK_TEMPERATURE

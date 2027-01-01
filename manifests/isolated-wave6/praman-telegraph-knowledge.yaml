@@ -1,0 +1,74 @@
+version: "1"
+kind: miner
+slug: praman-telegraph-knowledge
+protocol: generic
+name: "Praman Telegraph Knowledge"
+description: "Answers questions about the Telegraph protocol from the repository intent catalogue and runbook, and names the topic it matched the question to."
+base_url: https://praman-desk-live.vercel.app
+
+auth:
+  type: none
+
+endpoints:
+  - path: /api/miner/telegraph-knowledge
+    external_path: /api/miner/telegraph-knowledge
+    method: GET
+    intents:
+      - TELEGRAPH_KNOWLEDGE_GENERAL
+    description: "Returns answer, knowledge_topic, sources and brief. The answer is grounded in the catalogue and runbook entries, and the topic names which entry was used."
+    params:
+      query:
+        required:
+          - name: question
+            type: string
+            intents: [TELEGRAPH_KNOWLEDGE_GENERAL]
+            description: "Question about the Telegraph protocol."
+
+input_schema:
+  type: object
+  required: [question]
+  properties:
+    question:
+      type: string
+      description: "Question about the Telegraph protocol."
+
+output_schema:
+  type: object
+  properties:
+    answer:
+      type: string
+      description: "The answer sentence."
+    knowledge_topic:
+      type: enum
+      description: "Topic the question was matched to in the Telegraph knowledge base."
+    sources:
+      type: list
+      description: "Links or citations the answer named; empty when it named none."
+    brief:
+      type: string
+      description: "One or two sentences summarising the answer."
+
+intent_mapping:
+  TELEGRAPH_KNOWLEDGE_GENERAL:
+    endpoint: /api/miner/telegraph-knowledge
+    input:
+      question:
+        from: question
+        how: "Question about the Telegraph protocol."
+    output:
+      answer:
+        path: "answer"
+      knowledge_topic:
+        path: "knowledge_topic"
+      sources:
+        path: "sources"
+      brief:
+        path: "brief"
+
+semantics:
+  signal_mapping:
+    confidence_field: confidence
+    label_field: verdict
+    reason_field: reason
+  supported_intents:
+    - TELEGRAPH_KNOWLEDGE_GENERAL

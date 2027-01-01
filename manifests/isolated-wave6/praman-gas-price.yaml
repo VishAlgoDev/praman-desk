@@ -1,0 +1,74 @@
+version: "1"
+kind: miner
+slug: praman-gas-price
+protocol: generic
+name: "Praman Gas Price"
+description: "Reads the live gas price for a chain and states the cost of a plain 21,000 gas transfer in USD at that price."
+base_url: https://praman-desk-live.vercel.app
+
+auth:
+  type: none
+
+endpoints:
+  - path: /api/miner/gas-price
+    external_path: /api/miner/gas-price
+    method: GET
+    intents:
+      - GAS_PRICE_GENERAL
+    description: "Returns chain, gas_price_gwei, transfer_fee_usd and as_of. The fee is the 21,000 gas cost at the quoted price, so it is a floor and not a quote for a contract call."
+    params:
+      query:
+        required:
+          - name: chain
+            type: string
+            intents: [GAS_PRICE_GENERAL]
+            description: "Chain name, for example ethereum, polygon or base."
+
+input_schema:
+  type: object
+  required: [chain]
+  properties:
+    chain:
+      type: string
+      description: "Chain name, for example ethereum, polygon or base."
+
+output_schema:
+  type: object
+  properties:
+    chain:
+      type: string
+      description: "The chain the figure was read on."
+    gas_price_gwei:
+      type: number
+      description: "Gas price in gwei, read from the chain gas oracle."
+    transfer_fee_usd:
+      type: number
+      description: "Cost in USD of a plain 21,000 gas transfer at that price."
+    as_of:
+      type: string
+      description: "Timestamp of the reading, in ISO 8601."
+
+intent_mapping:
+  GAS_PRICE_GENERAL:
+    endpoint: /api/miner/gas-price
+    input:
+      chain:
+        from: chain
+        how: "Chain name, for example ethereum, polygon or base."
+    output:
+      chain:
+        path: "chain"
+      gas_price_gwei:
+        path: "gas_price_gwei"
+      transfer_fee_usd:
+        path: "transfer_fee_usd"
+      as_of:
+        path: "as_of"
+
+semantics:
+  signal_mapping:
+    confidence_field: confidence
+    label_field: verdict
+    reason_field: reason
+  supported_intents:
+    - GAS_PRICE_GENERAL

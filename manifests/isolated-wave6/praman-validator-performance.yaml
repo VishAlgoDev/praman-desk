@@ -1,0 +1,59 @@
+version: "1"
+kind: miner
+slug: praman-validator-performance
+protocol: generic
+name: "Praman Validator Performance"
+description: "Reads a beacon chain validator effective balance from the consensus layer and reports its status, including a withdrawn validator whose balance is zero."
+base_url: https://praman-desk-live.vercel.app
+
+auth:
+  type: none
+
+endpoints:
+  - path: /api/miner/validator-performance
+    external_path: /api/miner/validator-performance
+    method: GET
+    intents:
+      - VALIDATOR_PERFORMANCE_VERIFY_GENERAL
+    description: "Returns effective_balance for a validator index, with its status and balances in gwei and ETH. The effective balance is what the consensus layer reports, so a withdrawn validator answers 0 rather than a default stake."
+    params:
+      query:
+        required:
+          - name: validator_index
+            type: integer
+            intents: [VALIDATOR_PERFORMANCE_VERIFY_GENERAL]
+            description: "Beacon chain validator index."
+
+input_schema:
+  type: object
+  required: [validator_index]
+  properties:
+    validator_index:
+      type: integer
+      description: "Beacon chain validator index."
+
+output_schema:
+  type: object
+  properties:
+    effective_balance:
+      type: number
+      description: "Effective balance in gwei as the consensus layer reports it; 0 for a withdrawn validator."
+
+intent_mapping:
+  VALIDATOR_PERFORMANCE_VERIFY_GENERAL:
+    endpoint: /api/miner/validator-performance
+    input:
+      validator_index:
+        from: validator_index
+        how: "Beacon chain validator index."
+    output:
+      effective_balance:
+        path: "effective_balance"
+
+semantics:
+  signal_mapping:
+    confidence_field: confidence
+    label_field: verdict
+    reason_field: reason
+  supported_intents:
+    - VALIDATOR_PERFORMANCE_VERIFY_GENERAL

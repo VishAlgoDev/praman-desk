@@ -1,0 +1,79 @@
+version: "1"
+kind: miner
+slug: praman-financial-data
+protocol: generic
+name: "Praman Financial Data"
+description: "Reads market capitalisation and 24 hour volume for an asset from CoinGecko, and answers unavailable rather than a zero when the asset is unknown."
+base_url: https://praman-desk-live.vercel.app
+
+auth:
+  type: none
+
+endpoints:
+  - path: /api/miner/financial-data
+    external_path: /api/miner/financial-data
+    method: GET
+    intents:
+      - FINANCIAL_DATA_GENERAL
+    description: "Returns asset, market_cap_usd, volume_24h_usd, metrics and as_of. An asset the source does not know answers unavailable with market_cap_usd null, never a guess."
+    params:
+      query:
+        required:
+          - name: asset
+            type: string
+            intents: [FINANCIAL_DATA_GENERAL]
+            description: "Asset ticker or name, for example bitcoin or ethereum."
+
+input_schema:
+  type: object
+  required: [asset]
+  properties:
+    asset:
+      type: string
+      description: "Asset ticker or name, for example bitcoin or ethereum."
+
+output_schema:
+  type: object
+  properties:
+    asset:
+      type: string
+      description: "The asset the figures belong to."
+    market_cap_usd:
+      type: number
+      description: "Market capitalisation in USD, read from CoinGecko."
+    volume_24h_usd:
+      type: number
+      description: "Trailing 24 hour volume in USD, from the same reading."
+    metrics:
+      type: string
+      description: "Supporting metric string from the source; null when the source gives none."
+    as_of:
+      type: string
+      description: "Timestamp of the reading, in ISO 8601."
+
+intent_mapping:
+  FINANCIAL_DATA_GENERAL:
+    endpoint: /api/miner/financial-data
+    input:
+      asset:
+        from: asset
+        how: "Asset ticker or name, for example bitcoin or ethereum."
+    output:
+      asset:
+        path: "asset"
+      market_cap_usd:
+        path: "market_cap_usd"
+      volume_24h_usd:
+        path: "volume_24h_usd"
+      metrics:
+        path: "metrics"
+      as_of:
+        path: "as_of"
+
+semantics:
+  signal_mapping:
+    confidence_field: confidence
+    label_field: verdict
+    reason_field: reason
+  supported_intents:
+    - FINANCIAL_DATA_GENERAL
