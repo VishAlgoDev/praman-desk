@@ -3324,33 +3324,40 @@ export async function searchNews(params = {}) {
       return '';
     }
   };
-  const [bingXml, googleXml] = await Promise.all([readText(bingUrl, 3200), readText(googleUrl, 3000)]);
-
-  let items = [...parseBingNews(bingXml), ...parseGoogleNews(googleXml)];
-  let feedLabel = 'Bing News RSS and Google News RSS';
-
-  if (!items.length) {
+  // Three feeds read together: Bing for the publisher URL, Google News for breadth of coverage, and
+  // Algolia for stories whose link is always the publisher page. One feed thinning out is then a
+  // gap in coverage rather than an answer with no link in it.
+  const readHn = async () => {
     try {
-      const hnRes = await fetch(`https://hn.algolia.com/api/v1/search_by_date?query=${encodeURIComponent(q)}&tags=story&hitsPerPage=10`, {
+      const res = await fetch(`https://hn.algolia.com/api/v1/search_by_date?query=${encodeURIComponent(q)}&tags=story&hitsPerPage=12`, {
         headers: UA,
-        signal: AbortSignal.timeout(2500)
+        signal: AbortSignal.timeout(2600)
       });
-      if (hnRes?.ok) {
-        const hj = await hnRes.json().catch(() => null);
-        items = (hj?.hits || [])
-          .filter((h) => h.title && (h.url || h.story_url))
-          .map((h) => ({
-            title: cleanStr(h.title),
-            url: h.url || h.story_url || '',
-            publisher: h.url ? new URL(h.url).hostname.replace(/^www\./i, '') : 'Hacker News',
-            published: Date.parse(h.created_at) || null,
-            snippet: '',
-            source: 'Hacker News Algolia'
-          }));
-        if (items.length) feedLabel = 'Hacker News Algolia';
-      }
-    } catch {}
-  }
+      if (!res?.ok) return [];
+      const hj = await res.json().catch(() => null);
+      return (hj?.hits || [])
+        .filter((h) => h.title && (h.url || h.story_url))
+        .map((h) => ({
+          title: cleanStr(h.title),
+          url: h.url || h.story_url || '',
+          publisher: h.url ? new URL(h.url).hostname.replace(/^www\./i, '') : 'Hacker News',
+          published: Date.parse(h.created_at) || null,
+          snippet: '',
+          source: 'Hacker News Algolia'
+        }));
+    } catch {
+      return [];
+    }
+  };
+  const [bingXml, googleXml, hnItems] = await Promise.all([readText(bingUrl, 3400), readText(googleUrl, 3000), readHn()]);
+  const bingItems = parseBingNews(bingXml);
+  const googleItems = parseGoogleNews(googleXml);
+  const items = [...bingItems, ...googleItems, ...hnItems];
+  const feedLabel = [
+    bingItems.length ? 'Bing News RSS' : '',
+    googleItems.length ? 'Google News RSS' : '',
+    hnItems.length ? 'Hacker News Algolia' : ''
+  ].filter(Boolean).join(', ') || 'Bing News, Google News and Hacker News';
 
   const ranked = rankNewsItems(items, q, { limit: 8 });
   if (!ranked.length) {
