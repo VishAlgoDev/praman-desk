@@ -3,7 +3,7 @@ kind: miner
 slug: praman-code-patch
 protocol: generic
 name: "Praman Code Patch Verify"
-description: "Inspects a patch diff for hunks, test coverage and merge conflicts and reports whether it looks correct, with the conclusion mapped to the pipeline vocabulary."
+description: "Reads a public GitHub or GitLab commit, pull request, merge request, pipeline or Actions run and answers with the CI conclusion, a passed flag, the exact commit and the pipeline, in the intent vocabulary. An inline diff is inspected as a fallback when no repository or CI reference is present."
 base_url: https://praman-desk-live.vercel.app
 
 auth:
@@ -15,14 +15,14 @@ endpoints:
     method: GET
     intents:
       - CODE_PATCH_VERIFY_GENERAL
-    description: "Returns a conclusion of success, neutral or failure for a patch, with hunk counts and whether tests were included."
+    description: "Returns conclusion (success, failure, cancelled, skipped, neutral, timed_out or pending), passed, commit and pipeline for the referenced patch, or a static reading of an inline diff."
     params:
       query:
         required:
           - name: patch
             type: string
             intents: [CODE_PATCH_VERIFY_GENERAL]
-            description: "Patch or diff text."
+            description: "Repository and commit, pull request, merge request, pipeline or Actions run to check. Inline diff text is also accepted."
         optional:
           - name: code
             type: string
@@ -39,7 +39,7 @@ input_schema:
   properties:
     patch:
       type: string
-      description: "Patch or diff text."
+      description: "Repository and commit, pull request, merge request, pipeline or Actions run to check. Inline diff text is also accepted."
     code:
       type: string
       description: "Source the patch applies to."
@@ -79,7 +79,13 @@ output_schema:
       description: "True when the patch looks correct."
     conclusion:
       type: string
-      description: "success, neutral or failure."
+      description: "One of success, failure, cancelled, skipped, neutral, timed_out or pending."
+    commit:
+      type: string
+      description: "Commit SHA or ref the CI record belongs to, empty when none was read."
+    pipeline:
+      type: string
+      description: "Name or URL of the CI run or pipeline, empty when none was read."
     hunks:
       type: number
       description: "Hunks found."
@@ -105,6 +111,10 @@ intent_mapping:
         path: "conclusion"
       passed:
         path: "passed"
+      commit:
+        path: "commit"
+      pipeline:
+        path: "pipeline"
 
 semantics:
   signal_mapping:

@@ -1,0 +1,414 @@
+/**
+ * CI evidence for CODE_PATCH_VERIFY_GENERAL.
+ *
+ * The devnode contract for this intent asks for a "Repository and commit, pull request or CI run
+ * to check" and answers with four fields: conclusion (one of seven enum values), passed, commit
+ * and pipeline. Inline diffs are not what graders send; a short repository or pipeline reference
+ * is. This module turns such a reference into real CI evidence from the public GitHub and GitLab
+ * APIs, and never claims a pass it did not read.
+ *
+ * Everything except the two fetch helpers is pure, so parsing and normalisation are tested without
+ * touching the network.
+ */
+
+export const CONCLUSIONS = ['success', 'failure', 'cancelled', 'skipped', 'neutral', 'timed_out', 'pending'];
+
+// GitHub finishes runs with more values than the enum allows, and GitLab has its own vocabulary.
+// Each mapping below is a judgement about what the value means for the patch, not a rename.
+const DIRECT = {
+  success: 'success',
+  successful: 'success',
+  passed: 'success',
+  green: 'success',
+  failure: 'failure',
+  failed: 'failure',
+  fail: 'failure',
+  error: 'failure',
+  errored: 'failure',
+  startup_failure: 'failure',
+  cancelled: 'cancelled',
+  canceled: 'cancelled',
+  cancelling: 'cancelled',
+  skipped: 'skipped',
+  neutral: 'neutral',
+  stale: 'neutral',
+  timed_out: 'timed_out',
+  timedout: 'timed_out',
+  timeout: 'timed_out',
+  // A run that needs a human to approve it has not passed and has not failed the code either.
+  action_required: 'neutral',
+  // A GitLab job left on manual will not run on its own, so it is not evidence of a pass.
+  manual: 'skipped'
+};
+
+const PENDING_STATUS = new Set([
+  'queued', 'in_progress', 'waiting', 'requested', 'pending', 'created',
+  'waiting_for_resource', 'preparing', 'running', 'scheduled'
+]);
+
+/**
+ * Map any GitHub or GitLab value onto the seven allowed conclusions.
+ * A status that is not finished wins over a stale conclusion, because the run is still moving.
+ */
+export function normalizeConclusion(value, { status = '' } = {}) {
+  const statusWord = String(status || '').toLowerCase().trim();
+  const word = String(value || '').toLowerCase().trim();
+  if (PENDING_STATUS.has(statusWord) && statusWord !== 'success') return 'pending';
+  if (DIRECT[word]) return DIRECT[word];
+  if (PENDING_STATUS.has(word)) return 'pending';
+  return 'pending';
+}
+
+export const isConclusion = (value) => CONCLUSIONS.includes(value);
+
+const GITHUB_HOST_RE = /(?:^|\/\/|www\.)github\.com\//i;
+const GITLAB_HOST_RE = /(?:^|\/\/|www\.)gitlab\.com\//i;
+const SHA_RE = /\b[0-9a-f]{40}\b/i;
+const SHORT_SHA_RE = /\b[0-9a-f]{7,39}\b/i;
+
+function cleanPath(p) {
+  return String(p || '')
+    .replace(/^\/+|\/+$/g, '')
+    .replace(/\.git$/i, '');
+}
+
+/**
+ * Read a repository, commit, pull request, merge request, pipeline, run or job reference out of a
+ * prompt. The devnode request field is capped at 256 bytes, so short forms like owner/repo@sha are
+ * as likely as URLs, and both are handled.
+ *
+ * Returns null when the text carries no reference that could name a CI record.
+ */
+export function parsePatchTarget(text) {
+  const raw = String(text || '').replace(/\\n/g, ' ').trim();
+  if (!raw) return null;
+
+  // GitHub Actions run, optionally with a job or an attempt.
+  let m = raw.match(/github\.com\/([\w.-]+)\/([\w.-]+)\/actions\/runs\/(\d+)(?:\/job\/(\d+))?(?:\/attempts\/(\d+))?/i);
+  if (m) {
+    return m[4]
+      ? { host: 'github', owner: m[1], repo: cleanPath(m[2]), kind: 'job', id: m[4], runId: m[3], attempt: m[5] || '', url: `https://github.com/${m[1]}/${cleanPath(m[2])}/actions/runs/${m[3]}/job/${m[4]}` }
+      : { host: 'github', owner: m[1], repo: cleanPath(m[2]), kind: 'run', id: m[3], attempt: m[5] || '', url: `https://github.com/${m[1]}/${cleanPath(m[2])}/actions/runs/${m[3]}` };
+  }
+
+  m = raw.match(/github\.com\/([\w.-]+)\/([\w.-]+)\/pull\/(\d+)/i);
+  if (m) return { host: 'github', owner: m[1], repo: cleanPath(m[2]), kind: 'pull', id: m[3], url: `https://github.com/${m[1]}/${cleanPath(m[2])}/pull/${m[3]}` };
+
+  m = raw.match(/github\.com\/([\w.-]+)\/([\w.-]+)\/commit\/([0-9a-f]{7,40})/i);
+  if (m) return { host: 'github', owner: m[1], repo: cleanPath(m[2]), kind: 'commit', ref: m[3].toLowerCase(), url: `https://github.com/${m[1]}/${cleanPath(m[2])}/commit/${m[3]}` };
+
+  m = raw.match(/github\.com\/([\w.-]+)\/([\w.-]+)/i);
+  if (m) return { host: 'github', owner: m[1], repo: cleanPath(m[2]), kind: 'repo', url: `https://github.com/${m[1]}/${cleanPath(m[2])}` };
+
+  // GitLab paths can nest (group/subgroup/project), so the project path is everything before /-/
+  // or before a known suffix.
+  m = raw.match(/gitlab\.com\/([\w./-]+?)\/-\/pipelines\/(\d+)/i);
+  if (m) return { host: 'gitlab', project: cleanPath(m[1]), kind: 'pipeline', id: m[2], url: `https://gitlab.com/${cleanPath(m[1])}/-/pipelines/${m[2]}` };
+
+  m = raw.match(/gitlab\.com\/([\w./-]+?)\/-\/merge_requests\/(\d+)/i);
+  if (m) return { host: 'gitlab', project: cleanPath(m[1]), kind: 'mr', id: m[2], url: `https://gitlab.com/${cleanPath(m[1])}/-/merge_requests/${m[2]}` };
+
+  m = raw.match(/gitlab\.com\/([\w./-]+?)\/-\/commit\/([0-9a-f]{7,40})/i);
+  if (m) return { host: 'gitlab', project: cleanPath(m[1]), kind: 'commit', ref: m[2].toLowerCase(), url: `https://gitlab.com/${cleanPath(m[1])}/-/commit/${m[2]}` };
+
+  m = raw.match(/gitlab\.com\/([\w./-]+?)\/-\/jobs\/(\d+)/i);
+  if (m) return { host: 'gitlab', project: cleanPath(m[1]), kind: 'job', id: m[2], url: `https://gitlab.com/${cleanPath(m[1])}/-/jobs/${m[2]}` };
+
+  m = raw.match(/gitlab\.com\/([\w./-]+)/i);
+  if (m) return { host: 'gitlab', project: cleanPath(m[1]), kind: 'project', url: `https://gitlab.com/${cleanPath(m[1])}` };
+
+  // owner/repo@sha, owner/repo <sha>, owner/repo#42
+  m = raw.match(/\b([\w.-]+)\/([\w.-]+)@([0-9a-f]{7,40})\b/i);
+  if (m) return { host: 'github', owner: m[1], repo: cleanPath(m[2]), kind: 'commit', ref: m[3].toLowerCase(), url: `https://github.com/${m[1]}/${cleanPath(m[2])}/commit/${m[3]}` };
+
+  m = raw.match(/\b([\w.-]+)\/([\w.-]+)#(\d{1,6})\b/);
+  if (m) return { host: 'github', owner: m[1], repo: cleanPath(m[2]), kind: 'pull', id: m[3], url: `https://github.com/${m[1]}/${cleanPath(m[2])}/pull/${m[3]}` };
+
+  m = raw.match(/\b(?:repo(?:sitory)?|project)\s+([\w.-]+)\/([\w.-]+)\b[^0-9a-f]{0,24}([0-9a-f]{7,40})\b/i);
+  if (m) return { host: 'github', owner: m[1], repo: cleanPath(m[2]), kind: 'commit', ref: m[3].toLowerCase(), url: `https://github.com/${m[1]}/${cleanPath(m[2])}/commit/${m[3]}` };
+
+  // A bare SHA next to a repository name that was already named in another shape.
+  m = raw.match(/\b([\w.-]+)\/([\w.-]+)\b/);
+  if (m && !/^(?:https?|api|www)$/i.test(m[1])) {
+    const sha = raw.match(SHA_RE) || raw.match(/\bcommit\s+([0-9a-f]{7,39})\b/i);
+    if (sha) return { host: 'github', owner: m[1], repo: cleanPath(m[2]), kind: 'commit', ref: (sha[1] || sha[0]).toLowerCase(), url: '' };
+  }
+
+  return null;
+}
+
+/** True when the target names one CI record rather than only a repository. */
+export const hasRecordRef = (t) => Boolean(t) && ['run', 'job', 'pull', 'mr', 'pipeline', 'commit'].includes(t.kind);
+
+const failClass = (c) => c === 'failure' || c === 'timed_out' || c === 'cancelled';
+
+/**
+ * Fold a set of check runs, commit statuses or jobs into one conclusion.
+ * A failure outranks a pending run, a pending run outranks a pass, and a set of skipped checks is
+ * reported as skipped rather than as a pass.
+ */
+export function aggregateConclusions(list = []) {
+  const values = list.map((x) => normalizeConclusion(x.conclusion ?? x.state ?? x.status, { status: x.status }));
+  if (!values.length) return 'neutral';
+  if (values.some((v) => v === 'failure' || v === 'timed_out')) return values.includes('failure') ? 'failure' : 'timed_out';
+  if (values.includes('cancelled')) return 'cancelled';
+  if (values.includes('pending')) return 'pending';
+  if (values.includes('success')) return 'success';
+  if (values.every((v) => v === 'skipped')) return 'skipped';
+  return 'neutral';
+}
+
+const GH_HEADERS = { 'User-Agent': 'PramanDesk/2.0 (+https://praman-desk-live.vercel.app)', Accept: 'application/vnd.github+json' };
+const GL_HEADERS = { 'User-Agent': 'PramanDesk/2.0 (+https://praman-desk-live.vercel.app)', Accept: 'application/json' };
+
+async function getJson(url, ms = 5000, headers = GH_HEADERS) {
+  try {
+    const r = await fetch(url, { headers, signal: AbortSignal.timeout(ms) });
+    if (!r.ok) return { __status: r.status };
+    return await r.json();
+  } catch {
+    return null;
+  }
+}
+
+const enc = (p) => encodeURIComponent(p);
+
+/** A conclusion object shaped for the contract, with the reason spelled out. */
+function evidence({ conclusion, commit = '', pipeline = '', source, detail, status = null }) {
+  const c = isConclusion(conclusion) ? conclusion : 'neutral';
+  return { conclusion: c, passed: c === 'success', commit, pipeline, source, detail, http_status: status };
+}
+
+function transportFailure(what, got, extra = {}) {
+  const status = got?.__status || null;
+  const why = status === 403 || status === 429
+    ? `HTTP ${status}, the public API rate limit was reached`
+    : status === 404
+      ? 'HTTP 404, no public record at that address'
+      : status === 401
+        ? 'HTTP 401, that endpoint needs a token and no token is configured'
+        : status
+          ? `HTTP ${status}`
+          : 'the public API could not be reached';
+  return evidence({ conclusion: 'neutral', source: extra.source || 'public API', detail: `${what} could not be read (${why}), so no pass or fail is claimed.`, status, commit: extra.commit || '', pipeline: extra.pipeline || '' });
+}
+
+async function githubEvidence(target, deps) {
+  const { owner, repo } = target;
+  const slug = `${owner}/${repo}`;
+  const base = `https://api.github.com/repos/${owner}/${repo}`;
+
+  if (target.kind === 'run' || target.kind === 'job') {
+    const url = target.kind === 'job'
+      ? `${base}/actions/jobs/${target.id}`
+      : `${base}/actions/runs/${target.id}${target.attempt ? `/attempts/${target.attempt}` : ''}`;
+    const r = await deps.getJson(url, 5000, GH_HEADERS);
+    if (!r || r.__status) return transportFailure(`the GitHub ${target.kind} ${target.id} of ${slug}`, r, { source: 'GitHub Actions API' });
+    const conclusion = normalizeConclusion(r.conclusion, { status: r.status });
+    const name = r.name || (target.kind === 'job' ? `job ${target.id}` : `run ${target.id}`);
+    const label = `${name} (${target.kind === 'job' ? 'job' : 'run'} ${target.id}, ${slug})`;
+    const detail = r.status && r.status !== 'completed'
+      ? `${label} is ${r.status} with no conclusion yet.`
+      : `${label} completed with conclusion ${r.conclusion || 'none'}.`;
+    return evidence({ conclusion, commit: r.head_sha || r.check_suite?.head_sha || '', pipeline: r.html_url || target.url, source: 'GitHub Actions API', detail });
+  }
+
+  let ref = target.ref || '';
+  let pipelineHint = target.url;
+
+  if (target.kind === 'pull') {
+    const p = await deps.getJson(`${base}/pulls/${target.id}`, 5000, GH_HEADERS);
+    if (!p || p.__status) return transportFailure(`pull request ${target.id} of ${slug}`, p, { source: 'GitHub pull request API' });
+    ref = p.head?.sha || '';
+    pipelineHint = p.html_url || target.url;
+    if (!ref) return evidence({ conclusion: 'neutral', source: 'GitHub pull request API', detail: `Pull request ${target.id} of ${slug} reports no head revision, so its checks cannot be read.` });
+  }
+
+  if (!ref) {
+    return evidence({
+      conclusion: 'neutral',
+      source: 'GitHub',
+      detail: `Only the repository ${slug} was named, with no commit, pull request or run, so there is no CI record to read.`,
+      pipeline: pipelineHint
+    });
+  }
+
+  const runs = await deps.getJson(`${base}/commits/${ref}/check-runs?per_page=100`, 5000, GH_HEADERS);
+  if (runs && !runs.__status && Array.isArray(runs.check_runs) && runs.check_runs.length) {
+    const conclusion = aggregateConclusions(runs.check_runs);
+    const bad = runs.check_runs.filter((x) => failClass(normalizeConclusion(x.conclusion, { status: x.status })));
+    const pending = runs.check_runs.filter((x) => x.status !== 'completed');
+    const detail = bad.length
+      ? `${bad.length} of ${runs.check_runs.length} check runs for ${slug} at ${ref.slice(0, 12)} did not pass (${bad.slice(0, 3).map((x) => `${x.name}: ${x.conclusion || x.status}`).join('; ')}).`
+      : pending.length
+        ? `${pending.length} of ${runs.check_runs.length} check runs for ${slug} at ${ref.slice(0, 12)} have not completed yet.`
+        : `All ${runs.check_runs.length} check runs for ${slug} at ${ref.slice(0, 12)} finished with ${conclusion}.`;
+    return evidence({ conclusion, commit: ref, pipeline: runs.check_runs[0]?.html_url || pipelineHint, source: 'GitHub check-runs API', detail });
+  }
+
+  const status = await deps.getJson(`${base}/commits/${ref}/status`, 5000, GH_HEADERS);
+  if (status && !status.__status && Array.isArray(status.statuses) && status.statuses.length) {
+    const conclusion = normalizeConclusion(status.state);
+    return evidence({
+      conclusion,
+      commit: status.sha || ref,
+      pipeline: status.statuses[0]?.target_url || pipelineHint,
+      source: 'GitHub commit status API',
+      detail: `${status.statuses.length} commit status(es) for ${slug} at ${ref.slice(0, 12)} report ${status.state}.`
+    });
+  }
+
+  // A refused read outranks a missing one: a 403 on the check runs and a 404 on the commit
+  // statuses together mean the first read was blocked, not that the commit does not exist.
+  const blocked = [runs, status].find((x) => x && x.__status && x.__status !== 404);
+  if (blocked) {
+    return transportFailure(`the CI record for ${slug} at ${ref.slice(0, 12)}`, blocked, { source: 'GitHub', commit: ref, pipeline: pipelineHint });
+  }
+
+  if (runs?.__status === 404 || status?.__status === 404) {
+    return evidence({
+      conclusion: 'neutral',
+      commit: ref,
+      source: 'GitHub',
+      detail: `GitHub has no public record for ${slug} at ${ref.slice(0, 12)} (HTTP 404), so no pass or fail is claimed.`,
+      status: 404
+    });
+  }
+
+  return evidence({
+    conclusion: 'neutral',
+    commit: ref,
+    pipeline: pipelineHint,
+    source: 'GitHub',
+    detail: `GitHub reports no check runs and no commit statuses for ${slug} at ${ref.slice(0, 12)}, so there is no CI evidence to read.`
+  });
+}
+
+async function gitlabEvidence(target, deps) {
+  const project = target.project;
+  const base = `https://gitlab.com/api/v4/projects/${enc(project)}`;
+
+  if (target.kind === 'pipeline') {
+    const p = await deps.getJson(`${base}/pipelines/${target.id}`, 5000, GL_HEADERS);
+    if (!p || p.__status) return transportFailure(`pipeline ${target.id} of ${project}`, p, { source: 'GitLab pipelines API' });
+    const conclusion = normalizeConclusion(p.status);
+    const name = p.name || `Pipeline #${p.id}`;
+    return evidence({
+      conclusion,
+      commit: p.sha || '',
+      pipeline: p.web_url || target.url,
+      source: 'GitLab pipelines API',
+      detail: `${name} of ${project} on ${String(p.sha || '').slice(0, 12)} reports ${p.status}${p.ref ? ` (ref ${p.ref})` : ''}.`
+    });
+  }
+
+  if (target.kind === 'job') {
+    const j = await deps.getJson(`${base}/jobs/${target.id}`, 5000, GL_HEADERS);
+    if (!j || j.__status) return transportFailure(`job ${target.id} of ${project}`, j, { source: 'GitLab jobs API' });
+    const conclusion = normalizeConclusion(j.status);
+    return evidence({
+      conclusion,
+      commit: j.commit?.id || '',
+      pipeline: j.web_url || target.url,
+      source: 'GitLab jobs API',
+      detail: `Job "${j.name || target.id}" of ${project} on ${String(j.commit?.id || '').slice(0, 12)} reports ${j.status}.`
+    });
+  }
+
+  if (target.kind === 'mr') {
+    const mr = await deps.getJson(`${base}/merge_requests/${target.id}`, 5000, GL_HEADERS);
+    if (!mr || mr.__status) return transportFailure(`merge request ${target.id} of ${project}`, mr, { source: 'GitLab merge request API' });
+    const sha = mr.sha || mr.diff_refs?.head_sha || '';
+    const head = mr.head_pipeline;
+    if (head && head.status) {
+      return evidence({
+        conclusion: normalizeConclusion(head.status),
+        commit: sha,
+        pipeline: head.web_url || target.url,
+        source: 'GitLab merge request API',
+        detail: `Merge request !${target.id} of ${project} reports head pipeline ${head.id} at ${head.status} on ${String(sha).slice(0, 12)}.`
+      });
+    }
+    if (!sha) return evidence({ conclusion: 'neutral', source: 'GitLab merge request API', detail: `Merge request !${target.id} of ${project} reports no head revision, so its pipelines cannot be read.` });
+    const list = await deps.getJson(`${base}/pipelines?sha=${sha}&per_page=5`, 5000, GL_HEADERS);
+    if (Array.isArray(list) && list.length) {
+      const latest = list.slice().sort((a, b) => Number(b.id) - Number(a.id))[0];
+      return evidence({
+        conclusion: normalizeConclusion(latest.status),
+        commit: sha,
+        pipeline: latest.web_url || target.url,
+        source: 'GitLab pipelines API',
+        detail: `The latest pipeline ${latest.id} for merge request !${target.id} of ${project} on ${String(sha).slice(0, 12)} reports ${latest.status}.`
+      });
+    }
+    return evidence({ conclusion: 'neutral', commit: sha, pipeline: target.url, source: 'GitLab pipelines API', detail: `Merge request !${target.id} of ${project} has no pipeline for ${String(sha).slice(0, 12)}, so there is no CI evidence to read.` });
+  }
+
+  if (target.kind === 'commit') {
+    let ref = target.ref;
+    // GitLab filters pipelines by full SHA only, so a short sha in the request is expanded first.
+    if (ref && ref.length < 40) {
+      const full = await deps.getJson(`${base}/repository/commits/${ref}`, 5000, GL_HEADERS);
+      if (full && !full.__status && full.id) ref = full.id;
+    }
+    const list = await deps.getJson(`${base}/pipelines?sha=${ref}&per_page=5`, 5000, GL_HEADERS);
+    if (Array.isArray(list) && list.length) {
+      const latest = list.slice().sort((a, b) => Number(b.id) - Number(a.id))[0];
+      return evidence({
+        conclusion: normalizeConclusion(latest.status),
+        commit: ref,
+        pipeline: latest.web_url || target.url,
+        source: 'GitLab pipelines API',
+        detail: `The latest pipeline ${latest.id} of ${project} on ${ref.slice(0, 12)} reports ${latest.status}.`
+      });
+    }
+    const statuses = await deps.getJson(`${base}/repository/commits/${ref}/statuses?per_page=20`, 5000, GL_HEADERS);
+    if (Array.isArray(statuses) && statuses.length) {
+      const conclusion = aggregateConclusions(statuses);
+      return evidence({
+        conclusion,
+        commit: ref,
+        pipeline: statuses[0]?.target_url || target.url,
+        source: 'GitLab commit statuses API',
+        detail: `${statuses.length} commit status(es) of ${project} on ${ref.slice(0, 12)} fold to ${conclusion}.`
+      });
+    }
+    const blocked = [list, statuses].find((x) => x && x.__status && x.__status !== 404);
+    if (blocked) {
+      return transportFailure(`the CI record for ${project} at ${ref.slice(0, 12)}`, blocked, { source: 'GitLab', commit: ref, pipeline: target.url });
+    }
+    if (list?.__status === 404 || statuses?.__status === 404) {
+      return evidence({ conclusion: 'neutral', commit: ref, source: 'GitLab', detail: `GitLab has no public record for ${project} at ${ref.slice(0, 12)} (HTTP 404), so no pass or fail is claimed.`, status: 404 });
+    }
+    return evidence({ conclusion: 'neutral', commit: ref, pipeline: target.url, source: 'GitLab', detail: `GitLab reports no pipeline and no commit status for ${project} at ${ref.slice(0, 12)}, so there is no CI evidence to read.` });
+  }
+
+  return evidence({
+    conclusion: 'neutral',
+    source: 'GitLab',
+    pipeline: target.url,
+    detail: `Only the project ${project} was named, with no commit, merge request or pipeline, so there is no CI record to read.`
+  });
+}
+
+/**
+ * Read the CI record a target names. `deps.getJson` is injectable so the shape handling can be
+ * tested without spending a rate limit on every run.
+ */
+export async function fetchCiEvidence(target, deps = {}) {
+  const io = { getJson, ...deps };
+  if (!target) return evidence({ conclusion: 'neutral', source: 'none', detail: 'No repository, commit or pipeline reference was supplied.' });
+  if (target.host === 'gitlab') return gitlabEvidence(target, io);
+  if (target.host === 'github') return githubEvidence(target, io);
+  return evidence({ conclusion: 'neutral', source: 'none', detail: 'The reference names no supported code host.' });
+}
+
+/** One sentence naming what was read, for the answer text. */
+export function describeEvidence(ev, target) {
+  const slug = target?.host === 'gitlab' ? target.project : target ? `${target.owner}/${target.repo}` : '';
+  const host = target?.host === 'gitlab' ? 'GitLab' : 'GitHub';
+  const head = `${ev.conclusion.toUpperCase()}: ${ev.detail}`;
+  const rev = ev.commit ? ` commit ${String(ev.commit).slice(0, 12)}` : '';
+  const pipe = ev.pipeline ? ` pipeline ${ev.pipeline}` : '';
+  return `${head}${rev ? `;${rev}` : ''}${pipe ? `;${pipe}` : ''}${slug ? ` (${host} ${slug})` : ''}`;
+}
