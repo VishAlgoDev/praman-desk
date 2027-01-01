@@ -9,15 +9,15 @@ Live app, no wallet and no API key: https://praman-desk-live.vercel.app
 
 | Fact | Value | Where it is read |
 |---|---|---|
-| Production commit | `032b85a` (squash merge of PR #70), deployed as `dpl_EYNxuGeQFFa4fwcTDKDPLRYc7jHS` | repo, operator-held |
-| Workflows on that commit | `Deploy to Vercel Production` success at `2027-01-01T12:05:58Z`; `Praman Daily Accuracy & Live Endpoint Verification` success at `2027-01-01T12:08:13Z` | live, GitHub Actions |
+| Production commit | `5e88e20` (squash merge of PR #71), deployed as `dpl_EvNeLWb4Dqt4qaRj37RwS5DmNMVk` at `praman-desk-live-qzt60bvna-praman4.vercel.app` and aliased to `praman-desk-live.vercel.app` | repo, operator-held |
+| CI on that commit | `verify-praman-accuracy` run `53142522849` success, after one re-run for a transient `mempool.space` outage. The Actions deploy job stays green without deploying, because the repo has no `VERCEL_TOKEN` secret, so production is the local CLI build above | live, GitHub Actions |
 | Active submitted miners | 91: 90 isolated one-intent miners plus `#6314`. That is 18 more than the 73 `boowenchen` holds | operator-held, Devnode |
 | `#6314` praman-compliance-miner | active, 94 intents: 58 approved, 25 rejected, 11 inconclusive, 4 open warnings | live, `devnode.../api/miners/6314` |
 | Wave 6 and wave 7 grades | wave 6 approved 12 of 12; wave 7 approved 5 of 6 (`#7962` 4/5, `#7963` 5/5, `#7964` 5/5, `#7966` 3/5, `#7967` 5/5) | Devnode |
 | Fixed and re-graded, still rejected | `#7909` 2/5 on `c9027b4`, `#6797` 2/5 on `50592de`, `#7965` 1/5 on `c4e87ea`, `#7968` 1/5 on `032b85a`. Each was fixed, deployed and re-graded; none is being retried | Devnode |
 | Queued and ungraded | `#7940` position 4, `#7931` position 8, `#7953` position 16, `#7954` position 17, all four with zero manifest warnings | Devnode |
 | Evaluators | 3 prose-v2 WASM adapters `#3508`, `#3509`, `#3510` submitted, and the Space reports 10 of 10 intents warm | live, `/health` |
-| EvalPool | 501 eligible rows submitted, 479 on `0x9802...4466` and 22 on `0x497F...0109`; 16,871 verified rows on disk | live, operator-held |
+| EvalPool | 542 eligible rows submitted, 520 on `0x9802...4466` and 22 on `0x497F...0109`; the live pool on `0x9802...4466` holds 16,800 rows (520 eligible, 60 admitted, 2 superseded, 15,952 in quarantine, 266 rejected), and 16,871 verified rows sit on disk | live, operator-held |
 | Buyer side | 32 paid miner calls, `$0.30` spent, and one call through the official `@telegraphprotocol/telegraph-protocol-mcp@2.4.5` client to independent miner `6597` for `FX_NOW_EUR` | live, `/api/ledger` |
 | Wallets, one team | `0x9802...4466` primary, `0x42e2...e5f1` Anjoman embedded, `0x497F...0109` secondary EvalPool | on-chain |
 
@@ -31,6 +31,7 @@ Judge runbook: [JUDGE.md](JUDGE.md). Facts, sources and the grading ledger: [doc
 MCP server (39 tools, no key): https://praman-desk-live.vercel.app/api/mcp. Setup: [CONNECT_YOUR_AGENT.md](CONNECT_YOUR_AGENT.md).
 Mining verification for Queensland sites: https://praman-desk-live.vercel.app/gold-rush.
 Reproduce: `git clone https://github.com/VishAlgoDev/praman-desk.git && cd praman-desk && npm install && npm test`.
+Part 2 walkthrough: a 3 minute recording against this build. The link goes on this line once the file renders, and no URL is claimed before then. The shot list is in [docs/part2-submit-draft.md](docs/part2-submit-draft.md).
 Videos from the Part 1 build, not this submission: [1m 52s](https://praman-desk-live.vercel.app/praman-s2.mp4) and [5m 14s](https://praman-desk-live.vercel.app/praman-desk-walkthrough.mp4).
 All on-chain activity is on Ethereum Sepolia and Solana Devnet with test tokens.
 
@@ -124,7 +125,7 @@ Standalone apps built on the same miner, each with its own repository and Telegr
 
 - **Track 01, apps and agents:** this site, the two-agent Minds workflow, the Alibaba trade assurance desk, Gold Rush, and the MCP server.
 - **Track 02, miners and providers:** Devnode miner #6314, 94 bonded intents pinned at `miner.yaml` commit `83f1323b` (tx `0xaa48078e...2d7c9b`, block 12294906). Grading moves per epoch, so read live counts at https://devnode.telegraphprotocol.com/api/miners/6314 rather than a pasted snapshot (94 intents, read on 2027-01-01 at 12:40 UTC: 58 approved, 25 rejected, 11 inconclusive). Intent catalogue and use-case registry: [`/api/mission/ecosystem-directory`](https://praman-desk-live.vercel.app/api/mission/ecosystem-directory), mapping use cases #01 to #58.
-- **Track 03, evaluators:** a stateless batch sanctions evaluator (`POST /api/evaluator/sanctions-batch`), the 651-byte WASM comparator (1,043/1,043 test vectors), 501 eligible submitted EvalPool rows (479 on `0x9802...4466`, 22 on `0x497F...0109`), and **seven** LoRA-v2 `v10` WASM registrations on the `ec915083` foundation (all hosted at `karadakash1/praman-minicheck-v10` and warm at `karadakash1-praman-sanctions-evaluator.hf.space/<INTENT>_V10`): `#1279`-`#1283` (`SANCTIONS_SCREENING_MATCH`, `PURCHASE_ORDER_VERIFY`, `B2B_IDENTITY_ENRICHMENT`, `VULNERABILITY_TRIAGE`, `INVOICE_LEDGER_RECONCILE`, submitted on Anjoman before 16:00 UTC) plus `#1290` (`CONTRACT_OBLIGATION_AUDIT`, tx [`0x3aeb5a94`](https://sepolia.etherscan.io/tx/0x3aeb5a9420d607afa4c9eead51bac9c902c37e8ca01b2b639fdf6bd87db9757a)) and `#1291` (`DOCUMENT_AUTHENTICITY`, tx [`0xe095078b`](https://sepolia.etherscan.io/tx/0xe095078bc2352c15b1a77e28718f325e2e04a73d855c3bdfc967946b0b80b4b3)) registered on Sepolia Diamond post-cutoff. On Devnode `#1279`-`#1283` are `awaiting_seed_epoch`; no Praman champion is claimed.
+- **Track 03, evaluators:** a stateless batch sanctions evaluator (`POST /api/evaluator/sanctions-batch`), the 651-byte WASM comparator (1,043/1,043 test vectors), 542 eligible submitted EvalPool rows (520 on `0x9802...4466`, 22 on `0x497F...0109`), and **seven** LoRA-v2 `v10` WASM registrations on the `ec915083` foundation (all hosted at `karadakash1/praman-minicheck-v10` and warm at `karadakash1-praman-sanctions-evaluator.hf.space/<INTENT>_V10`): `#1279`-`#1283` (`SANCTIONS_SCREENING_MATCH`, `PURCHASE_ORDER_VERIFY`, `B2B_IDENTITY_ENRICHMENT`, `VULNERABILITY_TRIAGE`, `INVOICE_LEDGER_RECONCILE`, submitted on Anjoman before 16:00 UTC) plus `#1290` (`CONTRACT_OBLIGATION_AUDIT`, tx [`0x3aeb5a94`](https://sepolia.etherscan.io/tx/0x3aeb5a9420d607afa4c9eead51bac9c902c37e8ca01b2b639fdf6bd87db9757a)) and `#1291` (`DOCUMENT_AUTHENTICITY`, tx [`0xe095078b`](https://sepolia.etherscan.io/tx/0xe095078bc2352c15b1a77e28718f325e2e04a73d855c3bdfc967946b0b80b4b3)) registered on Sepolia Diamond post-cutoff. On Devnode `#1279`-`#1283` are `awaiting_seed_epoch`; no Praman champion is claimed.
 
 Anjoman apps: [`praman-desk`](https://anjoman.ai/dashboard/apps/praman-desk) and [`praman-desk-2`](https://anjoman.ai/dashboard/apps/praman-desk-2).
 
