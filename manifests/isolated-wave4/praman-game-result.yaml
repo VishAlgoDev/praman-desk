@@ -23,6 +23,10 @@ endpoints:
             type: string
             intents: [GAME_RESULT_GENERAL]
             description: "Verbatim fixture question with both team names and the date, or OpenLigaDB match <id>."
+          - name: game
+            type: string
+            intents: [GAME_RESULT_GENERAL]
+            description: "Fixture to look up, for example Lakers vs Celtics 2026-11-29."
         optional:
           - name: team
             type: string
@@ -103,9 +107,12 @@ intent_mapping:
   GAME_RESULT_GENERAL:
     endpoint: /api/miner/game-result
     input:
-      question:
+      game:
         from: game
-        how: "Verbatim fixture question carrying both team names and the date."
+        how: "Fixture to look up, for example Lakers vs Celtics 2026-11-29."
+      question:
+        from: question
+        how: "Verbatim fixture question carrying both team names and the date. Either field alone is enough."
     output:
       winner:
         path: "winner"

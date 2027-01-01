@@ -18,6 +18,11 @@ endpoints:
     description: "Resolves a company domain to an entity profile and marks it Verified only when a public source supports the match. Unknown domains return Unverified."
     params:
       query:
+        required:
+          - name: company
+            type: string
+            intents: [B2B_IDENTITY_ENRICHMENT_GENERAL]
+            description: "Company name to enrich, for example Stripe."
         optional:
           - name: domain
             type: string

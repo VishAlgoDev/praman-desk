@@ -18,6 +18,11 @@ endpoints:
     description: "Returns legal_name, lei, jurisdiction, active and the registration authority from the GLEIF record, or found false when no entity matches."
     params:
       query:
+        required:
+          - name: jurisdiction
+            type: string
+            intents: [CORPORATE_REGISTRY_LOOKUP_GENERAL]
+            description: "Registry jurisdiction, for example US-DE."
         optional:
           - name: company
             type: string

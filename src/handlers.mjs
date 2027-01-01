@@ -24,6 +24,7 @@ import { runWarehouseInventory, runSkuInStock } from './intelligence/inventory-o
 import { invokeHunyuanBrief, runTencentContinuousMonitor } from './intelligence/tencent-hunyuan.mjs';
 import { runNvidiaPerformanceEconomics, runNvidiaNemoBridge } from './intelligence/nvidia-commercial.mjs';
 import { CATALOG_DOMINATION_ROUTES, CATALOG_DOMINATION_HANDLERS, callGeminiFlash } from './intelligence/catalog-domination-intents.mjs';
+import { applyContractFields } from './intelligence/contract-fields.mjs';
 import { executeVerifiedAutonomousProcurement, verifyVisaTapSignature } from './lib/visa-tap.mjs';
 import { evaluateCreativeQa } from './creative-qa.mjs';
 import { runByteDanceAutonomousCampaign, runByteDanceContinuousCreativeMonitor } from './intelligence/bytedance-creative.mjs';
@@ -12057,7 +12058,7 @@ export async function handleApiRequest(req, res) {
           } else {
             out = await handler(merged);
           }
-          return sendJson(res, 200, out);
+          return sendJson(res, 200, applyContractFields(intentId, out));
         }
       }
 
@@ -12067,7 +12068,7 @@ export async function handleApiRequest(req, res) {
         if (pathname === routePath || pathname === alias) {
           const handler = CATALOG_DOMINATION_HANDLERS[intentId];
           const out = await handler(merged);
-          return sendJson(res, 200, out);
+          return sendJson(res, 200, applyContractFields(intentId, out));
         }
       }
 

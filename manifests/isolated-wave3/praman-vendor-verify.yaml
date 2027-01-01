@@ -18,6 +18,11 @@ endpoints:
     description: "Resolves a vendor name to a registered entity and marks it Verified only when a public registry supports the match. An unmatched name returns Needs review with low confidence."
     params:
       query:
+        required:
+          - name: vat_number
+            type: string
+            intents: [VENDOR_VERIFY_GENERAL]
+            description: "VAT or tax registration number of the vendor."
         optional:
           - name: vendor
             type: string
