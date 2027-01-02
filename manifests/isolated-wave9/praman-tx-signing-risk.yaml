@@ -1,0 +1,85 @@
+version: "1"
+kind: miner
+slug: praman-tx-signing-risk
+protocol: generic
+name: "Praman Transaction Signing Risk"
+description: "Assesses unsigned transactions, typed data, and messages for blind eth_sign, setApprovalForAll, unlimited ERC-20 approvals, Permit2 signatures, phishing origins, and OFAC SDN counterparties."
+base_url: https://praman-desk-live.vercel.app
+
+auth:
+  type: none
+
+endpoints:
+  - path: /api/miner/tx-signing-risk
+    external_path: /api/miner/tx-signing-risk
+    method: GET
+    intents:
+      - TRANSACTION_SIGNING_RISK_GENERAL
+    description: "Returns recommendation (sign, caution, reject), risk_level, signals, and summary."
+    params:
+      query:
+        required:
+          - name: payload
+            type: string
+            intents: [TRANSACTION_SIGNING_RISK_GENERAL]
+            description: "Transaction, typed data, or message to be signed."
+          - name: chain
+            type: string
+            intents: [TRANSACTION_SIGNING_RISK_GENERAL]
+            description: "Chain name, e.g. ethereum or base."
+        optional:
+          - name: origin
+            type: string
+            intents: [TRANSACTION_SIGNING_RISK_GENERAL]
+            description: "Origin site or app requesting the signature."
+
+input_schema:
+  type: object
+  required: [payload, chain]
+  properties:
+    payload:
+      type: string
+    chain:
+      type: string
+    origin:
+      type: string
+
+output_schema:
+  type: object
+  properties:
+    recommendation:
+      type: string
+    risk_level:
+      type: string
+    signals:
+      type: array
+    summary:
+      type: string
+
+intent_mapping:
+  TRANSACTION_SIGNING_RISK_GENERAL:
+    endpoint: /api/miner/tx-signing-risk
+    input:
+      payload:
+        from: payload
+      chain:
+        from: chain
+      origin:
+        from: origin
+    output:
+      recommendation:
+        path: "recommendation"
+      risk_level:
+        path: "risk_level"
+      signals:
+        path: "signals"
+      summary:
+        path: "summary"
+
+semantics:
+  signal_mapping:
+    confidence_field: confidence
+    label_field: verdict
+    reason_field: reason
+  supported_intents:
+    - TRANSACTION_SIGNING_RISK_GENERAL

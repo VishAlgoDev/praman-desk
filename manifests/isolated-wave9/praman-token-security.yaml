@@ -1,0 +1,84 @@
+version: "1"
+kind: miner
+slug: praman-token-security
+protocol: generic
+name: "Praman Token Security Verify"
+description: "Evaluates ERC-20 token security via the live GoPlus Security API for honeypot behavior, freeze/blacklist controls, mintability, sell/buy taxes, and proxy risks."
+base_url: https://praman-desk-live.vercel.app
+
+auth:
+  type: none
+
+endpoints:
+  - path: /api/miner/token-security
+    external_path: /api/miner/token-security
+    method: GET
+    intents:
+      - TOKEN_SECURITY_VERIFY_GENERAL
+    description: "Returns can_freeze, can_mint, honeypot, risk_level, findings, and summary from GoPlus."
+    params:
+      query:
+        required:
+          - name: token
+            type: string
+            intents: [TOKEN_SECURITY_VERIFY_GENERAL]
+            description: "Token contract address or symbol, e.g. USDC."
+          - name: chain
+            type: string
+            intents: [TOKEN_SECURITY_VERIFY_GENERAL]
+            description: "Chain name, e.g. ethereum or base."
+
+input_schema:
+  type: object
+  required: [token, chain]
+  properties:
+    token:
+      type: string
+    chain:
+      type: string
+
+output_schema:
+  type: object
+  properties:
+    can_freeze:
+      type: boolean
+    can_mint:
+      type: boolean
+    honeypot:
+      type: boolean
+    risk_level:
+      type: string
+    findings:
+      type: array
+    summary:
+      type: string
+
+intent_mapping:
+  TOKEN_SECURITY_VERIFY_GENERAL:
+    endpoint: /api/miner/token-security
+    input:
+      token:
+        from: token
+      chain:
+        from: chain
+    output:
+      can_freeze:
+        path: "can_freeze"
+      can_mint:
+        path: "can_mint"
+      honeypot:
+        path: "honeypot"
+      risk_level:
+        path: "risk_level"
+      findings:
+        path: "findings"
+      summary:
+        path: "summary"
+
+semantics:
+  signal_mapping:
+    confidence_field: confidence
+    label_field: verdict
+    reason_field: reason
+  supported_intents:
+    - TOKEN_SECURITY_VERIFY_GENERAL

@@ -1,0 +1,93 @@
+version: "1"
+kind: miner
+slug: praman-address-poisoning
+protocol: generic
+name: "Praman Address Poisoning Detection"
+description: "Detects look-alike vanity address poisoning by comparing prefix/suffix overlap against intended_address, with optional Blockscout zero-value dust transfer checks."
+base_url: https://praman-desk-live.vercel.app
+
+auth:
+  type: none
+
+endpoints:
+  - path: /api/miner/address-poisoning
+    external_path: /api/miner/address-poisoning
+    method: GET
+    intents:
+      - ADDRESS_POISONING_DETECTION_GENERAL
+    description: "Returns poisoned boolean, matched_address, signals, and summary."
+    params:
+      query:
+        required:
+          - name: address
+            type: string
+            intents: [ADDRESS_POISONING_DETECTION_GENERAL]
+            description: "Address to check."
+          - name: chain
+            type: string
+            intents: [ADDRESS_POISONING_DETECTION_GENERAL]
+            description: "Chain name, e.g. ethereum or base."
+        optional:
+          - name: intended_address
+            type: string
+            intents: [ADDRESS_POISONING_DETECTION_GENERAL]
+            description: "Genuine recipient address it should match."
+          - name: wallet
+            type: string
+            intents: [ADDRESS_POISONING_DETECTION_GENERAL]
+            description: "Wallet whose recent transactions to inspect for zero-value dust."
+
+input_schema:
+  type: object
+  required: [address, chain]
+  properties:
+    address:
+      type: string
+    intended_address:
+      type: string
+    wallet:
+      type: string
+    chain:
+      type: string
+
+output_schema:
+  type: object
+  properties:
+    poisoned:
+      type: boolean
+    matched_address:
+      type: string
+    signals:
+      type: array
+    summary:
+      type: string
+
+intent_mapping:
+  ADDRESS_POISONING_DETECTION_GENERAL:
+    endpoint: /api/miner/address-poisoning
+    input:
+      address:
+        from: address
+      intended_address:
+        from: intended_address
+      wallet:
+        from: wallet
+      chain:
+        from: chain
+    output:
+      poisoned:
+        path: "poisoned"
+      matched_address:
+        path: "matched_address"
+      signals:
+        path: "signals"
+      summary:
+        path: "summary"
+
+semantics:
+  signal_mapping:
+    confidence_field: confidence
+    label_field: verdict
+    reason_field: reason
+  supported_intents:
+    - ADDRESS_POISONING_DETECTION_GENERAL

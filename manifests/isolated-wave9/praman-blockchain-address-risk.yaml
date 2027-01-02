@@ -1,0 +1,76 @@
+version: "1"
+kind: miner
+slug: praman-blockchain-address-risk
+protocol: generic
+name: "Praman Blockchain Address Risk"
+description: "Screens wallet and contract addresses against US Treasury OFAC SDN digital currency entries, known mixer contracts, and live GoPlus Address Security flags."
+base_url: https://praman-desk-live.vercel.app
+
+auth:
+  type: none
+
+endpoints:
+  - path: /api/miner/address-risk
+    external_path: /api/miner/address-risk
+    method: GET
+    intents:
+      - BLOCKCHAIN_ADDRESS_RISK_GENERAL
+    description: "Returns risk_level, risk_score, signals, and summary combining OFAC SDN and GoPlus."
+    params:
+      query:
+        required:
+          - name: address
+            type: string
+            intents: [BLOCKCHAIN_ADDRESS_RISK_GENERAL]
+            description: "Wallet or contract address."
+          - name: chain
+            type: string
+            intents: [BLOCKCHAIN_ADDRESS_RISK_GENERAL]
+            description: "Chain name, e.g. ethereum or base."
+
+input_schema:
+  type: object
+  required: [address, chain]
+  properties:
+    address:
+      type: string
+    chain:
+      type: string
+
+output_schema:
+  type: object
+  properties:
+    risk_level:
+      type: string
+    risk_score:
+      type: number
+    signals:
+      type: array
+    summary:
+      type: string
+
+intent_mapping:
+  BLOCKCHAIN_ADDRESS_RISK_GENERAL:
+    endpoint: /api/miner/address-risk
+    input:
+      address:
+        from: address
+      chain:
+        from: chain
+    output:
+      risk_level:
+        path: "risk_level"
+      risk_score:
+        path: "risk_score"
+      signals:
+        path: "signals"
+      summary:
+        path: "summary"
+
+semantics:
+  signal_mapping:
+    confidence_field: confidence
+    label_field: verdict
+    reason_field: reason
+  supported_intents:
+    - BLOCKCHAIN_ADDRESS_RISK_GENERAL
