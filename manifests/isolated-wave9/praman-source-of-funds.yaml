@@ -1,0 +1,89 @@
+version: "1"
+kind: miner
+slug: praman-source-of-funds
+protocol: generic
+name: "Praman Source of Funds Trace"
+description: "Traces inbound funder hops on public Blockscout APIs and classifies origins against US Treasury OFAC SDN, known mixers, major exchanges, bridges, contracts, and wallets."
+base_url: https://praman-desk-live.vercel.app
+
+auth:
+  type: none
+
+endpoints:
+  - path: /api/miner/source-of-funds
+    external_path: /api/miner/source-of-funds
+    method: GET
+    intents:
+      - SOURCE_OF_FUNDS_TRACE_GENERAL
+    description: "Returns confirmed, source_category, hops, path, and summary."
+    params:
+      query:
+        required:
+          - name: subject
+            type: string
+            intents: [SOURCE_OF_FUNDS_TRACE_GENERAL]
+            description: "Wallet address to trace."
+          - name: chain
+            type: string
+            intents: [SOURCE_OF_FUNDS_TRACE_GENERAL]
+            description: "Chain name, e.g. ethereum or base."
+        optional:
+          - name: source
+            type: string
+            intents: [SOURCE_OF_FUNDS_TRACE_GENERAL]
+            description: "Optional expected origin category or address."
+
+input_schema:
+  type: object
+  required: [subject, chain]
+  properties:
+    subject:
+      type: string
+    chain:
+      type: string
+    source:
+      type: string
+
+output_schema:
+  type: object
+  properties:
+    confirmed:
+      type: boolean
+    source_category:
+      type: string
+    hops:
+      type: number
+    path:
+      type: array
+    summary:
+      type: string
+
+intent_mapping:
+  SOURCE_OF_FUNDS_TRACE_GENERAL:
+    endpoint: /api/miner/source-of-funds
+    input:
+      subject:
+        from: subject
+      chain:
+        from: chain
+      source:
+        from: source
+    output:
+      confirmed:
+        path: "confirmed"
+      source_category:
+        path: "source_category"
+      hops:
+        path: "hops"
+      path:
+        path: "path"
+      summary:
+        path: "summary"
+
+semantics:
+  signal_mapping:
+    confidence_field: confidence
+    label_field: verdict
+    reason_field: reason
+  supported_intents:
+    - SOURCE_OF_FUNDS_TRACE_GENERAL

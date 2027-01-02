@@ -1,0 +1,77 @@
+version: "1"
+kind: miner
+slug: praman-stablecoin-peg
+protocol: generic
+name: "Praman Stablecoin Peg Verify"
+description: "Checks live stablecoin market price and peg deviation in basis points from the DefiLlama stablecoins feed, classifying on_peg, minor_deviation, depegged, or unknown."
+base_url: https://praman-desk-live.vercel.app
+
+auth:
+  type: none
+
+endpoints:
+  - path: /api/miner/stablecoin-peg
+    external_path: /api/miner/stablecoin-peg
+    method: GET
+    intents:
+      - STABLECOIN_PEG_VERIFY_GENERAL
+    description: "Returns live price_usd, deviation_bps vs $1.00 peg, peg_status, and summary from DefiLlama."
+    params:
+      query:
+        required:
+          - name: stablecoin
+            type: string
+            intents: [STABLECOIN_PEG_VERIFY_GENERAL]
+            description: "Stablecoin symbol or contract address, e.g. USDC."
+        optional:
+          - name: chain
+            type: string
+            intents: [STABLECOIN_PEG_VERIFY_GENERAL]
+            description: "Optional chain name."
+
+input_schema:
+  type: object
+  required: [stablecoin]
+  properties:
+    stablecoin:
+      type: string
+    chain:
+      type: string
+
+output_schema:
+  type: object
+  properties:
+    price_usd:
+      type: number
+    deviation_bps:
+      type: number
+    peg_status:
+      type: string
+    summary:
+      type: string
+
+intent_mapping:
+  STABLECOIN_PEG_VERIFY_GENERAL:
+    endpoint: /api/miner/stablecoin-peg
+    input:
+      stablecoin:
+        from: stablecoin
+      chain:
+        from: chain
+    output:
+      price_usd:
+        path: "price_usd"
+      deviation_bps:
+        path: "deviation_bps"
+      peg_status:
+        path: "peg_status"
+      summary:
+        path: "summary"
+
+semantics:
+  signal_mapping:
+    confidence_field: confidence
+    label_field: verdict
+    reason_field: reason
+  supported_intents:
+    - STABLECOIN_PEG_VERIFY_GENERAL

@@ -307,6 +307,22 @@ const ONE_INTENT_SETS = [
       'praman-event-outcome.yaml': ['EVENT_OUTCOME_RESOLUTION_GENERAL', '/api/miner/event-outcome'],
     },
   },
+  {
+    // Wave 9: 8 new blockchain payment security & transaction risk intents launched 2027-01-02.
+    dir: join(DIR, 'isolated-wave9'),
+    tag: 'wave9',
+    requireSchema: true,
+    expected: {
+      'praman-address-poisoning.yaml': ['ADDRESS_POISONING_DETECTION_GENERAL', '/api/miner/address-poisoning'],
+      'praman-blockchain-address-risk.yaml': ['BLOCKCHAIN_ADDRESS_RISK_GENERAL', '/api/miner/address-risk'],
+      'praman-payment-destination.yaml': ['PAYMENT_DESTINATION_VERIFY_GENERAL', '/api/miner/payment-destination'],
+      'praman-source-of-funds.yaml': ['SOURCE_OF_FUNDS_TRACE_GENERAL', '/api/miner/source-of-funds'],
+      'praman-stablecoin-peg.yaml': ['STABLECOIN_PEG_VERIFY_GENERAL', '/api/miner/stablecoin-peg'],
+      'praman-token-security.yaml': ['TOKEN_SECURITY_VERIFY_GENERAL', '/api/miner/token-security'],
+      'praman-tx-signing-risk.yaml': ['TRANSACTION_SIGNING_RISK_GENERAL', '/api/miner/tx-signing-risk'],
+      'praman-tx-simulation.yaml': ['TRANSACTION_SIMULATION_GENERAL', '/api/miner/tx-simulation'],
+    },
+  },
 ];
 
 // The three manifests Anjoman rejected on input_schema, output_schema and intent_mapping.

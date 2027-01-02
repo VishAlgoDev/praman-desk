@@ -25,6 +25,16 @@ import { invokeHunyuanBrief, runTencentContinuousMonitor } from './intelligence/
 import { runNvidiaPerformanceEconomics, runNvidiaNemoBridge } from './intelligence/nvidia-commercial.mjs';
 import { CATALOG_DOMINATION_ROUTES, CATALOG_DOMINATION_HANDLERS, callGeminiFlash } from './intelligence/catalog-domination-intents.mjs';
 import { applyContractFields } from './intelligence/contract-fields.mjs';
+import {
+  verifyStablecoinPeg,
+  verifyTokenSecurity,
+  checkBlockchainAddressRisk,
+  detectAddressPoisoning,
+  assessTxSigningRisk,
+  verifyPaymentDestination,
+  traceSourceOfFunds,
+  simulateTransaction,
+} from './intelligence/wave9-security-intents.mjs';
 import { executeVerifiedAutonomousProcurement, verifyVisaTapSignature } from './lib/visa-tap.mjs';
 import { evaluateCreativeQa } from './creative-qa.mjs';
 import { runByteDanceAutonomousCampaign, runByteDanceContinuousCreativeMonitor } from './intelligence/bytedance-creative.mjs';
@@ -12015,6 +12025,40 @@ export async function handleApiRequest(req, res) {
             as_of: new Date().toISOString()
           });
         }
+        return sendJson(res, 200, out);
+      }
+
+      // 33. Wave-9 Blockchain Payment Security & Transaction Risk (2027-01-02 new testnet intents)
+      if (pathname === '/api/miner/stablecoin-peg') {
+        const out = await verifyStablecoinPeg(merged);
+        return sendJson(res, 200, out);
+      }
+      if (pathname === '/api/miner/token-security') {
+        const out = await verifyTokenSecurity(merged);
+        return sendJson(res, 200, out);
+      }
+      if (pathname === '/api/miner/address-risk') {
+        const out = await checkBlockchainAddressRisk(merged, async () => { await loadSdnData(); return sdnEvmAddresses; });
+        return sendJson(res, 200, out);
+      }
+      if (pathname === '/api/miner/address-poisoning') {
+        const out = await detectAddressPoisoning(merged);
+        return sendJson(res, 200, out);
+      }
+      if (pathname === '/api/miner/tx-signing-risk') {
+        const out = await assessTxSigningRisk(merged, async () => { await loadSdnData(); return sdnEvmAddresses; });
+        return sendJson(res, 200, out);
+      }
+      if (pathname === '/api/miner/payment-destination') {
+        const out = await verifyPaymentDestination(merged, async () => { await loadSdnData(); return sdnEvmAddresses; });
+        return sendJson(res, 200, out);
+      }
+      if (pathname === '/api/miner/source-of-funds') {
+        const out = await traceSourceOfFunds(merged, async () => { await loadSdnData(); return sdnEvmAddresses; });
+        return sendJson(res, 200, out);
+      }
+      if (pathname === '/api/miner/tx-simulation') {
+        const out = await simulateTransaction(merged);
         return sendJson(res, 200, out);
       }
 

@@ -1,0 +1,76 @@
+version: "1"
+kind: miner
+slug: praman-tx-simulation
+protocol: generic
+name: "Praman Transaction Simulation"
+description: "Simulates unsigned EVM transactions via live public eth_call RPC nodes, returning success/revert status, decoded revert reason, and calldata asset/approval changes."
+base_url: https://praman-desk-live.vercel.app
+
+auth:
+  type: none
+
+endpoints:
+  - path: /api/miner/tx-simulation
+    external_path: /api/miner/tx-simulation
+    method: GET
+    intents:
+      - TRANSACTION_SIMULATION_GENERAL
+    description: "Returns success boolean, revert_reason, asset_changes, and summary from live eth_call."
+    params:
+      query:
+        required:
+          - name: transaction
+            type: string
+            intents: [TRANSACTION_SIMULATION_GENERAL]
+            description: "Unsigned transaction JSON or prose (from, to, data, value)."
+          - name: chain
+            type: string
+            intents: [TRANSACTION_SIMULATION_GENERAL]
+            description: "Chain name, e.g. ethereum or base."
+
+input_schema:
+  type: object
+  required: [transaction, chain]
+  properties:
+    transaction:
+      type: string
+    chain:
+      type: string
+
+output_schema:
+  type: object
+  properties:
+    success:
+      type: boolean
+    revert_reason:
+      type: string
+    asset_changes:
+      type: array
+    summary:
+      type: string
+
+intent_mapping:
+  TRANSACTION_SIMULATION_GENERAL:
+    endpoint: /api/miner/tx-simulation
+    input:
+      transaction:
+        from: transaction
+      chain:
+        from: chain
+    output:
+      success:
+        path: "success"
+      revert_reason:
+        path: "revert_reason"
+      asset_changes:
+        path: "asset_changes"
+      summary:
+        path: "summary"
+
+semantics:
+  signal_mapping:
+    confidence_field: confidence
+    label_field: verdict
+    reason_field: reason
+  supported_intents:
+    - TRANSACTION_SIMULATION_GENERAL

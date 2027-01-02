@@ -1,0 +1,93 @@
+version: "1"
+kind: miner
+slug: praman-payment-destination
+protocol: generic
+name: "Praman Payment Destination Verify"
+description: "Validates destination EVM addresses and ENS names via live public RPC eth_getCode, zero-address checks, and US Treasury OFAC SDN screening."
+base_url: https://praman-desk-live.vercel.app
+
+auth:
+  type: none
+
+endpoints:
+  - path: /api/miner/payment-destination
+    external_path: /api/miner/payment-destination
+    method: GET
+    intents:
+      - PAYMENT_DESTINATION_VERIFY_GENERAL
+    description: "Returns verified, is_contract, resolved_address, and summary."
+    params:
+      query:
+        required:
+          - name: address
+            type: string
+            intents: [PAYMENT_DESTINATION_VERIFY_GENERAL]
+            description: "Destination EVM address or ENS name."
+          - name: recipient
+            type: string
+            intents: [PAYMENT_DESTINATION_VERIFY_GENERAL]
+            description: "Intended recipient label or entity."
+          - name: chain
+            type: string
+            intents: [PAYMENT_DESTINATION_VERIFY_GENERAL]
+            description: "Chain name, e.g. ethereum or base."
+        optional:
+          - name: asset
+            type: string
+            intents: [PAYMENT_DESTINATION_VERIFY_GENERAL]
+            description: "Asset symbol or contract address."
+
+input_schema:
+  type: object
+  required: [address, recipient, chain]
+  properties:
+    address:
+      type: string
+    recipient:
+      type: string
+    chain:
+      type: string
+    asset:
+      type: string
+
+output_schema:
+  type: object
+  properties:
+    verified:
+      type: boolean
+    is_contract:
+      type: boolean
+    resolved_address:
+      type: string
+    summary:
+      type: string
+
+intent_mapping:
+  PAYMENT_DESTINATION_VERIFY_GENERAL:
+    endpoint: /api/miner/payment-destination
+    input:
+      address:
+        from: address
+      recipient:
+        from: recipient
+      chain:
+        from: chain
+      asset:
+        from: asset
+    output:
+      verified:
+        path: "verified"
+      is_contract:
+        path: "is_contract"
+      resolved_address:
+        path: "resolved_address"
+      summary:
+        path: "summary"
+
+semantics:
+  signal_mapping:
+    confidence_field: confidence
+    label_field: verdict
+    reason_field: reason
+  supported_intents:
+    - PAYMENT_DESTINATION_VERIFY_GENERAL
